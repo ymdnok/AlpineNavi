@@ -40,6 +40,7 @@ import com.mapbox.maps.extension.style.sources.getSourceAs
 import com.mapbox.maps.plugin.PuckBearing
 import com.mapbox.maps.plugin.gestures.OnMoveListener
 import com.mapbox.maps.plugin.gestures.addOnMoveListener
+import com.mapbox.maps.plugin.gestures.gestures
 import com.mapbox.maps.plugin.locationcomponent.location
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -116,7 +117,7 @@ fun NaviScreen() {
         Row(Modifier.fillMaxSize()) {
             // ===== 左: 2D地図 =====
             Box(Modifier.weight(1f).fillMaxHeight()) {
-                AndroidView(Modifier.fillMaxSize(), factory = { c ->
+                AndroidView(modifier =  Modifier.fillMaxSize(), factory = { c ->
                     MapView(c).also { m ->
                         mv = m
                         m.mapboxMap.loadStyle(Style.MAPBOX_STREETS) { st ->
