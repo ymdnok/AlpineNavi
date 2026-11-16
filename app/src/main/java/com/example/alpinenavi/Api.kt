@@ -9,7 +9,8 @@ import java.net.URLEncoder
 
 data class Step(
     val text: String, val loc: Point, val type: String = "", val modifier: String = "",
-    val signals: Int = 0, val corners: Int = 0, val turnSignal: Boolean = false
+    val signals: Int = 0, val corners: Int = 0, val turnSignal: Boolean = false,
+    val lanes: Int = 0, val highway: Boolean = false
 )
 data class Route(
     val pts: List<Point>, val sec: Double, val meters: Double, val steps: List<Step>, val dest: String,
@@ -27,7 +28,7 @@ suspend fun geocode(q: String, near: Point?, token: String): Pair<Point, String>
     return Point.fromLngLat(c.getDouble(0), c.getDouble(1)) to f.getString("place_name")
 }
 
-private class Ix(val loc: Point, val signal: Boolean, val tunnel: Boolean)
+private class Ix(val loc: Point, val signal: Boolean, val tunnel: Boolean, val lanes: Int = 0, val motorway: Boolean = false)
 
 private fun nearestIdx(pts: List<Point>, p: Point): Int {
     var best = 0; var bd = Double.MAX_VALUE
@@ -56,8 +57,13 @@ suspend fun fetchRoute(from: Point, to: Point, name: String, token: String): Rou
             val l = o.getJSONArray("location")
             val cl = o.optJSONArray("classes")
             var tun = false
-            if (cl != null) for (c in 0 until cl.length()) if (cl.getString(c) == "tunnel") tun = true
-            Ix(Point.fromLngLat(l.getDouble(0), l.getDouble(1)), o.optBoolean("traffic_signal", false), tun)
+            var mot = false
+            if (cl != null) for (c in 0 until cl.length()) {
+                if (cl.getString(c) == "tunnel") tun = true
+                if (cl.getString(c) == "motorway") mot = true
+            }
+            Ix(Point.fromLngLat(l.getDouble(0), l.getDouble(1)), o.optBoolean("traffic_signal", false), tun,
+                o.optJSONArray("lanes")?.length() ?: 0, mot)
         }
     }
 
@@ -68,7 +74,8 @@ suspend fun fetchRoute(from: Point, to: Point, name: String, token: String): Rou
         val turnSig = ixs[i].firstOrNull()?.signal == true
         Step(m.getString("instruction"), Point.fromLngLat(l.getDouble(0), l.getDouble(1)),
             m.optString("type"), m.optString("modifier"),
-            prev.count { it.signal } + (if (turnSig) 1 else 0), prev.size + 1, turnSig)
+            prev.count { it.signal } + (if (turnSig) 1 else 0), prev.size + 1, turnSig,
+            ixs[i].firstOrNull()?.lanes ?: 0, i > 0 && ixs[i - 1].any { it.motorway })
     }
 
     // トンネル区間 (ルート座標のインデックス範囲)

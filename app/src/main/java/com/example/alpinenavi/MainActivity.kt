@@ -100,6 +100,13 @@ private fun guideText(s: Step): String {
     return "${head}を${dir}方向です"
 }
 
+private fun dirWord(m: String) = when (m) {
+    "left" -> "左"; "right" -> "右"; "slight left" -> "やや左"; "slight right" -> "やや右"
+    "sharp left" -> "大きく左"; "sharp right" -> "大きく右"; else -> ""
+}
+
+private fun sideOnly(m: String) = if (m.contains("left")) "左" else if (m.contains("right")) "右" else ""
+
 private fun isTurn(s: Step): Boolean =
     s.type !in listOf("depart", "continue", "new name", "notification") && s.modifier != "straight"
 
@@ -124,6 +131,8 @@ fun NaviScreen() {
     var showSearch by remember { mutableStateOf(false) }
     var dismissedIdx by remember { mutableIntStateOf(-1) }
     var inTunnel by remember { mutableStateOf(false) }
+    val spoken = remember { mutableSetOf<String>() }
+    var minD by remember { mutableFloatStateOf(Float.MAX_VALUE) }
     var nowPlaying by remember { mutableStateOf("") }
     var dayMode by remember { mutableStateOf(prefs.getString("daynight", "auto") ?: "auto") }
     var autoNight by remember { mutableStateOf(false) }
@@ -209,9 +218,33 @@ fun NaviScreen() {
             inTunnel = r.tunnels.any { ix in it }
         } else inTunnel = false
         val s = r.steps.getOrNull(stepIdx)
-        if (s != null && dist(p, s.loc) < 30f) {
-            stepIdx++
-            if (stepIdx >= r.steps.size) { cancel(); return@LaunchedEffect }
+        if (s != null) {
+            val dd = dist(p, s.loc)
+            if (dd < minD) minD = dd
+            if (dd < 12f || (minD < 60f && dd > minD + 30f)) {
+                stepIdx++
+                minD = Float.MAX_VALUE
+                if (stepIdx >= r.steps.size) { cancel(); return@LaunchedEffect }
+            }
+        }
+        val cur = r.steps.getOrNull(stepIdx)
+        if (cur != null && isTurn(cur)) {
+            val dd = dist(p, cur.loc)
+            val thr = if (cur.highway) 700f else 100f
+            val dir = dirWord(cur.modifier)
+            val side = sideOnly(cur.modifier)
+            if (dir != "" && dd <= thr && spoken.add("$stepIdx-1")) {
+                val lane = when {
+                    side == "" -> ""
+                    cur.highway -> "${side}側の車線にお進みください"
+                    cur.lanes >= 3 -> "${side}の車線にお進みください"
+                    else -> ""
+                }
+                say("間もなく${dir}方向です。$lane", "near$stepIdx")
+            }
+            if (!cur.highway && dd <= 20f && spoken.add("$stepIdx-2")) {
+                say(if (cur.turnSignal) "この信号です" else "この角です", "here$stepIdx")
+            }
         }
         val off = r.pts.minOf { dist(p, it) }
         if (off > 50f && System.currentTimeMillis() - lastReroute > 10000) {
@@ -221,8 +254,13 @@ fun NaviScreen() {
             if (n != null) { route = n; stepIdx = 0; drawRoute(n) }
         }
     }
+    LaunchedEffect(route) { minD = Float.MAX_VALUE; spoken.clear() }
     LaunchedEffect(stepIdx, route) {
-        route?.steps?.getOrNull(stepIdx)?.let { say(guideText(it), "s$stepIdx") }
+        route?.steps?.getOrNull(stepIdx)?.let { st ->
+            val thr = if (st.highway) 700f else 100f
+            val dd = me?.let { dist(it, st.loc) } ?: Float.MAX_VALUE
+            if (dd > thr + 50f) say(guideText(st), "s$stepIdx")
+        }
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -275,7 +313,7 @@ fun NaviScreen() {
             val r = route
             val nextStep = r?.steps?.getOrNull(stepIdx)
             val dNext = if (nextStep != null && me != null) dist(me!!, nextStep.loc).toInt() else Int.MAX_VALUE
-            if (r != null && nextStep != null && isTurn(nextStep) && dNext < 300 && dismissedIdx != stepIdx) {
+            if (r != null && nextStep != null && isTurn(nextStep) && dNext < (if (nextStep.highway) 705 else 105) && dismissedIdx != stepIdx) {
                 Column(Modifier.weight(1f).fillMaxHeight().background(Color(0xFF12161F)).padding(bottom = 56.dp)) {
                     Box(Modifier.fillMaxWidth().padding(8.dp).background(Color(0xFF222733), RoundedCornerShape(4.dp)).padding(6.dp), Alignment.Center) {
                         Text(r.dest, color = Color.White, fontSize = 16.sp, maxLines = 1)
@@ -288,9 +326,14 @@ fun NaviScreen() {
                     val d = if (s != null && me != null) dist(me!!, s.loc).toInt() else 0
                     Row(Modifier.fillMaxWidth().padding(8.dp).border(2.dp, Teal).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(s?.let { guideText(it) } ?: "", color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                        Text("約 ", color = Color.White, fontSize = 16.sp)
-                        Text("$d", color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Bold)
-                        Text("m", color = Color.White, fontSize = 18.sp)
+                        val shown = ((d + 5) / 10) * 10
+                        if (shown <= 0) {
+                            Text("ここです", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+                        } else {
+                            Text("約 ", color = Color.White, fontSize = 16.sp)
+                            Text("$shown", color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Bold)
+                            Text("m", color = Color.White, fontSize = 18.sp)
+                        }
                     }
                     MapBtn("キャンセル", Modifier.padding(horizontal = 8.dp)) { dismissedIdx = stepIdx }
                 }
