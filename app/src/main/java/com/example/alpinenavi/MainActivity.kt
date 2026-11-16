@@ -22,6 +22,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -30,6 +33,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -124,6 +129,7 @@ fun NaviScreen() {
     var autoNight by remember { mutableStateOf(false) }
     val isNight = when (dayMode) { "day" -> false; "night" -> true; else -> autoNight }
     var showSettings by remember { mutableStateOf(false) }
+    var showApps by remember { mutableStateOf(false) }
     var voiceOn by remember { mutableStateOf(prefs.getBoolean("voice", true)) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var lastReroute by remember { mutableLongStateOf(0L) }
@@ -318,13 +324,17 @@ fun NaviScreen() {
         AlertDialog(onDismissRequest = { showSettings = false },
             title = { Text("設定") },
             text = {
-                Column {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("音声案内", modifier = Modifier.weight(1f))
                         Switch(checked = voiceOn, onCheckedChange = {
                             voiceOn = it
                             prefs.edit().putBoolean("voice", it).apply()
                         })
+                    }
+                    TextButton(onClick = { showSettings = false; showApps = true }) { Text("アプリ一覧") }
+                    TextButton(onClick = { runCatching { ctx.startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) } }) {
+                        Text("ホームアプリに設定する")
                     }
                     TextButton(onClick = { ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }) {
                         Text("曲名表示: 通知へのアクセスを許可する")
@@ -343,6 +353,32 @@ fun NaviScreen() {
                 }
             },
             confirmButton = { TextButton(onClick = { showSettings = false }) { Text("閉じる") } })
+    }
+
+    if (showApps) {
+        val pm = ctx.packageManager
+        val apps = remember {
+            pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+                .filter { it.activityInfo.packageName != ctx.packageName }
+                .sortedBy { it.loadLabel(pm).toString() }
+        }
+        AlertDialog(onDismissRequest = { showApps = false },
+            title = { Text("アプリ一覧") },
+            text = {
+                LazyVerticalGrid(GridCells.Adaptive(84.dp), modifier = Modifier.heightIn(max = 260.dp)) {
+                    items(apps) { ri ->
+                        val icon = remember(ri) { ri.loadIcon(pm).toBitmap(96, 96).asImageBitmap() }
+                        Column(Modifier.clickable {
+                            pm.getLaunchIntentForPackage(ri.activityInfo.packageName)?.let { ctx.startActivity(it) }
+                            showApps = false
+                        }.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Image(icon, null, Modifier.size(44.dp))
+                            Text(ri.loadLabel(pm).toString(), fontSize = 11.sp, maxLines = 2)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showApps = false }) { Text("閉じる") } })
     }
 
     if (showSearch) {
