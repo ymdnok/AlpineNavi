@@ -254,7 +254,6 @@ fun NaviScreen() {
                         })
                     }
                 })
-                Box(Modifier.fillMaxSize().background(Color(0x334FA8E8)))
                 if (inTunnel) Box(Modifier.fillMaxSize().background(Color(0xAA000000)))
                 Column(Modifier.align(Alignment.TopStart).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(Modifier.background(Navy, RoundedCornerShape(6.dp)).padding(horizontal = 10.dp, vertical = 4.dp)) {
@@ -432,11 +431,8 @@ fun HomeIcon() {
 }
 
 private fun applyStyle(m: MapView, night: Boolean, pts: List<Point>) {
-    m.mapboxMap.loadStyle(if (night) Style.DARK else Style.MAPBOX_STREETS) { st ->
-        if (!night) runCatching {
-            st.setStyleLayerProperty("land", "background-color", Value.valueOf("#D6E8F7"))
-            st.setStyleLayerProperty("water", "fill-color", Value.valueOf("#8EC3EE"))
-        }
+    m.mapboxMap.loadStyle(Style.MAPBOX_STREETS) { st ->
+        colorize(st, night)
         st.addSource(geoJsonSource("route") { if (pts.isNotEmpty()) geometry(LineString.fromLngLats(pts)) })
         st.addLayer(lineLayer("route-casing", "route") { lineColor("#0A3D91"); lineWidth(13.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND) })
         st.addLayer(lineLayer("route-line", "route") { lineColor("#1E9BFF"); lineWidth(8.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND) })
@@ -489,4 +485,34 @@ private fun isNightNow(lat: Double, lon: Double): Boolean {
     val set = sunHours(lat, lon, day, tz, false) ?: return false
     val nowH = cal.get(Calendar.HOUR_OF_DAY) + cal.get(Calendar.MINUTE) / 60.0
     return nowH < rise || nowH >= set
+}
+
+// ALPINE風の色分け: 高速=緑、国道=オレンジ、主要道=黄、建物=薄白。夜は同じ地図を暗い配色にする
+private fun colorize(st: Style, night: Boolean) {
+    val land = if (night) "#161F2E" else "#D6E8F7"
+    val water = if (night) "#0B2A4A" else "#8EC3EE"
+    val bld = if (night) "#2A3850" else "#F7FAFD"
+    fun set(id: String, prop: String, v: String) { runCatching { st.setStyleLayerProperty(id, prop, Value.valueOf(v)) } }
+    fun setExpr(id: String, prop: String, json: String) {
+        runCatching { Value.fromJson(json).value?.let { st.setStyleLayerProperty(id, prop, it) } }
+    }
+    set("land", "background-color", land)
+    set("water", "fill-color", water)
+    val fill = "[\"match\",[\"get\",\"class\"],\"motorway\",\"#2BB35F\",\"trunk\",\"#F28C28\",\"#F28C28\"]"
+    val edge = "[\"match\",[\"get\",\"class\"],\"motorway\",\"#157A3A\",\"trunk\",\"#B8600F\",\"#B8600F\"]"
+    for (l in st.styleLayers) {
+        val id = l.id
+        when (l.type) {
+            "fill" -> if (id.contains("building")) set(id, "fill-color", bld)
+            "line" -> {
+                val isCase = id.contains("case")
+                if (id.contains("motorway") || id.contains("trunk")) setExpr(id, "line-color", if (isCase) edge else fill)
+                else if (id.contains("primary")) set(id, "line-color", if (isCase) "#B89A12" else "#F5D547")
+            }
+            "symbol" -> if (night && id.contains("label")) {
+                set(id, "text-color", "#E8EEF6")
+                set(id, "text-halo-color", "#101826")
+            }
+        }
+    }
 }
