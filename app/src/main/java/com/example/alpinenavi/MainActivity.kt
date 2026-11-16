@@ -16,6 +16,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -112,6 +113,9 @@ fun NaviScreen() {
     var showSearch by remember { mutableStateOf(false) }
     var dismissedIdx by remember { mutableIntStateOf(-1) }
     var inTunnel by remember { mutableStateOf(false) }
+    var dayMode by remember { mutableStateOf(prefs.getString("daynight", "auto") ?: "auto") }
+    var autoNight by remember { mutableStateOf(false) }
+    val isNight = when (dayMode) { "day" -> false; "night" -> true; else -> autoNight }
     var showSettings by remember { mutableStateOf(false) }
     var voiceOn by remember { mutableStateOf(prefs.getBoolean("voice", true)) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -141,10 +145,14 @@ fun NaviScreen() {
     fun say(text: String, id: String) {
         if (!voiceOn) return
         am.requestAudioFocus(focus)
-        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id)
+        tts.speak(text.replace("角", "かど"), TextToSpeech.QUEUE_FLUSH, null, id)
     }
 
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
+    LaunchedEffect(me == null, now / 60000) {
+        autoNight = isNightNow(me?.latitude() ?: 35.68, me?.longitude() ?: 139.77)
+    }
+    LaunchedEffect(isNight) { mv?.let { applyStyle(it, isNight, route?.pts ?: emptyList()) } }
 
     fun drawRoute(r: Route?) {
         val pts = r?.pts ?: emptyList()
@@ -197,15 +205,7 @@ fun NaviScreen() {
                     MapView(c).also { m ->
                         mv = m
                         m.scalebar.enabled = false
-                        m.mapboxMap.loadStyle(Style.MAPBOX_STREETS) { st ->
-                            runCatching {
-                                st.setStyleLayerProperty("land", "background-color", Value.valueOf("#D6E8F7"))
-                                st.setStyleLayerProperty("water", "fill-color", Value.valueOf("#8EC3EE"))
-                            }
-                            st.addSource(geoJsonSource("route") {})
-                            st.addLayer(lineLayer("route-casing", "route") { lineColor("#0A3D91"); lineWidth(13.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND) })
-                            st.addLayer(lineLayer("route-line", "route") { lineColor("#1E9BFF"); lineWidth(8.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND) })
-                        }
+                        applyStyle(m, isNight, route?.pts ?: emptyList())
                         m.mapboxMap.setCamera(CameraOptions.Builder().zoom(16.0).build())
                         m.location.updateSettings {
                             enabled = true
@@ -254,8 +254,9 @@ fun NaviScreen() {
                     Box(Modifier.fillMaxWidth().padding(8.dp).background(Color(0xFF222733), RoundedCornerShape(4.dp)).padding(6.dp), Alignment.Center) {
                         Text(r.dest, color = Color.White, fontSize = 16.sp, maxLines = 1)
                     }
-                    Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp).background(Color(0xFF2B303B)), Alignment.Center) {
-                        Text("3Dイラスト表示エリア", color = Color.Gray)
+                    Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp), Alignment.Center) {
+                        TurnMap(nextStep.loc, r.pts, isNight)
+                        Box(Modifier.size(30.dp).border(3.dp, Color(0xFFFFB020), CircleShape))
                     }
                     val s = r.steps.getOrNull(stepIdx)
                     val d = if (s != null && me != null) dist(me!!, s.loc).toInt() else 0
@@ -304,7 +305,16 @@ fun NaviScreen() {
                             prefs.edit().putBoolean("voice", it).apply()
                         })
                     }
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(8.dp))
+                    Text("昼夜モード", fontSize = 14.sp)
+                    Row {
+                        for ((k, label) in listOf("auto" to "自動", "day" to "昼", "night" to "夜")) {
+                            TextButton(onClick = { dayMode = k; prefs.edit().putString("daynight", k).apply() }) {
+                                Text(if (dayMode == k) "●$label" else label)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
                     Text("オーディオ・アプリ一覧・ランドマークは準備中です", fontSize = 13.sp)
                 }
             },
@@ -359,4 +369,64 @@ fun HomeIcon() {
         }
         drawPath(body, Color.White)
     }
+}
+
+private fun applyStyle(m: MapView, night: Boolean, pts: List<Point>) {
+    m.mapboxMap.loadStyle(if (night) Style.DARK else Style.MAPBOX_STREETS) { st ->
+        if (!night) runCatching {
+            st.setStyleLayerProperty("land", "background-color", Value.valueOf("#D6E8F7"))
+            st.setStyleLayerProperty("water", "fill-color", Value.valueOf("#8EC3EE"))
+        }
+        st.addSource(geoJsonSource("route") { if (pts.isNotEmpty()) geometry(LineString.fromLngLats(pts)) })
+        st.addLayer(lineLayer("route-casing", "route") { lineColor("#0A3D91"); lineWidth(13.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND) })
+        st.addLayer(lineLayer("route-line", "route") { lineColor("#1E9BFF"); lineWidth(8.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND) })
+    }
+}
+
+@Composable
+fun TurnMap(center: Point, pts: List<Point>, night: Boolean) {
+    AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
+        MapView(c).also { m ->
+            m.scalebar.enabled = false
+            applyStyle(m, night, pts)
+            m.mapboxMap.setCamera(CameraOptions.Builder().center(center).zoom(17.5).build())
+        }
+    }, update = { m ->
+        m.mapboxMap.setCamera(CameraOptions.Builder().center(center).zoom(17.5).build())
+    })
+}
+
+// 日の出・日の入り(現在地と日付から計算)。夜なら true
+private fun sunHours(lat: Double, lon: Double, day: Int, tz: Double, rising: Boolean): Double? {
+    val rad = Math.PI / 180
+    val lngHour = lon / 15
+    val t = day + ((if (rising) 6 else 18) - lngHour) / 24
+    val mm = 0.9856 * t - 3.289
+    var l = mm + 1.916 * Math.sin(mm * rad) + 0.020 * Math.sin(2 * mm * rad) + 282.634
+    l = ((l % 360) + 360) % 360
+    var ra = Math.atan(0.91764 * Math.tan(l * rad)) / rad
+    ra = ((ra % 360) + 360) % 360
+    ra += (Math.floor(l / 90) * 90) - (Math.floor(ra / 90) * 90)
+    ra /= 15
+    val sinDec = 0.39782 * Math.sin(l * rad)
+    val cosDec = Math.cos(Math.asin(sinDec))
+    val cosH = (Math.cos(90.833 * rad) - sinDec * Math.sin(lat * rad)) / (cosDec * Math.cos(lat * rad))
+    if (cosH > 1 || cosH < -1) return null
+    var h = Math.acos(cosH) / rad
+    if (rising) h = 360 - h
+    h /= 15
+    val tt = h + ra - 0.06571 * t - 6.622
+    var ut = tt - lngHour
+    ut = ((ut % 24) + 24) % 24
+    return (((ut + tz) % 24) + 24) % 24
+}
+
+private fun isNightNow(lat: Double, lon: Double): Boolean {
+    val cal = Calendar.getInstance()
+    val tz = (cal.get(Calendar.ZONE_OFFSET) + cal.get(Calendar.DST_OFFSET)) / 3600000.0
+    val day = cal.get(Calendar.DAY_OF_YEAR)
+    val rise = sunHours(lat, lon, day, tz, true) ?: return false
+    val set = sunHours(lat, lon, day, tz, false) ?: return false
+    val nowH = cal.get(Calendar.HOUR_OF_DAY) + cal.get(Calendar.MINUTE) / 60.0
+    return nowH < rise || nowH >= set
 }
