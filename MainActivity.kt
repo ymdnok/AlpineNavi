@@ -1,11 +1,17 @@
 package com.example.alpinenavi
 
 import android.Manifest
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.location.Location
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.media.MediaMetadata
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
+import android.provider.Settings
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
@@ -16,6 +22,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -24,6 +33,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -113,10 +124,12 @@ fun NaviScreen() {
     var showSearch by remember { mutableStateOf(false) }
     var dismissedIdx by remember { mutableIntStateOf(-1) }
     var inTunnel by remember { mutableStateOf(false) }
+    var nowPlaying by remember { mutableStateOf("") }
     var dayMode by remember { mutableStateOf(prefs.getString("daynight", "auto") ?: "auto") }
     var autoNight by remember { mutableStateOf(false) }
     val isNight = when (dayMode) { "day" -> false; "night" -> true; else -> autoNight }
     var showSettings by remember { mutableStateOf(false) }
+    var showApps by remember { mutableStateOf(false) }
     var voiceOn by remember { mutableStateOf(prefs.getBoolean("voice", true)) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var lastReroute by remember { mutableLongStateOf(0L) }
@@ -149,6 +162,20 @@ fun NaviScreen() {
     }
 
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
+    LaunchedEffect(Unit) {
+        while (true) {
+            nowPlaying = runCatching {
+                val msm = ctx.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
+                val c = msm.getActiveSessions(ComponentName(ctx, MusicListener::class.java))
+                    .firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+                val md = c?.metadata
+                val title = md?.getString(MediaMetadata.METADATA_KEY_TITLE)
+                val artist = md?.getString(MediaMetadata.METADATA_KEY_ARTIST)
+                if (title.isNullOrBlank()) "" else if (artist.isNullOrBlank()) title else "$title - $artist"
+            }.getOrDefault("")
+            delay(2000)
+        }
+    }
     LaunchedEffect(me == null, now / 60000) {
         autoNight = isNightNow(me?.latitude() ?: 35.68, me?.longitude() ?: 139.77)
     }
@@ -227,7 +254,6 @@ fun NaviScreen() {
                         })
                     }
                 })
-                Box(Modifier.fillMaxSize().background(Color(0x334FA8E8)))
                 if (inTunnel) Box(Modifier.fillMaxSize().background(Color(0xAA000000)))
                 Column(Modifier.align(Alignment.TopStart).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(Modifier.background(Navy, RoundedCornerShape(6.dp)).padding(horizontal = 10.dp, vertical = 4.dp)) {
@@ -249,7 +275,7 @@ fun NaviScreen() {
             val r = route
             val nextStep = r?.steps?.getOrNull(stepIdx)
             val dNext = if (nextStep != null && me != null) dist(me!!, nextStep.loc).toInt() else Int.MAX_VALUE
-            if (r != null && nextStep != null && isTurn(nextStep) && dNext < 300 && dismissedIdx != stepIdx) {
+            if (r != null && nextStep != null && isTurn(nextStep) && dNext < 105 && dismissedIdx != stepIdx) {
                 Column(Modifier.weight(1f).fillMaxHeight().background(Color(0xFF12161F)).padding(bottom = 56.dp)) {
                     Box(Modifier.fillMaxWidth().padding(8.dp).background(Color(0xFF222733), RoundedCornerShape(4.dp)).padding(6.dp), Alignment.Center) {
                         Text(r.dest, color = Color.White, fontSize = 16.sp, maxLines = 1)
@@ -262,9 +288,14 @@ fun NaviScreen() {
                     val d = if (s != null && me != null) dist(me!!, s.loc).toInt() else 0
                     Row(Modifier.fillMaxWidth().padding(8.dp).border(2.dp, Teal).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(s?.let { guideText(it) } ?: "", color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                        Text("約 ", color = Color.White, fontSize = 16.sp)
-                        Text("$d", color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Bold)
-                        Text("m", color = Color.White, fontSize = 18.sp)
+                        val shown = ((d + 5) / 10) * 10
+                        if (shown <= 0) {
+                            Text("ここです", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+                        } else {
+                            Text("約 ", color = Color.White, fontSize = 16.sp)
+                            Text("$shown", color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Bold)
+                            Text("m", color = Color.White, fontSize = 18.sp)
+                        }
                     }
                     MapBtn("キャンセル", Modifier.padding(horizontal = 8.dp)) { dismissedIdx = stepIdx }
                 }
@@ -286,7 +317,7 @@ fun NaviScreen() {
                     }
             }
             Box(Modifier.weight(1f).height(56.dp).clickable { showSearch = true }.padding(horizontal = 12.dp), Alignment.CenterStart) {
-                Text(route?.let { "▲ ${it.dest}" } ?: "♪ 目的地を検索", color = Color.White, fontSize = 15.sp, maxLines = 1)
+                Text(if (nowPlaying.isNotEmpty()) "♪ $nowPlaying" else route?.let { "▲ ${it.dest}" } ?: "目的地を検索", color = Color.White, fontSize = 15.sp, maxLines = 1)
             }
             BarBtn("お気に入り") { Toast.makeText(ctx, "準備中", Toast.LENGTH_SHORT).show() }
             BarBtn("現在地") { follow = true; me?.let { mv?.mapboxMap?.setCamera(CameraOptions.Builder().center(it).build()) } }
@@ -297,13 +328,20 @@ fun NaviScreen() {
         AlertDialog(onDismissRequest = { showSettings = false },
             title = { Text("設定") },
             text = {
-                Column {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("音声案内", modifier = Modifier.weight(1f))
                         Switch(checked = voiceOn, onCheckedChange = {
                             voiceOn = it
                             prefs.edit().putBoolean("voice", it).apply()
                         })
+                    }
+                    TextButton(onClick = { showSettings = false; showApps = true }) { Text("アプリ一覧") }
+                    TextButton(onClick = { runCatching { ctx.startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) } }) {
+                        Text("ホームアプリに設定する")
+                    }
+                    TextButton(onClick = { ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }) {
+                        Text("曲名表示: 通知へのアクセスを許可する")
                     }
                     Spacer(Modifier.height(8.dp))
                     Text("昼夜モード", fontSize = 14.sp)
@@ -319,6 +357,32 @@ fun NaviScreen() {
                 }
             },
             confirmButton = { TextButton(onClick = { showSettings = false }) { Text("閉じる") } })
+    }
+
+    if (showApps) {
+        val pm = ctx.packageManager
+        val apps = remember {
+            pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+                .filter { it.activityInfo.packageName != ctx.packageName }
+                .sortedBy { it.loadLabel(pm).toString() }
+        }
+        AlertDialog(onDismissRequest = { showApps = false },
+            title = { Text("アプリ一覧") },
+            text = {
+                LazyVerticalGrid(GridCells.Adaptive(84.dp), modifier = Modifier.heightIn(max = 260.dp)) {
+                    items(apps) { ri ->
+                        val icon = remember(ri) { ri.loadIcon(pm).toBitmap(96, 96).asImageBitmap() }
+                        Column(Modifier.clickable {
+                            pm.getLaunchIntentForPackage(ri.activityInfo.packageName)?.let { ctx.startActivity(it) }
+                            showApps = false
+                        }.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Image(icon, null, Modifier.size(44.dp))
+                            Text(ri.loadLabel(pm).toString(), fontSize = 11.sp, maxLines = 2)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showApps = false }) { Text("閉じる") } })
     }
 
     if (showSearch) {
@@ -372,11 +436,8 @@ fun HomeIcon() {
 }
 
 private fun applyStyle(m: MapView, night: Boolean, pts: List<Point>) {
-    m.mapboxMap.loadStyle(if (night) Style.DARK else Style.MAPBOX_STREETS) { st ->
-        if (!night) runCatching {
-            st.setStyleLayerProperty("land", "background-color", Value.valueOf("#D6E8F7"))
-            st.setStyleLayerProperty("water", "fill-color", Value.valueOf("#8EC3EE"))
-        }
+    m.mapboxMap.loadStyle(Style.MAPBOX_STREETS) { st ->
+        colorize(st, night)
         st.addSource(geoJsonSource("route") { if (pts.isNotEmpty()) geometry(LineString.fromLngLats(pts)) })
         st.addLayer(lineLayer("route-casing", "route") { lineColor("#0A3D91"); lineWidth(13.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND) })
         st.addLayer(lineLayer("route-line", "route") { lineColor("#1E9BFF"); lineWidth(8.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND) })
@@ -429,4 +490,34 @@ private fun isNightNow(lat: Double, lon: Double): Boolean {
     val set = sunHours(lat, lon, day, tz, false) ?: return false
     val nowH = cal.get(Calendar.HOUR_OF_DAY) + cal.get(Calendar.MINUTE) / 60.0
     return nowH < rise || nowH >= set
+}
+
+// ALPINE風の色分け: 高速=緑、国道=オレンジ、主要道=黄、建物=薄白。夜は同じ地図を暗い配色にする
+private fun colorize(st: Style, night: Boolean) {
+    val land = if (night) "#161F2E" else "#D6E8F7"
+    val water = if (night) "#0B2A4A" else "#8EC3EE"
+    val bld = if (night) "#2A3850" else "#F7FAFD"
+    fun set(id: String, prop: String, v: String) { runCatching { st.setStyleLayerProperty(id, prop, Value.valueOf(v)) } }
+    fun setExpr(id: String, prop: String, json: String) {
+        runCatching { Value.fromJson(json).value?.let { st.setStyleLayerProperty(id, prop, it) } }
+    }
+    set("land", "background-color", land)
+    set("water", "fill-color", water)
+    val fill = "[\"match\",[\"get\",\"class\"],\"motorway\",\"#2BB35F\",\"trunk\",\"#F28C28\",\"#F28C28\"]"
+    val edge = "[\"match\",[\"get\",\"class\"],\"motorway\",\"#157A3A\",\"trunk\",\"#B8600F\",\"#B8600F\"]"
+    for (l in st.styleLayers) {
+        val id = l.id
+        when (l.type) {
+            "fill" -> if (id.contains("building")) set(id, "fill-color", bld)
+            "line" -> {
+                val isCase = id.contains("case")
+                if (id.contains("motorway") || id.contains("trunk")) setExpr(id, "line-color", if (isCase) edge else fill)
+                else if (id.contains("primary")) set(id, "line-color", if (isCase) "#B89A12" else "#F5D547")
+            }
+            "symbol" -> if (night && id.contains("label")) {
+                set(id, "text-color", "#E8EEF6")
+                set(id, "text-halo-color", "#101826")
+            }
+        }
+    }
 }
