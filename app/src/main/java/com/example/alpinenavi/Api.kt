@@ -7,12 +7,17 @@ import org.json.JSONObject
 import java.net.URL
 import java.net.URLEncoder
 
-data class Step(val text: String, val loc: Point, val type: String = "", val modifier: String = "")
-data class Route(val pts: List<Point>, val sec: Double, val meters: Double, val steps: List<Step>, val dest: String)
+data class Step(
+    val text: String, val loc: Point, val type: String = "", val modifier: String = "",
+    val signals: Int = 0, val corners: Int = 0, val turnSignal: Boolean = false
+)
+data class Route(
+    val pts: List<Point>, val sec: Double, val meters: Double, val steps: List<Step>, val dest: String,
+    val tunnels: List<IntRange> = emptyList()
+)
 
 private suspend fun get(u: String) = withContext(Dispatchers.IO) { URL(u).readText() }
 
-/** 目的地検索 (Mapbox Geocoding)。日本限定・現在地付近を優先 */
 suspend fun geocode(q: String, near: Point?, token: String): Pair<Point, String>? {
     val prox = near?.let { "&proximity=${it.longitude()},${it.latitude()}" } ?: ""
     val j = JSONObject(get("https://api.mapbox.com/geocoding/v5/mapbox.places/" +
@@ -22,7 +27,18 @@ suspend fun geocode(q: String, near: Point?, token: String): Pair<Point, String>
     return Point.fromLngLat(c.getDouble(0), c.getDouble(1)) to f.getString("place_name")
 }
 
-/** ルート取得 (Mapbox Directions)。道路形状に沿った座標列を返す */
+private class Ix(val loc: Point, val signal: Boolean, val tunnel: Boolean)
+
+private fun nearestIdx(pts: List<Point>, p: Point): Int {
+    var best = 0; var bd = Double.MAX_VALUE
+    for (i in pts.indices) {
+        val dx = pts[i].longitude() - p.longitude(); val dy = pts[i].latitude() - p.latitude()
+        val d = dx * dx + dy * dy
+        if (d < bd) { bd = d; best = i }
+    }
+    return best
+}
+
 suspend fun fetchRoute(from: Point, to: Point, name: String, token: String): Route? {
     val j = JSONObject(get("https://api.mapbox.com/directions/v5/mapbox/driving/" +
         "${from.longitude()},${from.latitude()};${to.longitude()},${to.latitude()}" +
@@ -31,11 +47,39 @@ suspend fun fetchRoute(from: Point, to: Point, name: String, token: String): Rou
     val co = r.getJSONObject("geometry").getJSONArray("coordinates")
     val pts = List(co.length()) { Point.fromLngLat(co.getJSONArray(it).getDouble(0), co.getJSONArray(it).getDouble(1)) }
     val st = r.getJSONArray("legs").getJSONObject(0).getJSONArray("steps")
-    val steps = List(st.length()) {
-        val m = st.getJSONObject(it).getJSONObject("maneuver")
-        val l = m.getJSONArray("location")
-        Step(m.getString("instruction"), Point.fromLngLat(l.getDouble(0), l.getDouble(1)),
-            m.optString("type"), m.optString("modifier"))
+
+    // 各ステップの交差点(信号・トンネル情報)
+    val ixs = List(st.length()) { i ->
+        val arr = st.getJSONObject(i).optJSONArray("intersections")
+        if (arr == null) emptyList() else List(arr.length()) { k ->
+            val o = arr.getJSONObject(k)
+            val l = o.getJSONArray("location")
+            val cl = o.optJSONArray("classes")
+            var tun = false
+            if (cl != null) for (c in 0 until cl.length()) if (cl.getString(c) == "tunnel") tun = true
+            Ix(Point.fromLngLat(l.getDouble(0), l.getDouble(1)), o.optBoolean("traffic_signal", false), tun)
+        }
     }
-    return Route(pts, r.getDouble("duration"), r.getDouble("distance"), steps, name)
+
+    val steps = List(st.length()) { i ->
+        val m = st.getJSONObject(i).getJSONObject("maneuver")
+        val l = m.getJSONArray("location")
+        val prev = if (i > 0) ixs[i - 1].drop(1) else emptyList()
+        val turnSig = ixs[i].firstOrNull()?.signal == true
+        Step(m.getString("instruction"), Point.fromLngLat(l.getDouble(0), l.getDouble(1)),
+            m.optString("type"), m.optString("modifier"),
+            prev.count { it.signal } + (if (turnSig) 1 else 0), prev.size + 1, turnSig)
+    }
+
+    // トンネル区間 (ルート座標のインデックス範囲)
+    val tunnels = ArrayList<IntRange>()
+    var start = -1
+    for (list in ixs) for (x in list) {
+        val idx = nearestIdx(pts, x.loc)
+        if (x.tunnel && start < 0) start = idx
+        else if (!x.tunnel && start >= 0) { if (idx > start) tunnels.add(start..idx); start = -1 }
+    }
+    if (start >= 0) tunnels.add(start..pts.lastIndex)
+
+    return Route(pts, r.getDouble("duration"), r.getDouble("distance"), steps, name, tunnels)
 }

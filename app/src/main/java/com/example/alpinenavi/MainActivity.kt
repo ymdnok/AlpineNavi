@@ -75,6 +75,18 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private fun guideText(s: Step): String {
+    val dir = when (s.modifier) {
+        "left" -> "左"; "right" -> "右"; "slight left" -> "やや左"; "slight right" -> "やや右"
+        "sharp left" -> "大きく左"; "sharp right" -> "大きく右"; else -> ""
+    }
+    val n = if (s.turnSignal) s.signals else s.corners
+    if (dir == "" || s.type == "arrive" || n < 1 || n > 8) return s.text
+    val place = if (s.turnSignal) "信号" else "角"
+    val head = if (n == 1) "次の$place" else "${n}つ目の$place"
+    return "${head}を${dir}方向です"
+}
+
 private fun isTurn(s: Step): Boolean =
     s.type !in listOf("depart", "continue", "new name", "notification") && s.modifier != "straight"
 
@@ -98,6 +110,7 @@ fun NaviScreen() {
     var follow by remember { mutableStateOf(true) }
     var showSearch by remember { mutableStateOf(false) }
     var dismissedIdx by remember { mutableIntStateOf(-1) }
+    var inTunnel by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var voiceOn by remember { mutableStateOf(prefs.getBoolean("voice", true)) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -148,12 +161,17 @@ fun NaviScreen() {
     fun cancel() {
         route = null
         dismissedIdx = -1
+        inTunnel = false
         drawRoute(null)
     }
 
     LaunchedEffect(me) {
         val r = route ?: return@LaunchedEffect
         val p = me ?: return@LaunchedEffect
+        if (r.tunnels.isNotEmpty()) {
+            val ix = r.pts.indices.minByOrNull { dist(p, r.pts[it]) } ?: 0
+            inTunnel = r.tunnels.any { ix in it }
+        } else inTunnel = false
         val s = r.steps.getOrNull(stepIdx)
         if (s != null && dist(p, s.loc) < 30f) {
             stepIdx++
@@ -168,7 +186,7 @@ fun NaviScreen() {
         }
     }
     LaunchedEffect(stepIdx, route) {
-        route?.steps?.getOrNull(stepIdx)?.let { say(it.text, "s$stepIdx") }
+        route?.steps?.getOrNull(stepIdx)?.let { say(guideText(it), "s$stepIdx") }
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -205,6 +223,7 @@ fun NaviScreen() {
                     }
                 })
                 Box(Modifier.fillMaxSize().background(Color(0x264FA8E8)))
+                if (inTunnel) Box(Modifier.fillMaxSize().background(Color(0xAA000000)))
                 Column(Modifier.align(Alignment.TopStart).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(Modifier.background(Navy, RoundedCornerShape(6.dp)).padding(horizontal = 10.dp, vertical = 4.dp)) {
                         Text(clock.format(Date(now)), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -236,7 +255,7 @@ fun NaviScreen() {
                     val s = r.steps.getOrNull(stepIdx)
                     val d = if (s != null && me != null) dist(me!!, s.loc).toInt() else 0
                     Row(Modifier.fillMaxWidth().padding(8.dp).border(2.dp, Teal).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(s?.text ?: "", color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                        Text(s?.let { guideText(it) } ?: "", color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
                         Text("約 ", color = Color.White, fontSize = 16.sp)
                         Text("$d", color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Bold)
                         Text("m", color = Color.White, fontSize = 18.sp)
