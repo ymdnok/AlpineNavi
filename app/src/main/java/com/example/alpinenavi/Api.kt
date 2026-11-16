@@ -7,7 +7,7 @@ import org.json.JSONObject
 import java.net.URL
 import java.net.URLEncoder
 
-data class Step(val text: String, val loc: Point)
+data class Step(val text: String, val loc: Point, val type: String = "", val modifier: String = "")
 data class Route(val pts: List<Point>, val sec: Double, val meters: Double, val steps: List<Step>, val dest: String)
 
 private suspend fun get(u: String) = withContext(Dispatchers.IO) { URL(u).readText() }
@@ -34,7 +34,8 @@ suspend fun fetchRoute(from: Point, to: Point, name: String, token: String): Rou
     val steps = List(st.length()) {
         val m = st.getJSONObject(it).getJSONObject("maneuver")
         val l = m.getJSONArray("location")
-        Step(m.getString("instruction"), Point.fromLngLat(l.getDouble(0), l.getDouble(1)))
+        Step(m.getString("instruction"), Point.fromLngLat(l.getDouble(0), l.getDouble(1)),
+            m.optString("type"), m.optString("modifier"))
     }
     return Route(pts, r.getDouble("duration"), r.getDouble("distance"), steps, name)
 }

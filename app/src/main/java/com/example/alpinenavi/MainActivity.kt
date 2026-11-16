@@ -3,8 +3,12 @@ package com.example.alpinenavi
 import android.Manifest
 import android.content.Context
 import android.location.Location
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -27,6 +31,7 @@ import com.mapbox.android.gestures.MoveGestureDetector
 import com.mapbox.geojson.LineString
 import com.mapbox.geojson.Point
 import com.mapbox.maps.CameraOptions
+import com.mapbox.maps.ImageHolder
 import com.mapbox.maps.MapView
 import com.mapbox.maps.Style
 import com.mapbox.maps.extension.style.layers.addLayer
@@ -37,11 +42,14 @@ import com.mapbox.maps.extension.style.sources.addSource
 import com.mapbox.maps.extension.style.sources.generated.GeoJsonSource
 import com.mapbox.maps.extension.style.sources.generated.geoJsonSource
 import com.mapbox.maps.extension.style.sources.getSourceAs
+import com.mapbox.maps.plugin.LocationPuck2D
 import com.mapbox.maps.plugin.PuckBearing
 import com.mapbox.maps.plugin.gestures.OnMoveListener
 import com.mapbox.maps.plugin.gestures.addOnMoveListener
 import com.mapbox.maps.plugin.gestures.gestures
 import com.mapbox.maps.plugin.locationcomponent.location
+import com.mapbox.maps.plugin.scalebar.scalebar
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
@@ -84,49 +92,98 @@ fun NaviScreen() {
     var route by remember { mutableStateOf<Route?>(null) }
     var stepIdx by remember { mutableIntStateOf(0) }
     var follow by remember { mutableStateOf(true) }
-    var showPanel by remember { mutableStateOf(true) }
     var showSearch by remember { mutableStateOf(false) }
-    val tts = remember { TextToSpeech(ctx) { }.also { it.language = Locale.JAPAN } }
+    var showSettings by remember { mutableStateOf(false) }
+    var voiceOn by remember { mutableStateOf(prefs.getBoolean("voice", true)) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var lastReroute by remember { mutableLongStateOf(0L) }
     val clock = remember { SimpleDateFormat("H:mm", Locale.JAPAN) }
 
+    val attrs = remember {
+        AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
+    }
+    val am = remember { ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
+    val focus = remember {
+        AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(attrs).build()
+    }
+    val tts = remember {
+        TextToSpeech(ctx) { }.also { t ->
+            t.language = Locale.JAPAN
+            t.setAudioAttributes(attrs)
+            t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(id: String?) {}
+                override fun onDone(id: String?) { am.abandonAudioFocusRequest(focus) }
+                override fun onError(id: String?) { am.abandonAudioFocusRequest(focus) }
+            })
+        }
+    }
+    fun say(text: String, id: String) {
+        if (!voiceOn) return
+        am.requestAudioFocus(focus)
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id)
+    }
+
+    LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
+
+    fun drawRoute(r: Route?) {
+        val pts = r?.pts ?: emptyList()
+        mv?.mapboxMap?.style?.getSourceAs<GeoJsonSource>("route")?.geometry(LineString.fromLngLats(pts))
+    }
     fun startRoute(dest: Point, name: String) {
         val from = me ?: run { Toast.makeText(ctx, "現在地を取得中です", Toast.LENGTH_SHORT).show(); return }
         scope.launch {
             val r = runCatching { fetchRoute(from, dest, name, token) }.getOrNull()
             if (r == null) { Toast.makeText(ctx, "ルートが見つかりません", Toast.LENGTH_SHORT).show(); return@launch }
             route = r; stepIdx = 0; follow = true
-            mv?.mapboxMap?.style?.getSourceAs<GeoJsonSource>("route")?.geometry(LineString.fromLngLats(r.pts))
+            drawRoute(r)
         }
     }
     fun cancel() {
         route = null
-        mv?.mapboxMap?.style?.getSourceAs<GeoJsonSource>("route")?.geometry(LineString.fromLngLats(emptyList()))
+        drawRoute(null)
     }
 
-    // 案内進行: 次の案内地点に30m以内で次へ。音声案内
     LaunchedEffect(me) {
-        val r = route ?: return@LaunchedEffect; val p = me ?: return@LaunchedEffect
-        val s = r.steps.getOrNull(stepIdx) ?: return@LaunchedEffect
-        if (dist(p, s.loc) < 30f) { stepIdx++; if (stepIdx >= r.steps.size) cancel() }
+        val r = route ?: return@LaunchedEffect
+        val p = me ?: return@LaunchedEffect
+        val s = r.steps.getOrNull(stepIdx)
+        if (s != null && dist(p, s.loc) < 30f) {
+            stepIdx++
+            if (stepIdx >= r.steps.size) { cancel(); return@LaunchedEffect }
+        }
+        val off = r.pts.minOf { dist(p, it) }
+        if (off > 50f && System.currentTimeMillis() - lastReroute > 10000) {
+            lastReroute = System.currentTimeMillis()
+            say("ルートを再検索します", "reroute")
+            val n = runCatching { fetchRoute(p, r.pts.last(), r.dest, token) }.getOrNull()
+            if (n != null) { route = n; stepIdx = 0; drawRoute(n) }
+        }
     }
     LaunchedEffect(stepIdx, route) {
-        route?.steps?.getOrNull(stepIdx)?.let { tts.speak(it.text, TextToSpeech.QUEUE_FLUSH, null, "s$stepIdx") }
+        route?.steps?.getOrNull(stepIdx)?.let { say(it.text, "s$stepIdx") }
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         Row(Modifier.fillMaxSize()) {
-            // ===== 左: 2D地図 =====
             Box(Modifier.weight(1f).fillMaxHeight()) {
-                AndroidView(modifier =  Modifier.fillMaxSize(), factory = { c ->
+                AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
                     MapView(c).also { m ->
                         mv = m
+                        m.scalebar.enabled = false
                         m.mapboxMap.loadStyle(Style.MAPBOX_STREETS) { st ->
                             st.addSource(geoJsonSource("route") {})
                             st.addLayer(lineLayer("route-casing", "route") { lineColor("#0A3D91"); lineWidth(13.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND) })
                             st.addLayer(lineLayer("route-line", "route") { lineColor("#1E9BFF"); lineWidth(8.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND) })
                         }
                         m.mapboxMap.setCamera(CameraOptions.Builder().zoom(16.0).build())
-                        m.location.updateSettings { enabled = true; puckBearingEnabled = true; puckBearing = PuckBearing.COURSE }
+                        m.location.updateSettings {
+                            enabled = true
+                            puckBearingEnabled = true
+                            puckBearing = PuckBearing.COURSE
+                            locationPuck = LocationPuck2D(bearingImage = ImageHolder.from(R.drawable.alpine_puck))
+                        }
                         m.location.addOnIndicatorPositionChangedListener { p ->
                             me = p
                             if (follow) m.mapboxMap.setCamera(CameraOptions.Builder().center(p).build())
@@ -141,12 +198,14 @@ fun NaviScreen() {
                         })
                     }
                 })
-                // 左上: 到着時刻・残距離 (案内中のみ)
                 Column(Modifier.align(Alignment.TopStart).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(Modifier.background(Navy, RoundedCornerShape(6.dp)).padding(horizontal = 10.dp, vertical = 4.dp)) {
+                        Text(clock.format(Date(now)), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    }
                     route?.let { r ->
                         Column(Modifier.background(Navy, RoundedCornerShape(6.dp)).padding(8.dp)) {
-                            Text(clock.format(Date(System.currentTimeMillis() + (r.sec * 1000).toLong())),
-                                color = Color(0xFF4FD8FF), fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                            Text("着 " + clock.format(Date(now + (r.sec * 1000).toLong())),
+                                color = Color(0xFF4FD8FF), fontSize = 22.sp, fontWeight = FontWeight.Bold)
                             Text(if (r.meters >= 1000) "%.0fkm".format(r.meters / 1000) else "${r.meters.toInt()}m",
                                 color = Color(0xFFFFB020), fontSize = 18.sp)
                         }
@@ -155,9 +214,8 @@ fun NaviScreen() {
                     MapBtn("詳細表示") { mv?.mapboxMap?.let { it.setCamera(CameraOptions.Builder().zoom(it.cameraState.zoom + 1).build()) } }
                 }
             }
-            // ===== 右: 案内パネル (案内中のみ。ここに後で3Dイラスト) =====
             val r = route
-            if (r != null && showPanel) {
+            if (r != null) {
                 Column(Modifier.weight(1f).fillMaxHeight().background(Color(0xFF12161F)).padding(bottom = 56.dp)) {
                     Box(Modifier.fillMaxWidth().padding(8.dp).background(Color(0xFF222733), RoundedCornerShape(4.dp)).padding(6.dp), Alignment.Center) {
                         Text(r.dest, color = Color.White, fontSize = 16.sp, maxLines = 1)
@@ -177,9 +235,8 @@ fun NaviScreen() {
                 }
             }
         }
-        // ===== 下部の帯 =====
         Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(56.dp).background(Navy), verticalAlignment = Alignment.CenterVertically) {
-            BarBtn("切換 »") { showPanel = !showPanel }
+            BarBtn("⚙ 設定") { showSettings = true }
             Box(Modifier.width(80.dp).height(56.dp).combinedClickable(
                 onClick = {
                     val la = prefs.getString("home_lat", null)?.toDoubleOrNull(); val lo = prefs.getString("home_lng", null)?.toDoubleOrNull()
@@ -198,11 +255,30 @@ fun NaviScreen() {
         }
     }
 
+    if (showSettings) {
+        AlertDialog(onDismissRequest = { showSettings = false },
+            title = { Text("設定") },
+            text = {
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("音声案内", modifier = Modifier.weight(1f))
+                        Switch(checked = voiceOn, onCheckedChange = {
+                            voiceOn = it
+                            prefs.edit().putBoolean("voice", it).apply()
+                        })
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text("オーディオ・アプリ一覧・ランドマークは準備中です", fontSize = 13.sp)
+                }
+            },
+            confirmButton = { TextButton(onClick = { showSettings = false }) { Text("閉じる") } })
+    }
+
     if (showSearch) {
         var q by remember { mutableStateOf("") }
         AlertDialog(onDismissRequest = { showSearch = false },
             title = { Text("目的地検索") },
-            text = { OutlinedTextField(q, { q = it }, singleLine = true, placeholder = { Text("例: 東京駅") }) },
+            text = { OutlinedTextField(q, { q = it }, singleLine = true, placeholder = { Text("例: 川越駅") }) },
             confirmButton = {
                 TextButton(onClick = {
                     showSearch = false
