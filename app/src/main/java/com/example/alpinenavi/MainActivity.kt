@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.mapbox.android.gestures.MoveGestureDetector
+import com.mapbox.bindgen.Value
 import com.mapbox.geojson.LineString
 import com.mapbox.geojson.Point
 import com.mapbox.maps.CameraOptions
@@ -197,6 +198,10 @@ fun NaviScreen() {
                         mv = m
                         m.scalebar.enabled = false
                         m.mapboxMap.loadStyle(Style.MAPBOX_STREETS) { st ->
+                            runCatching {
+                                st.setStyleLayerProperty("land", "background-color", Value.valueOf("#D6E8F7"))
+                                st.setStyleLayerProperty("water", "fill-color", Value.valueOf("#8EC3EE"))
+                            }
                             st.addSource(geoJsonSource("route") {})
                             st.addLayer(lineLayer("route-casing", "route") { lineColor("#0A3D91"); lineWidth(13.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND) })
                             st.addLayer(lineLayer("route-line", "route") { lineColor("#1E9BFF"); lineWidth(8.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND) })
@@ -222,7 +227,7 @@ fun NaviScreen() {
                         })
                     }
                 })
-                Box(Modifier.fillMaxSize().background(Color(0x264FA8E8)))
+                Box(Modifier.fillMaxSize().background(Color(0x334FA8E8)))
                 if (inTunnel) Box(Modifier.fillMaxSize().background(Color(0xAA000000)))
                 Column(Modifier.align(Alignment.TopStart).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(Modifier.background(Navy, RoundedCornerShape(6.dp)).padding(horizontal = 10.dp, vertical = 4.dp)) {
