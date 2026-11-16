@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.res.painterResource
 import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -133,6 +134,13 @@ fun NaviScreen() {
     var inTunnel by remember { mutableStateOf(false) }
     val spoken = remember { mutableSetOf<String>() }
     var minD by remember { mutableFloatStateOf(Float.MAX_VALUE) }
+    var lastFixMs by remember { mutableLongStateOf(0L) }
+    var anchor by remember { mutableStateOf<Point?>(null) }
+    var anchorMs by remember { mutableLongStateOf(0L) }
+    var speedMps by remember { mutableFloatStateOf(0f) }
+    var estimating by remember { mutableStateOf(false) }
+    var showLm by remember { mutableStateOf(false) }
+    var lmSet by remember { mutableStateOf(loadLm(prefs)) }
     var nowPlaying by remember { mutableStateOf("") }
     var dayMode by remember { mutableStateOf(prefs.getString("daynight", "auto") ?: "auto") }
     var autoNight by remember { mutableStateOf(false) }
@@ -188,7 +196,7 @@ fun NaviScreen() {
     LaunchedEffect(me == null, now / 60000) {
         autoNight = isNightNow(me?.latitude() ?: 35.68, me?.longitude() ?: 139.77)
     }
-    LaunchedEffect(isNight) { mv?.let { applyStyle(it, isNight, route?.pts ?: emptyList()) } }
+    LaunchedEffect(isNight, lmSet) { mv?.let { applyStyle(it, isNight, route?.pts ?: emptyList(), if (lmSet.size == LM.size) null else lmSet) } }
 
     fun drawRoute(r: Route?) {
         val pts = r?.pts ?: emptyList()
@@ -255,6 +263,22 @@ fun NaviScreen() {
         }
     }
     LaunchedEffect(route) { minD = Float.MAX_VALUE; spoken.clear() }
+    LaunchedEffect(estimating) { mv?.location?.updateSettings { enabled = !estimating } }
+    LaunchedEffect(route) {
+        while (true) {
+            delay(500)
+            val r = route ?: continue
+            val p = me ?: continue
+            if (System.currentTimeMillis() - lastFixMs > 3000 && speedMps > 2f) {
+                estimating = true
+                val i0 = r.pts.indices.minByOrNull { dist(p, r.pts[it]) } ?: 0
+                val (np, hd) = advanceAlong(r.pts, i0, p, speedMps * 0.5f)
+                me = np
+                follow = true
+                mv?.mapboxMap?.setCamera(CameraOptions.Builder().center(np).bearing(hd.toDouble()).build())
+            }
+        }
+    }
     LaunchedEffect(stepIdx, route) {
         route?.steps?.getOrNull(stepIdx)?.let { st ->
             val thr = if (st.highway) 700f else 100f
@@ -270,7 +294,7 @@ fun NaviScreen() {
                     MapView(c).also { m ->
                         mv = m
                         m.scalebar.enabled = false
-                        applyStyle(m, isNight, route?.pts ?: emptyList())
+                        applyStyle(m, isNight, route?.pts ?: emptyList(), if (lmSet.size == LM.size) null else lmSet)
                         m.mapboxMap.setCamera(CameraOptions.Builder().zoom(16.0).build())
                         m.location.updateSettings {
                             enabled = true
@@ -279,6 +303,16 @@ fun NaviScreen() {
                             locationPuck = LocationPuck2D(bearingImage = ImageHolder.from(R.drawable.alpine_puck))
                         }
                         m.location.addOnIndicatorPositionChangedListener { p ->
+                            val t = System.currentTimeMillis()
+                            val a = anchor
+                            if (a == null) { anchor = p; anchorMs = t }
+                            else if (t - anchorMs > 800) {
+                                val v = dist(a, p) / ((t - anchorMs) / 1000f)
+                                if (v < 70f) speedMps = speedMps * 0.5f + v * 0.5f
+                                anchor = p; anchorMs = t
+                            }
+                            lastFixMs = t
+                            estimating = false
                             me = p
                             if (follow) m.mapboxMap.setCamera(CameraOptions.Builder().center(p).build())
                         }
@@ -293,6 +327,7 @@ fun NaviScreen() {
                     }
                 })
                 if (inTunnel) Box(Modifier.fillMaxSize().background(Color(0xAA000000)))
+                if (estimating) Image(painterResource(R.drawable.alpine_puck), null, Modifier.size(64.dp).align(Alignment.Center))
                 Column(Modifier.align(Alignment.TopStart).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(Modifier.background(Navy, RoundedCornerShape(6.dp)).padding(horizontal = 10.dp, vertical = 4.dp)) {
                         Text(clock.format(Date(now)), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -374,6 +409,7 @@ fun NaviScreen() {
                             prefs.edit().putBoolean("voice", it).apply()
                         })
                     }
+                    TextButton(onClick = { showSettings = false; showLm = true }) { Text("ランドマークの設定") }
                     TextButton(onClick = { showSettings = false; showApps = true }) { Text("アプリ一覧") }
                     TextButton(onClick = { runCatching { ctx.startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) } }) {
                         Text("ホームアプリに設定する")
@@ -395,6 +431,25 @@ fun NaviScreen() {
                 }
             },
             confirmButton = { TextButton(onClick = { showSettings = false }) { Text("閉じる") } })
+    }
+
+    if (showLm) {
+        AlertDialog(onDismissRequest = { showLm = false },
+            title = { Text("ランドマークの設定") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    for ((key, label, _) in LM) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = key in lmSet, onCheckedChange = { on ->
+                                lmSet = if (on) lmSet + key else lmSet - key
+                                prefs.edit().putString("lm", if (lmSet.size == LM.size) "ALL" else lmSet.joinToString(",")).apply()
+                            })
+                            Text(label)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showLm = false }) { Text("閉じる") } })
     }
 
     if (showApps) {
@@ -473,9 +528,10 @@ fun HomeIcon() {
     }
 }
 
-private fun applyStyle(m: MapView, night: Boolean, pts: List<Point>) {
+private fun applyStyle(m: MapView, night: Boolean, pts: List<Point>, lm: Set<String>? = null) {
     m.mapboxMap.loadStyle(Style.MAPBOX_STREETS) { st ->
         colorize(st, night)
+        labelsAndLandmarks(st, lm)
         st.addSource(geoJsonSource("route") { if (pts.isNotEmpty()) geometry(LineString.fromLngLats(pts)) })
         st.addLayer(lineLayer("route-casing", "route") { lineColor("#0A3D91"); lineWidth(13.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND) })
         st.addLayer(lineLayer("route-line", "route") { lineColor("#1E9BFF"); lineWidth(8.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND) })
@@ -558,4 +614,59 @@ private fun colorize(st: Style, night: Boolean) {
             }
         }
     }
+}
+
+private val LM = listOf(
+    Triple("conv", "コンビニ・スーパー", listOf("convenience", "grocery", "shop")),
+    Triple("fuel", "ガソリンスタンド・充電", listOf("fuel", "charging-station")),
+    Triple("park", "駐車場", listOf("parking", "parking-garage")),
+    Triple("food", "飲食店", listOf("restaurant", "cafe", "fast-food", "bar", "bakery", "ice-cream")),
+    Triple("rail", "駅・バス停", listOf("rail", "rail-metro", "rail-light", "bus")),
+    Triple("school", "学校", listOf("school", "college", "kindergarten")),
+    Triple("med", "病院・薬局", listOf("hospital", "doctor", "pharmacy", "dentist")),
+    Triple("green", "公園", listOf("park", "garden", "playground")),
+    Triple("bank", "銀行・郵便局", listOf("bank", "bank-JP", "post", "post-JP"))
+)
+
+private fun loadLm(prefs: android.content.SharedPreferences): Set<String> {
+    val v = prefs.getString("lm", "ALL") ?: "ALL"
+    return if (v == "ALL") LM.map { it.first }.toSet() else v.split(",").filter { it.isNotEmpty() }.toSet()
+}
+
+// 地図の文字を日本語に / 表示するランドマークの種類を絞る
+private fun labelsAndLandmarks(st: Style, lm: Set<String>?) {
+    val ja = "[\"coalesce\",[\"get\",\"name_ja\"],[\"get\",\"name\"]]"
+    for (l in st.styleLayers) {
+        if (l.type == "symbol" && l.id.contains("label") && !l.id.contains("shield")) {
+            runCatching { Value.fromJson(ja).value?.let { st.setStyleLayerProperty(l.id, "text-field", it) } }
+        }
+    }
+    if (lm != null) {
+        val makis = LM.filter { it.first in lm }.flatMap { it.third }.joinToString(",") { "\"$it\"" }
+        val f = "[\"in\",[\"get\",\"maki\"],[\"literal\",[$makis]]]"
+        runCatching { Value.fromJson(f).value?.let { st.setStyleLayerProperty("poi-label", "filter", it) } }
+    }
+}
+
+// 電波が切れたとき: ルートに沿って、直前の速度で現在地を進める
+private fun advanceAlong(pts: List<Point>, i0: Int, start: Point, meters: Float): Pair<Point, Float> {
+    var pos = start
+    var idx = i0
+    var left = meters
+    while (left > 0 && idx < pts.size - 1) {
+        val nx = pts[idx + 1]
+        val d = dist(pos, nx)
+        if (d <= left) { left -= d; pos = nx; idx++ }
+        else {
+            val f = (left / d).toDouble()
+            pos = Point.fromLngLat(
+                pos.longitude() + (nx.longitude() - pos.longitude()) * f,
+                pos.latitude() + (nx.latitude() - pos.latitude()) * f)
+            left = 0f
+        }
+    }
+    val tgt = pts[minOf(idx + 1, pts.size - 1)]
+    val r = FloatArray(3)
+    Location.distanceBetween(pos.latitude(), pos.longitude(), tgt.latitude(), tgt.longitude(), r)
+    return pos to r[1]
 }
