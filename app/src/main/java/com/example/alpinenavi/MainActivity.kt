@@ -1,11 +1,17 @@
 package com.example.alpinenavi
 
 import android.Manifest
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.location.Location
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.media.MediaMetadata
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
+import android.provider.Settings
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
@@ -113,6 +119,7 @@ fun NaviScreen() {
     var showSearch by remember { mutableStateOf(false) }
     var dismissedIdx by remember { mutableIntStateOf(-1) }
     var inTunnel by remember { mutableStateOf(false) }
+    var nowPlaying by remember { mutableStateOf("") }
     var dayMode by remember { mutableStateOf(prefs.getString("daynight", "auto") ?: "auto") }
     var autoNight by remember { mutableStateOf(false) }
     val isNight = when (dayMode) { "day" -> false; "night" -> true; else -> autoNight }
@@ -149,6 +156,20 @@ fun NaviScreen() {
     }
 
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
+    LaunchedEffect(Unit) {
+        while (true) {
+            nowPlaying = runCatching {
+                val msm = ctx.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
+                val c = msm.getActiveSessions(ComponentName(ctx, MusicListener::class.java))
+                    .firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+                val md = c?.metadata
+                val title = md?.getString(MediaMetadata.METADATA_KEY_TITLE)
+                val artist = md?.getString(MediaMetadata.METADATA_KEY_ARTIST)
+                if (title.isNullOrBlank()) "" else if (artist.isNullOrBlank()) title else "$title - $artist"
+            }.getOrDefault("")
+            delay(2000)
+        }
+    }
     LaunchedEffect(me == null, now / 60000) {
         autoNight = isNightNow(me?.latitude() ?: 35.68, me?.longitude() ?: 139.77)
     }
@@ -286,7 +307,7 @@ fun NaviScreen() {
                     }
             }
             Box(Modifier.weight(1f).height(56.dp).clickable { showSearch = true }.padding(horizontal = 12.dp), Alignment.CenterStart) {
-                Text(route?.let { "▲ ${it.dest}" } ?: "♪ 目的地を検索", color = Color.White, fontSize = 15.sp, maxLines = 1)
+                Text(if (nowPlaying.isNotEmpty()) "♪ $nowPlaying" else route?.let { "▲ ${it.dest}" } ?: "目的地を検索", color = Color.White, fontSize = 15.sp, maxLines = 1)
             }
             BarBtn("お気に入り") { Toast.makeText(ctx, "準備中", Toast.LENGTH_SHORT).show() }
             BarBtn("現在地") { follow = true; me?.let { mv?.mapboxMap?.setCamera(CameraOptions.Builder().center(it).build()) } }
@@ -304,6 +325,9 @@ fun NaviScreen() {
                             voiceOn = it
                             prefs.edit().putBoolean("voice", it).apply()
                         })
+                    }
+                    TextButton(onClick = { ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }) {
+                        Text("曲名表示: 通知へのアクセスを許可する")
                     }
                     Spacer(Modifier.height(8.dp))
                     Text("昼夜モード", fontSize = 14.sp)
