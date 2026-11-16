@@ -22,6 +22,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -74,6 +75,9 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private fun isTurn(s: Step): Boolean =
+    s.type !in listOf("depart", "continue", "new name", "notification") && s.modifier != "straight"
+
 private fun dist(a: Point, b: Point): Float {
     val r = FloatArray(1)
     Location.distanceBetween(a.latitude(), a.longitude(), b.latitude(), b.longitude(), r)
@@ -93,6 +97,7 @@ fun NaviScreen() {
     var stepIdx by remember { mutableIntStateOf(0) }
     var follow by remember { mutableStateOf(true) }
     var showSearch by remember { mutableStateOf(false) }
+    var dismissedIdx by remember { mutableIntStateOf(-1) }
     var showSettings by remember { mutableStateOf(false) }
     var voiceOn by remember { mutableStateOf(prefs.getBoolean("voice", true)) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -136,12 +141,13 @@ fun NaviScreen() {
         scope.launch {
             val r = runCatching { fetchRoute(from, dest, name, token) }.getOrNull()
             if (r == null) { Toast.makeText(ctx, "ルートが見つかりません", Toast.LENGTH_SHORT).show(); return@launch }
-            route = r; stepIdx = 0; follow = true
+            route = r; stepIdx = 0; follow = true; dismissedIdx = -1
             drawRoute(r)
         }
     }
     fun cancel() {
         route = null
+        dismissedIdx = -1
         drawRoute(null)
     }
 
@@ -198,6 +204,7 @@ fun NaviScreen() {
                         })
                     }
                 })
+                Box(Modifier.fillMaxSize().background(Color(0x264FA8E8)))
                 Column(Modifier.align(Alignment.TopStart).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(Modifier.background(Navy, RoundedCornerShape(6.dp)).padding(horizontal = 10.dp, vertical = 4.dp)) {
                         Text(clock.format(Date(now)), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -212,10 +219,13 @@ fun NaviScreen() {
                     }
                     MapBtn("広域表示") { mv?.mapboxMap?.let { it.setCamera(CameraOptions.Builder().zoom(it.cameraState.zoom - 1).build()) } }
                     MapBtn("詳細表示") { mv?.mapboxMap?.let { it.setCamera(CameraOptions.Builder().zoom(it.cameraState.zoom + 1).build()) } }
+                    if (route != null) MapBtn("案内中止") { cancel() }
                 }
             }
             val r = route
-            if (r != null) {
+            val nextStep = r?.steps?.getOrNull(stepIdx)
+            val dNext = if (nextStep != null && me != null) dist(me!!, nextStep.loc).toInt() else Int.MAX_VALUE
+            if (r != null && nextStep != null && isTurn(nextStep) && dNext < 300 && dismissedIdx != stepIdx) {
                 Column(Modifier.weight(1f).fillMaxHeight().background(Color(0xFF12161F)).padding(bottom = 56.dp)) {
                     Box(Modifier.fillMaxWidth().padding(8.dp).background(Color(0xFF222733), RoundedCornerShape(4.dp)).padding(6.dp), Alignment.Center) {
                         Text(r.dest, color = Color.White, fontSize = 16.sp, maxLines = 1)
@@ -231,7 +241,7 @@ fun NaviScreen() {
                         Text("$d", color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Bold)
                         Text("m", color = Color.White, fontSize = 18.sp)
                     }
-                    MapBtn("キャンセル", Modifier.padding(horizontal = 8.dp)) { cancel() }
+                    MapBtn("キャンセル", Modifier.padding(horizontal = 8.dp)) { dismissedIdx = stepIdx }
                 }
             }
         }
@@ -245,7 +255,10 @@ fun NaviScreen() {
                 },
                 onLongClick = { me?.let { prefs.edit().putString("home_lat", "${it.latitude()}").putString("home_lng", "${it.longitude()}").apply()
                     Toast.makeText(ctx, "自宅を登録しました", Toast.LENGTH_SHORT).show() } }), Alignment.Center) {
-                Text("🏠 自宅", color = Color.White, fontSize = 15.sp)
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        HomeIcon()
+                        Text("自宅", color = Color.White, fontSize = 12.sp)
+                    }
             }
             Box(Modifier.weight(1f).height(56.dp).clickable { showSearch = true }.padding(horizontal = 12.dp), Alignment.CenterStart) {
                 Text(route?.let { "▲ ${it.dest}" } ?: "♪ 目的地を検索", color = Color.White, fontSize = 15.sp, maxLines = 1)
@@ -303,5 +316,23 @@ fun MapBtn(t: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
 fun BarBtn(t: String, onClick: () -> Unit) {
     Box(Modifier.height(56.dp).clickable(onClick = onClick).padding(horizontal = 14.dp), Alignment.Center) {
         Text(t, color = Color.White, fontSize = 15.sp)
+    }
+}
+
+@Composable
+fun HomeIcon() {
+    Canvas(Modifier.size(24.dp)) {
+        val w = size.width
+        val h = size.height
+        val roof = Path().apply {
+            moveTo(w * 0.5f, h * 0.05f); lineTo(w * 0.98f, h * 0.48f); lineTo(w * 0.02f, h * 0.48f); close()
+        }
+        drawPath(roof, Color.White)
+        val body = Path().apply {
+            moveTo(w * 0.16f, h * 0.48f); lineTo(w * 0.84f, h * 0.48f); lineTo(w * 0.84f, h * 0.95f)
+            lineTo(w * 0.60f, h * 0.95f); lineTo(w * 0.60f, h * 0.68f); lineTo(w * 0.40f, h * 0.68f)
+            lineTo(w * 0.40f, h * 0.95f); lineTo(w * 0.16f, h * 0.95f); close()
+        }
+        drawPath(body, Color.White)
     }
 }
