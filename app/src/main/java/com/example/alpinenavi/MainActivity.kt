@@ -307,8 +307,14 @@ fun NaviScreen() {
             lastReroute = now2
             offSince = 0L
             say("ルートを再検索します", "reroute")
-            val n = runCatching { fetchRoute(p, r.pts.last(), r.dest, token, if (heading >= 0) heading else null) }.getOrNull()
-            if (n != null) { route = n; stepIdx = 0; drawRoute(n) }
+            val hd = if (heading >= 0) heading else null
+            val goal = r.pts.last()
+            val gname = r.dest
+            // 位置が更新されるたびにこの処理が中断されないよう、別のスコープで実行する
+            scope.launch {
+                val n = runCatching { fetchRoute(p, goal, gname, token, hd) }.getOrNull()
+                if (n != null) { route = n; stepIdx = 0; drawRoute(n) }
+            }
         }
     }
     LaunchedEffect(route) { minD = Float.MAX_VALUE; spoken.clear(); routeIdx = 0; offSince = 0L }
