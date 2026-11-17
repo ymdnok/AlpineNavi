@@ -1,5 +1,6 @@
 package com.example.alpinenavi
 
+import android.location.Location
 import com.mapbox.geojson.Point
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -10,11 +11,12 @@ import java.net.URLEncoder
 data class Step(
     val text: String, val loc: Point, val type: String = "", val modifier: String = "",
     val signals: Int = 0, val corners: Int = 0, val turnSignal: Boolean = false,
-    val lanes: Int = 0, val highway: Boolean = false
+    val lanes: Int = 0, val highway: Boolean = false,
+    val label: String = "", val exits: String = "", val along: Double = 0.0
 )
 data class Route(
     val pts: List<Point>, val sec: Double, val meters: Double, val steps: List<Step>, val dest: String,
-    val tunnels: List<IntRange> = emptyList()
+    val tunnels: List<IntRange> = emptyList(), val cum: List<Double> = emptyList()
 )
 
 private suspend fun get(u: String) = withContext(Dispatchers.IO) { URL(u).readText() }
@@ -29,6 +31,12 @@ suspend fun geocode(q: String, near: Point?, token: String): Pair<Point, String>
 }
 
 private class Ix(val loc: Point, val signal: Boolean, val tunnel: Boolean, val lanes: Int = 0, val motorway: Boolean = false)
+
+private fun dm(a: Point, b: Point): Double {
+    val r = FloatArray(1)
+    Location.distanceBetween(a.latitude(), a.longitude(), b.latitude(), b.longitude(), r)
+    return r[0].toDouble()
+}
 
 private fun nearestIdx(pts: List<Point>, p: Point): Int {
     var best = 0; var bd = Double.MAX_VALUE
@@ -67,15 +75,24 @@ suspend fun fetchRoute(from: Point, to: Point, name: String, token: String): Rou
         }
     }
 
+    val cum = ArrayList<Double>(pts.size)
+    var acc = 0.0
+    cum.add(0.0)
+    for (k in 1 until pts.size) { acc += dm(pts[k - 1], pts[k]); cum.add(acc) }
+
     val steps = List(st.length()) { i ->
-        val m = st.getJSONObject(i).getJSONObject("maneuver")
+        val so = st.getJSONObject(i)
+        val m = so.getJSONObject("maneuver")
         val l = m.getJSONArray("location")
         val prev = if (i > 0) ixs[i - 1].drop(1) else emptyList()
         val turnSig = ixs[i].firstOrNull()?.signal == true
         Step(m.getString("instruction"), Point.fromLngLat(l.getDouble(0), l.getDouble(1)),
             m.optString("type"), m.optString("modifier"),
             prev.count { it.signal } + (if (turnSig) 1 else 0), prev.size + 1, turnSig,
-            ixs[i].firstOrNull()?.lanes ?: 0, i > 0 && ixs[i - 1].any { it.motorway })
+            ixs[i].firstOrNull()?.lanes ?: 0, i > 0 && ixs[i - 1].any { it.motorway },
+            label = so.optString("destinations").ifEmpty { so.optString("name") },
+            exits = so.optString("exits"),
+            along = cum[nearestIdx(pts, Point.fromLngLat(l.getDouble(0), l.getDouble(1)))])
     }
 
     // トンネル区間 (ルート座標のインデックス範囲)
@@ -88,5 +105,5 @@ suspend fun fetchRoute(from: Point, to: Point, name: String, token: String): Rou
     }
     if (start >= 0) tunnels.add(start..pts.lastIndex)
 
-    return Route(pts, r.getDouble("duration"), r.getDouble("distance"), steps, name, tunnels)
+    return Route(pts, r.getDouble("duration"), r.getDouble("distance"), steps, name, tunnels, cum)
 }

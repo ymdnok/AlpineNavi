@@ -1,6 +1,7 @@
 package com.example.alpinenavi
 
 import android.Manifest
+import kotlin.math.roundToInt
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -139,6 +140,7 @@ fun NaviScreen() {
     var anchorMs by remember { mutableLongStateOf(0L) }
     var speedMps by remember { mutableFloatStateOf(0f) }
     var estimating by remember { mutableStateOf(false) }
+    var myAlong by remember { mutableDoubleStateOf(0.0) }
     var showLm by remember { mutableStateOf(false) }
     var lmSet by remember { mutableStateOf(loadLm(prefs)) }
     var nowPlaying by remember { mutableStateOf("") }
@@ -221,6 +223,8 @@ fun NaviScreen() {
     LaunchedEffect(me) {
         val r = route ?: return@LaunchedEffect
         val p = me ?: return@LaunchedEffect
+        val nearI = r.pts.indices.minByOrNull { dist(p, r.pts[it]) } ?: 0
+        myAlong = r.cum.getOrElse(nearI) { 0.0 }
         if (r.tunnels.isNotEmpty()) {
             val ix = r.pts.indices.minByOrNull { dist(p, r.pts[it]) } ?: 0
             inTunnel = r.tunnels.any { ix in it }
@@ -348,14 +352,16 @@ fun NaviScreen() {
             val r = route
             val nextStep = r?.steps?.getOrNull(stepIdx)
             val dNext = if (nextStep != null && me != null) dist(me!!, nextStep.loc).toInt() else Int.MAX_VALUE
-            if (r != null && nextStep != null && isTurn(nextStep) && dNext < (if (nextStep.highway) 705 else 105) && dismissedIdx != stepIdx) {
+            if (r != null && nextStep != null && (nextStep.highway || (isTurn(nextStep) && dNext < 105)) && dismissedIdx != stepIdx) {
                 Column(Modifier.weight(1f).fillMaxHeight().background(Color(0xFF12161F)).padding(bottom = 56.dp)) {
                     Box(Modifier.fillMaxWidth().padding(8.dp).background(Color(0xFF222733), RoundedCornerShape(4.dp)).padding(6.dp), Alignment.Center) {
                         Text(r.dest, color = Color.White, fontSize = 16.sp, maxLines = 1)
                     }
                     Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp), Alignment.Center) {
-                        TurnMap(nextStep.loc, r.pts, isNight)
-                        Box(Modifier.size(30.dp).border(3.dp, Color(0xFFFFB020), CircleShape))
+                        if (nextStep.highway) HighwayList(r, stepIdx, myAlong) else {
+                            TurnMap(nextStep.loc, r.pts, isNight)
+                            Box(Modifier.size(30.dp).border(3.dp, Color(0xFFFFB020), CircleShape))
+                        }
                     }
                     val s = r.steps.getOrNull(stepIdx)
                     val d = if (s != null && me != null) dist(me!!, s.loc).toInt() else 0
@@ -366,8 +372,13 @@ fun NaviScreen() {
                             Text("ここです", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
                         } else {
                             Text("約 ", color = Color.White, fontSize = 16.sp)
-                            Text("$shown", color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Bold)
-                            Text("m", color = Color.White, fontSize = 18.sp)
+                            if (d >= 1000) {
+                                Text("%.1f".format(d / 1000f), color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Bold)
+                                Text("km", color = Color.White, fontSize = 18.sp)
+                            } else {
+                                Text("$shown", color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Bold)
+                                Text("m", color = Color.White, fontSize = 18.sp)
+                            }
                         }
                     }
                     MapBtn("キャンセル", Modifier.padding(horizontal = 8.dp)) { dismissedIdx = stepIdx }
@@ -669,4 +680,28 @@ private fun advanceAlong(pts: List<Point>, i0: Int, start: Point, meters: Float)
     val r = FloatArray(3)
     Location.distanceBetween(pos.latitude(), pos.longitude(), tgt.latitude(), tgt.longitude(), r)
     return pos to r[1]
+}
+
+// 高速モード: 次の出口・分岐を、距離と所要時間つきで3つ並べる
+@Composable
+fun HighwayList(r: Route, idx: Int, myAlong: Double) {
+    val items = r.steps.drop(idx).filter {
+        it.type in setOf("off ramp", "fork", "on ramp", "merge") || it.exits.isNotEmpty()
+    }.take(3)
+    val avg = if (r.sec > 0) r.meters / r.sec else 20.0
+    Column(Modifier.fillMaxSize().background(Color(0xFF0E2A1A)).padding(6.dp)) {
+        Text("高速道路", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        for (st in items) {
+            val d = (st.along - myAlong).coerceAtLeast(0.0)
+            val min = (d / avg / 60).roundToInt()
+            val name = st.label.ifEmpty { st.text }
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)
+                .background(Color(0xFF138A3D), RoundedCornerShape(4.dp)).padding(6.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(name, color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                Text("${min}分 " + "%.1f".format(d / 1000) + "km", color = Color.White, fontSize = 12.sp)
+            }
+        }
+        if (items.isEmpty()) Text("この先、出口はありません", color = Color.LightGray, fontSize = 13.sp)
+    }
 }
