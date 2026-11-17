@@ -1,6 +1,5 @@
 package com.example.alpinenavi
 
-import android.location.Location
 import com.mapbox.geojson.Point
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -10,13 +9,11 @@ import java.net.URLEncoder
 
 data class Step(
     val text: String, val loc: Point, val type: String = "", val modifier: String = "",
-    val signals: Int = 0, val corners: Int = 0, val turnSignal: Boolean = false,
-    val lanes: Int = 0, val highway: Boolean = false,
-    val label: String = "", val exits: String = "", val along: Double = 0.0
+    val signals: Int = 0, val corners: Int = 0, val turnSignal: Boolean = false
 )
 data class Route(
     val pts: List<Point>, val sec: Double, val meters: Double, val steps: List<Step>, val dest: String,
-    val tunnels: List<IntRange> = emptyList(), val cum: List<Double> = emptyList()
+    val tunnels: List<IntRange> = emptyList()
 )
 
 private suspend fun get(u: String) = withContext(Dispatchers.IO) { URL(u).readText() }
@@ -30,13 +27,7 @@ suspend fun geocode(q: String, near: Point?, token: String): Pair<Point, String>
     return Point.fromLngLat(c.getDouble(0), c.getDouble(1)) to f.getString("place_name")
 }
 
-private class Ix(val loc: Point, val signal: Boolean, val tunnel: Boolean, val lanes: Int = 0, val motorway: Boolean = false)
-
-private fun dm(a: Point, b: Point): Double {
-    val r = FloatArray(1)
-    Location.distanceBetween(a.latitude(), a.longitude(), b.latitude(), b.longitude(), r)
-    return r[0].toDouble()
-}
+private class Ix(val loc: Point, val signal: Boolean, val tunnel: Boolean)
 
 private fun nearestIdx(pts: List<Point>, p: Point): Int {
     var best = 0; var bd = Double.MAX_VALUE
@@ -48,10 +39,10 @@ private fun nearestIdx(pts: List<Point>, p: Point): Int {
     return best
 }
 
-private suspend fun fetchRouteRaw(from: Point, to: Point, name: String, token: String, bq: String): Route? {
+suspend fun fetchRoute(from: Point, to: Point, name: String, token: String): Route? {
     val j = JSONObject(get("https://api.mapbox.com/directions/v5/mapbox/driving/" +
         "${from.longitude()},${from.latitude()};${to.longitude()},${to.latitude()}" +
-        "?geometries=geojson&overview=full&steps=true&language=ja$bq&access_token=$token"))
+        "?geometries=geojson&overview=full&steps=true&language=ja&access_token=$token"))
     val r = j.getJSONArray("routes").optJSONObject(0) ?: return null
     val co = r.getJSONObject("geometry").getJSONArray("coordinates")
     val pts = List(co.length()) { Point.fromLngLat(co.getJSONArray(it).getDouble(0), co.getJSONArray(it).getDouble(1)) }
@@ -65,34 +56,19 @@ private suspend fun fetchRouteRaw(from: Point, to: Point, name: String, token: S
             val l = o.getJSONArray("location")
             val cl = o.optJSONArray("classes")
             var tun = false
-            var mot = false
-            if (cl != null) for (c in 0 until cl.length()) {
-                if (cl.getString(c) == "tunnel") tun = true
-                if (cl.getString(c) == "motorway") mot = true
-            }
-            Ix(Point.fromLngLat(l.getDouble(0), l.getDouble(1)), o.optBoolean("traffic_signal", false), tun,
-                o.optJSONArray("lanes")?.length() ?: 0, mot)
+            if (cl != null) for (c in 0 until cl.length()) if (cl.getString(c) == "tunnel") tun = true
+            Ix(Point.fromLngLat(l.getDouble(0), l.getDouble(1)), o.optBoolean("traffic_signal", false), tun)
         }
     }
 
-    val cum = ArrayList<Double>(pts.size)
-    var acc = 0.0
-    cum.add(0.0)
-    for (k in 1 until pts.size) { acc += dm(pts[k - 1], pts[k]); cum.add(acc) }
-
     val steps = List(st.length()) { i ->
-        val so = st.getJSONObject(i)
-        val m = so.getJSONObject("maneuver")
+        val m = st.getJSONObject(i).getJSONObject("maneuver")
         val l = m.getJSONArray("location")
         val prev = if (i > 0) ixs[i - 1].drop(1) else emptyList()
         val turnSig = ixs[i].firstOrNull()?.signal == true
         Step(m.getString("instruction"), Point.fromLngLat(l.getDouble(0), l.getDouble(1)),
             m.optString("type"), m.optString("modifier"),
-            prev.count { it.signal } + (if (turnSig) 1 else 0), prev.size + 1, turnSig,
-            ixs[i].firstOrNull()?.lanes ?: 0, i > 0 && ixs[i - 1].any { it.motorway },
-            label = so.optString("destinations").ifEmpty { so.optString("name") },
-            exits = so.optString("exits"),
-            along = cum[nearestIdx(pts, Point.fromLngLat(l.getDouble(0), l.getDouble(1)))])
+            prev.count { it.signal } + (if (turnSig) 1 else 0), prev.size + 1, turnSig)
     }
 
     // トンネル区間 (ルート座標のインデックス範囲)
@@ -105,15 +81,5 @@ private suspend fun fetchRouteRaw(from: Point, to: Point, name: String, token: S
     }
     if (start >= 0) tunnels.add(start..pts.lastIndex)
 
-    return Route(pts, r.getDouble("duration"), r.getDouble("distance"), steps, name, tunnels, cum)
-}
-
-/** 進行方向(bearing)を渡すと、今走っている道と同じ向きの道を優先して探す。失敗したら向きなしでやり直す */
-suspend fun fetchRoute(from: Point, to: Point, name: String, token: String, bearing: Double? = null): Route? {
-    if (bearing != null) {
-        val b = (((bearing % 360) + 360) % 360).toInt()
-        val r = runCatching { fetchRouteRaw(from, to, name, token, "&bearings=$b,50;") }.getOrNull()
-        if (r != null) return r
-    }
-    return fetchRouteRaw(from, to, name, token, "")
+    return Route(pts, r.getDouble("duration"), r.getDouble("distance"), steps, name, tunnels)
 }
