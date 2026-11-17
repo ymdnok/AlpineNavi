@@ -48,10 +48,10 @@ private fun nearestIdx(pts: List<Point>, p: Point): Int {
     return best
 }
 
-suspend fun fetchRoute(from: Point, to: Point, name: String, token: String): Route? {
+private suspend fun fetchRouteRaw(from: Point, to: Point, name: String, token: String, bq: String): Route? {
     val j = JSONObject(get("https://api.mapbox.com/directions/v5/mapbox/driving/" +
         "${from.longitude()},${from.latitude()};${to.longitude()},${to.latitude()}" +
-        "?geometries=geojson&overview=full&steps=true&language=ja&access_token=$token"))
+        "?geometries=geojson&overview=full&steps=true&language=ja$bq&access_token=$token"))
     val r = j.getJSONArray("routes").optJSONObject(0) ?: return null
     val co = r.getJSONObject("geometry").getJSONArray("coordinates")
     val pts = List(co.length()) { Point.fromLngLat(co.getJSONArray(it).getDouble(0), co.getJSONArray(it).getDouble(1)) }
@@ -106,4 +106,14 @@ suspend fun fetchRoute(from: Point, to: Point, name: String, token: String): Rou
     if (start >= 0) tunnels.add(start..pts.lastIndex)
 
     return Route(pts, r.getDouble("duration"), r.getDouble("distance"), steps, name, tunnels, cum)
+}
+
+/** 進行方向(bearing)を渡すと、今走っている道と同じ向きの道を優先して探す。失敗したら向きなしでやり直す */
+suspend fun fetchRoute(from: Point, to: Point, name: String, token: String, bearing: Double? = null): Route? {
+    if (bearing != null) {
+        val b = (((bearing % 360) + 360) % 360).toInt()
+        val r = runCatching { fetchRouteRaw(from, to, name, token, "&bearings=$b,50;") }.getOrNull()
+        if (r != null) return r
+    }
+    return fetchRouteRaw(from, to, name, token, "")
 }

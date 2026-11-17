@@ -35,7 +35,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.painterResource
 import androidx.core.graphics.drawable.toBitmap
@@ -144,6 +148,9 @@ fun NaviScreen() {
     var speedMps by remember { mutableFloatStateOf(0f) }
     var estimating by remember { mutableStateOf(false) }
     var myAlong by remember { mutableDoubleStateOf(0.0) }
+    var routeIdx by remember { mutableIntStateOf(0) }
+    var offSince by remember { mutableLongStateOf(0L) }
+    var heading by remember { mutableDoubleStateOf(-1.0) }
     var showLm by remember { mutableStateOf(false) }
     var lmSet by remember { mutableStateOf(loadLm(prefs)) }
     var nowPlaying by remember { mutableStateOf("") }
@@ -242,8 +249,21 @@ fun NaviScreen() {
     LaunchedEffect(me) {
         val r = route ?: return@LaunchedEffect
         val p = me ?: return@LaunchedEffect
-        val nearI = r.pts.indices.minByOrNull { dist(p, r.pts[it]) } ?: 0
-        myAlong = r.cum.getOrElse(nearI) { 0.0 }
+        // 今走っている道を保つ: ルート上の「少し前後」だけを探す(高架など離れた区間に飛ばない)
+        val lo = maxOf(0, routeIdx - 3)
+        var hi = minOf(r.pts.lastIndex, routeIdx + 3)
+        val limit = r.cum.getOrElse(routeIdx) { 0.0 } + 600.0
+        while (hi < r.pts.lastIndex && r.cum.getOrElse(hi) { 0.0 } < limit) hi++
+        var nearI = lo
+        var best = Float.MAX_VALUE
+        for (k in lo..hi) {
+            val dd = dist(p, r.pts[k])
+            if (dd < best) { best = dd; nearI = k }
+        }
+        if (best <= 120f) {
+            routeIdx = nearI
+            myAlong = r.cum.getOrElse(nearI) { 0.0 }
+        }
         if (r.tunnels.isNotEmpty()) {
             val ix = r.pts.indices.minByOrNull { dist(p, r.pts[it]) } ?: 0
             inTunnel = r.tunnels.any { ix in it }
@@ -277,15 +297,21 @@ fun NaviScreen() {
                 say(if (cur.turnSignal) "この信号です" else "この角です", "here$stepIdx")
             }
         }
-        val off = r.pts.minOf { dist(p, it) }
-        if (off > 50f && System.currentTimeMillis() - lastReroute > 10000) {
-            lastReroute = System.currentTimeMillis()
+        if (cur != null && cur.highway && cur.type == "off ramp" &&
+            dist(p, cur.loc) <= 2000f && spoken.add("$stepIdx-fare")) {
+            say("おおよそのETC料金は約${etcFare(highwayMeters(r))}円です", "fare$stepIdx")
+        }
+        val now2 = System.currentTimeMillis()
+        if (best > 50f) { if (offSince == 0L) offSince = now2 } else offSince = 0L
+        if (offSince != 0L && now2 - offSince > 3000 && now2 - lastReroute > 10000) {
+            lastReroute = now2
+            offSince = 0L
             say("ルートを再検索します", "reroute")
-            val n = runCatching { fetchRoute(p, r.pts.last(), r.dest, token) }.getOrNull()
+            val n = runCatching { fetchRoute(p, r.pts.last(), r.dest, token, if (heading >= 0) heading else null) }.getOrNull()
             if (n != null) { route = n; stepIdx = 0; drawRoute(n) }
         }
     }
-    LaunchedEffect(route) { minD = Float.MAX_VALUE; spoken.clear() }
+    LaunchedEffect(route) { minD = Float.MAX_VALUE; spoken.clear(); routeIdx = 0; offSince = 0L }
     LaunchedEffect(estimating) { mv?.location?.updateSettings { enabled = !estimating } }
     LaunchedEffect(route) {
         while (true) {
@@ -346,6 +372,7 @@ fun NaviScreen() {
                             if (follow) m.mapboxMap.setCamera(CameraOptions.Builder().center(p).build())
                         }
                         m.location.addOnIndicatorBearingChangedListener { b ->
+                            heading = b
                             if (follow && route != null) m.mapboxMap.setCamera(CameraOptions.Builder().bearing(b).build())
                         }
                         m.gestures.addOnMoveListener(object : OnMoveListener {
@@ -383,7 +410,9 @@ fun NaviScreen() {
                         Text(r.dest, color = Color.White, fontSize = 16.sp, maxLines = 1)
                     }
                     Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp), Alignment.Center) {
-                        if (nextStep.highway) HighwayList(r, stepIdx, myAlong) else {
+                        if (nextStep.highway && dNext < 1000 && nextStep.type in setOf("fork", "off ramp", "on ramp", "merge")) {
+                            JunctionIllust(nextStep)
+                        } else if (nextStep.highway) HighwayList(r, stepIdx, myAlong) else {
                             TurnMap(nextStep.loc, r.pts, isNight)
                             Box(Modifier.size(30.dp).border(3.dp, Color(0xFFFFB020), CircleShape))
                         }
@@ -768,5 +797,58 @@ object Sfx {
     fun play(i: Int) {
         val id = ids[i]
         if (id != 0) pool?.play(id, 1f, 1f, 1, 0, 1f)
+    }
+}
+
+// ETC料金(概算): 150円 + 24.6円/km を10円単位に丸める。実際の料金とは異なります
+private fun highwayMeters(r: Route): Double {
+    var sum = 0.0
+    for (i in 1 until r.steps.size) {
+        if (r.steps[i].highway) sum += (r.steps[i].along - r.steps[i - 1].along).coerceAtLeast(0.0)
+    }
+    return sum
+}
+
+private fun etcFare(m: Double): Int = ((150 + 24.6 * m / 1000) / 10).roundToInt() * 10
+
+// 高速の分岐・出口のイラスト(直進のときも表示)。緑の案内板と、青い進路の矢印
+@Composable
+fun JunctionIllust(step: Step) {
+    val dir = when {
+        step.modifier.contains("left") -> -1
+        step.modifier.contains("right") -> 1
+        else -> 0
+    }
+    Column(Modifier.fillMaxSize().background(Color(0xFF1A1F29))) {
+        Box(Modifier.fillMaxWidth().padding(6.dp)
+            .background(Color(0xFF0E7A3A), RoundedCornerShape(4.dp)).padding(8.dp), Alignment.Center) {
+            Text(step.label.ifEmpty { step.text }, color = Color.White, fontSize = 18.sp,
+                fontWeight = FontWeight.Bold, maxLines = 2)
+        }
+        Canvas(Modifier.weight(1f).fillMaxWidth()) {
+            val w = size.width
+            val h = size.height
+            val road = Path().apply {
+                moveTo(w * 0.42f, h * 0.05f); lineTo(w * 0.58f, h * 0.05f)
+                lineTo(w * 0.92f, h); lineTo(w * 0.08f, h); close()
+            }
+            drawPath(road, Color(0xFF3A3F49))
+            for (k in 1..2) {
+                val t = k / 3f
+                drawLine(Color.White,
+                    Offset(w * (0.42f + 0.16f * t), h * 0.05f), Offset(w * (0.08f + 0.84f * t), h),
+                    strokeWidth = 4f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(24f, 24f)))
+            }
+            val endX = w * (0.5f + 0.24f * dir)
+            val route = Path().apply {
+                moveTo(w * 0.5f, h * 0.95f)
+                cubicTo(w * 0.5f, h * 0.6f, endX, h * 0.55f, endX, h * 0.22f)
+            }
+            drawPath(route, Color(0xFF1E9BFF), style = Stroke(width = 18f, cap = StrokeCap.Round))
+            val head = Path().apply {
+                moveTo(endX, h * 0.10f); lineTo(endX - 22f, h * 0.24f); lineTo(endX + 22f, h * 0.24f); close()
+            }
+            drawPath(head, Color(0xFF1E9BFF))
+        }
     }
 }
