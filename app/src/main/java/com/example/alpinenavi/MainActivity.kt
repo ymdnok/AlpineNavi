@@ -34,6 +34,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
@@ -43,8 +44,13 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.painterResource
 import androidx.core.graphics.drawable.toBitmap
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -124,9 +130,19 @@ private fun dist(a: Point, b: Point): Float {
     return r[0]
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun NaviScreen() {
+    val cfg = LocalConfiguration.current
+    val base = LocalDensity.current
+    val k = minOf(cfg.screenWidthDp / 800f, cfg.screenHeightDp / 400f).coerceIn(0.9f, 1.6f)
+    CompositionLocalProvider(LocalDensity provides Density(base.density * k, base.fontScale)) {
+        NaviScreenInner()
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun NaviScreenInner() {
     val ctx = LocalContext.current
     val token = remember { ctx.getString(R.string.mapbox_access_token) }
     val prefs = remember { ctx.getSharedPreferences("navi", Context.MODE_PRIVATE) }
@@ -152,6 +168,12 @@ fun NaviScreen() {
     var offSince by remember { mutableLongStateOf(0L) }
     var heading by remember { mutableDoubleStateOf(-1.0) }
     var showLm by remember { mutableStateOf(false) }
+    var viaPassed by remember { mutableStateOf(false) }
+    var showDest by remember { mutableStateOf(false) }
+    var pendingVia by remember { mutableStateOf<Pair<Point, String>?>(null) }
+    var camTick by remember { mutableIntStateOf(0) }
+    val landmarks = remember { mutableMapOf<Int, String>() }
+    val lmAsked = remember { mutableSetOf<Int>() }
     var lmSet by remember { mutableStateOf(loadLm(prefs)) }
     var nowPlaying by remember { mutableStateOf("") }
     var dayMode by remember { mutableStateOf(prefs.getString("daynight", "auto") ?: "auto") }
@@ -232,15 +254,33 @@ fun NaviScreen() {
     }
     fun startRoute(dest: Point, name: String) {
         val from = me ?: run { Toast.makeText(ctx, "現在地を取得中です", Toast.LENGTH_SHORT).show(); return }
+        val via = pendingVia
         scope.launch {
-            val r = runCatching { fetchRoute(from, dest, name, token) }.getOrNull()
+            val r = runCatching { fetchRoute(from, dest, name, token, null, via?.first, via?.second ?: "") }.getOrNull()
             if (r == null) { Toast.makeText(ctx, "ルートが見つかりません", Toast.LENGTH_SHORT).show(); return@launch }
             route = r; stepIdx = 0; follow = true; dismissedIdx = -1
+            viaPassed = false; showDest = false; pendingVia = null
             drawRoute(r)
+        }
+    }
+    fun addVia(vp: Point, vname: String) {
+        val r = route
+        val from = me
+        if (r == null || from == null) {
+            pendingVia = vp to vname
+            Toast.makeText(ctx, "経由地を設定しました。続けて目的地を検索してください", Toast.LENGTH_SHORT).show()
+            return
+        }
+        scope.launch {
+            val n = runCatching { fetchRoute(from, r.pts.last(), r.dest, token, null, vp, vname) }.getOrNull()
+            if (n == null) { Toast.makeText(ctx, "ルートが見つかりません", Toast.LENGTH_SHORT).show(); return@launch }
+            route = n; stepIdx = 0; dismissedIdx = -1; viaPassed = false; showDest = false
+            drawRoute(n)
         }
     }
     fun cancel() {
         route = null
+        pendingVia = null; viaPassed = false; showDest = false
         dismissedIdx = -1
         inTunnel = false
         drawRoute(null)
@@ -274,6 +314,7 @@ fun NaviScreen() {
             if (dd < minD) minD = dd
             if (dd < 12f || (minD < 60f && dd > minD + 30f)) {
                 stepIdx++
+                if (s.type == "arrive" && s.leg == 0 && r.via != null) viaPassed = true
                 minD = Float.MAX_VALUE
                 if (stepIdx >= r.steps.size) { cancel(); return@LaunchedEffect }
             }
@@ -281,6 +322,11 @@ fun NaviScreen() {
         val cur = r.steps.getOrNull(stepIdx)
         if (cur != null && isTurn(cur)) {
             val dd = dist(p, cur.loc)
+            if (!cur.highway && dd <= 250f && lmAsked.add(stepIdx)) {
+                val idxL = stepIdx
+                val loc = cur.loc
+                scope.launch { runCatching { nearbyLandmark(loc, token) }.getOrNull()?.let { landmarks[idxL] = it } }
+            }
             val thr = if (cur.highway) 700f else 100f
             val dir = dirWord(cur.modifier)
             val side = sideOnly(cur.modifier)
@@ -291,7 +337,8 @@ fun NaviScreen() {
                     cur.lanes >= 3 -> "${side}の車線にお進みください"
                     else -> ""
                 }
-                say("間もなく${dir}方向です。$lane", "near$stepIdx")
+                val lmk = landmarks[stepIdx]?.let { "${it}が目印です。" } ?: ""
+                say("間もなく${dir}方向です。$lane$lmk", "near$stepIdx")
             }
             if (!cur.highway && dd <= 20f && spoken.add("$stepIdx-2")) {
                 say(if (cur.turnSignal) "この信号です" else "この角です", "here$stepIdx")
@@ -310,14 +357,16 @@ fun NaviScreen() {
             val hd = if (heading >= 0) heading else null
             val goal = r.pts.last()
             val gname = r.dest
+            val vpt = if (!viaPassed) r.via else null
+            val vnm = r.viaName
             // 位置が更新されるたびにこの処理が中断されないよう、別のスコープで実行する
             scope.launch {
-                val n = runCatching { fetchRoute(p, goal, gname, token, hd) }.getOrNull()
+                val n = runCatching { fetchRoute(p, goal, gname, token, hd, vpt, vnm) }.getOrNull()
                 if (n != null) { route = n; stepIdx = 0; drawRoute(n) }
             }
         }
     }
-    LaunchedEffect(route) { minD = Float.MAX_VALUE; spoken.clear(); routeIdx = 0; offSince = 0L }
+    LaunchedEffect(route) { minD = Float.MAX_VALUE; spoken.clear(); routeIdx = 0; offSince = 0L; landmarks.clear(); lmAsked.clear() }
     LaunchedEffect(estimating) { mv?.location?.updateSettings { enabled = !estimating } }
     LaunchedEffect(route) {
         while (true) {
@@ -350,7 +399,7 @@ fun NaviScreen() {
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         Row(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f).fillMaxHeight()) {
+            Box(Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
                 AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
                     MapView(c).also { m ->
                         mv = m
@@ -383,27 +432,54 @@ fun NaviScreen() {
                         }
                         m.gestures.addOnMoveListener(object : OnMoveListener {
                             override fun onMoveBegin(d: MoveGestureDetector) { follow = false }
-                            override fun onMove(d: MoveGestureDetector) = false
+                            override fun onMove(d: MoveGestureDetector): Boolean { camTick++; return false }
                             override fun onMoveEnd(d: MoveGestureDetector) {}
                         })
                     }
                 })
                 if (inTunnel) Box(Modifier.fillMaxSize().background(Color(0xAA000000)))
                 if (estimating) Image(painterResource(R.drawable.alpine_puck), null, Modifier.size(64.dp).align(Alignment.Center))
+                route?.let { rt ->
+                    val t1 = camTick
+                    val t2 = me
+                    MapFlag(mv, rt.pts.last(), Color(0xFFE53935), t1, t2)
+                    if (rt.via != null && !viaPassed) MapFlag(mv, rt.via, Color(0xFFFFC107), t1, t2)
+                }
                 Column(Modifier.align(Alignment.TopStart).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(Modifier.background(Navy, RoundedCornerShape(6.dp)).padding(horizontal = 10.dp, vertical = 4.dp)) {
                         Text(clock.format(Date(now)), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     }
                     route?.let { r ->
-                        Column(Modifier.background(Navy, RoundedCornerShape(6.dp)).padding(8.dp)) {
-                            Text("着 " + clock.format(Date(now + (r.sec * 1000).toLong())),
-                                color = Color(0xFF4FD8FF), fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                            Text(if (r.meters >= 1000) "%.0fkm".format(r.meters / 1000) else "${r.meters.toInt()}m",
+                        val hasVia = r.via != null && !viaPassed
+                        val toVia = hasVia && !showDest
+                        val totalM = if (toVia) r.viaMeters else r.meters
+                        val totalS = if (toVia) r.viaSec else r.sec
+                        val remM = (totalM - myAlong).coerceAtLeast(0.0)
+                        val remS = if (totalM > 0) totalS * remM / totalM else 0.0
+                        Column(Modifier.background(Navy, RoundedCornerShape(6.dp))
+                            .clickable { if (hasVia) { Sfx.play(Sfx.CLICK); showDest = !showDest } }.padding(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                FlagIcon(if (toVia) Color(0xFFFFC107) else Color(0xFFE53935), 22.dp)
+                                Spacer(Modifier.width(6.dp))
+                                Text(clock.format(Date(now + (remS * 1000).toLong())),
+                                    color = Color(0xFF4FD8FF), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Text(if (remM >= 1000) "%.1fkm".format(remM / 1000) else "${remM.toInt()}m",
                                 color = Color(0xFFFFB020), fontSize = 18.sp)
                         }
+                        // (8)(9) 右パネルをキャンセルしたら、次の曲がり角を2段で表示。下の段を押すとパネルに戻る
+                        if (dismissedIdx == stepIdx) {
+                            val turns = r.steps.drop(stepIdx).filter { isTurn(it) }
+                            val t1 = turns.getOrNull(0)
+                            val t2 = turns.getOrNull(1)
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                if (t2 != null) TurnChip(t2, t2.along - myAlong, false) { }
+                                if (t1 != null) TurnChip(t1, t1.along - myAlong, true) { Sfx.play(Sfx.CLICK); dismissedIdx = -1 }
+                            }
+                        }
                     }
-                    MapBtn("広域表示") { mv?.mapboxMap?.let { it.setCamera(CameraOptions.Builder().zoom(it.cameraState.zoom - 1).build()) } }
-                    MapBtn("詳細表示") { mv?.mapboxMap?.let { it.setCamera(CameraOptions.Builder().zoom(it.cameraState.zoom + 1).build()) } }
+                    MapBtn("広域表示") { mv?.mapboxMap?.let { it.setCamera(CameraOptions.Builder().zoom(it.cameraState.zoom - 1).build()) }; camTick++ }
+                    MapBtn("詳細表示") { mv?.mapboxMap?.let { it.setCamera(CameraOptions.Builder().zoom(it.cameraState.zoom + 1).build()) }; camTick++ }
                     if (route != null) MapBtn("案内中止") { cancel() }
                 }
             }
@@ -419,7 +495,7 @@ fun NaviScreen() {
                         if (nextStep.highway && dNext < 1000 && nextStep.type in setOf("fork", "off ramp", "on ramp", "merge")) {
                             JunctionIllust(nextStep)
                         } else if (nextStep.highway) HighwayList(r, stepIdx, myAlong) else {
-                            TurnMap(nextStep.loc, r.pts, isNight)
+                            TurnMap(nextStep.loc, r.pts, isNight, dNext, heading)
                             Box(Modifier.size(30.dp).border(3.dp, Color(0xFFFFB020), CircleShape))
                         }
                     }
@@ -573,7 +649,16 @@ fun NaviScreen() {
                         val g = runCatching { geocode(q, me, token) }.getOrNull()
                         if (g == null) Toast.makeText(ctx, "見つかりません", Toast.LENGTH_SHORT).show() else startRoute(g.first, g.second)
                     }
-                }) { Text("案内開始") }
+                }) { Text("目的地にして案内開始") }
+            },
+            dismissButton = {
+                TextButton(onClick = { Sfx.play(Sfx.CLICK);
+                    showSearch = false
+                    scope.launch {
+                        val g = runCatching { geocode(q, me, token) }.getOrNull()
+                        if (g == null) Toast.makeText(ctx, "見つかりません", Toast.LENGTH_SHORT).show() else addVia(g.first, g.second)
+                    }
+                }) { Text("経由地に追加") }
             })
     }
 }
@@ -622,15 +707,23 @@ private fun applyStyle(m: MapView, night: Boolean, pts: List<Point>, lm: Set<Str
 }
 
 @Composable
-fun TurnMap(center: Point, pts: List<Point>, night: Boolean) {
+fun TurnMap(center: Point, pts: List<Point>, night: Boolean, dMeters: Int, heading: Double) {
+    val z = 16.6 + (1.0 - dMeters.coerceIn(0, 100) / 100.0) * 1.5
+    val bearing = if (heading >= 0) heading else 0.0
     AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
         MapView(c).also { m ->
             m.scalebar.enabled = false
             applyStyle(m, night, pts)
-            m.mapboxMap.setCamera(CameraOptions.Builder().center(center).zoom(17.5).build())
+            m.location.updateSettings {
+                enabled = true
+                puckBearingEnabled = true
+                puckBearing = PuckBearing.COURSE
+                locationPuck = LocationPuck2D(bearingImage = ImageHolder.from(R.drawable.alpine_puck))
+            }
+            m.mapboxMap.setCamera(CameraOptions.Builder().center(center).zoom(z).bearing(bearing).build())
         }
     }, update = { m ->
-        m.mapboxMap.setCamera(CameraOptions.Builder().center(center).zoom(17.5).build())
+        m.mapboxMap.setCamera(CameraOptions.Builder().center(center).zoom(z).bearing(bearing).build())
     })
 }
 
@@ -856,5 +949,52 @@ fun JunctionIllust(step: Step) {
             }
             drawPath(head, Color(0xFF1E9BFF))
         }
+    }
+}
+
+// 旗のアイコン(赤=目的地、黄=経由地)
+@Composable
+fun FlagIcon(color: Color, dp: Dp = 22.dp) {
+    Canvas(Modifier.size(dp)) {
+        val w = this.size.width
+        val h = this.size.height
+        drawLine(Color.White, Offset(w * 0.22f, h * 0.1f), Offset(w * 0.22f, h * 0.95f), strokeWidth = w * 0.1f)
+        val flag = Path().apply {
+            moveTo(w * 0.22f, h * 0.1f); lineTo(w * 0.95f, h * 0.32f); lineTo(w * 0.22f, h * 0.55f); close()
+        }
+        drawPath(flag, color)
+    }
+}
+
+// 地図の上の旗(地図の位置に合わせて動く)
+@Composable
+fun MapFlag(mv: MapView?, p: Point, color: Color, tick1: Int, tick2: Point?) {
+    val m = mv ?: return
+    val sc = runCatching { m.mapboxMap.pixelForCoordinate(p) }.getOrNull() ?: return
+    val w = with(LocalDensity.current) { 28.dp.roundToPx() }
+    Box(Modifier.offset { IntOffset(sc.x.toInt() - w / 4, sc.y.toInt() - w) }) { FlagIcon(color, 28.dp) }
+}
+
+// 次の曲がる方向と距離(左上の2段表示)
+@Composable
+fun TurnChip(st: Step, meters: Double, big: Boolean, onClick: () -> Unit) {
+    val arrow = when {
+        st.type == "arrive" -> "●"
+        st.modifier == "uturn" -> "↶"
+        st.modifier == "sharp left" -> "↙"
+        st.modifier == "sharp right" -> "↘"
+        st.modifier == "slight left" -> "↖"
+        st.modifier == "slight right" -> "↗"
+        st.modifier == "left" -> "←"
+        st.modifier == "right" -> "→"
+        else -> "↑"
+    }
+    val d = meters.coerceAtLeast(0.0)
+    val txt = if (d >= 1000) "%.1fkm".format(d / 1000) else "${((d + 5) / 10).toInt() * 10}m"
+    Row(Modifier.background(Navy, RoundedCornerShape(6.dp)).clickable { onClick() }
+        .padding(horizontal = 8.dp, vertical = if (big) 6.dp else 3.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(arrow, color = Teal, fontSize = if (big) 28.sp else 18.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.width(6.dp))
+        Text(txt, color = Color.White, fontSize = if (big) 22.sp else 14.sp, fontWeight = FontWeight.Bold)
     }
 }
