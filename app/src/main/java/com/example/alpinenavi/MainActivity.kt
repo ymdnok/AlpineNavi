@@ -2,6 +2,8 @@ package com.example.alpinenavi
 
 import android.Manifest
 import kotlin.math.roundToInt
+import kotlin.math.abs
+import kotlin.math.atan2
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -63,6 +65,7 @@ import com.mapbox.maps.ImageHolder
 import com.mapbox.maps.MapView
 import com.mapbox.maps.Style
 import com.mapbox.maps.extension.style.layers.addLayer
+import com.mapbox.maps.extension.style.layers.generated.circleLayer
 import com.mapbox.maps.extension.style.layers.generated.lineLayer
 import com.mapbox.maps.extension.style.layers.properties.generated.LineCap
 import com.mapbox.maps.extension.style.layers.properties.generated.LineJoin
@@ -130,11 +133,30 @@ private fun dist(a: Point, b: Point): Float {
     return r[0]
 }
 
+// 2点を結ぶ向き(度)。ルート区間の向きと、今の進行方向を見比べるのに使う
+private fun bearingDeg(a: Point, b: Point): Double {
+    val r = FloatArray(2)
+    Location.distanceBetween(a.latitude(), a.longitude(), b.latitude(), b.longitude(), r)
+    val y = Math.sin(Math.toRadians(b.longitude() - a.longitude())) * Math.cos(Math.toRadians(b.latitude()))
+    val x = Math.cos(Math.toRadians(a.latitude())) * Math.sin(Math.toRadians(b.latitude())) -
+        Math.sin(Math.toRadians(a.latitude())) * Math.cos(Math.toRadians(b.latitude())) * Math.cos(Math.toRadians(b.longitude() - a.longitude()))
+    return (Math.toDegrees(atan2(y, x)) + 360) % 360
+}
+
+private fun angDiff(a: Double, b: Double): Double {
+    val d = abs(a - b) % 360
+    return if (d > 180) 360 - d else d
+}
+
+private fun midpoint(a: Point, b: Point) =
+    Point.fromLngLat((a.longitude() + b.longitude()) / 2, (a.latitude() + b.latitude()) / 2)
+
 @Composable
 fun NaviScreen() {
     val cfg = LocalConfiguration.current
     val base = LocalDensity.current
-    val k = minOf(cfg.screenWidthDp / 800f, cfg.screenHeightDp / 400f).coerceIn(0.9f, 1.6f)
+    // ミラーリングやAndroid Autoでの表示比率に合わせて、全体の大きさを自動調整する
+    val k = minOf(cfg.screenWidthDp / 800f, cfg.screenHeightDp / 400f).coerceIn(0.85f, 1.7f)
     CompositionLocalProvider(LocalDensity provides Density(base.density * k, base.fontScale)) {
         NaviScreenInner()
     }
@@ -167,12 +189,14 @@ fun NaviScreenInner() {
     var routeIdx by remember { mutableIntStateOf(0) }
     var offSince by remember { mutableLongStateOf(0L) }
     var heading by remember { mutableDoubleStateOf(-1.0) }
+    var turningUntil by remember { mutableLongStateOf(0L) }
     var showLm by remember { mutableStateOf(false) }
-    var viaPassed by remember { mutableStateOf(false) }
+    var arrivedVia by remember { mutableIntStateOf(0) }
     var showDest by remember { mutableStateOf(false) }
-    var pendingVia by remember { mutableStateOf<Pair<Point, String>?>(null) }
+    var pendingVias by remember { mutableStateOf<List<Pair<Point, String>>>(emptyList()) }
     var camTick by remember { mutableIntStateOf(0) }
-    val landmarks = remember { mutableMapOf<Int, String>() }
+    var hwPage by remember { mutableIntStateOf(0) }
+    val landmarks = remember { mutableMapOf<Int, Pair<String, Point>>() }
     val lmAsked = remember { mutableSetOf<Int>() }
     var lmSet by remember { mutableStateOf(loadLm(prefs)) }
     var nowPlaying by remember { mutableStateOf("") }
@@ -182,6 +206,8 @@ fun NaviScreenInner() {
     var showSettings by remember { mutableStateOf(false) }
     var showApps by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
+    var showRouteOptions by remember { mutableStateOf(false) }
+    var routeOptions by remember { mutableStateOf<List<Route>>(emptyList()) }
     var voiceOn by remember { mutableStateOf(prefs.getBoolean("voice", true)) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var lastReroute by remember { mutableLongStateOf(0L) }
@@ -252,36 +278,60 @@ fun NaviScreenInner() {
         val pts = r?.pts ?: emptyList()
         mv?.mapboxMap?.style?.getSourceAs<GeoJsonSource>("route")?.geometry(LineString.fromLngLats(pts))
     }
+    fun resetRouteState() {
+        stepIdx = 0; follow = true; dismissedIdx = -1; arrivedVia = 0; showDest = false
+        hwPage = 0; minD = Float.MAX_VALUE; spoken.clear(); routeIdx = 0; offSince = 0L
+        landmarks.clear(); lmAsked.clear()
+    }
     fun startRoute(dest: Point, name: String) {
         val from = me ?: run { Toast.makeText(ctx, "現在地を取得中です", Toast.LENGTH_SHORT).show(); return }
-        val via = pendingVia
+        val vias = pendingVias
         scope.launch {
-            val r = runCatching { fetchRoute(from, dest, name, token, null, via?.first, via?.second ?: "") }.getOrNull()
+            val r = runCatching { fetchRoute(from, dest, name, token, null, vias) }.getOrNull()
             if (r == null) { Toast.makeText(ctx, "ルートが見つかりません", Toast.LENGTH_SHORT).show(); return@launch }
-            route = r; stepIdx = 0; follow = true; dismissedIdx = -1
-            viaPassed = false; showDest = false; pendingVia = null
+            route = r
+            resetRouteState()
+            pendingVias = emptyList()
             drawRoute(r)
+        }
+    }
+    fun chooseRoute(r: Route) {
+        route = r
+        resetRouteState()
+        showRouteOptions = false
+        drawRoute(r)
+    }
+    fun startRouteWithOptions(dest: Point, name: String) {
+        val from = me ?: run { Toast.makeText(ctx, "現在地を取得中です", Toast.LENGTH_SHORT).show(); return }
+        scope.launch {
+            val opts = runCatching { fetchRouteOptions(from, dest, name, token) }.getOrDefault(emptyList())
+            if (opts.isEmpty()) { Toast.makeText(ctx, "ルートが見つかりません", Toast.LENGTH_SHORT).show(); return@launch }
+            if (opts.size == 1) chooseRoute(opts[0]) else { routeOptions = opts; showRouteOptions = true }
         }
     }
     fun addVia(vp: Point, vname: String) {
         val r = route
         val from = me
         if (r == null || from == null) {
-            pendingVia = vp to vname
+            if (pendingVias.size >= 10) { Toast.makeText(ctx, "経由地は10件までです", Toast.LENGTH_SHORT).show(); return }
+            pendingVias = pendingVias + (vp to vname)
             Toast.makeText(ctx, "経由地を設定しました。続けて目的地を検索してください", Toast.LENGTH_SHORT).show()
             return
         }
+        val remain = r.vias.drop(arrivedVia)
+        if (remain.size >= 10) { Toast.makeText(ctx, "経由地は10件までです", Toast.LENGTH_SHORT).show(); return }
         scope.launch {
-            val n = runCatching { fetchRoute(from, r.pts.last(), r.dest, token, null, vp, vname) }.getOrNull()
+            val n = runCatching { fetchRoute(from, r.pts.last(), r.dest, token, null, remain + (vp to vname)) }.getOrNull()
             if (n == null) { Toast.makeText(ctx, "ルートが見つかりません", Toast.LENGTH_SHORT).show(); return@launch }
-            route = n; stepIdx = 0; dismissedIdx = -1; viaPassed = false; showDest = false
+            route = n
+            resetRouteState()
             drawRoute(n)
         }
     }
     fun cancel() {
         route = null
-        pendingVia = null; viaPassed = false; showDest = false
-        dismissedIdx = -1
+        pendingVias = emptyList()
+        resetRouteState()
         inTunnel = false
         drawRoute(null)
     }
@@ -289,17 +339,28 @@ fun NaviScreenInner() {
     LaunchedEffect(me) {
         val r = route ?: return@LaunchedEffect
         val p = me ?: return@LaunchedEffect
-        // 今走っている道を保つ: ルート上の「少し前後」だけを探す(高架など離れた区間に飛ばない)
+        // 曲がった直後の0.5秒は、位置の照合を休ませる(向きが落ち着くまで待つ)
+        if (System.currentTimeMillis() < turningUntil) return@LaunchedEffect
+
+        // 今走っている道を保つ: ルート上の「少し前後」だけを、進行方向が近い区間を優先して探す
+        // (高架の下の道や、Uターン・合流で対向側の区間に飛ばないようにする)
         val lo = maxOf(0, routeIdx - 3)
         var hi = minOf(r.pts.lastIndex, routeIdx + 3)
         val limit = r.cum.getOrElse(routeIdx) { 0.0 } + 600.0
         while (hi < r.pts.lastIndex && r.cum.getOrElse(hi) { 0.0 } < limit) hi++
         var nearI = lo
         var best = Float.MAX_VALUE
+        var nearIAligned = -1
+        var bestAligned = Float.MAX_VALUE
         for (k in lo..hi) {
             val dd = dist(p, r.pts[k])
             if (dd < best) { best = dd; nearI = k }
+            if (heading >= 0 && k < r.pts.lastIndex) {
+                val segB = bearingDeg(r.pts[k], r.pts[k + 1])
+                if (angDiff(segB, heading) < 100.0 && dd < bestAligned) { bestAligned = dd; nearIAligned = k }
+            }
         }
+        if (nearIAligned >= 0 && bestAligned <= 150f) { nearI = nearIAligned; best = bestAligned }
         if (best <= 120f) {
             routeIdx = nearI
             myAlong = r.cum.getOrElse(nearI) { 0.0 }
@@ -314,7 +375,7 @@ fun NaviScreenInner() {
             if (dd < minD) minD = dd
             if (dd < 12f || (minD < 60f && dd > minD + 30f)) {
                 stepIdx++
-                if (s.type == "arrive" && s.leg == 0 && r.via != null) viaPassed = true
+                if (s.type == "arrive" && s.leg == arrivedVia && s.leg < r.vias.size) arrivedVia++
                 minD = Float.MAX_VALUE
                 if (stepIdx >= r.steps.size) { cancel(); return@LaunchedEffect }
             }
@@ -337,7 +398,7 @@ fun NaviScreenInner() {
                     cur.lanes >= 3 -> "${side}の車線にお進みください"
                     else -> ""
                 }
-                val lmk = landmarks[stepIdx]?.let { "${it}が目印です。" } ?: ""
+                val lmk = landmarks[stepIdx]?.let { "${it.first}が目印です。" } ?: ""
                 say("間もなく${dir}方向です。$lane$lmk", "near$stepIdx")
             }
             if (!cur.highway && dd <= 20f && spoken.add("$stepIdx-2")) {
@@ -349,24 +410,22 @@ fun NaviScreenInner() {
             say("おおよそのETC料金は約${etcFare(highwayMeters(r))}円です", "fare$stepIdx")
         }
         val now2 = System.currentTimeMillis()
-        if (best > 50f) { if (offSince == 0L) offSince = now2 } else offSince = 0L
-        if (offSince != 0L && now2 - offSince > 3000 && now2 - lastReroute > 10000) {
+        if (best > 85f) { if (offSince == 0L) offSince = now2 } else offSince = 0L
+        if (offSince != 0L && now2 - offSince > 1500 && now2 - lastReroute > 8000) {
             lastReroute = now2
             offSince = 0L
             say("ルートを再検索します", "reroute")
             val hd = if (heading >= 0) heading else null
             val goal = r.pts.last()
             val gname = r.dest
-            val vpt = if (!viaPassed) r.via else null
-            val vnm = r.viaName
+            val remainVias = r.vias.drop(arrivedVia)
             // 位置が更新されるたびにこの処理が中断されないよう、別のスコープで実行する
             scope.launch {
-                val n = runCatching { fetchRoute(p, goal, gname, token, hd, vpt, vnm) }.getOrNull()
-                if (n != null) { route = n; stepIdx = 0; drawRoute(n) }
+                val n = runCatching { fetchRoute(p, goal, gname, token, hd, remainVias) }.getOrNull()
+                if (n != null) { route = n; resetRouteState(); drawRoute(n) }
             }
         }
     }
-    LaunchedEffect(route) { minD = Float.MAX_VALUE; spoken.clear(); routeIdx = 0; offSince = 0L; landmarks.clear(); lmAsked.clear() }
     LaunchedEffect(estimating) { mv?.location?.updateSettings { enabled = !estimating } }
     LaunchedEffect(route) {
         while (true) {
@@ -396,6 +455,7 @@ fun NaviScreenInner() {
     val panelShow = route != null && pNext != null &&
         (pNext.highway || (isTurn(pNext) && pD < 105f)) && dismissedIdx != stepIdx
     LaunchedEffect(panelShow) { if (panelShow) Sfx.play(Sfx.PANEL) }
+    LaunchedEffect(panelShow, route) { if (panelShow) hwPage = 0 }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         Row(Modifier.fillMaxSize()) {
@@ -404,31 +464,46 @@ fun NaviScreenInner() {
                     MapView(c).also { m ->
                         mv = m
                         m.scalebar.enabled = false
-                        applyStyle(m, isNight, route?.pts ?: emptyList(), if (lmSet.size == LM.size) null else lmSet)
-                        m.mapboxMap.setCamera(CameraOptions.Builder().zoom(16.0).build())
-                        m.location.updateSettings {
-                            enabled = true
-                            puckBearingEnabled = true
-                            puckBearing = PuckBearing.COURSE
-                            locationPuck = LocationPuck2D(bearingImage = ImageHolder.from(R.drawable.alpine_puck))
+                        // 地図とルート線を先に用意してから、現在地マーク(パック)を有効にする
+                        // (順番が逆だと、現在地マークがルート線の下に隠れることがある)
+                        applyStyle(m, isNight, route?.pts ?: emptyList(), if (lmSet.size == LM.size) null else lmSet) {
+                            m.mapboxMap.setCamera(CameraOptions.Builder().zoom(16.0).build())
+                            m.location.updateSettings {
+                                enabled = true
+                                puckBearingEnabled = true
+                                puckBearing = PuckBearing.COURSE
+                                locationPuck = LocationPuck2D(bearingImage = ImageHolder.from(R.drawable.alpine_puck))
+                            }
                         }
                         m.location.addOnIndicatorPositionChangedListener { p ->
                             val t = System.currentTimeMillis()
-                            val a = anchor
-                            if (a == null) { anchor = p; anchorMs = t }
-                            else if (t - anchorMs > 800) {
-                                val v = dist(a, p) / ((t - anchorMs) / 1000f)
-                                if (v < 70f) speedMps = speedMps * 0.5f + v * 0.5f
-                                anchor = p; anchorMs = t
+                            val prev = me
+                            val movedM = if (prev != null) dist(prev, p) else 999f
+                            // 止まっているときの小さなブレ(GPSジッター)は無視する
+                            if (speedMps < 0.6f && prev != null && movedM < 8f) {
+                                lastFixMs = t
+                            } else {
+                                val a = anchor
+                                if (a == null) { anchor = p; anchorMs = t }
+                                else if (t - anchorMs > 800) {
+                                    val v = dist(a, p) / ((t - anchorMs) / 1000f)
+                                    if (v < 70f) speedMps = speedMps * 0.5f + v * 0.5f
+                                    anchor = p; anchorMs = t
+                                }
+                                lastFixMs = t
+                                estimating = false
+                                me = p
+                                if (follow) m.mapboxMap.setCamera(CameraOptions.Builder().center(p).build())
                             }
-                            lastFixMs = t
-                            estimating = false
-                            me = p
-                            if (follow) m.mapboxMap.setCamera(CameraOptions.Builder().center(p).build())
                         }
                         m.location.addOnIndicatorBearingChangedListener { b ->
-                            heading = b
-                            if (follow && route != null) m.mapboxMap.setCamera(CameraOptions.Builder().bearing(b).build())
+                            val prevH = heading
+                            if (prevH >= 0 && angDiff(b, prevH) > 28.0) turningUntil = System.currentTimeMillis() + 500
+                            // 止まっている・ごく低速のときは、向きがぐるぐる回って見えるのを防ぐため更新しない
+                            if (speedMps > 1.2f) {
+                                heading = b
+                                if (follow && route != null) m.mapboxMap.setCamera(CameraOptions.Builder().bearing(b).build())
+                            }
                         }
                         m.gestures.addOnMoveListener(object : OnMoveListener {
                             override fun onMoveBegin(d: MoveGestureDetector) { follow = false }
@@ -442,32 +517,42 @@ fun NaviScreenInner() {
                 route?.let { rt ->
                     val t1 = camTick
                     val t2 = me
-                    MapFlag(mv, rt.pts.last(), Color(0xFFE53935), t1, t2)
-                    if (rt.via != null && !viaPassed) MapFlag(mv, rt.via, Color(0xFFFFC107), t1, t2)
+                    MapFlag(mv, rt.pts.last(), Color(0xFFE53935), null, t1, t2)
+                    val remain = rt.vias.drop(arrivedVia)
+                    for ((i, v) in remain.withIndex()) {
+                        val num = if (rt.vias.size >= 2) (i + 2).toString() else null
+                        MapFlag(mv, v.first, Color(0xFFFFC107), num, t1, t2)
+                    }
                 }
                 Column(Modifier.align(Alignment.TopStart).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(Modifier.background(Navy, RoundedCornerShape(6.dp)).padding(horizontal = 10.dp, vertical = 4.dp)) {
                         Text(clock.format(Date(now)), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     }
                     route?.let { r ->
-                        val hasVia = r.via != null && !viaPassed
+                        val remainVias = r.vias.drop(arrivedVia)
+                        val hasVia = remainVias.isNotEmpty()
                         val toVia = hasVia && !showDest
-                        val totalM = if (toVia) r.viaMeters else r.meters
-                        val totalS = if (toVia) r.viaSec else r.sec
-                        val remM = (totalM - myAlong).coerceAtLeast(0.0)
-                        val remS = if (totalM > 0) totalS * remM / totalM else 0.0
+                        // 次の立ち寄り先(経由地 or 目的地)までの残り。区間ごとの距離・時間を積み上げる
+                        val legIdx = arrivedVia
+                        val startAlongOfLeg = (0 until legIdx).sumOf { r.legMeters.getOrElse(it) { 0.0 } }
+                        val legLenHere = r.legMeters.getOrElse(legIdx) { r.meters }
+                        val legSecHere = r.legSec.getOrElse(legIdx) { r.sec }
+                        val remToStop = if (toVia) (startAlongOfLeg + legLenHere - myAlong).coerceAtLeast(0.0)
+                            else (r.meters - myAlong).coerceAtLeast(0.0)
+                        val remSToStop = if (toVia) { if (legLenHere > 0) legSecHere * remToStop / legLenHere else 0.0 }
+                            else { if (r.meters > 0) r.sec * remToStop / r.meters else 0.0 }
                         Column(Modifier.background(Navy, RoundedCornerShape(6.dp))
                             .clickable { if (hasVia) { Sfx.play(Sfx.CLICK); showDest = !showDest } }.padding(8.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 FlagIcon(if (toVia) Color(0xFFFFC107) else Color(0xFFE53935), 22.dp)
                                 Spacer(Modifier.width(6.dp))
-                                Text(clock.format(Date(now + (remS * 1000).toLong())),
+                                Text(clock.format(Date(now + (remSToStop * 1000).toLong())),
                                     color = Color(0xFF4FD8FF), fontSize = 22.sp, fontWeight = FontWeight.Bold)
                             }
-                            Text(if (remM >= 1000) "%.1fkm".format(remM / 1000) else "${remM.toInt()}m",
+                            Text(if (remToStop >= 1000) "%.1fkm".format(remToStop / 1000) else "${remToStop.toInt()}m",
                                 color = Color(0xFFFFB020), fontSize = 18.sp)
                         }
-                        // (8)(9) 右パネルをキャンセルしたら、次の曲がり角を2段で表示。下の段を押すとパネルに戻る
+                        // キャンセル中は、次の曲がり角を2段で表示。下を押すと右パネルに戻る
                         if (dismissedIdx == stepIdx) {
                             val turns = r.steps.drop(stepIdx).filter { isTurn(it) }
                             val t1 = turns.getOrNull(0)
@@ -494,8 +579,10 @@ fun NaviScreenInner() {
                     Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp), Alignment.Center) {
                         if (nextStep.highway && dNext < 1000 && nextStep.type in setOf("fork", "off ramp", "on ramp", "merge")) {
                             JunctionIllust(nextStep)
-                        } else if (nextStep.highway) HighwayList(r, stepIdx, myAlong) else {
-                            TurnMap(nextStep.loc, r.pts, isNight, dNext, heading)
+                        } else if (nextStep.highway) {
+                            HighwayList(r, stepIdx, myAlong, hwPage) { hwPage = it }
+                        } else {
+                            TurnMap(nextStep.loc, me, r.pts, isNight, heading, landmarks[stepIdx]?.second)
                             Box(Modifier.size(30.dp).border(3.dp, Color(0xFFFFB020), CircleShape))
                         }
                     }
@@ -520,6 +607,26 @@ fun NaviScreenInner() {
                     MapBtn("キャンセル", Modifier.padding(horizontal = 8.dp)) { dismissedIdx = stepIdx }
                 }
             }
+            if (showRouteOptions) {
+                Column(Modifier.weight(1f).fillMaxHeight().background(Color(0xFF12161F)).padding(8.dp)) {
+                    Text("ルートを選択", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(6.dp))
+                    val labels = listOf("推奨" to "推奨", "一般道" to "一般道")
+                    for (r2 in routeOptions) {
+                        RouteOptionRow(r2) { chooseRoute(r2) }
+                    }
+                    // Mapbox Directionsでは「有料」「幹線」を別条件で分けて取得できないため、
+                    // 推奨ルートを仮に流用しています(実際の有料道路・幹線優先ルートとは異なる場合があります)
+                    routeOptions.firstOrNull { it.kind == "推奨" }?.let { rec ->
+                        RouteOptionRow(rec.copy(kind = "有料(仮・推奨と同じ)")) { chooseRoute(rec) }
+                    }
+                    (routeOptions.firstOrNull { it.kind == "一般道" } ?: routeOptions.firstOrNull())?.let { gen ->
+                        RouteOptionRow(gen.copy(kind = "幹線(仮・一般道と同じ)")) { chooseRoute(gen) }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    MapBtn("キャンセル") { showRouteOptions = false }
+                }
+            }
         }
         Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(56.dp).background(Navy), verticalAlignment = Alignment.CenterVertically) {
             BarBtn("MENU", sound = Sfx.MENU) { showMenu = true }
@@ -528,7 +635,7 @@ fun NaviScreenInner() {
                     Sfx.play(Sfx.CLICK)
                     val la = prefs.getString("home_lat", null)?.toDoubleOrNull(); val lo = prefs.getString("home_lng", null)?.toDoubleOrNull()
                     if (la == null || lo == null) Toast.makeText(ctx, "自宅を長押しで現在地を登録", Toast.LENGTH_SHORT).show()
-                    else startRoute(Point.fromLngLat(lo, la), "自宅")
+                    else startRouteWithOptions(Point.fromLngLat(lo, la), "自宅")
                 },
                 onLongClick = { me?.let { prefs.edit().putString("home_lat", "${it.latitude()}").putString("home_lng", "${it.longitude()}").apply()
                     Toast.makeText(ctx, "自宅を登録しました", Toast.LENGTH_SHORT).show() } }), Alignment.Center) {
@@ -537,7 +644,7 @@ fun NaviScreenInner() {
                         Text("自宅", color = Color.White, fontSize = 12.sp)
                     }
             }
-            Box(Modifier.weight(1f).height(56.dp).clickable { Sfx.play(Sfx.CLICK); showSearch = true }.padding(horizontal = 12.dp), Alignment.CenterStart) {
+            Box(Modifier.weight(1f).height(56.dp).clickable { Sfx.play(Sfx.MENU); showSearch = true }.padding(horizontal = 12.dp), Alignment.CenterStart) {
                 Text(if (nowPlaying.isNotEmpty()) "♪ $nowPlaying" else route?.let { "▲ ${it.dest}" } ?: "目的地を検索", color = Color.White, fontSize = 15.sp, maxLines = 1)
             }
             BarBtn("お気に入り", sound = -1) { Toast.makeText(ctx, "準備中", Toast.LENGTH_SHORT).show() }
@@ -586,7 +693,7 @@ fun NaviScreenInner() {
                         }
                     }
                     Spacer(Modifier.height(8.dp))
-                    Text("オーディオ・アプリ一覧・ランドマークは準備中です", fontSize = 13.sp)
+                    Text("オーディオは準備中です", fontSize = 13.sp)
                 }
             },
             confirmButton = { TextButton(onClick = { Sfx.play(Sfx.CLICK); showSettings = false }) { Text("閉じる") } })
@@ -643,16 +750,16 @@ fun NaviScreenInner() {
             title = { Text("目的地検索") },
             text = { OutlinedTextField(q, { q = it }, singleLine = true, placeholder = { Text("例: 川越駅") }) },
             confirmButton = {
-                TextButton(onClick = { Sfx.play(Sfx.CLICK);
+                TextButton(onClick = { Sfx.play(Sfx.CLICK)
                     showSearch = false
                     scope.launch {
                         val g = runCatching { geocode(q, me, token) }.getOrNull()
-                        if (g == null) Toast.makeText(ctx, "見つかりません", Toast.LENGTH_SHORT).show() else startRoute(g.first, g.second)
+                        if (g == null) Toast.makeText(ctx, "見つかりません", Toast.LENGTH_SHORT).show() else startRouteWithOptions(g.first, g.second)
                     }
                 }) { Text("目的地にして案内開始") }
             },
             dismissButton = {
-                TextButton(onClick = { Sfx.play(Sfx.CLICK);
+                TextButton(onClick = { Sfx.play(Sfx.CLICK)
                     showSearch = false
                     scope.launch {
                         val g = runCatching { geocode(q, me, token) }.getOrNull()
@@ -696,34 +803,47 @@ fun HomeIcon() {
     }
 }
 
-private fun applyStyle(m: MapView, night: Boolean, pts: List<Point>, lm: Set<String>? = null) {
+// 地図のスタイルとルート線を先に用意してから、onReady で現在地マークなどを有効にする
+private fun applyStyle(m: MapView, night: Boolean, pts: List<Point>, lm: Set<String>? = null, onReady: () -> Unit = {}) {
     m.mapboxMap.loadStyle(Style.MAPBOX_STREETS) { st ->
         colorize(st, night)
         labelsAndLandmarks(st, lm)
         st.addSource(geoJsonSource("route") { if (pts.isNotEmpty()) geometry(LineString.fromLngLats(pts)) })
         st.addLayer(lineLayer("route-casing", "route") { lineColor("#0A3D91"); lineWidth(13.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND) })
         st.addLayer(lineLayer("route-line", "route") { lineColor("#1E9BFF"); lineWidth(8.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND) })
+        st.addSource(geoJsonSource("lm") {})
+        st.addLayer(circleLayer("lm-c", "lm") { circleColor("#FFC107"); circleRadius(7.0); circleStrokeColor("#222222"); circleStrokeWidth(1.5) })
+        onReady()
     }
 }
 
+// 右パネルの曲がる位置の地図: 進行方向を上にして、現在地との距離に応じて自動でズームする。操作は効かない
 @Composable
-fun TurnMap(center: Point, pts: List<Point>, night: Boolean, dMeters: Int, heading: Double) {
-    val z = 16.6 + (1.0 - dMeters.coerceIn(0, 100) / 100.0) * 1.5
+fun TurnMap(center: Point, me: Point?, pts: List<Point>, night: Boolean, heading: Double, landmark: Point?) {
+    val distNow = if (me != null) dist(me, center) else 80f
+    val z = (18.8 - (distNow.coerceIn(15f, 260f) / 260f) * 3.0).toDouble()
+    val camCenter = if (me != null) midpoint(me, center) else center
     val bearing = if (heading >= 0) heading else 0.0
     AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
         MapView(c).also { m ->
             m.scalebar.enabled = false
-            applyStyle(m, night, pts)
-            m.location.updateSettings {
-                enabled = true
-                puckBearingEnabled = true
-                puckBearing = PuckBearing.COURSE
-                locationPuck = LocationPuck2D(bearingImage = ImageHolder.from(R.drawable.alpine_puck))
+            m.gestures.updateSettings {
+                scrollEnabled = false; pinchToZoomEnabled = false; rotateEnabled = false
+                pitchEnabled = false; doubleTapToZoomInEnabled = false; quickZoomEnabled = false
             }
-            m.mapboxMap.setCamera(CameraOptions.Builder().center(center).zoom(z).bearing(bearing).build())
+            applyStyle(m, night, pts) {
+                m.location.updateSettings {
+                    enabled = true
+                    puckBearingEnabled = true
+                    puckBearing = PuckBearing.COURSE
+                    locationPuck = LocationPuck2D(bearingImage = ImageHolder.from(R.drawable.alpine_puck))
+                }
+                m.mapboxMap.setCamera(CameraOptions.Builder().center(camCenter).zoom(z).bearing(bearing).build())
+            }
         }
     }, update = { m ->
-        m.mapboxMap.setCamera(CameraOptions.Builder().center(center).zoom(z).bearing(bearing).build())
+        m.mapboxMap.setCamera(CameraOptions.Builder().center(camCenter).zoom(z).bearing(bearing).build())
+        m.mapboxMap.style?.getSourceAs<GeoJsonSource>("lm")?.geometry(landmark)
     })
 }
 
@@ -847,15 +967,25 @@ private fun advanceAlong(pts: List<Point>, i0: Int, start: Point, meters: Float)
     return pos to r[1]
 }
 
-// 高速モード: 次の出口・分岐を、距離と所要時間つきで3つ並べる
+// 高速モード: 次の出口・分岐を、距離と所要時間つきで3件ずつ並べる。入りきらない分は上の矢印で次のページへ
 @Composable
-fun HighwayList(r: Route, idx: Int, myAlong: Double) {
-    val items = r.steps.drop(idx).filter {
+fun HighwayList(r: Route, idx: Int, myAlong: Double, page: Int, onPage: (Int) -> Unit) {
+    val all = r.steps.drop(idx).filter {
         it.type in setOf("off ramp", "fork", "on ramp", "merge") || it.exits.isNotEmpty()
-    }.take(3)
+    }
+    val pages = maxOf(1, (all.size + 2) / 3)
+    val p = page.coerceIn(0, pages - 1)
+    val items = all.drop(p * 3).take(3)
     val avg = if (r.sec > 0) r.meters / r.sec else 20.0
     Column(Modifier.fillMaxSize().background(Color(0xFF0E2A1A)).padding(6.dp)) {
-        Text("高速道路", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("高速道路", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            if (pages > 1) {
+                Text("↑", color = Color.White, fontSize = 18.sp, modifier = Modifier
+                    .clickable { Sfx.play(Sfx.CLICK); onPage((p + 1) % pages) }
+                    .padding(horizontal = 6.dp))
+            }
+        }
         for (st in items) {
             val d = (st.along - myAlong).coerceAtLeast(0.0)
             val min = (d / avg / 60).roundToInt()
@@ -871,31 +1001,17 @@ fun HighwayList(r: Route, idx: Int, myAlong: Double) {
     }
 }
 
-// 効果音(案内前の音はMediaPlayerで鳴らし終わってから声を出す)
-object Sfx {
-    const val GUIDE = 0
-    const val PANEL = 1
-    const val MENU = 2
-    const val CLICK = 3
-    private var pool: SoundPool? = null
-    private val ids = IntArray(4)
-
-    fun init(ctx: Context) {
-        if (pool != null) return
-        val p = SoundPool.Builder().setMaxStreams(4)
-            .setAudioAttributes(AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
-            .build()
-        ids[PANEL] = p.load(ctx, R.raw.snd_panel, 1)
-        ids[MENU] = p.load(ctx, R.raw.snd_menu, 1)
-        ids[CLICK] = p.load(ctx, R.raw.snd_click, 1)
-        pool = p
-    }
-
-    fun play(i: Int) {
-        val id = ids[i]
-        if (id != 0) pool?.play(id, 1f, 1f, 1, 0, 1f)
+// 目的地検索後のルート候補の一行
+@Composable
+fun RouteOptionRow(r: Route, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)
+        .background(Color(0xFF1C2838), RoundedCornerShape(6.dp)).clickable { Sfx.play(Sfx.CLICK); onClick() }.padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(r.kind, color = Color(0xFF4FD8FF), fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        Column(horizontalAlignment = Alignment.End) {
+            Text("%.1fkm".format(r.meters / 1000), color = Color.White, fontSize = 14.sp)
+            Text("${(r.sec / 60).roundToInt()}分", color = Color(0xFFFFB020), fontSize = 12.sp)
+        }
     }
 }
 
@@ -952,27 +1068,33 @@ fun JunctionIllust(step: Step) {
     }
 }
 
-// 旗のアイコン(赤=目的地、黄=経由地)
+// 旗のアイコン(赤=目的地、黄=経由地)。経由地が2件以上のときは数字を添える
 @Composable
-fun FlagIcon(color: Color, dp: Dp = 22.dp) {
-    Canvas(Modifier.size(dp)) {
-        val w = this.size.width
-        val h = this.size.height
-        drawLine(Color.White, Offset(w * 0.22f, h * 0.1f), Offset(w * 0.22f, h * 0.95f), strokeWidth = w * 0.1f)
-        val flag = Path().apply {
-            moveTo(w * 0.22f, h * 0.1f); lineTo(w * 0.95f, h * 0.32f); lineTo(w * 0.22f, h * 0.55f); close()
+fun FlagIcon(color: Color, dp: Dp = 22.dp, number: String? = null) {
+    Box {
+        Canvas(Modifier.size(dp)) {
+            val w = this.size.width
+            val h = this.size.height
+            drawLine(Color.White, Offset(w * 0.22f, h * 0.1f), Offset(w * 0.22f, h * 0.95f), strokeWidth = w * 0.1f)
+            val flag = Path().apply {
+                moveTo(w * 0.22f, h * 0.1f); lineTo(w * 0.95f, h * 0.32f); lineTo(w * 0.22f, h * 0.55f); close()
+            }
+            drawPath(flag, color)
         }
-        drawPath(flag, color)
+        if (number != null) {
+            Text(number, color = Color.Black, fontSize = (dp.value * 0.38f).sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.align(Alignment.Center).offset(x = dp * 0.12f, y = -dp * 0.08f))
+        }
     }
 }
 
 // 地図の上の旗(地図の位置に合わせて動く)
 @Composable
-fun MapFlag(mv: MapView?, p: Point, color: Color, tick1: Int, tick2: Point?) {
+fun MapFlag(mv: MapView?, p: Point, color: Color, number: String?, tick1: Int, tick2: Point?) {
     val m = mv ?: return
     val sc = runCatching { m.mapboxMap.pixelForCoordinate(p) }.getOrNull() ?: return
     val w = with(LocalDensity.current) { 28.dp.roundToPx() }
-    Box(Modifier.offset { IntOffset(sc.x.toInt() - w / 4, sc.y.toInt() - w) }) { FlagIcon(color, 28.dp) }
+    Box(Modifier.offset { IntOffset(sc.x.toInt() - w / 4, sc.y.toInt() - w) }) { FlagIcon(color, 28.dp, number) }
 }
 
 // 次の曲がる方向と距離(左上の2段表示)
@@ -996,5 +1118,33 @@ fun TurnChip(st: Step, meters: Double, big: Boolean, onClick: () -> Unit) {
         Text(arrow, color = Teal, fontSize = if (big) 28.sp else 18.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.width(6.dp))
         Text(txt, color = Color.White, fontSize = if (big) 22.sp else 14.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+// 効果音(案内前の音はMediaPlayerで鳴らし終わってから声を出す)
+object Sfx {
+    const val GUIDE = 0
+    const val PANEL = 1
+    const val MENU = 2
+    const val CLICK = 3
+    private var pool: SoundPool? = null
+    private val ids = IntArray(4)
+
+    fun init(ctx: Context) {
+        if (pool != null) return
+        val p = SoundPool.Builder().setMaxStreams(4)
+            .setAudioAttributes(AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+            .build()
+        ids[PANEL] = p.load(ctx, R.raw.snd_panel, 1)
+        ids[MENU] = p.load(ctx, R.raw.snd_menu, 1)
+        ids[CLICK] = p.load(ctx, R.raw.snd_click, 1)
+        pool = p
+    }
+
+    fun play(i: Int) {
+        val id = ids[i]
+        if (id != 0) pool?.play(id, 1f, 1f, 1, 0, 1f)
     }
 }

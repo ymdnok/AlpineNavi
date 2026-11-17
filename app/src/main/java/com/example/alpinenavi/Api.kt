@@ -14,30 +14,45 @@ data class Step(
     val lanes: Int = 0, val highway: Boolean = false,
     val label: String = "", val exits: String = "", val along: Double = 0.0, val leg: Int = 0
 )
+
 data class Route(
     val pts: List<Point>, val sec: Double, val meters: Double, val steps: List<Step>, val dest: String,
     val tunnels: List<IntRange> = emptyList(), val cum: List<Double> = emptyList(),
-    val via: Point? = null, val viaName: String = "", val viaSec: Double = 0.0, val viaMeters: Double = 0.0
+    // 経由地(最大10件)。legMeters/legSecは区間ごとの長さで、要素数は vias.size + 1 (最後が目的地まで)
+    val vias: List<Pair<Point, String>> = emptyList(),
+    val legMeters: List<Double> = emptyList(), val legSec: List<Double> = emptyList(),
+    val kind: String = "推奨"
 )
 
-private suspend fun get(u: String) = withContext(Dispatchers.IO) { URL(u).readText() }
-
-suspend fun geocode(q: String, near: Point?, token: String): Pair<Point, String>? {
-    val prox = near?.let { "&proximity=${it.longitude()},${it.latitude()}" } ?: ""
-    val j = JSONObject(get("https://api.mapbox.com/geocoding/v5/mapbox.places/" +
-        "${URLEncoder.encode(q, "UTF-8")}.json?country=jp&language=ja&limit=1$prox&access_token=$token"))
-    val f = j.getJSONArray("features").optJSONObject(0) ?: return null
-    val c = f.getJSONArray("center")
-    return Point.fromLngLat(c.getDouble(0), c.getDouble(1)) to f.getString("place_name")
-}
-
-private class Ix(val loc: Point, val signal: Boolean, val tunnel: Boolean, val lanes: Int = 0, val motorway: Boolean = false)
-
-private fun dm(a: Point, b: Point): Double {
+fun dm(a: Point, b: Point): Double {
     val r = FloatArray(1)
     Location.distanceBetween(a.latitude(), a.longitude(), b.latitude(), b.longitude(), r)
     return r[0].toDouble()
 }
+
+private suspend fun get(u: String) = withContext(Dispatchers.IO) { URL(u).readText() }
+
+/** 近い順に複数候補を取り、現在地から一番近いものを選ぶ */
+suspend fun geocode(q: String, near: Point?, token: String): Pair<Point, String>? {
+    val prox = near?.let { "&proximity=${it.longitude()},${it.latitude()}" } ?: ""
+    val j = JSONObject(get("https://api.mapbox.com/geocoding/v5/mapbox.places/" +
+        "${URLEncoder.encode(q, "UTF-8")}.json?country=jp&language=ja&limit=5$prox&access_token=$token"))
+    val fs = j.getJSONArray("features")
+    if (fs.length() == 0) return null
+    var best = fs.getJSONObject(0)
+    var bd = Double.MAX_VALUE
+    for (i in 0 until fs.length()) {
+        val f = fs.getJSONObject(i)
+        val c = f.getJSONArray("center")
+        val pt = Point.fromLngLat(c.getDouble(0), c.getDouble(1))
+        val d = if (near != null) dm(near, pt) else i.toDouble()
+        if (d < bd) { bd = d; best = f }
+    }
+    val c = best.getJSONArray("center")
+    return Point.fromLngLat(c.getDouble(0), c.getDouble(1)) to best.getString("place_name")
+}
+
+private class Ix(val loc: Point, val signal: Boolean, val tunnel: Boolean, val lanes: Int = 0, val motorway: Boolean = false)
 
 private fun nearestIdx(pts: List<Point>, p: Point): Int {
     var best = 0; var bd = Double.MAX_VALUE
@@ -49,12 +64,17 @@ private fun nearestIdx(pts: List<Point>, p: Point): Int {
     return best
 }
 
-private suspend fun fetchRouteRaw(from: Point, to: Point, name: String, token: String, bq: String, via: Point?, viaName: String): Route? {
+private suspend fun fetchRouteRaw(
+    from: Point, to: Point, name: String, token: String, bq: String,
+    vias: List<Pair<Point, String>>, exclude: String?
+): Route? {
+    val mid = vias.joinToString("") { "${it.first.longitude()},${it.first.latitude()};" }
+    val ex = if (exclude != null) "&exclude=$exclude" else ""
     val j = JSONObject(get("https://api.mapbox.com/directions/v5/mapbox/driving/" +
-        "${from.longitude()},${from.latitude()};" + (if (via != null) "${via.longitude()},${via.latitude()};" else "") +
-        "${to.longitude()},${to.latitude()}" +
-        "?geometries=geojson&overview=full&steps=true&language=ja$bq&access_token=$token"))
-    val r = j.getJSONArray("routes").optJSONObject(0) ?: return null
+        "${from.longitude()},${from.latitude()};$mid${to.longitude()},${to.latitude()}" +
+        "?geometries=geojson&overview=full&steps=true&language=ja$ex$bq&access_token=$token"))
+    val routes = j.optJSONArray("routes")
+    val r = routes?.optJSONObject(0) ?: return null
     val co = r.getJSONObject("geometry").getJSONArray("coordinates")
     val pts = List(co.length()) { Point.fromLngLat(co.getJSONArray(it).getDouble(0), co.getJSONArray(it).getDouble(1)) }
     val legs = r.getJSONArray("legs")
@@ -93,15 +113,19 @@ private suspend fun fetchRouteRaw(from: Point, to: Point, name: String, token: S
         val l = m.getJSONArray("location")
         val prev = if (i > 0) ixs[i - 1].drop(1) else emptyList()
         val turnSig = ixs[i].firstOrNull()?.signal == true
-        Step(if (via != null && stepObjs[i].first == 0 && m.optString("type") == "arrive") "経由地に到着しました" else m.getString("instruction"),
+        val leg = stepObjs[i].first
+        val viaName = vias.getOrNull(leg)?.second ?: ""
+        Step(
+            if (leg < vias.size && m.optString("type") == "arrive") "${viaName}に到着しました".let { if (viaName.isEmpty()) "経由地に到着しました" else it } else m.getString("instruction"),
             Point.fromLngLat(l.getDouble(0), l.getDouble(1)),
             m.optString("type"), m.optString("modifier"),
             prev.count { it.signal } + (if (turnSig) 1 else 0), prev.size + 1, turnSig,
             ixs[i].firstOrNull()?.lanes ?: 0, i > 0 && ixs[i - 1].any { it.motorway },
-            leg = stepObjs[i].first,
+            leg = leg,
             label = so.optString("destinations").ifEmpty { so.optString("name") },
             exits = so.optString("exits"),
-            along = cum[nearestIdx(pts, Point.fromLngLat(l.getDouble(0), l.getDouble(1)))])
+            along = cum[nearestIdx(pts, Point.fromLngLat(l.getDouble(0), l.getDouble(1)))]
+        )
     }
 
     // トンネル区間 (ルート座標のインデックス範囲)
@@ -114,43 +138,55 @@ private suspend fun fetchRouteRaw(from: Point, to: Point, name: String, token: S
     }
     if (start >= 0) tunnels.add(start..pts.lastIndex)
 
-    val hasVia = via != null && legs.length() > 1
+    val legMeters = (0 until legs.length()).map { legs.getJSONObject(it).getDouble("distance") }
+    val legSec = (0 until legs.length()).map { legs.getJSONObject(it).getDouble("duration") }
+
     return Route(pts, r.getDouble("duration"), r.getDouble("distance"), steps, name, tunnels, cum,
-        if (hasVia) via else null, viaName,
-        if (hasVia) legs.getJSONObject(0).getDouble("duration") else 0.0,
-        if (hasVia) legs.getJSONObject(0).getDouble("distance") else 0.0)
+        vias, legMeters, legSec)
 }
 
 /** 進行方向(bearing)を渡すと、今走っている道と同じ向きの道を優先して探す。失敗したら向きなしでやり直す */
 suspend fun fetchRoute(
     from: Point, to: Point, name: String, token: String, bearing: Double? = null,
-    via: Point? = null, viaName: String = ""
+    vias: List<Pair<Point, String>> = emptyList(), exclude: String? = null
 ): Route? {
     if (bearing != null) {
         val b = (((bearing % 360) + 360) % 360).toInt()
-        val sep = if (via != null) ";;" else ";"
-        val r = runCatching { fetchRouteRaw(from, to, name, token, "&bearings=$b,50$sep", via, viaName) }.getOrNull()
+        val r = runCatching { fetchRouteRaw(from, to, name, token, "&bearings=$b,50;", vias, exclude) }.getOrNull()
         if (r != null) return r
     }
-    return fetchRouteRaw(from, to, name, token, "", via, viaName)
+    return fetchRouteRaw(from, to, name, token, "", vias, exclude)
 }
 
-/** 曲がる地点の近くにある目印(ガソリンスタンド・コンビニなど)の名前を探す */
-suspend fun nearbyLandmark(p: Point, token: String): String? {
+/** 推奨ルートと、高速を使わない一般道ルートの両方を取る(目的地検索後の候補用) */
+suspend fun fetchRouteOptions(from: Point, to: Point, name: String, token: String): List<Route> {
+    val rec = runCatching { fetchRoute(from, to, name, token) }.getOrNull()
+    val gen = runCatching { fetchRoute(from, to, name, token, exclude = "motorway") }.getOrNull()
+    val out = ArrayList<Route>()
+    if (rec != null) out.add(rec.copy(kind = "推奨"))
+    if (gen != null && (rec == null || gen.meters != rec.meters)) out.add(gen.copy(kind = "一般道"))
+    return out
+}
+
+/** 曲がる地点の近くにある目印(ガソリンスタンド・コンビニなど)の名前と位置 */
+suspend fun nearbyLandmark(p: Point, token: String): Pair<String, Point>? {
     val j = JSONObject(get("https://api.mapbox.com/geocoding/v5/mapbox.places/" +
         "${p.longitude()},${p.latitude()}.json?types=poi&limit=10&language=ja&access_token=$token"))
     val fs = j.optJSONArray("features") ?: return null
     val want = setOf("fuel", "convenience", "grocery", "bank", "bank-JP", "post", "post-JP", "restaurant",
         "fast-food", "cafe", "hospital", "school", "college", "pharmacy", "religious-shinto", "religious-buddhist")
     var best: String? = null
+    var bestPt: Point? = null
     var bd = 70.0
     for (i in 0 until fs.length()) {
         val f = fs.getJSONObject(i)
         val maki = f.optJSONObject("properties")?.optString("maki") ?: ""
         if (maki !in want) continue
         val c = f.optJSONArray("center") ?: continue
-        val d = dm(Point.fromLngLat(c.getDouble(0), c.getDouble(1)), p)
-        if (d < bd) { bd = d; best = f.optString("text") }
+        val pt = Point.fromLngLat(c.getDouble(0), c.getDouble(1))
+        val d = dm(pt, p)
+        if (d < bd) { bd = d; best = f.optString("text"); bestPt = pt }
     }
-    return best?.takeIf { it.isNotBlank() }
+    val name = best?.takeIf { it.isNotBlank() } ?: return null
+    return name to (bestPt ?: p)
 }
