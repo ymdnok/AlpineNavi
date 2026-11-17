@@ -439,8 +439,8 @@ fun NaviScreen() {
             title = { Text("MENU") },
             text = {
                 Column {
-                    TextButton(onClick = { Sfx.play(Sfx.MENU); showMenu = false; showSettings = true }) { Text("設定") }
-                    TextButton(onClick = { Sfx.play(Sfx.MENU); showMenu = false; showApps = true }) { Text("アプリ一覧") }
+                    TextButton(onClick = { Sfx.play(Sfx.CLICK); showMenu = false; showSettings = true }) { Text("設定") }
+                    TextButton(onClick = { Sfx.play(Sfx.CLICK); showMenu = false; showApps = true }) { Text("アプリ一覧") }
                 }
             },
             confirmButton = { TextButton(onClick = { Sfx.play(Sfx.CLICK); showMenu = false }) { Text("閉じる") } })
