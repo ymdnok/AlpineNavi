@@ -9,6 +9,8 @@ import android.location.Location
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.media.MediaPlayer
+import android.media.SoundPool
 import android.media.MediaMetadata
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
@@ -124,6 +126,7 @@ fun NaviScreen() {
     val ctx = LocalContext.current
     val token = remember { ctx.getString(R.string.mapbox_access_token) }
     val prefs = remember { ctx.getSharedPreferences("navi", Context.MODE_PRIVATE) }
+    remember { Sfx.init(ctx) }
     val scope = rememberCoroutineScope()
     var mv by remember { mutableStateOf<MapView?>(null) }
     var me by remember { mutableStateOf<Point?>(null) }
@@ -149,6 +152,7 @@ fun NaviScreen() {
     val isNight = when (dayMode) { "day" -> false; "night" -> true; else -> autoNight }
     var showSettings by remember { mutableStateOf(false) }
     var showApps by remember { mutableStateOf(false) }
+    var showMenu by remember { mutableStateOf(false) }
     var voiceOn by remember { mutableStateOf(prefs.getBoolean("voice", true)) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var lastReroute by remember { mutableLongStateOf(0L) }
@@ -177,7 +181,22 @@ fun NaviScreen() {
     fun say(text: String, id: String) {
         if (!voiceOn) return
         am.requestAudioFocus(focus)
-        tts.speak(text.replace("角", "かど"), TextToSpeech.QUEUE_FLUSH, null, id)
+        val speech = text.replace("角", "かど")
+        val mp = runCatching {
+            MediaPlayer().apply {
+                setAudioAttributes(attrs)
+                val afd = ctx.resources.openRawResourceFd(R.raw.snd_guide)
+                setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                afd.close()
+                prepare()
+            }
+        }.getOrNull()
+        if (mp == null) {
+            tts.speak(speech, TextToSpeech.QUEUE_FLUSH, null, id)
+        } else {
+            mp.setOnCompletionListener { it.release(); tts.speak(speech, TextToSpeech.QUEUE_FLUSH, null, id) }
+            mp.start()
+        }
     }
 
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
@@ -291,6 +310,12 @@ fun NaviScreen() {
         }
     }
 
+    val pNext = route?.steps?.getOrNull(stepIdx)
+    val pD = if (pNext != null && me != null) dist(me!!, pNext.loc) else Float.MAX_VALUE
+    val panelShow = route != null && pNext != null &&
+        (pNext.highway || (isTurn(pNext) && pD < 105f)) && dismissedIdx != stepIdx
+    LaunchedEffect(panelShow) { if (panelShow) Sfx.play(Sfx.PANEL) }
+
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         Row(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxHeight()) {
@@ -386,9 +411,10 @@ fun NaviScreen() {
             }
         }
         Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(56.dp).background(Navy), verticalAlignment = Alignment.CenterVertically) {
-            BarBtn("⚙ 設定") { showSettings = true }
+            BarBtn("MENU", sound = Sfx.MENU) { showMenu = true }
             Box(Modifier.width(80.dp).height(56.dp).combinedClickable(
                 onClick = {
+                    Sfx.play(Sfx.CLICK)
                     val la = prefs.getString("home_lat", null)?.toDoubleOrNull(); val lo = prefs.getString("home_lng", null)?.toDoubleOrNull()
                     if (la == null || lo == null) Toast.makeText(ctx, "自宅を長押しで現在地を登録", Toast.LENGTH_SHORT).show()
                     else startRoute(Point.fromLngLat(lo, la), "自宅")
@@ -400,12 +426,24 @@ fun NaviScreen() {
                         Text("自宅", color = Color.White, fontSize = 12.sp)
                     }
             }
-            Box(Modifier.weight(1f).height(56.dp).clickable { showSearch = true }.padding(horizontal = 12.dp), Alignment.CenterStart) {
+            Box(Modifier.weight(1f).height(56.dp).clickable { Sfx.play(Sfx.CLICK); showSearch = true }.padding(horizontal = 12.dp), Alignment.CenterStart) {
                 Text(if (nowPlaying.isNotEmpty()) "♪ $nowPlaying" else route?.let { "▲ ${it.dest}" } ?: "目的地を検索", color = Color.White, fontSize = 15.sp, maxLines = 1)
             }
-            BarBtn("お気に入り") { Toast.makeText(ctx, "準備中", Toast.LENGTH_SHORT).show() }
+            BarBtn("お気に入り", sound = -1) { Toast.makeText(ctx, "準備中", Toast.LENGTH_SHORT).show() }
             BarBtn("現在地") { follow = true; me?.let { mv?.mapboxMap?.setCamera(CameraOptions.Builder().center(it).build()) } }
         }
+    }
+
+    if (showMenu) {
+        AlertDialog(onDismissRequest = { showMenu = false },
+            title = { Text("MENU") },
+            text = {
+                Column {
+                    TextButton(onClick = { Sfx.play(Sfx.MENU); showMenu = false; showSettings = true }) { Text("設定") }
+                    TextButton(onClick = { Sfx.play(Sfx.MENU); showMenu = false; showApps = true }) { Text("アプリ一覧") }
+                }
+            },
+            confirmButton = { TextButton(onClick = { Sfx.play(Sfx.CLICK); showMenu = false }) { Text("閉じる") } })
     }
 
     if (showSettings) {
@@ -420,19 +458,18 @@ fun NaviScreen() {
                             prefs.edit().putBoolean("voice", it).apply()
                         })
                     }
-                    TextButton(onClick = { showSettings = false; showLm = true }) { Text("ランドマークの設定") }
-                    TextButton(onClick = { showSettings = false; showApps = true }) { Text("アプリ一覧") }
-                    TextButton(onClick = { runCatching { ctx.startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) } }) {
+                    TextButton(onClick = { Sfx.play(Sfx.CLICK); showSettings = false; showLm = true }) { Text("ランドマークの設定") }
+                    TextButton(onClick = { Sfx.play(Sfx.CLICK); runCatching { ctx.startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) } }) {
                         Text("ホームアプリに設定する")
                     }
-                    TextButton(onClick = { ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }) {
+                    TextButton(onClick = { Sfx.play(Sfx.CLICK); ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }) {
                         Text("曲名表示: 通知へのアクセスを許可する")
                     }
                     Spacer(Modifier.height(8.dp))
                     Text("昼夜モード", fontSize = 14.sp)
                     Row {
                         for ((k, label) in listOf("auto" to "自動", "day" to "昼", "night" to "夜")) {
-                            TextButton(onClick = { dayMode = k; prefs.edit().putString("daynight", k).apply() }) {
+                            TextButton(onClick = { Sfx.play(Sfx.CLICK); dayMode = k; prefs.edit().putString("daynight", k).apply() }) {
                                 Text(if (dayMode == k) "●$label" else label)
                             }
                         }
@@ -441,7 +478,7 @@ fun NaviScreen() {
                     Text("オーディオ・アプリ一覧・ランドマークは準備中です", fontSize = 13.sp)
                 }
             },
-            confirmButton = { TextButton(onClick = { showSettings = false }) { Text("閉じる") } })
+            confirmButton = { TextButton(onClick = { Sfx.play(Sfx.CLICK); showSettings = false }) { Text("閉じる") } })
     }
 
     if (showLm) {
@@ -460,7 +497,7 @@ fun NaviScreen() {
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showLm = false }) { Text("閉じる") } })
+            confirmButton = { TextButton(onClick = { Sfx.play(Sfx.CLICK); showLm = false }) { Text("閉じる") } })
     }
 
     if (showApps) {
@@ -486,7 +523,7 @@ fun NaviScreen() {
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showApps = false }) { Text("閉じる") } })
+            confirmButton = { TextButton(onClick = { Sfx.play(Sfx.CLICK); showApps = false }) { Text("閉じる") } })
     }
 
     if (showSearch) {
@@ -495,7 +532,7 @@ fun NaviScreen() {
             title = { Text("目的地検索") },
             text = { OutlinedTextField(q, { q = it }, singleLine = true, placeholder = { Text("例: 川越駅") }) },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(onClick = { Sfx.play(Sfx.CLICK);
                     showSearch = false
                     scope.launch {
                         val g = runCatching { geocode(q, me, token) }.getOrNull()
@@ -509,14 +546,14 @@ fun NaviScreen() {
 @Composable
 fun MapBtn(t: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(modifier.background(Navy, RoundedCornerShape(6.dp)).border(1.dp, Blue, RoundedCornerShape(6.dp))
-        .clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 8.dp), Alignment.Center) {
+        .clickable { Sfx.play(Sfx.CLICK); onClick() }.padding(horizontal = 10.dp, vertical = 8.dp), Alignment.Center) {
         Text(t, color = Color(0xFF4FD8FF), fontSize = 14.sp)
     }
 }
 
 @Composable
-fun BarBtn(t: String, onClick: () -> Unit) {
-    Box(Modifier.height(56.dp).clickable(onClick = onClick).padding(horizontal = 14.dp), Alignment.Center) {
+fun BarBtn(t: String, sound: Int = Sfx.CLICK, onClick: () -> Unit) {
+    Box(Modifier.height(56.dp).clickable { if (sound >= 0) Sfx.play(sound); onClick() }.padding(horizontal = 14.dp), Alignment.Center) {
         Text(t, color = Color.White, fontSize = 15.sp)
     }
 }
@@ -703,5 +740,33 @@ fun HighwayList(r: Route, idx: Int, myAlong: Double) {
             }
         }
         if (items.isEmpty()) Text("この先、出口はありません", color = Color.LightGray, fontSize = 13.sp)
+    }
+}
+
+// 効果音(案内前の音はMediaPlayerで鳴らし終わってから声を出す)
+object Sfx {
+    const val GUIDE = 0
+    const val PANEL = 1
+    const val MENU = 2
+    const val CLICK = 3
+    private var pool: SoundPool? = null
+    private val ids = IntArray(4)
+
+    fun init(ctx: Context) {
+        if (pool != null) return
+        val p = SoundPool.Builder().setMaxStreams(4)
+            .setAudioAttributes(AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+            .build()
+        ids[PANEL] = p.load(ctx, R.raw.snd_panel, 1)
+        ids[MENU] = p.load(ctx, R.raw.snd_menu, 1)
+        ids[CLICK] = p.load(ctx, R.raw.snd_click, 1)
+        pool = p
+    }
+
+    fun play(i: Int) {
+        val id = ids[i]
+        if (id != 0) pool?.play(id, 1f, 1f, 1, 0, 1f)
     }
 }
