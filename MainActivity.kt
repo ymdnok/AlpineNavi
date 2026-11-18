@@ -395,26 +395,35 @@ fun NaviScreenInner() {
         val cur = r.steps.getOrNull(stepIdx)
         if (cur != null && isTurn(cur)) {
             val dd = dist(p, cur.loc)
-            if (!cur.highway && dd <= 250f && lmAsked.add(stepIdx)) {
+            if (!cur.highway && dd <= 310f && lmAsked.add(stepIdx)) {
                 val idxL = stepIdx
                 val loc = cur.loc
                 scope.launch { runCatching { nearbyLandmark(loc, token) }.getOrNull()?.let { landmarks[idxL] = it } }
             }
-            val thr = if (cur.highway) 700f else 100f
             val dir = dirWord(cur.modifier)
             val side = sideOnly(cur.modifier)
-            if (dir != "" && dd <= thr && spoken.add("$stepIdx-1")) {
-                val lane = when {
-                    side == "" -> ""
-                    cur.highway -> "${side}側の車線にお進みください"
-                    cur.lanes >= 3 -> "${side}の車線にお進みください"
-                    else -> ""
+            if (cur.highway) {
+                if (dir != "" && dd <= 700f && spoken.add("$stepIdx-700")) {
+                    val lane = if (side != "") "${side}側の車線にお進みください" else ""
+                    val lmk = landmarks[stepIdx]?.let { "${it.first}が目印です。" } ?: ""
+                    say("間もなく${dir}方向です。$lane$lmk", "near$stepIdx")
                 }
-                val lmk = landmarks[stepIdx]?.let { "${it.first}が目印です。" } ?: ""
-                say("間もなく${dir}方向です。$lane$lmk", "near$stepIdx")
-            }
-            if (!cur.highway && dd <= 20f && spoken.add("$stepIdx-2")) {
-                say(if (cur.turnSignal) "この信号です" else "この角です", "here$stepIdx")
+            } else {
+                // 一般道: 300m→200m→100mで段階的に予告し、30m付近で「この信号/角」を案内する
+                for (stage in intArrayOf(300, 200, 100)) {
+                    if (dir != "" && dd <= stage && spoken.add("$stepIdx-$stage")) {
+                        val extra = if (stage == 100) {
+                            val lane = if (side != "" && cur.lanes >= 3) "${side}の車線にお進みください。" else ""
+                            val lmk = landmarks[stepIdx]?.let { "${it.first}が目印です。" } ?: ""
+                            "$lane$lmk"
+                        } else ""
+                        say("間もなく${stage}m先${dir}方向です。$extra", "near$stepIdx-$stage")
+                    }
+                }
+                val place = if (cur.turnSignal) "信号" else "角"
+                if (dir != "" && dd <= 30f && spoken.add("$stepIdx-near")) {
+                    say("この${place}を${dir}方向です", "here$stepIdx")
+                }
             }
         }
         if (cur != null && cur.highway && cur.type == "off ramp" &&
@@ -465,7 +474,7 @@ fun NaviScreenInner() {
     val pNext = route?.steps?.getOrNull(stepIdx)
     val pD = if (pNext != null && me != null) dist(me!!, pNext.loc) else Float.MAX_VALUE
     val navPanelShow = route != null && pNext != null &&
-        (pNext.highway || (isTurn(pNext) && pD < 105f)) && dismissedIdx != stepIdx
+        (pNext.highway || (isTurn(pNext) && pD < 305f)) && dismissedIdx != stepIdx
     LaunchedEffect(navPanelShow) { if (navPanelShow) Sfx.play(Sfx.PANEL) }
     LaunchedEffect(navPanelShow, route) { if (navPanelShow) hwPage = 0 }
 
@@ -609,8 +618,10 @@ fun NaviScreenInner() {
                     val d = if (s != null && me != null) dist(me!!, s.loc).toInt() else 0
                     Row(Modifier.fillMaxWidth().padding(8.dp).border(2.dp, Teal).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(s?.let { guideText(it) } ?: "", color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                        val shown = ((d + 5) / 10) * 10
-                        if (shown <= 0) {
+                        val isHw = s?.highway == true
+                        val stageList = intArrayOf(300, 200, 100, 50, 40, 30, 20)
+                        val shown = if (isHw) ((d + 5) / 10) * 10 else (stageList.firstOrNull { d >= it } ?: 0)
+                        if (d < 10) {
                             Text("ここです", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
                         } else {
                             Text("約 ", color = Color.White, fontSize = 16.sp)
