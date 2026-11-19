@@ -14,7 +14,6 @@ import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.SoundPool
 import android.media.MediaMetadata
-import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.provider.Settings
@@ -37,7 +36,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
@@ -45,7 +43,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.painterResource
 import androidx.core.graphics.drawable.toBitmap
@@ -203,10 +200,6 @@ fun NaviScreenInner() {
     val lmAsked = remember { mutableSetOf<Int>() }
     var lmSet by remember { mutableStateOf(loadLm(prefs)) }
     var nowPlaying by remember { mutableStateOf("") }
-    var mediaCtl by remember { mutableStateOf<MediaController?>(null) }
-    var albumArt by remember { mutableStateOf<ImageBitmap?>(null) }
-    var isPlayingNow by remember { mutableStateOf(false) }
-    var twoScreenOn by remember { mutableStateOf(false) }
     var dayMode by remember { mutableStateOf(prefs.getString("daynight", "auto") ?: "auto") }
     var autoNight by remember { mutableStateOf(false) }
     val isNight = when (dayMode) { "day" -> false; "night" -> true; else -> autoNight }
@@ -264,20 +257,15 @@ fun NaviScreenInner() {
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
     LaunchedEffect(Unit) {
         while (true) {
-            runCatching {
+            nowPlaying = runCatching {
                 val msm = ctx.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
                 val c = msm.getActiveSessions(ComponentName(ctx, MusicListener::class.java))
                     .firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
-                    ?: msm.getActiveSessions(ComponentName(ctx, MusicListener::class.java)).firstOrNull()
-                mediaCtl = c
                 val md = c?.metadata
                 val title = md?.getString(MediaMetadata.METADATA_KEY_TITLE)
                 val artist = md?.getString(MediaMetadata.METADATA_KEY_ARTIST)
-                nowPlaying = if (title.isNullOrBlank()) "" else if (artist.isNullOrBlank()) title else "$title - $artist"
-                isPlayingNow = c?.playbackState?.state == PlaybackState.STATE_PLAYING
-                val bmp = md?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: md?.getBitmap(MediaMetadata.METADATA_KEY_ART)
-                albumArt = bmp?.asImageBitmap()
-            }
+                if (title.isNullOrBlank()) "" else if (artist.isNullOrBlank()) title else "$title - $artist"
+            }.getOrDefault("")
             delay(2000)
         }
     }
@@ -535,23 +523,6 @@ fun NaviScreenInner() {
                 })
                 if (inTunnel) Box(Modifier.fillMaxSize().background(Color(0xAA000000)))
                 if (estimating) Image(painterResource(R.drawable.alpine_puck), null, Modifier.size(64.dp).align(Alignment.Center))
-                Column(Modifier.align(Alignment.TopEnd).padding(8.dp), horizontalAlignment = Alignment.End) {
-                    Box(Modifier.background(Navy, RoundedCornerShape(6.dp)).border(1.dp, Blue, RoundedCornerShape(6.dp))
-                        .clickable { Sfx.play(Sfx.CLICK); twoScreenOn = !twoScreenOn }.padding(horizontal = 10.dp, vertical = 8.dp)) {
-                        Text(if (twoScreenOn) "◫ 2画面表示 ●" else "◫ 2画面表示", color = Color(0xFF4FD8FF), fontSize = 13.sp)
-                    }
-                    // (14) キャンセル中の次の曲がり角2段表示は、2画面表示ボタンの下に置く
-                    if (route != null && dismissedIdx == stepIdx) {
-                        val r0 = route!!
-                        val turns = r0.steps.drop(stepIdx).filter { isTurn(it) }
-                        val tA = turns.getOrNull(0)
-                        val tB = turns.getOrNull(1)
-                        Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(3.dp), horizontalAlignment = Alignment.End) {
-                            if (tB != null) TurnChip(tB, tB.along - myAlong, false) { }
-                            if (tA != null) TurnChip(tA, tA.along - myAlong, true) { Sfx.play(Sfx.CLICK); dismissedIdx = -1 }
-                        }
-                    }
-                }
                 route?.let { rt ->
                     val t1 = camTick
                     val t2 = me
@@ -589,6 +560,16 @@ fun NaviScreenInner() {
                             }
                             Text(if (remToStop >= 1000) "%.1fkm".format(remToStop / 1000) else "${remToStop.toInt()}m",
                                 color = Color(0xFFFFB020), fontSize = 18.sp)
+                        }
+                        // キャンセル中は、次の曲がり角を2段で表示。下を押すと右パネルに戻る
+                        if (dismissedIdx == stepIdx) {
+                            val turns = r.steps.drop(stepIdx).filter { isTurn(it) }
+                            val t1 = turns.getOrNull(0)
+                            val t2 = turns.getOrNull(1)
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                if (t2 != null) TurnChip(t2, t2.along - myAlong, false) { }
+                                if (t1 != null) TurnChip(t1, t1.along - myAlong, true) { Sfx.play(Sfx.CLICK); dismissedIdx = -1 }
+                            }
                         }
                     }
                     MapBtn("広域表示") { mv?.mapboxMap?.let { it.setCamera(CameraOptions.Builder().zoom(it.cameraState.zoom - 1).build()) }; camTick++ }
@@ -654,11 +635,6 @@ fun NaviScreenInner() {
                     Spacer(Modifier.weight(1f))
                     MapBtn("キャンセル") { showRouteOptions = false }
                 }
-            } else if (twoScreenOn) {
-                TwoScreenPanel(nowPlaying, albumArt, isPlayingNow,
-                    onPrev = { Sfx.play(Sfx.CLICK); mediaCtl?.transportControls?.skipToPrevious() },
-                    onPlayPause = { Sfx.play(Sfx.CLICK); if (isPlayingNow) mediaCtl?.transportControls?.pause() else mediaCtl?.transportControls?.play() },
-                    onNext = { Sfx.play(Sfx.CLICK); mediaCtl?.transportControls?.skipToNext() })
             }
         }
         Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(56.dp).background(Navy), verticalAlignment = Alignment.CenterVertically) {
@@ -1032,34 +1008,6 @@ fun HighwayList(r: Route, idx: Int, myAlong: Double, page: Int, onPage: (Int) ->
             }
         }
         if (items.isEmpty()) Text("この先、出口はありません", color = Color.LightGray, fontSize = 13.sp)
-    }
-}
-
-// 2画面表示: 右側に曲のジャケット・タイトル・アーティストと、前へ/再生停止/次へを出す
-@Composable
-fun TwoScreenPanel(nowPlaying: String, art: androidx.compose.ui.graphics.ImageBitmap?, playing: Boolean,
-    onPrev: () -> Unit, onPlayPause: () -> Unit, onNext: () -> Unit) {
-    Column(Modifier.fillMaxSize().background(Color(0xFF12161F)).padding(10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.weight(1f).fillMaxWidth().padding(8.dp), Alignment.Center) {
-            if (art != null) {
-                Image(art, null, Modifier.fillMaxSize(0.85f).clip(RoundedCornerShape(8.dp)))
-            } else {
-                Box(Modifier.fillMaxSize(0.7f).background(Color(0xFF2B303B), RoundedCornerShape(8.dp)), Alignment.Center) {
-                    Text("♪", color = Color.Gray, fontSize = 48.sp)
-                }
-            }
-        }
-        val parts = nowPlaying.split(" - ", limit = 2)
-        Text(parts.getOrElse(0) { "再生中の曲はありません" }, color = Color.White, fontSize = 16.sp,
-            fontWeight = FontWeight.Bold, maxLines = 1)
-        if (parts.size > 1) Text(parts[1], color = Color.LightGray, fontSize = 13.sp, maxLines = 1)
-        Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("⏮", color = Color.White, fontSize = 26.sp, modifier = Modifier.clickable { onPrev() })
-            Text(if (playing) "⏸" else "▶", color = Color.White, fontSize = 30.sp, modifier = Modifier.clickable { onPlayPause() })
-            Text("⏭", color = Color.White, fontSize = 26.sp, modifier = Modifier.clickable { onNext() })
-        }
     }
 }
 
