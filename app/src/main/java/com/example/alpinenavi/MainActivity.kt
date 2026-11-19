@@ -61,6 +61,7 @@ import com.mapbox.bindgen.Value
 import com.mapbox.geojson.LineString
 import com.mapbox.geojson.Point
 import com.mapbox.maps.CameraOptions
+import com.mapbox.maps.EdgeInsets
 import com.mapbox.maps.ImageHolder
 import com.mapbox.maps.MapView
 import com.mapbox.maps.Style
@@ -273,6 +274,24 @@ fun NaviScreenInner() {
         autoNight = isNightNow(me?.latitude() ?: 35.68, me?.longitude() ?: 139.77)
     }
     LaunchedEffect(isNight, lmSet) { mv?.let { applyStyle(it, isNight, route?.pts ?: emptyList(), if (lmSet.size == LM.size) null else lmSet) } }
+    LaunchedEffect(showRouteOptions, routeOptions) {
+        val m = mv ?: return@LaunchedEffect
+        val st = m.mapboxMap.style ?: return@LaunchedEffect
+        val recR = routeOptions.firstOrNull { it.kind == "推奨" }
+        val genR = routeOptions.firstOrNull { it.kind == "一般道" } ?: recR
+        fun put(id: String, r: Route?) {
+            st.getSourceAs<GeoJsonSource>(id)?.geometry(
+                if (showRouteOptions && r != null) LineString.fromLngLats(r.pts) else LineString.fromLngLats(emptyList()))
+        }
+        put("preview-rec", recR); put("preview-toll", recR)
+        put("preview-gen", genR); put("preview-arterial", genR)
+        if (showRouteOptions && recR != null) {
+            runCatching {
+                val cam = m.mapboxMap.cameraForCoordinates(recR.pts, EdgeInsets(60.0, 60.0, 60.0, 60.0), null, null)
+                m.mapboxMap.setCamera(cam)
+            }
+        }
+    }
 
     fun drawRoute(r: Route?) {
         val pts = r?.pts ?: emptyList()
@@ -306,7 +325,8 @@ fun NaviScreenInner() {
         scope.launch {
             val opts = runCatching { fetchRouteOptions(from, dest, name, token) }.getOrDefault(emptyList())
             if (opts.isEmpty()) { Toast.makeText(ctx, "ルートが見つかりません", Toast.LENGTH_SHORT).show(); return@launch }
-            if (opts.size == 1) chooseRoute(opts[0]) else { routeOptions = opts; showRouteOptions = true }
+            routeOptions = opts
+            showRouteOptions = true
         }
     }
     fun addVia(vp: Point, vname: String) {
@@ -621,17 +641,13 @@ fun NaviScreenInner() {
                 Column(Modifier.weight(1f).fillMaxHeight().background(Color(0xFF12161F)).padding(8.dp)) {
                     Text("ルートを選択", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(6.dp))
+                    val recRoute = routeOptions.firstOrNull { it.kind == "推奨" }
+                    val genRoute = routeOptions.firstOrNull { it.kind == "一般道" } ?: recRoute
                     for (r2 in routeOptions) {
-                        RouteOptionRow(r2) { chooseRoute(r2) }
+                        RouteOptionRow(r2, previewColor(r2.kind)) { chooseRoute(r2) }
                     }
-                    // Mapbox Directionsでは「有料」「幹線」を別条件で分けて取得できないため、
-                    // 推奨ルートを仮に流用しています(実際の有料道路・幹線優先ルートとは異なる場合があります)
-                    routeOptions.firstOrNull { it.kind == "推奨" }?.let { rec ->
-                        RouteOptionRow(rec.copy(kind = "有料(仮・推奨と同じ)")) { chooseRoute(rec) }
-                    }
-                    (routeOptions.firstOrNull { it.kind == "一般道" } ?: routeOptions.firstOrNull())?.let { gen ->
-                        RouteOptionRow(gen.copy(kind = "幹線(仮・一般道と同じ)")) { chooseRoute(gen) }
-                    }
+                    recRoute?.let { RouteOptionRow(it.copy(kind = "有料"), previewColor("有料")) { chooseRoute(it) } }
+                    genRoute?.let { RouteOptionRow(it.copy(kind = "幹線"), previewColor("幹線")) { chooseRoute(it) } }
                     Spacer(Modifier.weight(1f))
                     MapBtn("キャンセル") { showRouteOptions = false }
                 }
@@ -822,6 +838,11 @@ private fun applyStyle(m: MapView, night: Boolean, pts: List<Point>, lm: Set<Str
         st.addLayer(lineLayer("route-line", "route") { lineColor("#1E9BFF"); lineWidth(8.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND) })
         st.addSource(geoJsonSource("lm") {})
         st.addLayer(circleLayer("lm-c", "lm") { circleColor("#FFC107"); circleRadius(7.0); circleStrokeColor("#222222"); circleStrokeWidth(1.5) })
+        // 目的地検索後のルート候補プレビュー(推奨=オレンジ、一般道=青、有料=緑、幹線=黄)
+        for ((id, color) in listOf("preview-rec" to "#FF8A1E", "preview-gen" to "#1E6BFF", "preview-toll" to "#1EBF5A", "preview-arterial" to "#F2D11E")) {
+            st.addSource(geoJsonSource(id) {})
+            st.addLayer(lineLayer("$id-line", id) { lineColor(color); lineWidth(6.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND) })
+        }
         onReady()
     }
 }
@@ -1011,12 +1032,22 @@ fun HighwayList(r: Route, idx: Int, myAlong: Double, page: Int, onPage: (Int) ->
     }
 }
 
+private fun previewColor(kind: String) = when (kind) {
+    "推奨" -> Color(0xFFFF8A1E)
+    "一般道" -> Color(0xFF1E6BFF)
+    "有料" -> Color(0xFF1EBF5A)
+    "幹線" -> Color(0xFFF2D11E)
+    else -> Color.White
+}
+
 // 目的地検索後のルート候補の一行
 @Composable
-fun RouteOptionRow(r: Route, onClick: () -> Unit) {
+fun RouteOptionRow(r: Route, lineColor: Color, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)
         .background(Color(0xFF1C2838), RoundedCornerShape(6.dp)).clickable { Sfx.play(Sfx.CLICK); onClick() }.padding(10.dp),
         verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(14.dp).background(lineColor, RoundedCornerShape(3.dp)))
+        Spacer(Modifier.width(8.dp))
         Text(r.kind, color = Color(0xFF4FD8FF), fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
         Column(horizontalAlignment = Alignment.End) {
             Text("%.1fkm".format(r.meters / 1000), color = Color.White, fontSize = 14.sp)
