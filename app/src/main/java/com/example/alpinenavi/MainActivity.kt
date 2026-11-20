@@ -212,6 +212,7 @@ fun NaviScreenInner() {
     var voiceOn by remember { mutableStateOf(prefs.getBoolean("voice", true)) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var lastReroute by remember { mutableLongStateOf(0L) }
+    var demoMode by remember { mutableStateOf(false) }
     val clock = remember { SimpleDateFormat("H:mm", Locale.JAPAN) }
 
     val attrs = remember {
@@ -314,10 +315,15 @@ fun NaviScreenInner() {
             drawRoute(r)
         }
     }
-    fun chooseRoute(r: Route) {
+    fun chooseRoute(r: Route, demo: Boolean = false) {
         route = r
         resetRouteState()
         showRouteOptions = false
+        demoMode = demo
+        if (demo) {
+            estimating = true
+            mv?.location?.updateSettings { enabled = false }
+        }
         drawRoute(r)
     }
     fun startRouteWithOptions(dest: Point, name: String) {
@@ -353,6 +359,16 @@ fun NaviScreenInner() {
         pendingVias = emptyList()
         resetRouteState()
         inTunnel = false
+        if (demoMode) {
+            demoMode = false
+            estimating = false
+            mv?.location?.updateSettings {
+                enabled = true
+                puckBearingEnabled = true
+                puckBearing = PuckBearing.COURSE
+                locationPuck = LocationPuck2D(bearingImage = ImageHolder.from(R.drawable.alpine_puck))
+            }
+        }
         drawRoute(null)
     }
 
@@ -455,7 +471,31 @@ fun NaviScreenInner() {
             }
         }
     }
-    LaunchedEffect(estimating) { mv?.location?.updateSettings { enabled = !estimating } }
+    LaunchedEffect(estimating) {
+        mv?.location?.updateSettings {
+            enabled = !estimating
+            puckBearingEnabled = true
+            puckBearing = PuckBearing.COURSE
+            locationPuck = LocationPuck2D(bearingImage = ImageHolder.from(R.drawable.alpine_puck))
+        }
+    }
+    LaunchedEffect(demoMode, route) {
+        if (!demoMode) return@LaunchedEffect
+        val r = route ?: return@LaunchedEffect
+        var idx = 0
+        var pos = r.pts.first()
+        val stepMeters = (50f / 3.6f) * 0.3f  // 時速50km固定
+        while (demoMode) {
+            delay(300)
+            val (np, hd, nIdx) = advanceAlong(r.pts, idx, pos, stepMeters)
+            idx = nIdx
+            pos = np
+            me = np
+            heading = hd.toDouble()
+            if (follow) mv?.mapboxMap?.setCamera(CameraOptions.Builder().center(np).bearing(hd.toDouble()).build())
+            if (idx >= r.pts.lastIndex && dist(np, r.pts.last()) < 15f) demoMode = false
+        }
+    }
     LaunchedEffect(route) {
         while (true) {
             delay(500)
@@ -464,7 +504,7 @@ fun NaviScreenInner() {
             if (System.currentTimeMillis() - lastFixMs > 3000 && speedMps > 2f) {
                 estimating = true
                 val i0 = r.pts.indices.minByOrNull { dist(p, r.pts[it]) } ?: 0
-                val (np, hd) = advanceAlong(r.pts, i0, p, speedMps * 0.5f)
+                val (np, hd, _) = advanceAlong(r.pts, i0, p, speedMps * 0.5f)
                 me = np
                 follow = true
                 mv?.mapboxMap?.setCamera(CameraOptions.Builder().center(np).bearing(hd.toDouble()).build())
@@ -643,11 +683,12 @@ fun NaviScreenInner() {
                     Spacer(Modifier.height(6.dp))
                     val recRoute = routeOptions.firstOrNull { it.kind == "推奨" }
                     val genRoute = routeOptions.firstOrNull { it.kind == "一般道" } ?: recRoute
+                    Text("タップで案内開始・長押しでデモ走行", color = Color.LightGray, fontSize = 11.sp)
                     for (r2 in routeOptions) {
-                        RouteOptionRow(r2, previewColor(r2.kind)) { chooseRoute(r2) }
+                        RouteOptionRow(r2, previewColor(r2.kind), onClick = { chooseRoute(r2) }, onLongClick = { chooseRoute(r2, demo = true) })
                     }
-                    recRoute?.let { RouteOptionRow(it.copy(kind = "有料"), previewColor("有料")) { chooseRoute(it) } }
-                    genRoute?.let { RouteOptionRow(it.copy(kind = "幹線"), previewColor("幹線")) { chooseRoute(it) } }
+                    recRoute?.let { rr -> RouteOptionRow(rr.copy(kind = "有料"), previewColor("有料"), onClick = { chooseRoute(rr) }, onLongClick = { chooseRoute(rr, demo = true) }) }
+                    genRoute?.let { gr -> RouteOptionRow(gr.copy(kind = "幹線"), previewColor("幹線"), onClick = { chooseRoute(gr) }, onLongClick = { chooseRoute(gr, demo = true) }) }
                     Spacer(Modifier.weight(1f))
                     MapBtn("キャンセル") { showRouteOptions = false }
                 }
@@ -976,7 +1017,7 @@ private fun labelsAndLandmarks(st: Style, lm: Set<String>?) {
 }
 
 // 電波が切れたとき: ルートに沿って、直前の速度で現在地を進める
-private fun advanceAlong(pts: List<Point>, i0: Int, start: Point, meters: Float): Pair<Point, Float> {
+private fun advanceAlong(pts: List<Point>, i0: Int, start: Point, meters: Float): Triple<Point, Float, Int> {
     var pos = start
     var idx = i0
     var left = meters
@@ -995,7 +1036,7 @@ private fun advanceAlong(pts: List<Point>, i0: Int, start: Point, meters: Float)
     val tgt = pts[minOf(idx + 1, pts.size - 1)]
     val r = FloatArray(3)
     Location.distanceBetween(pos.latitude(), pos.longitude(), tgt.latitude(), tgt.longitude(), r)
-    return pos to r[1]
+    return Triple(pos, r[1], idx)
 }
 
 // 高速モード: 次の出口・分岐を、距離と所要時間つきで3件ずつ並べる。入りきらない分は上の矢印で次のページへ
@@ -1041,10 +1082,13 @@ private fun previewColor(kind: String) = when (kind) {
 }
 
 // 目的地検索後のルート候補の一行
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun RouteOptionRow(r: Route, lineColor: Color, onClick: () -> Unit) {
+fun RouteOptionRow(r: Route, lineColor: Color, onClick: () -> Unit, onLongClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)
-        .background(Color(0xFF1C2838), RoundedCornerShape(6.dp)).clickable { Sfx.play(Sfx.CLICK); onClick() }.padding(10.dp),
+        .background(Color(0xFF1C2838), RoundedCornerShape(6.dp))
+        .combinedClickable(onClick = { Sfx.play(Sfx.CLICK); onClick() }, onLongClick = { Sfx.play(Sfx.CLICK); onLongClick() })
+        .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(14.dp).background(lineColor, RoundedCornerShape(3.dp)))
         Spacer(Modifier.width(8.dp))
