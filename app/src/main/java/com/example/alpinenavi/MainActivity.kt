@@ -279,7 +279,17 @@ fun NaviScreenInner() {
     LaunchedEffect(now / 10000) {
         me?.let { p -> currentAddress = runCatching { reverseGeocode(p, token) }.getOrNull() ?: currentAddress }
     }
-    LaunchedEffect(isNight, lmSet) { mv?.let { applyStyle(it, isNight, route?.pts ?: emptyList(), if (lmSet.size == LM.size) null else lmSet) } }
+    // 地図を作った直後の1回目は、下のAndroidView factoryの中でapplyStyleがすでに実行されている。
+    // ここで同じスタイルをもう一度loadStyleし直すと、起動直後に地図の読み込みが二重に走ってしまうため、
+    // 2回目以降(昼夜切り替え・ランドマーク設定の変更時)は、読み込み直さずに色とラベルだけを更新する。
+    var styleReady by remember { mutableStateOf(false) }
+    LaunchedEffect(isNight, lmSet) {
+        if (!styleReady) { styleReady = true; return@LaunchedEffect }
+        mv?.mapboxMap?.style?.let { st ->
+            colorize(st, isNight)
+            labelsAndLandmarks(st, if (lmSet.size == LM.size) null else lmSet)
+        }
+    }
     LaunchedEffect(showRouteOptions, routeOptions) {
         val m = mv ?: return@LaunchedEffect
         val st = m.mapboxMap.style ?: return@LaunchedEffect
