@@ -1126,6 +1126,20 @@ private fun previewColor(kind: String) = when (kind) {
 }
 
 // 目的地検索後のルート候補の一行
+// 目的地候補の一行(近い順)
+@Composable
+fun DestCandidateRow(name: String, distM: Float?, selected: Boolean, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)
+        .background(if (selected) Color(0xFF2F5278) else Color(0xFF1C2838), RoundedCornerShape(6.dp))
+        .clickable { onClick() }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(name, color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f), maxLines = 2)
+        if (distM != null) {
+            val t = if (distM >= 1000) "%.1fkm".format(distM / 1000) else "${distM.toInt()}m"
+            Text(t, color = Color(0xFFFFB020), fontSize = 12.sp)
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun RouteOptionRow(r: Route, lineColor: Color, onClick: () -> Unit, onLongClick: () -> Unit) {
