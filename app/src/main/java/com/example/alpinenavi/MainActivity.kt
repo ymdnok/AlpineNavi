@@ -513,16 +513,17 @@ fun NaviScreenInner() {
     }
     LaunchedEffect(stepIdx, route) {
         route?.steps?.getOrNull(stepIdx)?.let { st ->
-            val thr = if (st.highway) 700f else 100f
+            if (st.highway) return@let
             val dd = me?.let { dist(it, st.loc) } ?: Float.MAX_VALUE
-            if (dd > thr + 50f) say(guideText(st), "s$stepIdx")
+            if (dd > 150f) say(guideText(st), "s$stepIdx")
         }
     }
 
     val pNext = route?.steps?.getOrNull(stepIdx)
     val pD = if (pNext != null && me != null) dist(me!!, pNext.loc) else Float.MAX_VALUE
+    val pRemain = pNext?.interAlongs?.count { it > myAlong }?.plus(1) ?: Int.MAX_VALUE
     val navPanelShow = route != null && pNext != null &&
-        (pNext.highway || (isTurn(pNext) && pD < 305f)) && dismissedIdx != stepIdx
+        (pNext.highway || (isTurn(pNext) && (pD < 305f || pRemain <= 3))) && dismissedIdx != stepIdx
     LaunchedEffect(navPanelShow) { if (navPanelShow) Sfx.play(Sfx.PANEL) }
     LaunchedEffect(navPanelShow, route) { if (navPanelShow) hwPage = 0 }
 
@@ -893,7 +894,8 @@ private fun applyStyle(m: MapView, night: Boolean, pts: List<Point>, lm: Set<Str
 fun TurnMap(center: Point, me: Point?, pts: List<Point>, night: Boolean, heading: Double, landmark: Point?) {
     val distNow = if (me != null) dist(me, center) else 80f
     val z = (18.8 - (distNow.coerceIn(15f, 260f) / 260f) * 3.0).toDouble()
-    val camCenter = if (me != null) midpoint(me, center) else center
+    // 曲がる地点を常に中心に置き、現在地は外側から近づくように見せる(前は中間地点にしていて分かりにくかった)
+    val camCenter = center
     val bearing = if (heading >= 0) heading else 0.0
     AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
         MapView(c).also { m ->
