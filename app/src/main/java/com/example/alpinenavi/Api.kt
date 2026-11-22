@@ -192,18 +192,3 @@ suspend fun nearbyLandmark(p: Point, token: String): Pair<String, Point>? {
     val name = best?.takeIf { it.isNotBlank() } ?: return null
     return name to (bestPt ?: p)
 }
-
-/** 目的地検索: 候補を複数(最大10件)取り、現在地から近い順に並べる */
-suspend fun geocodeCandidates(q: String, near: Point?, token: String, limit: Int = 10): List<Pair<Point, String>> {
-    val prox = near?.let { "&proximity=${it.longitude()},${it.latitude()}" } ?: ""
-    val j = JSONObject(get("https://api.mapbox.com/geocoding/v5/mapbox.places/" +
-        "${URLEncoder.encode(q, "UTF-8")}.json?country=jp&language=ja&limit=$limit&autocomplete=true$prox&access_token=$token"))
-    val fs = j.getJSONArray("features")
-    val list = ArrayList<Pair<Point, String>>()
-    for (i in 0 until fs.length()) {
-        val f = fs.getJSONObject(i)
-        val c = f.getJSONArray("center")
-        list.add(Point.fromLngLat(c.getDouble(0), c.getDouble(1)) to f.getString("place_name"))
-    }
-    return if (near != null) list.sortedBy { dm(near, it.first) } else list
-}

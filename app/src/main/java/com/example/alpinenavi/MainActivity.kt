@@ -208,10 +208,6 @@ fun NaviScreenInner() {
     var showApps by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     var showRouteOptions by remember { mutableStateOf(false) }
-    var showDestCandidates by remember { mutableStateOf(false) }
-    var destCandidates by remember { mutableStateOf<List<Pair<Point, String>>>(emptyList()) }
-    var destSelected by remember { mutableIntStateOf(-1) }
-    var destPage by remember { mutableIntStateOf(0) }
     var routeOptions by remember { mutableStateOf<List<Route>>(emptyList()) }
     var voiceOn by remember { mutableStateOf(prefs.getBoolean("voice", true)) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -278,17 +274,7 @@ fun NaviScreenInner() {
     LaunchedEffect(me == null, now / 60000) {
         autoNight = isNightNow(me?.latitude() ?: 35.68, me?.longitude() ?: 139.77)
     }
-    // 地図を作った直後、下のAndroidView factoryの中ですでにapplyStyleが1回実行されている。
-    // ここで同じスタイルをもう一度loadStyleすると、起動直後に地図の読み込みが二重に走ってしまうおそれがあるため、
-    // 2回目以降(昼夜切り替え・ランドマーク設定の変更時)は、読み込み直さずに色とラベルだけを更新する。
-    var styleReady by remember { mutableStateOf(false) }
-    LaunchedEffect(isNight, lmSet) {
-        if (!styleReady) { styleReady = true; return@LaunchedEffect }
-        mv?.mapboxMap?.style?.let { st ->
-            colorize(st, isNight)
-            labelsAndLandmarks(st, if (lmSet.size == LM.size) null else lmSet)
-        }
-    }
+    LaunchedEffect(isNight, lmSet) { mv?.let { applyStyle(it, isNight, route?.pts ?: emptyList(), if (lmSet.size == LM.size) null else lmSet) } }
     LaunchedEffect(showRouteOptions, routeOptions) {
         val m = mv ?: return@LaunchedEffect
         val st = m.mapboxMap.style ?: return@LaunchedEffect
@@ -692,43 +678,6 @@ fun NaviScreenInner() {
                     }
                     MapBtn("キャンセル", Modifier.padding(horizontal = 8.dp)) { dismissedIdx = stepIdx }
                 }
-            } else if (showDestCandidates) {
-                Column(Modifier.weight(1f).fillMaxHeight().background(Color(0xFF12161F)).padding(8.dp)) {
-                    Text("目的地の候補 (近い順)", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Text("1回押すと地図でその場所を確認、もう一度押すとルート選択へ", color = Color.LightGray, fontSize = 11.sp)
-                    Spacer(Modifier.height(4.dp))
-                    val pages = maxOf(1, (destCandidates.size + 2) / 3)
-                    val pg = destPage.coerceIn(0, pages - 1)
-                    Column(Modifier.weight(1f)) {
-                        for ((i, c) in destCandidates.withIndex().drop(pg * 3).take(3)) {
-                            val distM = me?.let { dist(it, c.first) }
-                            DestCandidateRow(c.second, distM, destSelected == i) {
-                                Sfx.play(Sfx.CLICK)
-                                if (destSelected == i) {
-                                    showDestCandidates = false
-                                    startRouteWithOptions(c.first, c.second)
-                                } else {
-                                    destSelected = i
-                                    val m = mv
-                                    val from = me
-                                    if (m != null && from != null) {
-                                        runCatching {
-                                            val cam = m.mapboxMap.cameraForCoordinates(
-                                                listOf(from, c.first), EdgeInsets(60.0, 60.0, 140.0, 60.0), null, null)
-                                            m.mapboxMap.setCamera(cam)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    if (pages > 1) {
-                        Text("↓ 次のページ", color = Color(0xFF4FD8FF), fontSize = 14.sp,
-                            modifier = Modifier.align(Alignment.End)
-                                .clickable { Sfx.play(Sfx.CLICK); destPage = (pg + 1) % pages }.padding(6.dp))
-                    }
-                    MapBtn("キャンセル") { showDestCandidates = false }
-                }
             } else if (showRouteOptions) {
                 Column(Modifier.weight(1f).fillMaxHeight().background(Color(0xFF12161F)).padding(8.dp)) {
                     Text("ルートを選択", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -871,11 +820,10 @@ fun NaviScreenInner() {
                 TextButton(onClick = { Sfx.play(Sfx.CLICK)
                     showSearch = false
                     scope.launch {
-                        val cands = runCatching { geocodeCandidates(q, me, token, 10) }.getOrDefault(emptyList())
-                        if (cands.isEmpty()) Toast.makeText(ctx, "見つかりません", Toast.LENGTH_SHORT).show()
-                        else { destCandidates = cands; destSelected = -1; destPage = 0; showDestCandidates = true }
+                        val g = runCatching { geocode(q, me, token) }.getOrNull()
+                        if (g == null) Toast.makeText(ctx, "見つかりません", Toast.LENGTH_SHORT).show() else startRouteWithOptions(g.first, g.second)
                     }
-                }) { Text("目的地を検索") }
+                }) { Text("目的地にして案内開始") }
             },
             dismissButton = {
                 TextButton(onClick = { Sfx.play(Sfx.CLICK)
@@ -1136,20 +1084,6 @@ private fun previewColor(kind: String) = when (kind) {
 }
 
 // 目的地検索後のルート候補の一行
-// 目的地候補の一行(近い順)
-@Composable
-fun DestCandidateRow(name: String, distM: Float?, selected: Boolean, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)
-        .background(if (selected) Color(0xFF2F5278) else Color(0xFF1C2838), RoundedCornerShape(6.dp))
-        .clickable { onClick() }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(name, color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f), maxLines = 2)
-        if (distM != null) {
-            val t = if (distM >= 1000) "%.1fkm".format(distM / 1000) else "${distM.toInt()}m"
-            Text(t, color = Color(0xFFFFB020), fontSize = 12.sp)
-        }
-    }
-}
-
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun RouteOptionRow(r: Route, lineColor: Color, onClick: () -> Unit, onLongClick: () -> Unit) {
