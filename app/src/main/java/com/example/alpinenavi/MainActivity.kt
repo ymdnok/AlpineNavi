@@ -220,6 +220,7 @@ fun NaviScreenInner() {
     var lmSet by remember { mutableStateOf(loadLm(prefs)) }
     var nowPlaying by remember { mutableStateOf("") }
     var currentAddress by remember { mutableStateOf("") }
+    var showSongOnBar by remember { mutableStateOf(false) }
     var dayMode by remember { mutableStateOf(prefs.getString("daynight", "auto") ?: "auto") }
     var autoNight by remember { mutableStateOf(false) }
     val isNight = when (dayMode) { "day" -> false; "night" -> true; else -> autoNight }
