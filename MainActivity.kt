@@ -22,6 +22,9 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -93,6 +96,19 @@ private val Blue = Color(0xFF1E9BFF)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // フルスクリーン表示: ステータスバー(と、あれば下のナビゲーションバー)を隠す
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowInsetsControllerCompat(window, window.decorView).let { controller ->
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+        window.decorView.setOnApplyWindowInsetsListener { v, insets ->
+            // 画面の端から指でスワイプして出したバーも、少し待つとまた自動で隠れるようにする
+            v.postDelayed({
+                WindowInsetsControllerCompat(window, window.decorView).hide(WindowInsetsCompat.Type.systemBars())
+            }, 2000)
+            v.onApplyWindowInsets(insets)
+        }
         setContent {
             var ok by remember { mutableStateOf(false) }
             val req = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -201,6 +217,7 @@ fun NaviScreenInner() {
     val lmAsked = remember { mutableSetOf<Int>() }
     var lmSet by remember { mutableStateOf(loadLm(prefs)) }
     var nowPlaying by remember { mutableStateOf("") }
+    var currentAddress by remember { mutableStateOf("") }
     var dayMode by remember { mutableStateOf(prefs.getString("daynight", "auto") ?: "auto") }
     var autoNight by remember { mutableStateOf(false) }
     val isNight = when (dayMode) { "day" -> false; "night" -> true; else -> autoNight }
@@ -273,6 +290,9 @@ fun NaviScreenInner() {
     }
     LaunchedEffect(me == null, now / 60000) {
         autoNight = isNightNow(me?.latitude() ?: 35.68, me?.longitude() ?: 139.77)
+    }
+    LaunchedEffect(now / 10000) {
+        me?.let { p -> currentAddress = runCatching { reverseGeocode(p, token) }.getOrNull() ?: currentAddress }
     }
     LaunchedEffect(isNight, lmSet) { mv?.let { applyStyle(it, isNight, route?.pts ?: emptyList(), if (lmSet.size == LM.size) null else lmSet) } }
     LaunchedEffect(showRouteOptions, routeOptions) {
@@ -712,10 +732,15 @@ fun NaviScreenInner() {
                     }
             }
             Box(Modifier.weight(1f).height(56.dp).clickable { Sfx.play(Sfx.MENU); showSearch = true }.padding(horizontal = 12.dp), Alignment.CenterStart) {
-                Text(if (nowPlaying.isNotEmpty()) "♪ $nowPlaying" else route?.let { "▲ ${it.dest}" } ?: "目的地を検索", color = Color.White, fontSize = 15.sp, maxLines = 1)
+                Text(currentAddress.ifEmpty { "現在地を取得中です" }, color = Color.White, fontSize = 15.sp, maxLines = 1)
             }
-            BarBtn("お気に入り", sound = -1) { Toast.makeText(ctx, "準備中", Toast.LENGTH_SHORT).show() }
             BarBtn("現在地") { follow = true; me?.let { mv?.mapboxMap?.setCamera(CameraOptions.Builder().center(it).build()) } }
+            Box(Modifier.width(80.dp).height(56.dp).clickable { Sfx.play(Sfx.MENU); showSearch = true }, Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    NaviIcon()
+                    Text("NAVI", color = Color.White, fontSize = 12.sp)
+                }
+            }
         }
     }
 
@@ -849,6 +874,19 @@ fun MapBtn(t: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
 fun BarBtn(t: String, sound: Int = Sfx.CLICK, onClick: () -> Unit) {
     Box(Modifier.height(56.dp).clickable { if (sound >= 0) Sfx.play(sound); onClick() }.padding(horizontal = 14.dp), Alignment.Center) {
         Text(t, color = Color.White, fontSize = 15.sp)
+    }
+}
+
+@Composable
+fun NaviIcon() {
+    Canvas(Modifier.size(24.dp)) {
+        val w = size.width
+        val h = size.height
+        val tri = Path().apply {
+            moveTo(w * 0.5f, h * 0.05f); lineTo(w * 0.86f, h * 0.9f)
+            lineTo(w * 0.5f, h * 0.68f); lineTo(w * 0.14f, h * 0.9f); close()
+        }
+        drawPath(tri, Color.White)
     }
 }
 
