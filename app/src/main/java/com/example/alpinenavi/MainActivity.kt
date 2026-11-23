@@ -217,6 +217,8 @@ fun NaviScreenInner() {
     val lmAsked = remember { mutableSetOf<Int>() }
     var lmSet by remember { mutableStateOf(loadLm(prefs)) }
     var nowPlaying by remember { mutableStateOf("") }
+    var currentAddress by remember { mutableStateOf("") }
+    var showSongOnBar by remember { mutableStateOf(false) }
     var dayMode by remember { mutableStateOf(prefs.getString("daynight", "auto") ?: "auto") }
     var autoNight by remember { mutableStateOf(false) }
     val isNight = when (dayMode) { "day" -> false; "night" -> true; else -> autoNight }
@@ -289,6 +291,9 @@ fun NaviScreenInner() {
     }
     LaunchedEffect(me == null, now / 60000) {
         autoNight = isNightNow(me?.latitude() ?: 35.68, me?.longitude() ?: 139.77)
+    }
+    LaunchedEffect(now / 10000) {
+        me?.let { p -> currentAddress = runCatching { reverseGeocode(p, token) }.getOrNull() ?: currentAddress }
     }
     LaunchedEffect(isNight, lmSet) { mv?.let { applyStyle(it, isNight, route?.pts ?: emptyList(), if (lmSet.size == LM.size) null else lmSet) } }
     LaunchedEffect(showRouteOptions, routeOptions) {
@@ -727,11 +732,27 @@ fun NaviScreenInner() {
                         Text("自宅", color = Color.White, fontSize = 12.sp)
                     }
             }
-            Box(Modifier.weight(1f).height(56.dp).clickable { Sfx.play(Sfx.MENU); showSearch = true }.padding(horizontal = 12.dp), Alignment.CenterStart) {
-                Text(if (nowPlaying.isNotEmpty()) "♪ $nowPlaying" else route?.let { "▲ ${it.dest}" } ?: "目的地を検索", color = Color.White, fontSize = 15.sp, maxLines = 1)
+            Box(Modifier.weight(1f).height(56.dp).combinedClickable(
+                onClick = {
+                    if (nowPlaying.isNotEmpty()) { Sfx.play(Sfx.CLICK); showSongOnBar = !showSongOnBar }
+                },
+                onLongClick = {
+                    if (nowPlaying.isNotEmpty()) {
+                        Sfx.play(Sfx.CLICK)
+                        runCatching {
+                            val msm = ctx.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
+                            val pkg = msm.getActiveSessions(ComponentName(ctx, MusicListener::class.java))
+                                .firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }?.packageName
+                            pkg?.let { ctx.packageManager.getLaunchIntentForPackage(it) }?.let { ctx.startActivity(it) }
+                        }
+                    }
+                }).padding(horizontal = 12.dp), Alignment.CenterStart) {
+                val barText = if (showSongOnBar && nowPlaying.isNotEmpty()) "♪ $nowPlaying"
+                    else currentAddress.ifEmpty { "現在地を取得中です" }
+                Text(barText, color = Color.White, fontSize = 15.sp, maxLines = 1)
             }
             BarBtn("現在地") { follow = true; me?.let { mv?.mapboxMap?.setCamera(CameraOptions.Builder().center(it).build()) } }
-            Box(Modifier.width(80.dp).height(56.dp).clickable { Sfx.play(Sfx.CLICK); showSearch = true }, Alignment.Center) {
+            Box(Modifier.width(80.dp).height(56.dp).clickable { Sfx.play(Sfx.MENU); showSearch = true }, Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     NaviIcon()
                     Text("NAVI", color = Color.White, fontSize = 12.sp)
