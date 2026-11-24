@@ -90,8 +90,6 @@ import java.text.SimpleDateFormat
 import java.util.*
 
 private val Navy = Color(0xE61B2233)
-private val BarBg = Color(0xCC1B2233)
-private val BarBg2 = Color(0xCC12192A)
 private val Teal = Color(0xFF19D3B5)
 private val Blue = Color(0xFF1E9BFF)
 
@@ -718,49 +716,39 @@ fun NaviScreenInner() {
                 }
             }
         }
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth().height(56.dp).background(BarBg), verticalAlignment = Alignment.CenterVertically) {
-                BarBtn("MENU", sound = Sfx.MENU) { showMenu = true }
-                Box(Modifier.width(80.dp).height(56.dp).combinedClickable(
-                    onClick = {
-                        Sfx.play(Sfx.CLICK)
-                        val la = prefs.getString("home_lat", null)?.toDoubleOrNull(); val lo = prefs.getString("home_lng", null)?.toDoubleOrNull()
-                        if (la == null || lo == null) Toast.makeText(ctx, "自宅を長押しで現在地を登録", Toast.LENGTH_SHORT).show()
-                        else startRouteWithOptions(Point.fromLngLat(lo, la), "自宅")
-                    },
-                    onLongClick = { me?.let { prefs.edit().putString("home_lat", "${it.latitude()}").putString("home_lng", "${it.longitude()}").apply()
-                        Toast.makeText(ctx, "自宅を登録しました", Toast.LENGTH_SHORT).show() } }), Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            HomeIcon()
-                            Text("自宅", color = Color.White, fontSize = 12.sp)
-                        }
-                }
-                Box(Modifier.weight(1f).height(56.dp).clickable {
-                    if (nowPlaying.isNotEmpty()) { Sfx.play(Sfx.CLICK); showSongOnBar = !showSongOnBar }
-                }.padding(horizontal = 12.dp), Alignment.CenterStart) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (showSongOnBar && nowPlaying.isNotEmpty()) "♪" else "▲", color = Color(0xFF4FD8FF), fontSize = 15.sp)
-                        Spacer(Modifier.width(6.dp))
-                        val barText = if (showSongOnBar && nowPlaying.isNotEmpty()) nowPlaying
-                            else currentAddress.ifEmpty { "現在地を取得中です" }
-                        Text(barText, color = Color.White, fontSize = 15.sp, maxLines = 1)
+        Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(56.dp).background(Navy), verticalAlignment = Alignment.CenterVertically) {
+            BarBtn("MENU", sound = Sfx.MENU) { showMenu = true }
+            Box(Modifier.width(80.dp).height(56.dp).combinedClickable(
+                onClick = {
+                    Sfx.play(Sfx.CLICK)
+                    val la = prefs.getString("home_lat", null)?.toDoubleOrNull(); val lo = prefs.getString("home_lng", null)?.toDoubleOrNull()
+                    if (la == null || lo == null) Toast.makeText(ctx, "自宅を長押しで現在地を登録", Toast.LENGTH_SHORT).show()
+                    else startRouteWithOptions(Point.fromLngLat(lo, la), "自宅")
+                },
+                onLongClick = { me?.let { prefs.edit().putString("home_lat", "${it.latitude()}").putString("home_lng", "${it.longitude()}").apply()
+                    Toast.makeText(ctx, "自宅を登録しました", Toast.LENGTH_SHORT).show() } }), Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        HomeIcon()
+                        Text("自宅", color = Color.White, fontSize = 12.sp)
                     }
-                }
-                BarBtn("現在地") { follow = true; me?.let { mv?.mapboxMap?.setCamera(CameraOptions.Builder().center(it).build()) } }
-                Box(Modifier.width(80.dp).height(56.dp).clickable { Sfx.play(Sfx.MENU); showSearch = true }, Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        NaviIcon()
-                        Text("NAVI", color = Color.White, fontSize = 12.sp)
-                    }
+            }
+            Box(Modifier.weight(1f).height(56.dp).clickable {
+                if (nowPlaying.isNotEmpty()) { Sfx.play(Sfx.CLICK); showSongOnBar = !showSongOnBar }
+            }.padding(horizontal = 12.dp), Alignment.CenterStart) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (showSongOnBar && nowPlaying.isNotEmpty()) "♪" else "▲", color = Color(0xFF4FD8FF), fontSize = 15.sp)
+                    Spacer(Modifier.width(6.dp))
+                    val barText = if (showSongOnBar && nowPlaying.isNotEmpty()) nowPlaying
+                        else currentAddress.ifEmpty { "現在地を取得中です" }
+                    Text(barText, color = Color.White, fontSize = 15.sp, maxLines = 1)
                 }
             }
-            // 見た目だけの帯(ALPINE風の飾り)。今のところ機能はない
-            Row(Modifier.fillMaxWidth().height(18.dp).background(BarBg2), verticalAlignment = Alignment.CenterVertically) {
-                Text("📶", fontSize = 11.sp, modifier = Modifier.padding(start = 10.dp))
-                Spacer(Modifier.width(10.dp))
-                Text("🔵", fontSize = 9.sp)
-                Spacer(Modifier.weight(1f))
-                Text("GPS", color = Color(0xFF8FA6C2), fontSize = 10.sp, modifier = Modifier.padding(end = 10.dp))
+            BarBtn("現在地") { follow = true; me?.let { mv?.mapboxMap?.setCamera(CameraOptions.Builder().center(it).build()) } }
+            Box(Modifier.width(80.dp).height(56.dp).clickable { Sfx.play(Sfx.MENU); showSearch = true }, Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    NaviIcon()
+                    Text("NAVI", color = Color.White, fontSize = 12.sp)
+                }
             }
         }
     }
