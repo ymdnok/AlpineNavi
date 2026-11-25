@@ -29,6 +29,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -165,6 +167,15 @@ private fun angDiff(a: Double, b: Double): Double {
     return if (d > 180) 360 - d else d
 }
 
+// 住所の文字列から「日本」と郵便番号(〒や3桁-4桁の数字)を取り除く
+private fun cleanAddress(raw: String): String {
+    var s = raw
+    s = s.replace(Regex("〒?\\s*\\d{3}-?\\d{4}"), "")
+    s = s.replace("日本", "")
+    s = s.split(",", "、").map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ")
+    return s.ifBlank { raw }
+}
+
 private fun midpoint(a: Point, b: Point) =
     Point.fromLngLat((a.longitude() + b.longitude()) / 2, (a.latitude() + b.latitude()) / 2)
 
@@ -293,7 +304,10 @@ fun NaviScreenInner() {
         autoNight = isNightNow(me?.latitude() ?: 35.68, me?.longitude() ?: 139.77)
     }
     LaunchedEffect(now / 10000) {
-        me?.let { p -> currentAddress = runCatching { reverseGeocode(p, token) }.getOrNull() ?: currentAddress }
+        me?.let { p ->
+            val raw = runCatching { reverseGeocode(p, token) }.getOrNull()
+            if (raw != null) currentAddress = cleanAddress(raw)
+        }
     }
     LaunchedEffect(isNight, lmSet) { mv?.let { applyStyle(it, isNight, route?.pts ?: emptyList(), if (lmSet.size == LM.size) null else lmSet) } }
     LaunchedEffect(showRouteOptions, routeOptions) {
@@ -718,36 +732,59 @@ fun NaviScreenInner() {
         }
         Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(56.dp).background(Navy), verticalAlignment = Alignment.CenterVertically) {
             BarBtn("MENU", sound = Sfx.MENU) { showMenu = true }
-            Box(Modifier.width(80.dp).height(56.dp).combinedClickable(
-                onClick = {
-                    Sfx.play(Sfx.CLICK)
-                    val la = prefs.getString("home_lat", null)?.toDoubleOrNull(); val lo = prefs.getString("home_lng", null)?.toDoubleOrNull()
-                    if (la == null || lo == null) Toast.makeText(ctx, "自宅を長押しで現在地を登録", Toast.LENGTH_SHORT).show()
-                    else startRouteWithOptions(Point.fromLngLat(lo, la), "自宅")
-                },
-                onLongClick = { me?.let { prefs.edit().putString("home_lat", "${it.latitude()}").putString("home_lng", "${it.longitude()}").apply()
-                    Toast.makeText(ctx, "自宅を登録しました", Toast.LENGTH_SHORT).show() } }), Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        HomeIcon()
-                        Text("自宅", color = Color.White, fontSize = 12.sp)
-                    }
+            run {
+                val homeSrc = remember { MutableInteractionSource() }
+                val homePressed by homeSrc.collectIsPressedAsState()
+                val hasHome = prefs.getString("home_lat", null) != null
+                val homeTxtColor = if (homePressed) { if (hasHome) Color(0xFFFFD700) else Color(0xFF777777) } else Color.White
+                Box(Modifier.width(80.dp).height(56.dp).combinedClickable(
+                    interactionSource = homeSrc, indication = null,
+                    onClick = {
+                        val la = prefs.getString("home_lat", null)?.toDoubleOrNull(); val lo = prefs.getString("home_lng", null)?.toDoubleOrNull()
+                        if (la == null || lo == null) { Toast.makeText(ctx, "自宅を長押しで現在地を登録", Toast.LENGTH_SHORT).show() }
+                        else { Sfx.play(Sfx.CLICK); startRouteWithOptions(Point.fromLngLat(lo, la), "自宅") }
+                    },
+                    onLongClick = {
+                        Sfx.play(Sfx.CLICK)
+                        Sfx.play(Sfx.LONGPRESS)
+                        me?.let { prefs.edit().putString("home_lat", "${it.latitude()}").putString("home_lng", "${it.longitude()}").apply()
+                            Toast.makeText(ctx, "自宅を登録しました", Toast.LENGTH_SHORT).show() }
+                    }), Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            HomeIcon()
+                            Text("自宅", color = homeTxtColor, fontSize = 12.sp)
+                        }
+                }
             }
-            Box(Modifier.weight(1f).height(56.dp).clickable {
-                if (nowPlaying.isNotEmpty()) { Sfx.play(Sfx.CLICK); showSongOnBar = !showSongOnBar }
-            }.padding(horizontal = 12.dp), Alignment.CenterStart) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (showSongOnBar && nowPlaying.isNotEmpty()) "♪" else "▲", color = Color(0xFF4FD8FF), fontSize = 15.sp)
-                    Spacer(Modifier.width(6.dp))
-                    val barText = if (showSongOnBar && nowPlaying.isNotEmpty()) nowPlaying
-                        else currentAddress.ifEmpty { "現在地を取得中です" }
-                    Text(barText, color = Color.White, fontSize = 15.sp, maxLines = 1)
+            run {
+                val barSrc = remember { MutableInteractionSource() }
+                val barPressed by barSrc.collectIsPressedAsState()
+                val barEnabled = nowPlaying.isNotEmpty()
+                val barTxtColor = if (barPressed) { if (barEnabled) Color(0xFFFFD700) else Color(0xFF777777) } else Color.White
+                Box(Modifier.weight(1f).height(56.dp).clickable(interactionSource = barSrc, indication = null) {
+                    if (barEnabled) { Sfx.play(Sfx.CLICK); showSongOnBar = !showSongOnBar }
+                }.padding(horizontal = 12.dp), Alignment.CenterStart) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (showSongOnBar && nowPlaying.isNotEmpty()) "♪" else "▲", color = Color(0xFF4FD8FF), fontSize = 15.sp)
+                        Spacer(Modifier.width(6.dp))
+                        val barText = if (showSongOnBar && nowPlaying.isNotEmpty()) nowPlaying
+                            else currentAddress.ifEmpty { "現在地を取得中です" }
+                        Text(barText, color = barTxtColor, fontSize = 15.sp, maxLines = 1)
+                    }
                 }
             }
             BarBtn("現在地") { follow = true; me?.let { mv?.mapboxMap?.setCamera(CameraOptions.Builder().center(it).build()) } }
-            Box(Modifier.width(80.dp).height(56.dp).clickable { Sfx.play(Sfx.MENU); showSearch = true }, Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    NaviIcon()
-                    Text("NAVI", color = Color.White, fontSize = 12.sp)
+            run {
+                val naviSrc = remember { MutableInteractionSource() }
+                val naviPressed by naviSrc.collectIsPressedAsState()
+                val naviTxtColor = if (naviPressed) Color(0xFFFFD700) else Color.White
+                Box(Modifier.width(80.dp).height(56.dp).clickable(interactionSource = naviSrc, indication = null) {
+                    Sfx.play(Sfx.MENU); showSearch = true
+                }, Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        NaviIcon()
+                        Text("NAVI", color = naviTxtColor, fontSize = 12.sp)
+                    }
                 }
             }
         }
@@ -872,17 +909,30 @@ fun NaviScreenInner() {
 }
 
 @Composable
-fun MapBtn(t: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Box(modifier.background(Navy, RoundedCornerShape(6.dp)).border(1.dp, Blue, RoundedCornerShape(6.dp))
-        .clickable { Sfx.play(Sfx.CLICK); onClick() }.padding(horizontal = 10.dp, vertical = 8.dp), Alignment.Center) {
-        Text(t, color = Color(0xFF4FD8FF), fontSize = 14.sp)
+fun MapBtn(t: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+    val src = remember { MutableInteractionSource() }
+    val pressed by src.collectIsPressedAsState()
+    val txtColor = if (pressed) { if (enabled) Color.White else Color(0xFF777777) } else Color(0xFF4FD8FF)
+    val bgColor = if (pressed && enabled) Color(0xFF7A5A00) else Navy
+    Box(modifier.background(bgColor, RoundedCornerShape(6.dp)).border(1.dp, Blue, RoundedCornerShape(6.dp))
+        .clickable(interactionSource = src, indication = null) {
+            if (enabled) Sfx.play(Sfx.CLICK)
+            onClick()
+        }.padding(horizontal = 10.dp, vertical = 8.dp), Alignment.Center) {
+        Text(t, color = txtColor, fontSize = 14.sp)
     }
 }
 
 @Composable
-fun BarBtn(t: String, sound: Int = Sfx.CLICK, onClick: () -> Unit) {
-    Box(Modifier.height(56.dp).clickable { if (sound >= 0) Sfx.play(sound); onClick() }.padding(horizontal = 14.dp), Alignment.Center) {
-        Text(t, color = Color.White, fontSize = 15.sp)
+fun BarBtn(t: String, sound: Int = Sfx.CLICK, enabled: Boolean = true, onClick: () -> Unit) {
+    val src = remember { MutableInteractionSource() }
+    val pressed by src.collectIsPressedAsState()
+    val txtColor = if (pressed) { if (enabled) Color(0xFFFFD700) else Color(0xFF777777) } else Color.White
+    Box(Modifier.height(56.dp).clickable(interactionSource = src, indication = null) {
+        if (sound >= 0 && enabled) Sfx.play(sound)
+        onClick()
+    }.padding(horizontal = 14.dp), Alignment.Center) {
+        Text(t, color = txtColor, fontSize = 15.sp)
     }
 }
 
@@ -1261,8 +1311,9 @@ object Sfx {
     const val PANEL = 1
     const val MENU = 2
     const val CLICK = 3
+    const val LONGPRESS = 4
     private var pool: SoundPool? = null
-    private val ids = IntArray(4)
+    private val ids = IntArray(5)
 
     fun init(ctx: Context) {
         if (pool != null) return
@@ -1274,6 +1325,7 @@ object Sfx {
         ids[PANEL] = p.load(ctx, R.raw.snd_panel, 1)
         ids[MENU] = p.load(ctx, R.raw.snd_menu, 1)
         ids[CLICK] = p.load(ctx, R.raw.snd_click, 1)
+        ids[LONGPRESS] = p.load(ctx, R.raw.snd_longpress, 1)
         pool = p
     }
 
