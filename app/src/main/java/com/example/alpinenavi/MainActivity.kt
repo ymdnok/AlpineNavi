@@ -746,7 +746,7 @@ fun NaviScreenInner() {
                     },
                     onLongClick = {
                         Sfx.play(Sfx.CLICK)
-                        Sfx.play(Sfx.LONGPRESS)
+                        scope.launch { delay(500); Sfx.play(Sfx.LONGPRESS) }
                         me?.let { prefs.edit().putString("home_lat", "${it.latitude()}").putString("home_lng", "${it.longitude()}").apply()
                             Toast.makeText(ctx, "自宅を登録しました", Toast.LENGTH_SHORT).show() }
                     }), Alignment.Center) {
@@ -927,12 +927,12 @@ fun MapBtn(t: String, modifier: Modifier = Modifier, enabled: Boolean = true, on
 fun BarBtn(t: String, sound: Int = Sfx.CLICK, enabled: Boolean = true, onClick: () -> Unit) {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
-    val txtColor = if (pressed) { if (enabled) Color(0xFFFFD700) else Color(0xFF777777) } else Color.White
-    Box(Modifier.height(56.dp).clickable(interactionSource = src, indication = null) {
+    val bgColor = if (pressed) { if (enabled) Color(0xFFFFD700) else Color(0xFF555555) } else Color.Transparent
+    Box(Modifier.height(56.dp).background(bgColor).clickable(interactionSource = src, indication = null) {
         if (sound >= 0 && enabled) Sfx.play(sound)
         onClick()
     }.padding(horizontal = 14.dp), Alignment.Center) {
-        Text(t, color = txtColor, fontSize = 15.sp)
+        Text(t, color = Color.White, fontSize = 15.sp)
     }
 }
 
