@@ -736,8 +736,8 @@ fun NaviScreenInner() {
                 val homeSrc = remember { MutableInteractionSource() }
                 val homePressed by homeSrc.collectIsPressedAsState()
                 val hasHome = prefs.getString("home_lat", null) != null
-                val homeTxtColor = if (homePressed) { if (hasHome) Color(0xFFFFD700) else Color(0xFF777777) } else Color.White
-                Box(Modifier.width(80.dp).height(56.dp).combinedClickable(
+                val homeBg = if (homePressed) { if (hasHome) Color(0xFFFFD700) else Color(0xFF555555) } else Color.Transparent
+                Box(Modifier.width(80.dp).height(56.dp).background(homeBg).combinedClickable(
                     interactionSource = homeSrc, indication = null,
                     onClick = {
                         val la = prefs.getString("home_lat", null)?.toDoubleOrNull(); val lo = prefs.getString("home_lng", null)?.toDoubleOrNull()
@@ -752,16 +752,13 @@ fun NaviScreenInner() {
                     }), Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             HomeIcon()
-                            Text("自宅", color = homeTxtColor, fontSize = 12.sp)
+                            Text("自宅", color = Color.White, fontSize = 12.sp)
                         }
                 }
             }
             run {
-                val barSrc = remember { MutableInteractionSource() }
-                val barPressed by barSrc.collectIsPressedAsState()
                 val barEnabled = nowPlaying.isNotEmpty()
-                val barTxtColor = if (barPressed) { if (barEnabled) Color(0xFFFFD700) else Color(0xFF777777) } else Color.White
-                Box(Modifier.weight(1f).height(56.dp).clickable(interactionSource = barSrc, indication = null) {
+                Box(Modifier.weight(1f).height(56.dp).clickable {
                     if (barEnabled) { Sfx.play(Sfx.CLICK); showSongOnBar = !showSongOnBar }
                 }.padding(horizontal = 12.dp), Alignment.CenterStart) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -769,7 +766,7 @@ fun NaviScreenInner() {
                         Spacer(Modifier.width(6.dp))
                         val barText = if (showSongOnBar && nowPlaying.isNotEmpty()) nowPlaying
                             else currentAddress.ifEmpty { "現在地を取得中です" }
-                        Text(barText, color = barTxtColor, fontSize = 15.sp, maxLines = 1)
+                        Text(barText, color = Color.White, fontSize = 15.sp, maxLines = 1)
                     }
                 }
             }
@@ -777,13 +774,13 @@ fun NaviScreenInner() {
             run {
                 val naviSrc = remember { MutableInteractionSource() }
                 val naviPressed by naviSrc.collectIsPressedAsState()
-                val naviTxtColor = if (naviPressed) Color(0xFFFFD700) else Color.White
-                Box(Modifier.width(80.dp).height(56.dp).clickable(interactionSource = naviSrc, indication = null) {
+                val naviBg = if (naviPressed) Color(0xFFFFD700) else Color.Transparent
+                Box(Modifier.width(80.dp).height(56.dp).background(naviBg).clickable(interactionSource = naviSrc, indication = null) {
                     Sfx.play(Sfx.MENU); showSearch = true
                 }, Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         NaviIcon()
-                        Text("NAVI", color = naviTxtColor, fontSize = 12.sp)
+                        Text("NAVI", color = Color.White, fontSize = 12.sp)
                     }
                 }
             }
