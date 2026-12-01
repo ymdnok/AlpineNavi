@@ -668,13 +668,9 @@ fun NaviScreenInner() {
                             }
                         }
                     }
-                    if (route != null) MapBtn("案内中止") { cancel() }
-                }
-                // 広域表示・詳細表示は、左下のMENUボタンの真上に置く
-                Column(Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 56.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     MapBtn("広域表示") { mv?.mapboxMap?.let { it.setCamera(CameraOptions.Builder().zoom(it.cameraState.zoom - 1).build()) }; camTick++ }
                     MapBtn("詳細表示") { mv?.mapboxMap?.let { it.setCamera(CameraOptions.Builder().zoom(it.cameraState.zoom + 1).build()) }; camTick++ }
+                    if (route != null) MapBtn("案内中止") { cancel() }
                 }
             }
             val r = route
