@@ -668,14 +668,9 @@ fun NaviScreenInner() {
                             }
                         }
                     }
-
+                    MapBtn("広域表示") { mv?.mapboxMap?.let { it.setCamera(CameraOptions.Builder().zoom(it.cameraState.zoom - 1).build()) }; camTick++ }
+                    MapBtn("詳細表示") { mv?.mapboxMap?.let { it.setCamera(CameraOptions.Builder().zoom(it.cameraState.zoom + 1).build()) }; camTick++ }
                     if (route != null) MapBtn("案内中止") { cancel() }
-                }
-                MapBtn("広域表示", modifier = Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 102.dp)) {
-                    mv?.mapboxMap?.let { it.setCamera(CameraOptions.Builder().zoom(it.cameraState.zoom - 1).build()) }; camTick++
-                }
-                MapBtn("詳細表示", modifier = Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 56.dp)) {
-                    mv?.mapboxMap?.let { it.setCamera(CameraOptions.Builder().zoom(it.cameraState.zoom + 1).build()) }; camTick++
                 }
             }
             val r = route
