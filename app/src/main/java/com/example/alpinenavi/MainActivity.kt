@@ -21,6 +21,7 @@ import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.widget.Toast
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -121,6 +122,17 @@ class MainActivity : ComponentActivity() {
                 Text("位置情報を許可してください", color = Color.White)
             }
         }
+    }
+}
+
+
+// Mapboxの読み込み失敗をLogcatへ記録する（地図が黒くなる原因の調査用）
+private fun attachMapDebugLogging(m: MapView) {
+    m.mapboxMap.subscribeMapLoadingError { error ->
+        Log.e("MapboxDebug", "Map loading error: type=${error.type}, message=${error.message}, sourceId=${error.sourceId}")
+    }
+    m.mapboxMap.subscribeMapLoaded {
+        Log.d("MapboxDebug", "Map loaded successfully")
     }
 }
 
@@ -568,6 +580,7 @@ fun NaviScreenInner() {
                 AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
                     MapView(c).also { m ->
                         mv = m
+                        attachMapDebugLogging(m)
                         m.scalebar.enabled = false
                         // 地図とルート線を先に用意してから、現在地マーク(パック)を有効にする
                         // (順番が逆だと、現在地マークがルート線の下に隠れることがある)
@@ -972,6 +985,7 @@ fun HomeIcon() {
 // 地図のスタイルとルート線を先に用意してから、onReady で現在地マークなどを有効にする
 private fun applyStyle(m: MapView, night: Boolean, pts: List<Point>, lm: Set<String>? = null, onReady: () -> Unit = {}) {
     m.mapboxMap.loadStyle(Style.MAPBOX_STREETS) { st ->
+        Log.d("MapboxDebug", "Mapbox style loaded: ${Style.MAPBOX_STREETS}")
         colorize(st, night)
         labelsAndLandmarks(st, lm)
         st.addSource(geoJsonSource("route") { if (pts.isNotEmpty()) geometry(LineString.fromLngLats(pts)) })
@@ -998,6 +1012,7 @@ fun TurnMap(center: Point, me: Point?, pts: List<Point>, night: Boolean, heading
     val bearing = if (heading >= 0) heading else 0.0
     AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
         MapView(c).also { m ->
+            attachMapDebugLogging(m)
             m.scalebar.enabled = false
             m.gestures.updateSettings {
                 scrollEnabled = false; pinchToZoomEnabled = false; rotateEnabled = false
