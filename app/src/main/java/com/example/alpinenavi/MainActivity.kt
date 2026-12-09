@@ -764,7 +764,6 @@ fun NaviScreenInner() {
                 .fillMaxWidth()
                 .background(Color(0xEE7A1010), RoundedCornerShape(8.dp))
                 .padding(10.dp)
-                .zIndex(100f)
         ) {
             Text("MAPBOX DEBUG - SCREEN OVERLAY", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             Text("Token: ${if (token.startsWith("pk.") && token.length > 30) "present" else "missing/invalid"} (length=${token.length})",
