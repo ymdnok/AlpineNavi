@@ -210,11 +210,6 @@ fun NaviScreen() {
 fun NaviScreenInner() {
     val ctx = LocalContext.current
     val token = remember { ctx.getString(R.string.mapbox_access_token) }
-    val mapDebugMessages = remember { mutableStateListOf("MapView starting; waiting for Mapbox…") }
-    fun addMapDebugMessage(message: String) {
-        mapDebugMessages.add(message)
-        while (mapDebugMessages.size > 8) mapDebugMessages.removeAt(0)
-    }
     val prefs = remember { ctx.getSharedPreferences("navi", Context.MODE_PRIVATE) }
     remember { Sfx.init(ctx) }
     val scope = rememberCoroutineScope()
@@ -588,7 +583,7 @@ fun NaviScreenInner() {
                 AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
                     MapView(c).also { m ->
                         mv = m
-                        attachMapDebugLogging(m, ::addMapDebugMessage)
+                        attachMapDebugLogging(m)
                         m.scalebar.enabled = false
                         // 地図とルート線を先に用意してから、現在地マーク(パック)を有効にする
                         // (順番が逆だと、現在地マークがルート線の下に隠れることがある)
@@ -755,21 +750,6 @@ fun NaviScreenInner() {
                     Spacer(Modifier.weight(1f))
                     MapBtn("キャンセル") { showRouteOptions = false }
                 }
-            }
-        }
-        // 画面全体の最前面に固定する診断パネル（地図の描画レイヤーに隠されない）
-        Column(
-            Modifier.align(Alignment.TopCenter)
-                .padding(top = 8.dp)
-                .fillMaxWidth()
-                .background(Color(0xEE7A1010), RoundedCornerShape(8.dp))
-                .padding(10.dp)
-        ) {
-            Text("MAPBOX DEBUG - SCREEN OVERLAY", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            Text("Token: ${if (token.startsWith("pk.") && token.length > 30) "present" else "missing/invalid"} (length=${token.length})",
-                color = Color.White, fontSize = 11.sp)
-            mapDebugMessages.takeLast(6).forEach { message ->
-                Text(message, color = Color.White, fontSize = 11.sp)
             }
         }
         Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(56.dp).background(Navy), verticalAlignment = Alignment.CenterVertically) {
