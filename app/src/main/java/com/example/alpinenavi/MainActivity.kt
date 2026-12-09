@@ -127,12 +127,15 @@ class MainActivity : ComponentActivity() {
 
 
 // Mapboxの読み込み失敗をLogcatへ記録する（地図が黒くなる原因の調査用）
-private fun attachMapDebugLogging(m: MapView) {
+private fun attachMapDebugLogging(m: MapView, onMessage: (String) -> Unit = {}) {
     m.mapboxMap.subscribeMapLoadingError { error ->
-        Log.e("MapboxDebug", "Map loading error: type=${error.type}, message=${error.message}, sourceId=${error.sourceId}")
+        val message = "ERROR type=${error.type} message=${error.message} source=${error.sourceId}"
+        Log.e("MapboxDebug", message)
+        onMessage(message)
     }
     m.mapboxMap.subscribeMapLoaded {
         Log.d("MapboxDebug", "Map loaded successfully")
+        onMessage("Map loaded successfully")
     }
 }
 
@@ -207,6 +210,11 @@ fun NaviScreen() {
 fun NaviScreenInner() {
     val ctx = LocalContext.current
     val token = remember { ctx.getString(R.string.mapbox_access_token) }
+    val mapDebugMessages = remember { mutableStateListOf("MapView starting; waiting for Mapbox…") }
+    fun addMapDebugMessage(message: String) {
+        mapDebugMessages.add(message)
+        while (mapDebugMessages.size > 8) mapDebugMessages.removeAt(0)
+    }
     val prefs = remember { ctx.getSharedPreferences("navi", Context.MODE_PRIVATE) }
     remember { Sfx.init(ctx) }
     val scope = rememberCoroutineScope()
@@ -580,7 +588,7 @@ fun NaviScreenInner() {
                 AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
                     MapView(c).also { m ->
                         mv = m
-                        attachMapDebugLogging(m)
+                        attachMapDebugLogging(m, ::addMapDebugMessage)
                         m.scalebar.enabled = false
                         // 地図とルート線を先に用意してから、現在地マーク(パック)を有効にする
                         // (順番が逆だと、現在地マークがルート線の下に隠れることがある)
@@ -630,6 +638,23 @@ fun NaviScreenInner() {
                         })
                     }
                 })
+                Column(
+                    Modifier.align(Alignment.BottomStart)
+                        .padding(8.dp)
+                        .widthIn(max = 340.dp)
+                        .heightIn(max = 150.dp)
+                        .background(Color(0xE6000000), RoundedCornerShape(8.dp))
+                        .verticalScroll(rememberScrollState())
+                        .padding(8.dp)
+                ) {
+                    Text("MAPBOX DEBUG", color = Color(0xFF65E6A5), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("Token resource: ${if (token.startsWith("pk.") && token.length > 30) "present" else "missing/invalid"} (length=${token.length})",
+                        color = Color.White, fontSize = 10.sp)
+                    mapDebugMessages.takeLast(6).forEach { message ->
+                        Text(message, color = if (message.startsWith("ERROR")) Color(0xFFFF8A80) else Color.White,
+                            fontSize = 10.sp)
+                    }
+                }
                 if (inTunnel) Box(Modifier.fillMaxSize().background(Color(0xAA000000)))
                 if (estimating) Image(painterResource(R.drawable.alpine_puck), null, Modifier.size(64.dp).align(Alignment.Center))
                 route?.let { rt ->
