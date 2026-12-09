@@ -638,23 +638,7 @@ fun NaviScreenInner() {
                         })
                     }
                 })
-                Column(
-                    Modifier.align(Alignment.BottomStart)
-                        .padding(8.dp)
-                        .widthIn(max = 340.dp)
-                        .heightIn(max = 150.dp)
-                        .background(Color(0xE6000000), RoundedCornerShape(8.dp))
-                        .verticalScroll(rememberScrollState())
-                        .padding(8.dp)
-                ) {
-                    Text("MAPBOX DEBUG", color = Color(0xFF65E6A5), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    Text("Token resource: ${if (token.startsWith("pk.") && token.length > 30) "present" else "missing/invalid"} (length=${token.length})",
-                        color = Color.White, fontSize = 10.sp)
-                    mapDebugMessages.takeLast(6).forEach { message ->
-                        Text(message, color = if (message.startsWith("ERROR")) Color(0xFFFF8A80) else Color.White,
-                            fontSize = 10.sp)
-                    }
-                }
+                // MapView上には診断表示を置かず、親Boxの最前面に表示する
                 if (inTunnel) Box(Modifier.fillMaxSize().background(Color(0xAA000000)))
                 if (estimating) Image(painterResource(R.drawable.alpine_puck), null, Modifier.size(64.dp).align(Alignment.Center))
                 route?.let { rt ->
@@ -771,6 +755,21 @@ fun NaviScreenInner() {
                     Spacer(Modifier.weight(1f))
                     MapBtn("キャンセル") { showRouteOptions = false }
                 }
+            }
+        }
+        // 画面全体の最前面に固定する診断パネル（地図の描画レイヤーに隠されない）
+        Column(
+            Modifier.align(Alignment.TopCenter)
+                .padding(top = 8.dp)
+                .fillMaxWidth()
+                .background(Color(0xEE7A1010), RoundedCornerShape(8.dp))
+                .padding(10.dp)
+        ) {
+            Text("MAPBOX DEBUG - SCREEN OVERLAY", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text("Token: ${if (token.startsWith("pk.") && token.length > 30) "present" else "missing/invalid"} (length=${token.length})",
+                color = Color.White, fontSize = 11.sp)
+            mapDebugMessages.takeLast(6).forEach { message ->
+                Text(message, color = Color.White, fontSize = 11.sp)
             }
         }
         Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(56.dp).background(Navy), verticalAlignment = Alignment.CenterVertically) {
