@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="mapbox_access_token" translatable="false">pk.eyJ1IjoieW1kbm9rIiwiYSI6ImNteGc4aHprYjAzNzMyenIxbGs2NnZmeWEifQ.Q79qHTZrlkR3r7_M21zcwQ</string>
+    <string name="mapbox_access_token" translatable="false">pk.eyJ1IjoieW1kbm9rIiwiYSI6ImNteGdiNDZ3MjA0bjIyenM2cnpqZzNrZHIifQ.sjMgSWIaSz2l2frXOu4EMg</string>
 </resources>
