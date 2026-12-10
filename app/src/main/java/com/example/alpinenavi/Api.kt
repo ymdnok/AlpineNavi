@@ -7,13 +7,6 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.URL
 import java.net.URLEncoder
-import java.net.HttpURLConnection
-
-data class PlaceSearchResult(
-    val point: Point,
-    val name: String,
-    val address: String
-)
 
 data class Step(
     val text: String, val loc: Point, val type: String = "", val modifier: String = "",
@@ -38,71 +31,27 @@ fun dm(a: Point, b: Point): Double {
     return r[0].toDouble()
 }
 
-private suspend fun get(u: String) = withContext(Dispatchers.IO) {
-    val connection = URL(u).openConnection() as HttpURLConnection
-    try {
-        connection.connectTimeout = 12000
-        connection.readTimeout = 12000
-        connection.requestMethod = "GET"
-        val code = connection.responseCode
-        val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-        val response = stream.bufferedReader().use { it.readText() }
-        if (code !in 200..299) throw IllegalStateException("HTTP $code: $response")
-        response
-    } finally {
-        connection.disconnect()
+private suspend fun get(u: String) = withContext(Dispatchers.IO) { URL(u).readText() }
+
+/** 近い順に複数候補を取り、現在地から一番近いものを選ぶ */
+suspend fun geocode(q: String, near: Point?, token: String): Pair<Point, String>? {
+    val prox = near?.let { "&proximity=${it.longitude()},${it.latitude()}" } ?: ""
+    val j = JSONObject(get("https://api.mapbox.com/geocoding/v5/mapbox.places/" +
+        "${URLEncoder.encode(q, "UTF-8")}.json?country=jp&language=ja&limit=5$prox&access_token=$token"))
+    val fs = j.getJSONArray("features")
+    if (fs.length() == 0) return null
+    var best = fs.getJSONObject(0)
+    var bd = Double.MAX_VALUE
+    for (i in 0 until fs.length()) {
+        val f = fs.getJSONObject(i)
+        val c = f.getJSONArray("center")
+        val pt = Point.fromLngLat(c.getDouble(0), c.getDouble(1))
+        val d = if (near != null) dm(near, pt) else i.toDouble()
+        if (d < bd) { bd = d; best = f }
     }
+    val c = best.getJSONArray("center")
+    return Point.fromLngLat(c.getDouble(0), c.getDouble(1)) to best.getString("place_name")
 }
-
-/**
- * Google Places API (New) REST text search.
- * Search results are returned in relevance order, biased toward the current location.
- */
-suspend fun searchPlaces(q: String, near: Point?, apiKey: String): List<PlaceSearchResult> =
-    withContext(Dispatchers.IO) {
-        val query = q.trim()
-        if (query.isEmpty() || apiKey.isBlank()) return@withContext emptyList()
-
-        val body = JSONObject().put("textQuery", query).put("languageCode", "ja").put("regionCode", "JP")
-        if (near != null) {
-            body.put("locationBias", JSONObject().put("circle",
-                JSONObject()
-                    .put("center", JSONObject().put("latitude", near.latitude()).put("longitude", near.longitude()))
-                    .put("radius", 30000.0)
-            ))
-        }
-
-        val connection = (URL("https://places.googleapis.com/v1/places:searchText").openConnection() as HttpURLConnection)
-        try {
-            connection.requestMethod = "POST"
-            connection.connectTimeout = 15000
-            connection.readTimeout = 15000
-            connection.doOutput = true
-            connection.setRequestProperty("Content-Type", "application/json")
-            connection.setRequestProperty("X-Goog-Api-Key", apiKey)
-            connection.setRequestProperty("X-Goog-FieldMask", "places.displayName,places.formattedAddress,places.location")
-            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-            val code = connection.responseCode
-            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-            val response = stream.bufferedReader().use { it.readText() }
-            if (code !in 200..299) throw IllegalStateException("Google Places API HTTP $code: $response")
-            val places = JSONObject(response).optJSONArray("places") ?: return@withContext emptyList()
-            buildList {
-                for (i in 0 until places.length()) {
-                    val place = places.optJSONObject(i) ?: continue
-                    val location = place.optJSONObject("location") ?: continue
-                    val name = place.optJSONObject("displayName")?.optString("text")?.takeIf { it.isNotBlank() } ?: continue
-                    add(PlaceSearchResult(
-                        Point.fromLngLat(location.optDouble("longitude"), location.optDouble("latitude")),
-                        name,
-                        place.optString("formattedAddress")
-                    ))
-                }
-            }
-        } finally {
-            connection.disconnect()
-        }
-    }
 
 private class Ix(val loc: Point, val signal: Boolean, val tunnel: Boolean, val lanes: Int = 0, val motorway: Boolean = false)
 
