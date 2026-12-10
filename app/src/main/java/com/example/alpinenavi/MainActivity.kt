@@ -253,7 +253,9 @@ fun NaviScreenInner() {
     var showSongOnBar by remember { mutableStateOf(false) }
     var dayMode by remember { mutableStateOf(prefs.getString("daynight", "auto") ?: "auto") }
     var autoNight by remember { mutableStateOf(false) }
-    val isNight = when (dayMode) { "day" -> false; "night" -> true; else -> autoNight }
+    // トンネル内は昼モードでも夜配色へ切り替える。夜モードは夜配色のまま維持。
+    val baseNight = when (dayMode) { "day" -> false; "night" -> true; else -> autoNight }
+    val isNight = baseNight || inTunnel
     var showSettings by remember { mutableStateOf(false) }
     var showApps by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
