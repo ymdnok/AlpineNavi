@@ -1,6 +1,8 @@
 package com.example.alpinenavi
 
 import android.Manifest
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import kotlin.math.roundToInt
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -90,6 +92,7 @@ import com.mapbox.maps.plugin.scalebar.scalebar
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
+import java.net.URL
 import java.util.*
 
 private val Navy = Color(0xE61B2233)
@@ -991,6 +994,11 @@ private fun applyStyle(m: MapView, night: Boolean, pts: List<Point>, lm: Set<Str
     m.mapboxMap.loadStyle(Style.MAPBOX_STREETS) { st ->
         Log.d("MapboxDebug", "Mapbox style loaded: ${Style.MAPBOX_STREETS}")
         colorize(st, night)
+        loadBrandLogo(m, "brand-familymart",
+            "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/31/FamilyMart_Logo_%282016-%29.svg/960px-FamilyMart_Logo_%282016-%29.svg.png",
+            cropFamilyMartMark = true)
+        loadBrandLogo(m, "brand-eneos",
+            "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d4/ENEOS_Symbol.svg/250px-ENEOS_Symbol.svg.png")
         labelsAndLandmarks(st, lm)
         st.addSource(geoJsonSource("route") { if (pts.isNotEmpty()) geometry(LineString.fromLngLats(pts)) })
         st.addLayer(lineLayer("route-casing", "route") { lineColor("#0A3D91"); lineWidth(13.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND) })
@@ -1137,6 +1145,35 @@ private fun loadLm(prefs: android.content.SharedPreferences): Set<String> {
     return if (v == "ALL") LM.map { it.first }.toSet() else v.split(",").filter { it.isNotEmpty() }.toSet()
 }
 
+// Wikimedia Commons のロゴ画像を非同期取得し、Mapbox のスタイル画像として登録する。
+// FamilyMart: https://commons.wikimedia.org/wiki/File:FamilyMart_Logo_(2016-).svg
+// ENEOS: https://commons.wikimedia.org/wiki/File:ENEOS_Symbol.svg
+private fun loadBrandLogo(
+    mapView: MapView,
+    imageId: String,
+    imageUrl: String,
+    cropFamilyMartMark: Boolean = false
+) {
+    Thread {
+        runCatching {
+            val connection = URL(imageUrl).openConnection()
+            connection.connectTimeout = 8000
+            connection.readTimeout = 8000
+            connection.setRequestProperty("User-Agent", "AlpineNavi/1.0")
+            val decoded = connection.getInputStream().use { BitmapFactory.decodeStream(it) }
+                ?: error("Could not decode logo: $imageId")
+            val bitmap = if (cropFamilyMartMark) {
+                val cropWidth = (decoded.height * 1.25f).toInt().coerceIn(1, decoded.width)
+                Bitmap.createBitmap(decoded, 0, 0, cropWidth, decoded.height)
+            } else decoded
+            mapView.post {
+                runCatching { mapView.mapboxMap.style?.addImage(imageId, bitmap) }
+                    .onFailure { Log.w("BrandLogo", "Could not add $imageId", it) }
+            }
+        }.onFailure { Log.w("BrandLogo", "Could not load $imageId", it) }
+    }.start()
+}
+
 // 地図の文字を日本語に / 表示するランドマークの種類を絞る
 private fun labelsAndLandmarks(st: Style, lm: Set<String>?) {
     val ja = "[\"coalesce\",[\"get\",\"name_ja\"],[\"get\",\"name\"]]"
@@ -1145,6 +1182,14 @@ private fun labelsAndLandmarks(st: Style, lm: Set<String>?) {
             runCatching { Value.fromJson(ja).value?.let { st.setStyleLayerProperty(l.id, "text-field", it) } }
         }
     }
+    // Mapbox Streets v8 の poi_label.brand を使い、対応ブランドだけ実ロゴへ差し替える。
+    // ロゴが取得できない場合は、従来の Maki アイコンへフォールバックする。
+    val brandIcon = """["match",["downcase",["coalesce",["get","brand"],""]],
+        ["familymart","family mart"],["coalesce",["image","brand-familymart"],["image",["concat",["get","maki"],"-15"]]],
+        "eneos",["coalesce",["image","brand-eneos"],["image",["concat",["get","maki"],"-15"]]],
+        ["image",["concat",["get","maki"],"-15"]]]"""
+    runCatching { Value.fromJson(brandIcon).value?.let { st.setStyleLayerProperty("poi-label", "icon-image", it) } }
+
     if (lm != null) {
         val makis = LM.filter { it.first in lm }.flatMap { it.third }.joinToString(",") { "\"$it\"" }
         val f = "[\"in\",[\"get\",\"maki\"],[\"literal\",[$makis]]]"
