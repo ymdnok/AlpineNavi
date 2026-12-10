@@ -94,8 +94,18 @@ suspend fun geocode(q: String, near: Point?, geoapifyKey: String): Pair<Point, S
         }
         if (candidates.isEmpty()) return@withContext null
 
-        val amenityCandidates = candidates.filter { it.optString("result_type") == "amenity" }
-        val pool = if (amenityCandidates.isNotEmpty()) amenityCandidates else candidates
+        // 施設検索結果だけに固定せず、検索語と実際に一致する候補を優先する。
+        // 「市役所」「ファミリーマート」のような検索では、近いだけの別施設を選ばない。
+        val normalizedQuery = q.trim()
+        val relevant = candidates.filter { item ->
+            listOf(
+                item.optString("name"),
+                item.optString("brand"),
+                item.optString("address_line1"),
+                item.optString("formatted")
+            ).any { value -> value.contains(normalizedQuery, ignoreCase = true) }
+        }
+        val pool = if (relevant.isNotEmpty()) relevant else candidates
         val chosen = if (near != null) {
             pool.minByOrNull {
                 val lat = it.optDouble("lat", Double.NaN)
