@@ -38,7 +38,21 @@ fun dm(a: Point, b: Point): Double {
     return r[0].toDouble()
 }
 
-private suspend fun get(u: String) = withContext(Dispatchers.IO) { URL(u).readText() }
+private suspend fun get(u: String) = withContext(Dispatchers.IO) {
+    val connection = URL(u).openConnection() as HttpURLConnection
+    try {
+        connection.connectTimeout = 12000
+        connection.readTimeout = 12000
+        connection.requestMethod = "GET"
+        val code = connection.responseCode
+        val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+        val response = stream.bufferedReader().use { it.readText() }
+        if (code !in 200..299) throw IllegalStateException("HTTP $code: $response")
+        response
+    } finally {
+        connection.disconnect()
+    }
+}
 
 /**
  * Google Places API (New) REST text search.
