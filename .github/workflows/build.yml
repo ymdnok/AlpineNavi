@@ -34,15 +34,15 @@ jobs:
             exit 1
           fi
           # Remove whitespace and any accidental non-Base64 characters from copied text.
-          # Normalize pasted Base64: remove whitespace/extra characters and rebuild padding.
-        KEYSTORE_B64="$(printf '%s' "$SIGNING_KEYSTORE_BASE64" | tr -cd 'A-Za-z0-9+/=' | tr -d '=')"
-        case $((#{KEYSTORE_B64} % 4)) in
-          0) ;;
-          2) KEYSTORE_B64="${KEYSTORE_B64}==" ;;
-          3) KEYSTORE_B64="${KEYSTORE_B64}=" ;;
-          1) echo "Invalid Base64 length in SIGNING_KEYSTORE_BASE64."; exit 1 ;;
-        esac
-        printf '%s' "$KEYSTORE_B64" | base64 --decode > app/release-keystore.jks
+          # Normalize pasted Base64 and rebuild padding.
+          KEYSTORE_B64="$(printf '%s' "$SIGNING_KEYSTORE_BASE64" | tr -cd 'A-Za-z0-9+/=' | tr -d '=')"
+          case $((${#KEYSTORE_B64} % 4)) in
+            0) ;;
+            2) KEYSTORE_B64="${KEYSTORE_B64}==" ;;
+            3) KEYSTORE_B64="${KEYSTORE_B64}=" ;;
+            1) echo "Invalid Base64 length in SIGNING_KEYSTORE_BASE64."; exit 1 ;;
+          esac
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > app/release-keystore.jks
           if [ ! -s app/release-keystore.jks ]; then
             echo "Decoded keystore is empty. Please replace SIGNING_KEYSTORE_BASE64."
             exit 1
