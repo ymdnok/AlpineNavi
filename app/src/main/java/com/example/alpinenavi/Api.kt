@@ -7,14 +7,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.URL
 import java.net.URLEncoder
-import com.google.android.libraries.places.api.model.CircularBounds
-import com.google.android.libraries.places.api.model.Place
-import com.google.android.libraries.places.api.net.PlacesClient
-import com.google.android.libraries.places.api.net.SearchByTextRequest
-import com.google.android.gms.maps.model.LatLng
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
+import java.net.HttpURLConnection
 
 data class PlaceSearchResult(
     val point: Point,
@@ -48,52 +41,54 @@ fun dm(a: Point, b: Point): Double {
 private suspend fun get(u: String) = withContext(Dispatchers.IO) { URL(u).readText() }
 
 /**
- * Google Places SDK (New) のテキスト検索。
- * 施設名・店舗名・住所を関連度順で取得し、現在地周辺を優先する。
+ * Google Places API (New) REST text search.
+ * Search results are returned in relevance order, biased toward the current location.
  */
-suspend fun searchPlaces(q: String, near: Point?, placesClient: PlacesClient): List<PlaceSearchResult> {
-    val query = q.trim()
-    if (query.isEmpty()) return emptyList()
+suspend fun searchPlaces(q: String, near: Point?, apiKey: String): List<PlaceSearchResult> =
+    withContext(Dispatchers.IO) {
+        val query = q.trim()
+        if (query.isEmpty() || apiKey.isBlank()) return@withContext emptyList()
 
-    val fields = listOf(
-        Place.Field.DISPLAY_NAME,
-        Place.Field.FORMATTED_ADDRESS,
-        Place.Field.LOCATION
-    )
-    val builder = SearchByTextRequest.builder(query, fields)
-        .setMaxResultCount(10)
-        .setRegionCode("JP")
-    if (near != null) {
-        builder.setLocationBias(
-            CircularBounds.newInstance(
-                LatLng(near.latitude(), near.longitude()),
-                30000.0
-            )
-        )
-    }
-    val request = builder.build()
+        val body = JSONObject().put("textQuery", query).put("languageCode", "ja").put("regionCode", "JP")
+        if (near != null) {
+            body.put("locationBias", JSONObject().put("circle",
+                JSONObject()
+                    .put("center", JSONObject().put("latitude", near.latitude()).put("longitude", near.longitude()))
+                    .put("radius", 30000.0)
+            ))
+        }
 
-    return suspendCancellableCoroutine { continuation ->
-        placesClient.searchByText(request)
-            .addOnSuccessListener { response ->
-                if (continuation.isActive) {
-                    val results = response.places.mapNotNull { place ->
-                        val location = place.location ?: return@mapNotNull null
-                        val name = place.displayName?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                        PlaceSearchResult(
-                            Point.fromLngLat(location.longitude, location.latitude),
-                            name,
-                            place.formattedAddress.orEmpty()
-                        )
-                    }
-                    continuation.resume(results)
+        val connection = (URL("https://places.googleapis.com/v1/places:searchText").openConnection() as HttpURLConnection)
+        try {
+            connection.requestMethod = "POST"
+            connection.connectTimeout = 15000
+            connection.readTimeout = 15000
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "application/json")
+            connection.setRequestProperty("X-Goog-Api-Key", apiKey)
+            connection.setRequestProperty("X-Goog-FieldMask", "places.displayName,places.formattedAddress,places.location")
+            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val response = stream.bufferedReader().use { it.readText() }
+            if (code !in 200..299) throw IllegalStateException("Google Places API HTTP $code: $response")
+            val places = JSONObject(response).optJSONArray("places") ?: return@withContext emptyList()
+            buildList {
+                for (i in 0 until places.length()) {
+                    val place = places.optJSONObject(i) ?: continue
+                    val location = place.optJSONObject("location") ?: continue
+                    val name = place.optJSONObject("displayName")?.optString("text")?.takeIf { it.isNotBlank() } ?: continue
+                    add(PlaceSearchResult(
+                        Point.fromLngLat(location.optDouble("longitude"), location.optDouble("latitude")),
+                        name,
+                        place.optString("formattedAddress")
+                    ))
                 }
             }
-            .addOnFailureListener { error ->
-                if (continuation.isActive) continuation.resumeWithException(error)
-            }
+        } finally {
+            connection.disconnect()
+        }
     }
-}
 
 private class Ix(val loc: Point, val signal: Boolean, val tunnel: Boolean, val lanes: Int = 0, val motorway: Boolean = false)
 
