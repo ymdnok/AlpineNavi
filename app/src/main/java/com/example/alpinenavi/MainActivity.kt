@@ -3,6 +3,9 @@ package com.example.alpinenavi
 import android.Manifest
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
 import kotlin.math.roundToInt
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -994,11 +997,8 @@ private fun applyStyle(m: MapView, night: Boolean, pts: List<Point>, lm: Set<Str
     m.mapboxMap.loadStyle(Style.MAPBOX_STREETS) { st ->
         Log.d("MapboxDebug", "Mapbox style loaded: ${Style.MAPBOX_STREETS}")
         colorize(st, night)
-        loadBrandLogo(m, "brand-familymart",
-            "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/31/FamilyMart_Logo_%282016-%29.svg/960px-FamilyMart_Logo_%282016-%29.svg.png",
-            cropFamilyMartMark = true)
-        loadBrandLogo(m, "brand-eneos",
-            "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d4/ENEOS_Symbol.svg/250px-ENEOS_Symbol.svg.png")
+        // Commons掲載ロゴをブランド別に登録。未対応ブランドはMapbox標準Makiアイコンを使う。
+        BRAND_LOGOS.forEach { logo -> loadBrandLogo(m, logo) }
         labelsAndLandmarks(st, lm)
         st.addSource(geoJsonSource("route") { if (pts.isNotEmpty()) geometry(LineString.fromLngLats(pts)) })
         st.addLayer(lineLayer("route-casing", "route") { lineColor("#0A3D91"); lineWidth(13.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND) })
@@ -1145,33 +1145,90 @@ private fun loadLm(prefs: android.content.SharedPreferences): Set<String> {
     return if (v == "ALL") LM.map { it.first }.toSet() else v.split(",").filter { it.isNotEmpty() }.toSet()
 }
 
-// Wikimedia Commons のロゴ画像を非同期取得し、Mapbox のスタイル画像として登録する。
-// FamilyMart: https://commons.wikimedia.org/wiki/File:FamilyMart_Logo_(2016-).svg
-// ENEOS: https://commons.wikimedia.org/wiki/File:ENEOS_Symbol.svg
-private fun loadBrandLogo(
-    mapView: MapView,
-    imageId: String,
-    imageUrl: String,
-    cropFamilyMartMark: Boolean = false
-) {
-    Thread {
-        runCatching {
-            val connection = URL(imageUrl).openConnection()
-            connection.connectTimeout = 8000
-            connection.readTimeout = 8000
-            connection.setRequestProperty("User-Agent", "AlpineNavi/1.0")
-            val decoded = connection.getInputStream().use { BitmapFactory.decodeStream(it) }
-                ?: error("Could not decode logo: $imageId")
-            val bitmap = if (cropFamilyMartMark) {
-                val cropWidth = (decoded.height * 1.25f).toInt().coerceIn(1, decoded.width)
-                Bitmap.createBitmap(decoded, 0, 0, cropWidth, decoded.height)
-            } else decoded
-            mapView.post {
-                runCatching { mapView.mapboxMap.style?.addImage(imageId, bitmap) }
-                    .onFailure { Log.w("BrandLogo", "Could not add $imageId", it) }
-            }
-        }.onFailure { Log.w("BrandLogo", "Could not load $imageId", it) }
-    }.start()
+// Wikimedia Commonsから取得する日本国内の施設・店舗ブランドロゴ。
+// Mapbox Streets v8のbrand値に対応。Commonsに画像がない場合はMakiアイコンへ戻す。
+private data class BrandLogo(val keys: List<String>, val fileName: String)
+
+private val BRAND_LOGOS = listOf(
+    BrandLogo(listOf("7-eleven", "seven-eleven"), "Seven-Eleven Japan Logo.svg"),
+    BrandLogo(listOf("familymart", "family mart"), "FamilyMart Logo (2016-).svg"),
+    BrandLogo(listOf("lawson"), "Lawson.svg"),
+    BrandLogo(listOf("seicomart"), "Seicomart Logo (2010-).svg"),
+    BrandLogo(listOf("daily-yamazaki"), "Daily yamazaki logo.svg"),
+    BrandLogo(listOf("eneos"), "ENEOS Symbol.svg"),
+    BrandLogo(listOf("cosmo-oil"), "Cosmo Oil company logo.svg"),
+    BrandLogo(listOf("aeon"), "AEON logo.svg"),
+    BrandLogo(listOf("abc-mart"), "ABC MART logo.svg"),
+    BrandLogo(listOf("bic-camera"), "BICCAMERA logo.svg"),
+    BrandLogo(listOf("edion"), "Edion logo.svg"),
+    BrandLogo(listOf("yamada-denki"), "Yamada Denki Logo.svg"),
+    BrandLogo(listOf("yodobashi-camera"), "ヨドバシカメラ.svg"),
+    BrandLogo(listOf("daiso"), "ダイソー.svg"),
+    BrandLogo(listOf("welcia"), "ウエルシアロゴ.svg"),
+    BrandLogo(listOf("tsuruha"), "Tsuruha Holdings Logo.svg"),
+    BrandLogo(listOf("cocos"), "Coco's.svg"),
+    BrandLogo(listOf("denny's", "dennys"), "Denny’s Japan logo.svg"),
+    BrandLogo(listOf("sushiro"), "Sushiro.svg"),
+    BrandLogo(listOf("kura-sushi"), "Kura sushi.svg"),
+    BrandLogo(listOf("marugame-seimen"), "Marugame Seimen logo.svg"),
+    BrandLogo(listOf("chateraise"), "Chateraise logo (2022).svg"),
+    BrandLogo(listOf("gusto"), "すかいらーくロゴsvg.svg")
+)
+
+private val brandLogoCache = java.util.concurrent.ConcurrentHashMap<String, Bitmap>()
+
+// 画像を正方形の小さなアイコン枠に収め、施設名の文字より少し大きい程度にする。
+private fun fitBrandLogo(source: Bitmap): Bitmap {
+    val size = 24
+    val result = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val scale = minOf(20f / source.width.coerceAtLeast(1), 20f / source.height.coerceAtLeast(1))
+    val width = source.width * scale
+    val height = source.height * scale
+    val left = (size - width) / 2f
+    val top = (size - height) / 2f
+    Canvas(result).drawBitmap(source, null, RectF(left, top, left + width, top + height),
+        Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+    return result
+}
+
+// Commons APIからPNGサムネイルURLを取得してBitmap化する。取得失敗時は標準アイコンを維持。
+private fun loadBrandLogo(mapView: MapView, logo: BrandLogo) {
+    for (key in logo.keys) {
+        val imageId = "brand-" + key.replace(Regex("[^a-z0-9-]"), "")
+        val cached = brandLogoCache[logo.fileName]
+        if (cached != null) {
+            mapView.post { runCatching { mapView.mapboxMap.style?.addImage(imageId, cached) } }
+            continue
+        }
+        Thread {
+            runCatching {
+                val encoded = java.net.URLEncoder.encode("File:" + logo.fileName, "UTF-8")
+                val api = URL("https://commons.wikimedia.org/w/api.php?action=query&titles=$encoded&prop=imageinfo&iiprop=url&iiurlwidth=128&format=json")
+                val connection = api.openConnection()
+                connection.connectTimeout = 8000
+                connection.readTimeout = 8000
+                connection.setRequestProperty("User-Agent", "AlpineNavi/1.0 (Wikimedia Commons logo thumbnails)")
+                val jsonText = connection.getInputStream().bufferedReader().use { it.readText() }
+                val root = org.json.JSONObject(jsonText)
+                val pages = root.getJSONObject("query").getJSONObject("pages")
+                val pageKey = pages.keys().asSequence().first()
+                val thumbUrl = pages.getJSONObject(pageKey).getJSONArray("imageinfo")
+                    .getJSONObject(0).getString("thumburl")
+                val imageConnection = URL(thumbUrl).openConnection()
+                imageConnection.connectTimeout = 8000
+                imageConnection.readTimeout = 8000
+                imageConnection.setRequestProperty("User-Agent", "AlpineNavi/1.0")
+                val decoded = imageConnection.getInputStream().use { BitmapFactory.decodeStream(it) }
+                    ?: error("Could not decode Commons thumbnail: ${logo.fileName}")
+                val bitmap = fitBrandLogo(decoded)
+                brandLogoCache[logo.fileName] = bitmap
+                mapView.post {
+                    runCatching { mapView.mapboxMap.style?.addImage(imageId, bitmap) }
+                        .onFailure { Log.w("BrandLogo", "Could not add $imageId", it) }
+                }
+            }.onFailure { Log.w("BrandLogo", "Could not load ${logo.fileName}", it) }
+        }.start()
+    }
 }
 
 // 地図の文字を日本語に / 表示するランドマークの種類を絞る
@@ -1182,13 +1239,16 @@ private fun labelsAndLandmarks(st: Style, lm: Set<String>?) {
             runCatching { Value.fromJson(ja).value?.let { st.setStyleLayerProperty(l.id, "text-field", it) } }
         }
     }
-    // Mapbox Streets v8 の poi_label.brand を使い、対応ブランドだけ実ロゴへ差し替える。
-    // ロゴが取得できない場合は、従来の Maki アイコンへフォールバックする。
-    val brandIcon = """["match",["downcase",["coalesce",["get","brand"],""]],
-        ["familymart","family mart"],["coalesce",["image","brand-familymart"],["image",["concat",["get","maki"],"-15"]]],
-        "eneos",["coalesce",["image","brand-eneos"],["image",["concat",["get","maki"],"-15"]]],
-        ["image",["concat",["get","maki"],"-15"]]]"""
+    // brand値に応じてCommonsロゴを表示。未登録・未取得は従来のMakiアイコンにフォールバック。
+    val brandCases = BRAND_LOGOS.flatMap { logo ->
+        logo.keys.map { key ->
+            "\"$key\",[\"coalesce\",[\"image\",\"brand-${key.replace(Regex("[^a-z0-9-]"), "")}\"],[\"image\",[\"concat\",[\"get\",\"maki\"],\"-15\"]]]"
+        }
+    }.joinToString(",")
+    val brandIcon = """["match",["downcase",["coalesce",["get","brand"],""]],$brandCases,["image",["concat",["get","maki"],"-15"]]]"""
     runCatching { Value.fromJson(brandIcon).value?.let { st.setStyleLayerProperty("poi-label", "icon-image", it) } }
+    // ブランドロゴは約22px。施設名の文字より少し大きい控えめなサイズに調整。
+    runCatching { st.setStyleLayerProperty("poi-label", "icon-size", Value.valueOf("0.9")) }
 
     if (lm != null) {
         val makis = LM.filter { it.first in lm }.flatMap { it.third }.joinToString(",") { "\"$it\"" }
