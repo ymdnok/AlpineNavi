@@ -754,8 +754,12 @@ fun NaviScreenInner() {
                     if (loadingPlaceCandidates) {
                         Text("距離・所要時間を計算中…", color = Color(0xFF4FD8FF), fontSize = 13.sp)
                     }
-                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-                        placeCandidates.forEachIndexed { index, candidate ->
+                    Column(
+                        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.Bottom
+                    ) {
+                        // 近い候補ほどパネル下端に配置する。
+                        placeCandidates.asReversed().forEachIndexed { index, candidate ->
                             val place = candidate.first
                             val estimate = candidate.second
                             Column(
