@@ -261,6 +261,9 @@ fun NaviScreenInner() {
     var showMenu by remember { mutableStateOf(false) }
     var showRouteOptions by remember { mutableStateOf(false) }
     var routeOptions by remember { mutableStateOf<List<Route>>(emptyList()) }
+    var showPlaceCandidates by remember { mutableStateOf(false) }
+    var placeCandidates by remember { mutableStateOf<List<Pair<PlaceSearchResult, Route>>>(emptyList()) }
+    var loadingPlaceCandidates by remember { mutableStateOf(false) }
     var voiceOn by remember { mutableStateOf(prefs.getBoolean("voice", true)) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var lastReroute by remember { mutableLongStateOf(0L) }
@@ -743,6 +746,42 @@ fun NaviScreenInner() {
                     }
                     MapBtn("キャンセル", Modifier.padding(horizontal = 8.dp)) { dismissedIdx = stepIdx }
                 }
+            } else if (showPlaceCandidates) {
+                Column(Modifier.weight(1f).fillMaxHeight().background(Color(0xFF12161F)).padding(8.dp)) {
+                    Text("目的地候補", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text("現在地から近い順", color = Color.LightGray, fontSize = 11.sp)
+                    Spacer(Modifier.height(6.dp))
+                    if (loadingPlaceCandidates) {
+                        Text("距離・所要時間を計算中…", color = Color(0xFF4FD8FF), fontSize = 13.sp)
+                    }
+                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+                        placeCandidates.forEachIndexed { index, candidate ->
+                            val place = candidate.first
+                            val estimate = candidate.second
+                            Column(
+                                Modifier.fillMaxWidth().padding(vertical = 3.dp)
+                                    .background(Color(0xFF1C2838), RoundedCornerShape(6.dp))
+                                    .clickable {
+                                        Sfx.play(Sfx.CLICK)
+                                        showPlaceCandidates = false
+                                        startRouteWithOptions(place.point, place.name)
+                                    }
+                                    .padding(10.dp)
+                            ) {
+                                Text(place.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                                if (place.address.isNotBlank() && place.address != place.name) {
+                                    Text(place.address, color = Color.LightGray, fontSize = 10.sp, maxLines = 2)
+                                }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                    Text("%.1fkm".format(estimate.meters / 1000.0), color = Color.White, fontSize = 12.sp)
+                                    Spacer(Modifier.width(12.dp))
+                                    Text("${(estimate.sec / 60).roundToInt()}分", color = Color(0xFFFFB020), fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    }
+                    MapBtn("検索に戻る") { showPlaceCandidates = false; showSearch = true }
+                }
             } else if (showRouteOptions) {
                 Column(Modifier.weight(1f).fillMaxHeight().background(Color(0xFF12161F)).padding(8.dp)) {
                     Text("ルートを選択", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -934,8 +973,34 @@ fun NaviScreenInner() {
                             scope.launch {
                                 val found = runCatching { searchPlaces(q, me, token) }.getOrDefault(emptyList())
                                 results = found
-                                searching = false
-                                if (found.isEmpty()) Toast.makeText(ctx, "候補が見つかりませんでした", Toast.LENGTH_SHORT).show()
+                                if (found.isEmpty()) {
+                                    searching = false
+                                    Toast.makeText(ctx, "候補が見つかりませんでした", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    val origin = me
+                                    if (origin == null) {
+                                        searching = false
+                                        Toast.makeText(ctx, "現在地を取得中です", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        // 直線距離が近い上位5件の実走行ルートを取得し、道路距離順に並べる。
+                                        val nearby = found.sortedBy { dm(origin, it.point) }.take(5)
+                                        val estimates = mutableListOf<Pair<PlaceSearchResult, Route>>()
+                                        for (place in nearby) {
+                                            val estimate = runCatching {
+                                                fetchRoute(origin, place.point, place.name, token)
+                                            }.getOrNull()
+                                            if (estimate != null) estimates.add(place to estimate)
+                                        }
+                                        placeCandidates = estimates.sortedBy { it.second.meters }
+                                        searching = false
+                                        if (placeCandidates.isEmpty()) {
+                                            Toast.makeText(ctx, "候補までのルートを取得できませんでした", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            showSearch = false
+                                            showPlaceCandidates = true
+                                        }
+                                    }
+                                }
                             }
                         }
                     ) { Text(if (searching) "検索中…" else "検索") }
