@@ -1179,9 +1179,9 @@ private val brandLogoCache = java.util.concurrent.ConcurrentHashMap<String, Bitm
 
 // 画像を正方形の小さなアイコン枠に収め、施設名の文字より少し大きい程度にする。
 private fun fitBrandLogo(source: Bitmap): Bitmap {
-    val size = 18
+    val size = 24
     val result = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-    val scale = minOf(16f / source.width.coerceAtLeast(1), 16f / source.height.coerceAtLeast(1))
+    val scale = minOf(22f / source.width.coerceAtLeast(1), 22f / source.height.coerceAtLeast(1))
     val width = source.width * scale
     val height = source.height * scale
     val left = (size - width) / 2f
