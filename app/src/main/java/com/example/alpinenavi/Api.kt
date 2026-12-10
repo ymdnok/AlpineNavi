@@ -7,6 +7,14 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.URL
 import java.net.URLEncoder
+import com.google.android.libraries.places.api.model.CircularBounds
+import com.google.android.libraries.places.api.model.Place
+import com.google.android.libraries.places.api.net.PlacesClient
+import com.google.android.libraries.places.api.net.SearchByTextRequest
+import com.google.android.gms.maps.model.LatLng
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 data class PlaceSearchResult(
     val point: Point,
@@ -40,64 +48,51 @@ fun dm(a: Point, b: Point): Double {
 private suspend fun get(u: String) = withContext(Dispatchers.IO) { URL(u).readText() }
 
 /**
- * 日本向けSearch Box検索。POIと住所の候補を関連度順で返し、
- * Search Boxが利用できない場合だけGeocoding v5へフォールバックする。
- * 結果は画面上でユーザーが選択し、最寄り候補を勝手に確定しない。
+ * Google Places SDK (New) のテキスト検索。
+ * 施設名・店舗名・住所を関連度順で取得し、現在地周辺を優先する。
  */
-suspend fun searchPlaces(q: String, near: Point?, token: String): List<PlaceSearchResult> {
+suspend fun searchPlaces(q: String, near: Point?, placesClient: PlacesClient): List<PlaceSearchResult> {
     val query = q.trim()
     if (query.isEmpty()) return emptyList()
-    val encoded = URLEncoder.encode(query, "UTF-8")
-    val proximity = near?.let { "&proximity=${it.longitude()},${it.latitude()}" } ?: ""
-    val searchBoxUrl = "https://api.mapbox.com/search/searchbox/v1/forward?q=$encoded" +
-        "&country=JP&language=ja&limit=10$proximity&access_token=$token"
 
-    val searchBoxResults = runCatching {
-        val json = JSONObject(get(searchBoxUrl))
-        val features = json.optJSONArray("features") ?: return@runCatching emptyList<PlaceSearchResult>()
-        buildList {
-            for (i in 0 until features.length()) {
-                val feature = features.optJSONObject(i) ?: continue
-                val props = feature.optJSONObject("properties") ?: continue
-                val geometry = feature.optJSONObject("geometry") ?: continue
-                val coords = geometry.optJSONArray("coordinates") ?: continue
-                if (coords.length() < 2) continue
-                val name = props.optString("name").takeIf { it.isNotBlank() } ?: continue
-                val address = props.optString("full_address")
-                    .ifBlank { props.optString("place_formatted") }
-                add(PlaceSearchResult(
-                    Point.fromLngLat(coords.getDouble(0), coords.getDouble(1)),
-                    name,
-                    address
-                ))
+    val fields = listOf(
+        Place.Field.DISPLAY_NAME,
+        Place.Field.FORMATTED_ADDRESS,
+        Place.Field.LOCATION
+    )
+    val builder = SearchByTextRequest.builder(query, fields)
+        .setMaxResultCount(10)
+        .setRegionCode("JP")
+    if (near != null) {
+        builder.setLocationBias(
+            CircularBounds.newInstance(
+                LatLng(near.latitude(), near.longitude()),
+                30000.0
+            )
+        )
+    }
+    val request = builder.build()
+
+    return suspendCancellableCoroutine { continuation ->
+        placesClient.searchByText(request)
+            .addOnSuccessListener { response ->
+                if (continuation.isActive) {
+                    val results = response.places.mapNotNull { place ->
+                        val location = place.location ?: return@mapNotNull null
+                        val name = place.displayName?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                        PlaceSearchResult(
+                            Point.fromLngLat(location.longitude, location.latitude),
+                            name,
+                            place.formattedAddress.orEmpty()
+                        )
+                    }
+                    continuation.resume(results)
+                }
             }
-        }
-    }.getOrNull()
-
-    if (!searchBoxResults.isNullOrEmpty()) return searchBoxResults
-
-    // Search Box APIがエラー/未対応の場合の互換検索。APIの関連度順を維持する。
-    val legacyUrl = "https://api.mapbox.com/geocoding/v5/mapbox.places/$encoded.json" +
-        "?country=jp&language=ja&limit=10$proximity&access_token=$token"
-    return runCatching {
-        val json = JSONObject(get(legacyUrl))
-        val features = json.optJSONArray("features") ?: return@runCatching emptyList<PlaceSearchResult>()
-        buildList {
-            for (i in 0 until features.length()) {
-                val feature = features.optJSONObject(i) ?: continue
-                val center = feature.optJSONArray("center") ?: continue
-                if (center.length() < 2) continue
-                val name = feature.optString("text").ifBlank { feature.optString("place_name") }
-                val address = feature.optString("place_name")
-                if (name.isBlank()) continue
-                add(PlaceSearchResult(
-                    Point.fromLngLat(center.getDouble(0), center.getDouble(1)),
-                    name,
-                    address
-                ))
+            .addOnFailureListener { error ->
+                if (continuation.isActive) continuation.resumeWithException(error)
             }
-        }
-    }.getOrDefault(emptyList())
+    }
 }
 
 private class Ix(val loc: Point, val signal: Boolean, val tunnel: Boolean, val lanes: Int = 0, val motorway: Boolean = false)
