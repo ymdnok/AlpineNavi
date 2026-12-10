@@ -1537,6 +1537,7 @@ fun PlaceCandidateRow(place: PlaceSearchResult, route: Route, onClick: () -> Uni
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun RouteOptionRow(r: Route, lineColor: Color, onClick: () -> Unit, onLongClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)
