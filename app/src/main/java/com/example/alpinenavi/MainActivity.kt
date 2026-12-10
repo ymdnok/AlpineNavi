@@ -1074,36 +1074,78 @@ private fun isNightNow(lat: Double, lon: Double): Boolean {
     return nowH < rise || nowH >= set
 }
 
-// ALPINE風の色分け: 高速=緑、国道=オレンジ、主要道=黄、建物=薄白。夜は同じ地図を暗い配色にする
+// ALPINE風の昼夜別道路配色。Mapbox Streetsの道路クラスに応じて色を割り当てる
 private fun colorize(st: Style, night: Boolean) {
-    val land = if (night) "#161F2E" else "#D6E8F7"
-    val water = if (night) "#0B2A4A" else "#8EC3EE"
-    val bld = if (night) "#2A3850" else "#F7FAFD"
-    fun set(id: String, prop: String, v: String) { runCatching { st.setStyleLayerProperty(id, prop, Value.valueOf(v)) } }
+    val land = if (night) "#17243A" else "#D9DDE2"
+    val water = if (night) "#102B46" else "#B8CAD8"
+    val building = if (night) "#26364D" else "#E7EAED"
+
+    fun set(id: String, prop: String, value: String) {
+        runCatching { st.setStyleLayerProperty(id, prop, Value.valueOf(value)) }
+    }
     fun setExpr(id: String, prop: String, json: String) {
         runCatching { Value.fromJson(json).value?.let { st.setStyleLayerProperty(id, prop, it) } }
     }
+
+    // 背景・水面・建物
     set("land", "background-color", land)
+    set("background", "background-color", land)
     set("water", "fill-color", water)
-    val fill = "[\"match\",[\"get\",\"class\"],\"motorway\",\"#2BB35F\",\"trunk\",\"#F28C28\",\"#F28C28\"]"
-    val edge = "[\"match\",[\"get\",\"class\"],\"motorway\",\"#157A3A\",\"trunk\",\"#B8600F\",\"#B8600F\"]"
-    for (l in st.styleLayers) {
-        val id = l.id
-        when (l.type) {
-            "fill" -> if (id.contains("building")) set(id, "fill-color", bld)
-            "line" -> {
-                val isCase = id.contains("case")
-                if (id.contains("motorway") || id.contains("trunk")) setExpr(id, "line-color", if (isCase) edge else fill)
-                else if (id.contains("primary")) set(id, "line-color", if (isCase) "#B89A12" else "#F5D547")
+
+    val roadColor = if (night) {
+        // 高速=緑 / 国道=ピンク寄りの赤 / 県道=暗い黄土色 / 一般道=ブルーグレー
+        "[\\"match\\",[\\"get\\",\\"class\\"]," +
+            "\\"motorway\\",\\"#36B86A\\"," +
+            "\\"trunk\\",\\"#D85C78\\"," +
+            "\\"primary\\",\\"#A8873D\\"," +
+            "\\"secondary\\",\\"#A8873D\\"," +
+            "\\"tertiary\\",\\"#60758B\\"," +
+            "\\"street\\",\\"#60758B\\"," +
+            "\\"street_limited\\",\\"#60758B\\"," +
+            "\\"service\\",\\"#60758B\\",\\"#60758B\\"]"
+    } else {
+        // 高速=緑 / 国道=サーモンピンク / 県道=パステルイエロー / 一般道=白
+        "[\\"match\\",[\\"get\\",\\"class\\"]," +
+            "\\"motorway\\",\\"#42B96B\\"," +
+            "\\"trunk\\",\\"#F28F83\\"," +
+            "\\"primary\\",\\"#F5E7A0\\"," +
+            "\\"secondary\\",\\"#F5E7A0\\"," +
+            "\\"tertiary\\",\\"#FFFFFF\\"," +
+            "\\"street\\",\\"#FFFFFF\\"," +
+            "\\"street_limited\\",\\"#FFFFFF\\"," +
+            "\\"service\\",\\"#FFFFFF\\",\\"#FFFFFF\\"]"
+    }
+    val roadCasing = if (night) {
+        "[\\"match\\",[\\"get\\",\\"class\\"]," +
+            "\\"motorway\\",\\"#1B7543\\"," +
+            "\\"trunk\\",\\"#913B55\\"," +
+            "\\"primary\\",\\"#75602F\\"," +
+            "\\"secondary\\",\\"#75602F\\",\\"#405367\\"]"
+    } else {
+        "[\\"match\\",[\\"get\\",\\"class\\"]," +
+            "\\"motorway\\",\\"#267A49\\"," +
+            "\\"trunk\\",\\"#C86F68\\"," +
+            "\\"primary\\",\\"#C8B96F\\"," +
+            "\\"secondary\\",\\"#C8B96F\\",\\"#C8CDD2\\"]"
+    }
+
+    for (layer in st.styleLayers) {
+        val id = layer.id
+        when (layer.type) {
+            "fill" -> if (id.contains("building")) set(id, "fill-color", building)
+            "line" -> if (id.startsWith("road-") || id.contains("motorway") ||
+                id.contains("trunk") || id.contains("primary") ||
+                id.contains("secondary") || id.contains("street")) {
+                val casing = id.contains("case")
+                setExpr(id, "line-color", if (casing) roadCasing else roadColor)
             }
             "symbol" -> if (night && id.contains("label")) {
                 set(id, "text-color", "#E8EEF6")
-                set(id, "text-halo-color", "#101826")
+                set(id, "text-halo-color", "#17243A")
             }
         }
     }
 }
-
 private val LM = listOf(
     Triple("conv", "コンビニ・スーパー", listOf("convenience", "grocery", "shop")),
     Triple("fuel", "ガソリンスタンド・充電", listOf("fuel", "charging-station")),
