@@ -40,8 +40,8 @@ suspend fun geocode(q: String, near: Point?, token: String): Pair<Point, String>
         if (q.isBlank() || token.isBlank()) return@withContext null
         val query = URLEncoder.encode(q.trim(), "UTF-8")
         val proximity = near?.let { "&proximity=${it.longitude()},${it.latitude()}" } ?: ""
-        val url = "https://api.mapbox.com/search/searchbox/v1/forward" +
-            "?q=$query&language=ja&country=JP&limit=10$proximity&access_token=$token"
+        val url = "https://api.mapbox.com/search/geocode/v6/forward" +
+            "?q=$query&language=ja&country=jp&limit=10$proximity&access_token=$token"
         val connection = (URL(url).openConnection() as HttpURLConnection)
         try {
             connection.requestMethod = "GET"
