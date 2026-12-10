@@ -911,25 +911,74 @@ fun NaviScreenInner() {
 
     if (showSearch) {
         var q by remember { mutableStateOf("") }
+        var results by remember { mutableStateOf<List<PlaceSearchResult>>(emptyList()) }
+        var selected by remember { mutableStateOf<PlaceSearchResult?>(null) }
+        var searching by remember { mutableStateOf(false) }
         AlertDialog(onDismissRequest = { showSearch = false },
             title = { Text("目的地検索") },
-            text = { OutlinedTextField(q, { q = it }, singleLine = true, placeholder = { Text("例: 川越駅") }) },
-            confirmButton = {
-                TextButton(onClick = { Sfx.play(Sfx.CLICK)
-                    showSearch = false
-                    scope.launch {
-                        val g = runCatching { geocode(q, me, token) }.getOrNull()
-                        if (g == null) Toast.makeText(ctx, "見つかりません", Toast.LENGTH_SHORT).show() else startRouteWithOptions(g.first, g.second)
+            text = {
+                Column(Modifier.widthIn(max = 520.dp)) {
+                    OutlinedTextField(
+                        value = q,
+                        onValueChange = { q = it; selected = null },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("施設名・住所・駅名など") }
+                    )
+                    TextButton(
+                        enabled = q.isNotBlank() && !searching,
+                        onClick = {
+                            Sfx.play(Sfx.CLICK)
+                            searching = true
+                            selected = null
+                            scope.launch {
+                                val found = runCatching { searchPlaces(q, me, token) }.getOrDefault(emptyList())
+                                results = found
+                                searching = false
+                                if (found.isEmpty()) Toast.makeText(ctx, "候補が見つかりませんでした", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    ) { Text(if (searching) "検索中…" else "検索") }
+                    if (results.isNotEmpty()) {
+                        Text("候補を選択してください", color = Color(0xFF4FD8FF), fontSize = 12.sp)
+                        Column(
+                            Modifier.fillMaxWidth().heightIn(max = 280.dp).verticalScroll(rememberScrollState())
+                        ) {
+                            results.forEach { item ->
+                                Column(
+                                    Modifier.fillMaxWidth()
+                                        .background(if (selected == item) Color(0xFF29445D) else Color.Transparent, RoundedCornerShape(5.dp))
+                                        .clickable { selected = item }
+                                        .padding(horizontal = 9.dp, vertical = 8.dp)
+                                ) {
+                                    Text(item.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                    if (item.address.isNotBlank() && item.address != item.name) {
+                                        Text(item.address, color = Color.LightGray, fontSize = 11.sp)
+                                    }
+                                }
+                                Divider(color = Color(0xFF465365))
+                            }
+                        }
                     }
+                    selected?.let {
+                        Text("選択中：${it.name}", color = Color(0xFF4FD8FF), fontSize = 12.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = selected != null, onClick = {
+                    Sfx.play(Sfx.CLICK)
+                    val place = selected ?: return@TextButton
+                    showSearch = false
+                    startRouteWithOptions(place.point, place.name)
                 }) { Text("目的地にして案内開始") }
             },
             dismissButton = {
-                TextButton(onClick = { Sfx.play(Sfx.CLICK)
+                TextButton(enabled = selected != null, onClick = {
+                    Sfx.play(Sfx.CLICK)
+                    val place = selected ?: return@TextButton
                     showSearch = false
-                    scope.launch {
-                        val g = runCatching { geocode(q, me, token) }.getOrNull()
-                        if (g == null) Toast.makeText(ctx, "見つかりません", Toast.LENGTH_SHORT).show() else addVia(g.first, g.second)
-                    }
+                    addVia(place.point, place.name)
                 }) { Text("経由地に追加") }
             })
     }
