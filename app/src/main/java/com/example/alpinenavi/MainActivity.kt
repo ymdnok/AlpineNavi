@@ -1239,17 +1239,8 @@ private fun labelsAndLandmarks(st: Style, lm: Set<String>?) {
             runCatching { Value.fromJson(ja).value?.let { st.setStyleLayerProperty(l.id, "text-field", it) } }
         }
     }
-    // brand値に応じてCommonsロゴを表示。未登録・未取得は従来のMakiアイコンにフォールバック。
-    val brandCases = BRAND_LOGOS.flatMap { logo ->
-        logo.keys.map { key ->
-            "\"$key\",[\"coalesce\",[\"image\",\"brand-${key.replace(Regex("[^a-z0-9-]"), "")}\"],[\"image\",[\"concat\",[\"get\",\"maki\"],\"-15\"]]]"
-        }
-    }.joinToString(",")
-    val brandIcon = """["match",["downcase",["coalesce",["get","brand"],""]],$brandCases,["image",["concat",["get","maki"],"-15"]]]"""
-    runCatching { Value.fromJson(brandIcon).value?.let { st.setStyleLayerProperty("poi-label", "icon-image", it) } }
-    // ブランドロゴは約22px。施設名の文字より少し大きい控えめなサイズに調整。
-    runCatching { st.setStyleLayerProperty("poi-label", "icon-size", Value.valueOf("0.9")) }
-
+    // アイコン画像の上書きは行わず、Mapbox Streets標準のMakiアイコンを維持する。
+    // ロゴ画像の取得・登録が失敗しても施設アイコンが消えないようにする。
     if (lm != null) {
         val makis = LM.filter { it.first in lm }.flatMap { it.third }.joinToString(",") { "\"$it\"" }
         val f = "[\"in\",[\"get\",\"maki\"],[\"literal\",[$makis]]]"
