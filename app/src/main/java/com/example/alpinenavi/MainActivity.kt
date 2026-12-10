@@ -1177,17 +1177,38 @@ private val BRAND_LOGOS = listOf(
 
 private val brandLogoCache = java.util.concurrent.ConcurrentHashMap<String, Bitmap>()
 
-// 画像を正方形の小さなアイコン枠に収め、施設名の文字より少し大きい程度にする。
+// 透過余白を先に切り取り、横長ロゴも正方形に押し込まず読み取れる大きさで表示する。
 private fun fitBrandLogo(source: Bitmap): Bitmap {
-    val size = 24
-    val result = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-    val scale = minOf(22f / source.width.coerceAtLeast(1), 22f / source.height.coerceAtLeast(1))
-    val width = source.width * scale
-    val height = source.height * scale
-    val left = (size - width) / 2f
-    val top = (size - height) / 2f
-    Canvas(result).drawBitmap(source, null, RectF(left, top, left + width, top + height),
+    var left = source.width
+    var top = source.height
+    var right = -1
+    var bottom = -1
+    for (y in 0 until source.height) {
+        for (x in 0 until source.width) {
+            if ((source.getPixel(x, y) ushr 24) > 16) {
+                if (x < left) left = x
+                if (x > right) right = x
+                if (y < top) top = y
+                if (y > bottom) bottom = y
+            }
+        }
+    }
+    val cropped = if (right >= left && bottom >= top) {
+        Bitmap.createBitmap(source, left, top, right - left + 1, bottom - top + 1)
+    } else source
+    // 横48px × 縦32px。横長ロゴは横幅を活かし、縦長ロゴは高さを活かす。
+    val widthPx = 48
+    val heightPx = 32
+    val result = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+    val scale = minOf(44f / cropped.width.coerceAtLeast(1), 28f / cropped.height.coerceAtLeast(1))
+    val drawWidth = cropped.width * scale
+    val drawHeight = cropped.height * scale
+    val dstLeft = (widthPx - drawWidth) / 2f
+    val dstTop = (heightPx - drawHeight) / 2f
+    Canvas(result).drawBitmap(cropped, null,
+        RectF(dstLeft, dstTop, dstLeft + drawWidth, dstTop + drawHeight),
         Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+    if (cropped !== source && cropped !== result) cropped.recycle()
     return result
 }
 
@@ -1229,7 +1250,7 @@ private fun loadBrandLogo(mapView: MapView, logo: BrandLogo) {
         Thread {
             runCatching {
                 val encoded = java.net.URLEncoder.encode("File:" + logo.fileName, "UTF-8")
-                val api = URL("https://commons.wikimedia.org/w/api.php?action=query&titles=$encoded&prop=imageinfo&iiprop=url&iiurlwidth=128&format=json")
+                val api = URL("https://commons.wikimedia.org/w/api.php?action=query&titles=$encoded&prop=imageinfo&iiprop=url&iiurlwidth=256&format=json")
                 val connection = api.openConnection()
                 connection.connectTimeout = 8000
                 connection.readTimeout = 8000
