@@ -1212,23 +1212,53 @@ private fun fitBrandLogo(source: Bitmap): Bitmap {
     return result
 }
 
-// 取得できたCommonsロゴを優先し、未取得・未対応ブランドはMakiアイコンへフォールバック。
+// 専用アイコンを持つMakiカテゴリ。これ以外の施設はアイコンを出さず名称を表示する。
+private val DEDICATED_MAKI = listOf(
+    "convenience", "grocery", "supermarket", "shop", "fuel", "charging-station",
+    "parking", "parking-garage", "restaurant", "cafe", "fast-food", "bar", "bakery",
+    "ice-cream", "rail", "rail-metro", "rail-light", "bus", "school", "college",
+    "kindergarten", "hospital", "doctor", "pharmacy", "dentist", "park", "garden",
+    "playground", "bank", "bank-JP", "post", "post-JP", "atm", "toilets",
+    "library", "museum", "theatre", "cinema", "stadium", "swimming", "fitness",
+    "hotel", "lodging", "information", " monument", "attraction", "zoo",
+    "airport", "ferry", "harbor", "heliport", "police", "fire-station",
+    "town-hall", "place-of-worship", "church", "mountain", "viewpoint",
+    "bicycle", "bicycle-share", "car", "car-rental", "car-repair", "car-wash",
+    "bus-stop", "railway", "shelter", "recycling", "waste-basket"
+).map { it.trim() }.distinct()
+
+// 専用Makiアイコンまたは取得済みブランドロゴがある施設だけアイコン表示。
 private fun applyBrandIconExpression(st: Style) {
     val pairs = BRAND_LOGOS.flatMap { logo ->
         logo.keys.map { key ->
             key to ("brand-" + key.replace(Regex("[^a-z0-9-]"), ""))
         }
     }.distinctBy { it.first }
-    val cases = pairs.joinToString(",") { (brand, imageId) ->
+    val brandCases = pairs.joinToString(",") { (brand, imageId) ->
         "\"$brand\",[\"coalesce\",[\"image\",\"$imageId\"],[\"image\",[\"get\",\"maki\"]]]"
     }
-    val expression = "[\"match\",[\"get\",\"brand\"],$cases,[\"image\",[\"get\",\"maki\"]]]"
+    val makiLiteral = DEDICATED_MAKI.joinToString(",") { "\"$it\"" }
+    val fallback = "[\"case\",[\"in\",[\"get\",\"maki\"],[\"literal\",[$makiLiteral]]],[\"image\",[\"get\",\"maki\"]],\"\"]"
+    val expression = "[\"match\",[\"get\",\"brand\"],$brandCases,$fallback]"
     val value = Value.fromJson(expression).value
     if (value == null) {
-        Log.w("BrandLogo", "Brand icon expression could not be parsed")
+        Log.w("BrandLogo", "Facility icon expression could not be parsed")
         return
     }
     st.setStyleLayerProperty("poi-label", "icon-image", value)
+}
+
+// アイコンがある施設は名称を隠し、専用アイコンがない施設はランドマーク名を表示。
+private fun applyFacilityTextExpression(st: Style) {
+    val makiLiteral = DEDICATED_MAKI.joinToString(",") { "\"$it\"" }
+    val hasDedicatedIcon = "[\"in\",[\"get\",\"maki\"],[\"literal\",[$makiLiteral]]]"
+    val expression = "[\"case\",$hasDedicatedIcon,\"\",[\"coalesce\",[\"get\",\"name_ja\"],[\"get\",\"name\"],\"\"]]"
+    val value = Value.fromJson(expression).value
+    if (value == null) {
+        Log.w("POI", "Facility text expression could not be parsed")
+        return
+    }
+    st.setStyleLayerProperty("poi-label", "text-field", value)
 }
 
 // Commons APIからPNGサムネイルURLを取得してBitmap化する。取得失敗時は標準アイコンを維持。
@@ -1290,19 +1320,19 @@ private fun labelsAndLandmarks(st: Style, lm: Set<String>?) {
             runCatching { Value.fromJson(ja).value?.let { st.setStyleLayerProperty(l.id, "text-field", it) } }
         }
     }
-    // 施設POIだけ名称テキストを消し、同じsymbol layerのアイコン（ブランドロゴ/Maki）は残す。
-    // 道路名・地名・その他の地図ラベルは従来どおり表示する。
-    runCatching {
-        Value.fromJson("\"\"").value?.let { st.setStyleLayerProperty("poi-label", "text-field", it) }
-    }.onFailure { Log.w("POI", "Could not hide POI text labels", it) }
+    // 専用アイコンがある施設はアイコンのみ、ない施設はランドマーク名を表示する。
+    applyFacilityTextExpression(st)
 
-    // アイコン画像の上書きは行わず、Mapbox Streets標準のMakiアイコンを維持する。
-    // ロゴ画像の取得・登録が失敗しても施設アイコンが消えないようにする。
-    if (lm != null) {
-        val makis = LM.filter { it.first in lm }.flatMap { it.third }.joinToString(",") { "\"$it\"" }
-        val f = "[\"in\",[\"get\",\"maki\"],[\"literal\",[$makis]]]"
-        runCatching { Value.fromJson(f).value?.let { st.setStyleLayerProperty("poi-label", "filter", it) } }
-    }
+    // 名前も専用アイコンもないPOI（住宅地に出る小さな点など）は除外する。
+    val makis = DEDICATED_MAKI.joinToString(",") { "\"$it\"" }
+    val namedOrIcon = "[\"any\",[\"has\",\"name\"],[\"has\",\"name_ja\"],[\"in\",[\"get\",\"maki\"],[\"literal\",[$makis]]]]"
+    val selected = if (lm != null) {
+        val selectedMakis = LM.filter { it.first in lm }.flatMap { it.third }.distinct().joinToString(",") { "\"$it\"" }
+        "[\"in\",[\"get\",\"maki\"],[\"literal\",[$selectedMakis]]]"
+    } else "true"
+    val filter = "[\"all\",$namedOrIcon,[\"any\",$selected,[\"all\",[\"has\",\"name\"],[\"!\",[\"in\",[\"get\",\"maki\"],[\"literal\",[$makis]]]]]]]"
+    runCatching { Value.fromJson(filter).value?.let { st.setStyleLayerProperty("poi-label", "filter", it) } }
+        .onFailure { Log.w("POI", "Could not filter unnamed generic POI dots", it) }
 }
 
 // 電波が切れたとき: ルートに沿って、直前の速度で現在地を進める
