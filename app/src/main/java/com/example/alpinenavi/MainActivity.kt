@@ -1251,7 +1251,8 @@ private fun applyBrandIconExpression(st: Style) {
 // アイコンがある施設は名称を隠し、専用アイコンがない施設はランドマーク名を表示。
 private fun applyFacilityTextExpression(st: Style) {
     val makiLiteral = DEDICATED_MAKI.joinToString(",") { "\"$it\"" }
-    val hasDedicatedIcon = "[\"in\",[\"get\",\"maki\"],[\"literal\",[$makiLiteral]]]"
+    val brandLiteral = BRAND_LOGOS.flatMap { it.keys }.distinct().joinToString(",") { "\"$it\"" }
+    val hasDedicatedIcon = "[\"any\",[\"in\",[\"get\",\"maki\"],[\"literal\",[$makiLiteral]]],[\"in\",[\"get\",\"brand\"],[\"literal\",[$brandLiteral]]]]"
     val expression = "[\"case\",$hasDedicatedIcon,\"\",[\"coalesce\",[\"get\",\"name_ja\"],[\"get\",\"name\"],\"\"]]"
     val value = Value.fromJson(expression).value
     if (value == null) {
@@ -1325,7 +1326,7 @@ private fun labelsAndLandmarks(st: Style, lm: Set<String>?) {
 
     // 名前も専用アイコンもないPOI（住宅地に出る小さな点など）は除外する。
     val makis = DEDICATED_MAKI.joinToString(",") { "\"$it\"" }
-    val namedOrIcon = "[\"any\",[\"has\",\"name\"],[\"has\",\"name_ja\"],[\"in\",[\"get\",\"maki\"],[\"literal\",[$makis]]]]"
+    val namedOrIcon = "[\"any\",[\"has\",\"name\"],[\"has\",\"name_ja\"],[\"has\",\"brand\"],[\"in\",[\"get\",\"maki\"],[\"literal\",[$makis]]]]"
     val selected = if (lm != null) {
         val selectedMakis = LM.filter { it.first in lm }.flatMap { it.third }.distinct().joinToString(",") { "\"$it\"" }
         "[\"in\",[\"get\",\"maki\"],[\"literal\",[$selectedMakis]]]"
