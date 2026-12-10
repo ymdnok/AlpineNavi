@@ -216,6 +216,7 @@ fun NaviScreen() {
 fun NaviScreenInner() {
     val ctx = LocalContext.current
     val token = remember { ctx.getString(R.string.mapbox_access_token) }
+    val googleKey = remember { runCatching { ctx.getString(R.string.google_places_api_key) }.getOrDefault("") }
     val prefs = remember { ctx.getSharedPreferences("navi", Context.MODE_PRIVATE) }
     remember { Sfx.init(ctx) }
     val scope = rememberCoroutineScope()
@@ -918,7 +919,7 @@ fun NaviScreenInner() {
                 TextButton(onClick = { Sfx.play(Sfx.CLICK)
                     showSearch = false
                     scope.launch {
-                        val g = runCatching { geocode(q, me, token) }.getOrNull()
+                        val g = runCatching { geocode(q, me, googleKey) }.getOrNull()
                         if (g == null) Toast.makeText(ctx, "見つかりません", Toast.LENGTH_SHORT).show() else startRouteWithOptions(g.first, g.second)
                     }
                 }) { Text("目的地にして案内開始") }
@@ -927,7 +928,7 @@ fun NaviScreenInner() {
                 TextButton(onClick = { Sfx.play(Sfx.CLICK)
                     showSearch = false
                     scope.launch {
-                        val g = runCatching { geocode(q, me, token) }.getOrNull()
+                        val g = runCatching { geocode(q, me, googleKey) }.getOrNull()
                         if (g == null) Toast.makeText(ctx, "見つかりません", Toast.LENGTH_SHORT).show() else addVia(g.first, g.second)
                     }
                 }) { Text("経由地に追加") }
