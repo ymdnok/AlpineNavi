@@ -1196,11 +1196,11 @@ private fun fitBrandLogo(source: Bitmap): Bitmap {
     val cropped = if (right >= left && bottom >= top) {
         Bitmap.createBitmap(source, left, top, right - left + 1, bottom - top + 1)
     } else source
-    // 横48px × 縦32px。横長ロゴは横幅を活かし、縦長ロゴは高さを活かす。
-    val widthPx = 48
-    val heightPx = 32
+    // 96px × 96pxのアイコン枠。ロゴの縦横比を保ち、最大88pxに収める。
+    val widthPx = 96
+    val heightPx = 96
     val result = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
-    val scale = minOf(44f / cropped.width.coerceAtLeast(1), 28f / cropped.height.coerceAtLeast(1))
+    val scale = minOf(88f / cropped.width.coerceAtLeast(1), 88f / cropped.height.coerceAtLeast(1))
     val drawWidth = cropped.width * scale
     val drawHeight = cropped.height * scale
     val dstLeft = (widthPx - drawWidth) / 2f
@@ -1250,7 +1250,7 @@ private fun loadBrandLogo(mapView: MapView, logo: BrandLogo) {
         Thread {
             runCatching {
                 val encoded = java.net.URLEncoder.encode("File:" + logo.fileName, "UTF-8")
-                val api = URL("https://commons.wikimedia.org/w/api.php?action=query&titles=$encoded&prop=imageinfo&iiprop=url&iiurlwidth=256&format=json")
+                val api = URL("https://commons.wikimedia.org/w/api.php?action=query&titles=$encoded&prop=imageinfo&iiprop=url&iiurlwidth=512&format=json")
                 val connection = api.openConnection()
                 connection.connectTimeout = 8000
                 connection.readTimeout = 8000
