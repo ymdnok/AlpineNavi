@@ -8,7 +8,7 @@ val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 
 android {
     namespace = "com.example.alpinenavi"
-    compileSdk = 34
+    compileSdk = 35
     defaultConfig {
         applicationId = "com.example.alpinenavi"
         minSdk = 26
