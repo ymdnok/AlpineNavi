@@ -23,6 +23,21 @@ jobs:
               <string name="mapbox_access_token" translatable="false">${{ secrets.MAPBOX_TOKEN }}</string>
           </resources>
           EOF
+      - name: Write Geoapify API key
+        env:
+          GEOAPIFY_API_KEY: ${{ secrets.GEOAPIFY_API_KEY }}
+        run: |
+          if [ -z "$GEOAPIFY_API_KEY" ]; then
+            echo "Missing GEOAPIFY_API_KEY repository secret."
+            exit 1
+          fi
+          mkdir -p app/src/main/res/values
+          cat > app/src/main/res/values/geoapify_api_key.xml <<EOF
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string name="geoapify_api_key" translatable="false">$GEOAPIFY_API_KEY</string>
+          </resources>
+          EOF
       - name: Configure stable app signing
         env:
           SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
