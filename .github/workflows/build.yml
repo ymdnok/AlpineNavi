@@ -33,8 +33,6 @@ jobs:
             echo "Missing SIGNING_KEYSTORE_BASE64 repository secret."
             exit 1
           fi
-          # Remove whitespace and any accidental non-Base64 characters from copied text.
-          # Normalize pasted Base64 and rebuild padding.
           KEYSTORE_B64="$(printf '%s' "$SIGNING_KEYSTORE_BASE64" | tr -cd 'A-Za-z0-9+/=' | tr -d '=')"
           case $((${#KEYSTORE_B64} % 4)) in
             0) ;;
@@ -54,7 +52,7 @@ jobs:
           echo "Signing keystore decoded and validated."
       - name: Build APK
         env:
-          SIGNING_STORE_FILE: app/release-keystore.jks
+          SIGNING_STORE_FILE: release-keystore.jks
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
