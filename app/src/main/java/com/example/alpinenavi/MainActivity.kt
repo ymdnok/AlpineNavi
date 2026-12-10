@@ -918,7 +918,8 @@ fun NaviScreenInner() {
                 TextButton(onClick = { Sfx.play(Sfx.CLICK)
                     showSearch = false
                     scope.launch {
-                        val g = runCatching { geocode(q, me, token) }.getOrNull()
+                        val geoapifyKey = runCatching { ctx.getString(R.string.geoapify_api_key) }.getOrDefault("")
+                        val g = runCatching { geocode(q, me, geoapifyKey) }.getOrNull()
                         if (g == null) Toast.makeText(ctx, "見つかりません", Toast.LENGTH_SHORT).show() else startRouteWithOptions(g.first, g.second)
                     }
                 }) { Text("目的地にして案内開始") }
@@ -927,7 +928,8 @@ fun NaviScreenInner() {
                 TextButton(onClick = { Sfx.play(Sfx.CLICK)
                     showSearch = false
                     scope.launch {
-                        val g = runCatching { geocode(q, me, token) }.getOrNull()
+                        val geoapifyKey = runCatching { ctx.getString(R.string.geoapify_api_key) }.getOrDefault("")
+                        val g = runCatching { geocode(q, me, geoapifyKey) }.getOrNull()
                         if (g == null) Toast.makeText(ctx, "見つかりません", Toast.LENGTH_SHORT).show() else addVia(g.first, g.second)
                     }
                 }) { Text("経由地に追加") }
