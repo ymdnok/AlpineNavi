@@ -762,26 +762,15 @@ fun NaviScreenInner() {
                         placeCandidates.asReversed().forEachIndexed { index, candidate ->
                             val place = candidate.first
                             val estimate = candidate.second
-                            Column(
-                                Modifier.fillMaxWidth().padding(vertical = 3.dp)
-                                    .background(Color(0xFF1C2838), RoundedCornerShape(6.dp))
-                                    .clickable {
-                                        Sfx.play(Sfx.CLICK)
-                                        showPlaceCandidates = false
-                                        startRouteWithOptions(place.point, place.name)
-                                    }
-                                    .padding(10.dp)
-                            ) {
-                                Text(place.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 2)
-                                if (place.address.isNotBlank() && place.address != place.name) {
-                                    Text(place.address, color = Color.LightGray, fontSize = 10.sp, maxLines = 2)
+                            PlaceCandidateRow(
+                                place = place,
+                                route = estimate,
+                                onClick = {
+                                    Sfx.play(Sfx.CLICK)
+                                    showPlaceCandidates = false
+                                    startRouteWithOptions(place.point, place.name)
                                 }
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                    Text("%.1fkm".format(estimate.meters / 1000.0), color = Color.White, fontSize = 12.sp)
-                                    Spacer(Modifier.width(12.dp))
-                                    Text("${(estimate.sec / 60).roundToInt()}分", color = Color(0xFFFFB020), fontSize = 12.sp)
-                                }
-                            }
+                            )
                         }
                     }
                     MapBtn("検索に戻る") { showPlaceCandidates = false; showSearch = true }
@@ -1523,6 +1512,31 @@ private fun previewColor(kind: String) = when (kind) {
 
 // 目的地検索後のルート候補の一行
 @OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun PlaceCandidateRow(place: PlaceSearchResult, route: Route, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp)
+            .background(Color(0xFF1C2838), RoundedCornerShape(6.dp))
+            .clickable { onClick() }
+            .padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(14.dp).background(Color(0xFF4FD8FF), RoundedCornerShape(3.dp)))
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f)) {
+            Text(place.name, color = Color(0xFF4FD8FF), fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+            if (place.address.isNotBlank() && place.address != place.name) {
+                Text(place.address, color = Color.LightGray, fontSize = 10.sp, maxLines = 1)
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+        Column(horizontalAlignment = Alignment.End) {
+            Text("%.1fkm".format(route.meters / 1000.0), color = Color.White, fontSize = 14.sp)
+            Text("${(route.sec / 60).roundToInt()}分", color = Color(0xFFFFB020), fontSize = 12.sp)
+        }
+    }
+}
+
 @Composable
 fun RouteOptionRow(r: Route, lineColor: Color, onClick: () -> Unit, onLongClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)
