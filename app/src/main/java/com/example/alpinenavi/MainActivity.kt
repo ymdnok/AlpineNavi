@@ -1265,10 +1265,16 @@ private fun loadBrandLogo(mapView: MapView, logo: BrandLogo) {
 private fun labelsAndLandmarks(st: Style, lm: Set<String>?) {
     val ja = "[\"coalesce\",[\"get\",\"name_ja\"],[\"get\",\"name\"]]"
     for (l in st.styleLayers) {
-        if (l.type == "symbol" && l.id.contains("label") && !l.id.contains("shield")) {
+        if (l.type == "symbol" && l.id.contains("label") && !l.id.contains("shield") && l.id != "poi-label") {
             runCatching { Value.fromJson(ja).value?.let { st.setStyleLayerProperty(l.id, "text-field", it) } }
         }
     }
+    // 施設POIだけ名称テキストを消し、同じsymbol layerのアイコン（ブランドロゴ/Maki）は残す。
+    // 道路名・地名・その他の地図ラベルは従来どおり表示する。
+    runCatching {
+        Value.fromJson("\"\"").value?.let { st.setStyleLayerProperty("poi-label", "text-field", it) }
+    }.onFailure { Log.w("POI", "Could not hide POI text labels", it) }
+
     // アイコン画像の上書きは行わず、Mapbox Streets標準のMakiアイコンを維持する。
     // ロゴ画像の取得・登録が失敗しても施設アイコンが消えないようにする。
     if (lm != null) {
