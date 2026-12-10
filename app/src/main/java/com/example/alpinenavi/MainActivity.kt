@@ -1179,9 +1179,9 @@ private val brandLogoCache = java.util.concurrent.ConcurrentHashMap<String, Bitm
 
 // 画像を正方形の小さなアイコン枠に収め、施設名の文字より少し大きい程度にする。
 private fun fitBrandLogo(source: Bitmap): Bitmap {
-    val size = 24
+    val size = 18
     val result = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-    val scale = minOf(20f / source.width.coerceAtLeast(1), 20f / source.height.coerceAtLeast(1))
+    val scale = minOf(16f / source.width.coerceAtLeast(1), 16f / source.height.coerceAtLeast(1))
     val width = source.width * scale
     val height = source.height * scale
     val left = (size - width) / 2f
@@ -1191,13 +1191,39 @@ private fun fitBrandLogo(source: Bitmap): Bitmap {
     return result
 }
 
+// 取得できたCommonsロゴを優先し、未取得・未対応ブランドはMakiアイコンへフォールバック。
+private fun applyBrandIconExpression(st: Style) {
+    val pairs = BRAND_LOGOS.flatMap { logo ->
+        logo.keys.map { key ->
+            key to ("brand-" + key.replace(Regex("[^a-z0-9-]"), ""))
+        }
+    }.distinctBy { it.first }
+    val cases = pairs.joinToString(",") { (brand, imageId) ->
+        "\"$brand\",[\"coalesce\",[\"image\",\"$imageId\"],[\"image\",[\"get\",\"maki\"]]]"
+    }
+    val expression = "[\"match\",[\"get\",\"brand\"],$cases,[\"image\",[\"get\",\"maki\"]]]"
+    val value = Value.fromJson(expression).value
+    if (value == null) {
+        Log.w("BrandLogo", "Brand icon expression could not be parsed")
+        return
+    }
+    st.setStyleLayerProperty("poi-label", "icon-image", value)
+}
+
 // Commons APIからPNGサムネイルURLを取得してBitmap化する。取得失敗時は標準アイコンを維持。
 private fun loadBrandLogo(mapView: MapView, logo: BrandLogo) {
     for (key in logo.keys) {
         val imageId = "brand-" + key.replace(Regex("[^a-z0-9-]"), "")
         val cached = brandLogoCache[logo.fileName]
         if (cached != null) {
-            mapView.post { runCatching { mapView.mapboxMap.style?.addImage(imageId, cached) } }
+            mapView.post {
+                mapView.mapboxMap.style?.let { style ->
+                    runCatching {
+                        style.addImage(imageId, cached)
+                        applyBrandIconExpression(style)
+                    }.onFailure { Log.w("BrandLogo", "Could not add $imageId", it) }
+                }
+            }
             continue
         }
         Thread {
@@ -1223,8 +1249,12 @@ private fun loadBrandLogo(mapView: MapView, logo: BrandLogo) {
                 val bitmap = fitBrandLogo(decoded)
                 brandLogoCache[logo.fileName] = bitmap
                 mapView.post {
-                    runCatching { mapView.mapboxMap.style?.addImage(imageId, bitmap) }
-                        .onFailure { Log.w("BrandLogo", "Could not add $imageId", it) }
+                    mapView.mapboxMap.style?.let { style ->
+                        runCatching {
+                            style.addImage(imageId, bitmap)
+                            applyBrandIconExpression(style)
+                        }.onFailure { Log.w("BrandLogo", "Could not add $imageId", it) }
+                    }
                 }
             }.onFailure { Log.w("BrandLogo", "Could not load ${logo.fileName}", it) }
         }.start()
