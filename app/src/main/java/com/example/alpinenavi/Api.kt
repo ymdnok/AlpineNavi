@@ -34,6 +34,26 @@ fun dm(a: Point, b: Point): Double {
 
 private suspend fun get(u: String) = withContext(Dispatchers.IO) { URL(u).readText() }
 
+private suspend fun getRouteResponse(u: String) = withContext(Dispatchers.IO) {
+    val connection = (URL(u).openConnection() as HttpURLConnection).apply {
+        requestMethod = "GET"
+        connectTimeout = 15000
+        readTimeout = 15000
+    }
+    try {
+        val code = connection.responseCode
+        val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+        val body = stream?.bufferedReader()?.use { it.readText() } ?: ""
+        if (code !in 200..299) {
+            android.util.Log.e("RouteDebug", "Mapbox Directions HTTP $code: $body")
+            throw IllegalStateException("Mapbox Directions HTTP $code: $body")
+        }
+        body
+    } finally {
+        connection.disconnect()
+    }
+}
+
 /** Geoapifyで日本国内の目的地・施設名を検索。地図とルート案内はMapboxを継続使用 */
 suspend fun geocode(q: String, near: Point?, geoapifyKey: String): Pair<Point, String>? =
     withContext(Dispatchers.IO) {
@@ -115,11 +135,14 @@ private suspend fun fetchRouteRaw(
 ): Route? {
     val mid = vias.joinToString("") { "${it.first.longitude()},${it.first.latitude()};" }
     val ex = if (exclude != null) "&exclude=$exclude" else ""
-    val j = JSONObject(get("https://api.mapbox.com/directions/v5/mapbox/driving/" +
+    val j = JSONObject(getRouteResponse("https://api.mapbox.com/directions/v5/mapbox/driving/" +
         "${from.longitude()},${from.latitude()};$mid${to.longitude()},${to.latitude()}" +
         "?geometries=geojson&overview=full&steps=true&language=ja$ex$bq&access_token=$token"))
     val routes = j.optJSONArray("routes")
-    val r = routes?.optJSONObject(0) ?: return null
+    val r = routes?.optJSONObject(0) ?: run {
+        android.util.Log.e("RouteDebug", "Mapbox returned no routes: ${j.optString("message", "unknown error")}")
+        return null
+    }
     val co = r.getJSONObject("geometry").getJSONArray("coordinates")
     val pts = List(co.length()) { Point.fromLngLat(co.getJSONArray(it).getDouble(0), co.getJSONArray(it).getDouble(1)) }
     val legs = r.getJSONArray("legs")
