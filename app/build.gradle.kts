@@ -3,14 +3,41 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+
 android {
     namespace = "com.example.alpinenavi"
     compileSdk = 34
-    defaultConfig { applicationId = "com.example.alpinenavi"; minSdk = 26; targetSdk = 34; versionCode = 1; versionName = "0.1" }
+    defaultConfig {
+        applicationId = "com.example.alpinenavi"
+        minSdk = 26
+        targetSdk = 34
+        versionCode = buildNumber
+        versionName = "0.1.$buildNumber"
+    }
+    signingConfigs {
+        create("stable") {
+            storeFile = file(System.getenv("SIGNING_STORE_FILE") ?: "release-keystore.jks")
+            storeType = "PKCS12"
+            storePassword = System.getenv("SIGNING_STORE_PASSWORD") ?: ""
+            keyAlias = System.getenv("SIGNING_KEY_ALIAS") ?: ""
+            keyPassword = System.getenv("SIGNING_KEY_PASSWORD") ?: ""
+        }
+    }
+    buildTypes {
+        getByName("debug") {
+            signingConfig = signingConfigs.getByName("stable")
+        }
+    }
     buildFeatures { compose = true }
-    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
     kotlinOptions { jvmTarget = "17" }
 }
+
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.09.00"))
     implementation("androidx.compose.material3:material3")
