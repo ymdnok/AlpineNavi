@@ -8,6 +8,12 @@ import org.json.JSONObject
 import java.net.URL
 import java.net.URLEncoder
 
+data class PlaceSearchResult(
+    val point: Point,
+    val name: String,
+    val address: String
+)
+
 data class Step(
     val text: String, val loc: Point, val type: String = "", val modifier: String = "",
     val signals: Int = 0, val corners: Int = 0, val turnSignal: Boolean = false,
@@ -33,24 +39,65 @@ fun dm(a: Point, b: Point): Double {
 
 private suspend fun get(u: String) = withContext(Dispatchers.IO) { URL(u).readText() }
 
-/** 近い順に複数候補を取り、現在地から一番近いものを選ぶ */
-suspend fun geocode(q: String, near: Point?, token: String): Pair<Point, String>? {
-    val prox = near?.let { "&proximity=${it.longitude()},${it.latitude()}" } ?: ""
-    val j = JSONObject(get("https://api.mapbox.com/geocoding/v5/mapbox.places/" +
-        "${URLEncoder.encode(q, "UTF-8")}.json?country=jp&language=ja&limit=5$prox&access_token=$token"))
-    val fs = j.getJSONArray("features")
-    if (fs.length() == 0) return null
-    var best = fs.getJSONObject(0)
-    var bd = Double.MAX_VALUE
-    for (i in 0 until fs.length()) {
-        val f = fs.getJSONObject(i)
-        val c = f.getJSONArray("center")
-        val pt = Point.fromLngLat(c.getDouble(0), c.getDouble(1))
-        val d = if (near != null) dm(near, pt) else i.toDouble()
-        if (d < bd) { bd = d; best = f }
-    }
-    val c = best.getJSONArray("center")
-    return Point.fromLngLat(c.getDouble(0), c.getDouble(1)) to best.getString("place_name")
+/**
+ * 日本向けSearch Box検索。POIと住所の候補を関連度順で返し、
+ * Search Boxが利用できない場合だけGeocoding v5へフォールバックする。
+ * 結果は画面上でユーザーが選択し、最寄り候補を勝手に確定しない。
+ */
+suspend fun searchPlaces(q: String, near: Point?, token: String): List<PlaceSearchResult> {
+    val query = q.trim()
+    if (query.isEmpty()) return emptyList()
+    val encoded = URLEncoder.encode(query, "UTF-8")
+    val proximity = near?.let { "&proximity=${it.longitude()},${it.latitude()}" } ?: ""
+    val searchBoxUrl = "https://api.mapbox.com/search/searchbox/v1/forward?q=$encoded" +
+        "&country=JP&language=ja&limit=10$proximity&access_token=$token"
+
+    val searchBoxResults = runCatching {
+        val json = JSONObject(get(searchBoxUrl))
+        val features = json.optJSONArray("features") ?: return@runCatching emptyList<PlaceSearchResult>()
+        buildList {
+            for (i in 0 until features.length()) {
+                val feature = features.optJSONObject(i) ?: continue
+                val props = feature.optJSONObject("properties") ?: continue
+                val geometry = feature.optJSONObject("geometry") ?: continue
+                val coords = geometry.optJSONArray("coordinates") ?: continue
+                if (coords.length() < 2) continue
+                val name = props.optString("name").takeIf { it.isNotBlank() } ?: continue
+                val address = props.optString("full_address")
+                    .ifBlank { props.optString("place_formatted") }
+                add(PlaceSearchResult(
+                    Point.fromLngLat(coords.getDouble(0), coords.getDouble(1)),
+                    name,
+                    address
+                ))
+            }
+        }
+    }.getOrNull()
+
+    if (!searchBoxResults.isNullOrEmpty()) return searchBoxResults
+
+    // Search Box APIがエラー/未対応の場合の互換検索。APIの関連度順を維持する。
+    val legacyUrl = "https://api.mapbox.com/geocoding/v5/mapbox.places/$encoded.json" +
+        "?country=jp&language=ja&limit=10$proximity&access_token=$token"
+    return runCatching {
+        val json = JSONObject(get(legacyUrl))
+        val features = json.optJSONArray("features") ?: return@runCatching emptyList<PlaceSearchResult>()
+        buildList {
+            for (i in 0 until features.length()) {
+                val feature = features.optJSONObject(i) ?: continue
+                val center = feature.optJSONArray("center") ?: continue
+                if (center.length() < 2) continue
+                val name = feature.optString("text").ifBlank { feature.optString("place_name") }
+                val address = feature.optString("place_name")
+                if (name.isBlank()) continue
+                add(PlaceSearchResult(
+                    Point.fromLngLat(center.getDouble(0), center.getDouble(1)),
+                    name,
+                    address
+                ))
+            }
+        }
+    }.getOrDefault(emptyList())
 }
 
 private class Ix(val loc: Point, val signal: Boolean, val tunnel: Boolean, val lanes: Int = 0, val motorway: Boolean = false)
