@@ -26,12 +26,24 @@ jobs:
       - name: Configure stable app signing
         env:
           SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
         run: |
           if [ -z "$SIGNING_KEYSTORE_BASE64" ]; then
             echo "Missing SIGNING_KEYSTORE_BASE64 repository secret."
             exit 1
           fi
-          echo "$SIGNING_KEYSTORE_BASE64" | base64 --decode > app/release-keystore.jks
+          # Remove whitespace and any accidental non-Base64 characters from copied text.
+          printf '%s' "$SIGNING_KEYSTORE_BASE64" | tr -cd 'A-Za-z0-9+/=' | base64 --decode > app/release-keystore.jks
+          if [ ! -s app/release-keystore.jks ]; then
+            echo "Decoded keystore is empty. Please replace SIGNING_KEYSTORE_BASE64."
+            exit 1
+          fi
+          if ! keytool -list -storetype PKCS12 -keystore app/release-keystore.jks -storepass "$SIGNING_STORE_PASSWORD" -alias "$SIGNING_KEY_ALIAS" >/dev/null 2>&1; then
+            echo "Keystore validation failed. Check SIGNING_KEYSTORE_BASE64, SIGNING_STORE_PASSWORD, and SIGNING_KEY_ALIAS."
+            exit 1
+          fi
+          echo "Signing keystore decoded and validated."
       - name: Build APK
         env:
           SIGNING_STORE_FILE: app/release-keystore.jks
