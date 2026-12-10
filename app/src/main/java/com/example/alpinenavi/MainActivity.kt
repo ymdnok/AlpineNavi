@@ -75,8 +75,6 @@ import com.mapbox.maps.CameraOptions
 import com.mapbox.maps.EdgeInsets
 import com.mapbox.maps.ImageHolder
 import com.mapbox.maps.MapView
-import com.google.android.libraries.places.api.Places
-import com.google.android.libraries.places.api.net.PlacesClient
 import com.mapbox.maps.Style
 import com.mapbox.maps.extension.style.layers.addLayer
 import com.mapbox.maps.extension.style.layers.generated.circleLayer
@@ -107,11 +105,6 @@ private val Blue = Color(0xFF1E9BFF)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val placesKey = getString(R.string.google_places_api_key)
-        if (placesKey.isNotBlank()) {
-            runCatching { Places.initializeWithNewPlacesApiEnabled(applicationContext, placesKey) }
-                .onFailure { Log.e("GooglePlaces", "Places SDK initialization failed", it) }
-        }
         // フルスクリーン表示: ステータスバー(と、あれば下のナビゲーションバー)を隠す
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).let { controller ->
@@ -223,11 +216,6 @@ fun NaviScreen() {
 fun NaviScreenInner() {
     val ctx = LocalContext.current
     val token = remember { ctx.getString(R.string.mapbox_access_token) }
-    val placesClient: PlacesClient? = remember {
-        if (ctx.getString(R.string.google_places_api_key).isNotBlank()) {
-            runCatching { Places.createClient(ctx) }.getOrNull()
-        } else null
-    }
     val prefs = remember { ctx.getSharedPreferences("navi", Context.MODE_PRIVATE) }
     remember { Sfx.init(ctx) }
     val scope = rememberCoroutineScope()
@@ -973,15 +961,19 @@ fun NaviScreenInner() {
                         enabled = q.isNotBlank() && !searching,
                         onClick = {
                             Sfx.play(Sfx.CLICK)
-                            val client = placesClient
-                            if (client == null) {
+                            val apiKey = ctx.getString(R.string.google_places_api_key)
+                            if (apiKey.isBlank()) {
                                 Toast.makeText(ctx, "Google Places APIキーが未設定です", Toast.LENGTH_LONG).show()
                                 return@TextButton
                             }
                             searching = true
                             selected = null
                             scope.launch {
-                                val found = runCatching { searchPlaces(q, me, client) }.getOrDefault(emptyList())
+                                val found = runCatching { searchPlaces(q, me, apiKey) }.getOrElse {
+                                    Log.e("GooglePlaces", "Text search failed", it)
+                                    Toast.makeText(ctx, "検索に失敗しました: ${it.message}", Toast.LENGTH_LONG).show()
+                                    emptyList()
+                                }
                                 results = found
                                 if (found.isEmpty()) {
                                     searching = false
