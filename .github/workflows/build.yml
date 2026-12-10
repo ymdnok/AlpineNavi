@@ -23,17 +23,6 @@ jobs:
               <string name="mapbox_access_token" translatable="false">${{ secrets.MAPBOX_TOKEN }}</string>
           </resources>
           EOF
-      - name: Write Google Places API key
-        env:
-          GOOGLE_PLACES_API_KEY: ${{ secrets.GOOGLE_PLACES_API_KEY }}
-        run: |
-          mkdir -p app/src/main/res/values
-          cat > app/src/main/res/values/google_places_api_key.xml <<EOF
-          <?xml version="1.0" encoding="utf-8"?>
-          <resources>
-              <string name="google_places_api_key" translatable="false">${GOOGLE_PLACES_API_KEY}</string>
-          </resources>
-          EOF
       - name: Configure stable app signing
         env:
           SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
@@ -45,7 +34,7 @@ jobs:
             exit 1
           fi
           KEYSTORE_B64="$(printf '%s' "$SIGNING_KEYSTORE_BASE64" | tr -cd 'A-Za-z0-9+/=' | tr -d '=')"
-          case $((${#KEYSTORE_B64} % 4)) in
+          case $(("${#KEYSTORE_B64}" % 4)) in
             0) ;;
             2) KEYSTORE_B64="${KEYSTORE_B64}==" ;;
             3) KEYSTORE_B64="${KEYSTORE_B64}=" ;;
