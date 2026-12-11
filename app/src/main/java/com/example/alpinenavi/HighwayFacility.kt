@@ -119,3 +119,68 @@ fun HighwayFacility.visibleAmenities(): List<HighwayAmenity> =
 fun orderFacilitiesAlongRoute(facilities: List<HighwayFacility>): List<HighwayFacility> =
     facilities.filter { it.routeProgressMeters != null }
         .sortedBy { it.routeProgressMeters }
+
+/**
+ * Attach route progress to source-verified facilities using their coordinates.
+ *
+ * Each facility is projected onto the nearest segment of the selected route.
+ * Facilities farther than maxDistanceMeters are excluded, rather than being
+ * assigned an approximate position. The route's own cumulative distances are
+ * used when available; otherwise they are calculated from its geometry.
+ */
+fun matchFacilitiesToRoute(
+    facilities: List<HighwayFacility>,
+    route: Route,
+    maxDistanceMeters: Double = 250.0
+): List<HighwayFacility> {
+    require(maxDistanceMeters >= 0.0) { "maxDistanceMeters must not be negative" }
+    if (route.pts.size < 2) return emptyList()
+
+    val cumulative = if (route.cum.size == route.pts.size) {
+        route.cum
+    } else {
+        buildList {
+            add(0.0)
+            for (i in 1 until route.pts.size) {
+                add(last() + dm(route.pts[i - 1], route.pts[i]))
+            }
+        }
+    }
+
+    return facilities.mapNotNull { facility ->
+        val lat = facility.latitude ?: return@mapNotNull null
+        val lon = facility.longitude ?: return@mapNotNull null
+        var bestDistance = Double.POSITIVE_INFINITY
+        var bestProgress: Double? = null
+
+        for (i in 0 until route.pts.lastIndex) {
+            val a = route.pts[i]
+            val b = route.pts[i + 1]
+            // Local equirectangular projection in meters; adequate for short
+            // route segments and avoids treating latitude/longitude as meters.
+            val meanLatRad = Math.toRadians((a.latitude() + b.latitude() + lat) / 3.0)
+            val metersPerLon = 111_320.0 * kotlin.math.cos(meanLatRad)
+            val metersPerLat = 110_540.0
+            val bx = (b.longitude() - a.longitude()) * metersPerLon
+            val by = (b.latitude() - a.latitude()) * metersPerLat
+            val px = (lon - a.longitude()) * metersPerLon
+            val py = (lat - a.latitude()) * metersPerLat
+            val lengthSquared = bx * bx + by * by
+            val t = if (lengthSquared == 0.0) 0.0
+                else ((px * bx + py * by) / lengthSquared).coerceIn(0.0, 1.0)
+            val dx = px - t * bx
+            val dy = py - t * by
+            val distance = kotlin.math.sqrt(dx * dx + dy * dy)
+
+            if (distance < bestDistance) {
+                bestDistance = distance
+                val segmentLength = kotlin.math.sqrt(lengthSquared)
+                bestProgress = cumulative[i] + segmentLength * t
+            }
+        }
+
+        if (bestDistance > maxDistanceMeters) null
+        else facility.copy(routeProgressMeters = bestProgress)
+    }.sortedBy { it.routeProgressMeters }
+}
+
