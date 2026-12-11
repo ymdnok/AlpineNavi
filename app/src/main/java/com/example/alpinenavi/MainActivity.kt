@@ -739,7 +739,6 @@ fun NaviScreenInner() {
                         }
                     }
 
-                    if (route != null) MapBtn("案内中止") { cancel() }
                 }
                 MapBtn("広域表示", modifier = Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 124.dp)) {
                     mv?.mapboxMap?.let { it.setCamera(CameraOptions.Builder().zoom(it.cameraState.zoom - 1).build()) }; camTick++
@@ -976,7 +975,7 @@ fun NaviScreenInner() {
     }
 
     if (showSearch) {
-        AlpineSearchPanel(token, me, { showSearch = false },
+        AlpineSearchPanel(token, me, route != null, { cancel() }, { showSearch = false },
             { c -> showSearch = false; nearbyPins = emptyList(); startRouteWithOptions(c.point, c.name) },
             { c -> addVia(c.point, c.name); showSearch = false },
             {
@@ -1793,7 +1792,7 @@ private val JAPAN_PREFECTURES = listOf(
 
 @Composable
 private fun AlpineSearchPanel(
-    token: String, me: Point?, onClose: () -> Unit,
+    token: String, me: Point?, canClearRoute: Boolean, onClearRoute: () -> Unit, onClose: () -> Unit,
     onPick: (DestinationCandidate) -> Unit, onVia: (DestinationCandidate) -> Unit,
     onHome: () -> Unit, onNearby: (List<DestinationCandidate>) -> Unit
 ) {
@@ -2054,9 +2053,22 @@ private fun AlpineSearchPanel(
                                     }
                                 }
                             }
-                            TextButton(onClick = { Sfx.play(Sfx.CLICK); message = "その他検索は準備中です" },
-                                modifier = Modifier.fillMaxWidth().height(36.dp)) {
-                                Text("その他検索", color = Color.White)
+                            Row(Modifier.fillMaxWidth().height(40.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                TextButton(onClick = { Sfx.play(Sfx.CLICK); message = "その他検索は準備中です" },
+                                    modifier = Modifier.weight(1f).fillMaxHeight()
+                                        .background(Color(0xA8303B49), RoundedCornerShape(5.dp))
+                                        .border(1.dp, Color(0xFF667D91), RoundedCornerShape(5.dp))) {
+                                    Text("その他検索", color = Color.White, maxLines = 1)
+                                }
+                                TextButton(
+                                    onClick = { if (canClearRoute) { Sfx.play(Sfx.CLICK); onClearRoute() } },
+                                    enabled = canClearRoute,
+                                    modifier = Modifier.weight(1f).fillMaxHeight()
+                                        .background(if (canClearRoute) Color(0xCC805800) else Color(0x66303B49), RoundedCornerShape(5.dp))
+                                        .border(1.dp, if (canClearRoute) Color(0xFFFFD36A) else Color(0xFF59616A), RoundedCornerShape(5.dp))
+                                ) {
+                                    Text("ルート消去", color = if (canClearRoute) Color.White else Color(0xFF858B92), maxLines = 1)
+                                }
                             }
                         }
                     }
