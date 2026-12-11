@@ -730,8 +730,8 @@ fun NaviScreenInner() {
             val nextStep = r?.steps?.getOrNull(stepIdx)
             val dNext = if (nextStep != null && me != null) dist(me!!, nextStep.loc).toInt() else Int.MAX_VALUE
             if (navPanelShow && r != null && nextStep != null) {
-                Column(Modifier.weight(1f).fillMaxHeight().background(Color(0xFF12161F)).padding(bottom = 56.dp)) {
-                    Box(Modifier.fillMaxWidth().padding(8.dp).background(Color(0xFF222733), RoundedCornerShape(4.dp)).padding(6.dp), Alignment.Center) {
+                Column(Modifier.weight(1f).fillMaxHeight().background(Color(0xC012161F)).padding(bottom = 56.dp)) {
+                    Box(Modifier.fillMaxWidth().padding(8.dp).background(Color(0xB8222733), RoundedCornerShape(4.dp)).padding(6.dp), Alignment.Center) {
                         Text(r.dest, color = Color.White, fontSize = 16.sp, maxLines = 1)
                     }
                     Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp), Alignment.Center) {
@@ -767,7 +767,7 @@ fun NaviScreenInner() {
                     MapBtn("キャンセル", Modifier.padding(horizontal = 8.dp)) { dismissedIdx = stepIdx }
                 }
             } else if (showRouteOptions) {
-                Column(Modifier.width(300.dp).fillMaxHeight().padding(bottom = 56.dp).background(Color(0xE6222935)).padding(10.dp)) {
+                Column(Modifier.width(300.dp).fillMaxHeight().padding(bottom = 56.dp).background(Color(0xB8222935)).padding(10.dp)) {
                     val chosen = selectedRoute ?: routeOptions.firstOrNull()
                     Text("ルート選択", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(vertical = 8.dp))
@@ -777,7 +777,7 @@ fun NaviScreenInner() {
                         val isSelected = chosen == r2
                         Row(
                             Modifier.fillMaxWidth().padding(vertical = 4.dp)
-                                .background(if (isSelected) Color(0xFF66501B) else Color(0xFF303946),
+                                .background(if (isSelected) Color(0xCC66501B) else Color(0xA8303946),
                                     RoundedCornerShape(5.dp))
                                 .border(if (isSelected) 2.dp else 1.dp,
                                     if (isSelected) color else Color(0xFF657080), RoundedCornerShape(5.dp))
@@ -806,7 +806,7 @@ fun NaviScreenInner() {
                     val startInteraction = remember { MutableInteractionSource() }
                     Box(
                         Modifier.fillMaxWidth().padding(top = 6.dp)
-                            .background(Color(0xFF8A5B00), RoundedCornerShape(6.dp))
+                            .background(Color(0xCC8A5B00), RoundedCornerShape(6.dp))
                             .combinedClickable(
                                 interactionSource = startInteraction,
                                 indication = null,
@@ -1681,7 +1681,7 @@ private fun AlpineSearchPanel(
     }
     @Composable
     fun header(label: String, back: Boolean = true) {
-        Row(Modifier.fillMaxWidth().background(Color(0xFF202A38)).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().background(Color(0xB8202A38)).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (back) TextButton(onClick = { page = if (page == "address_input") "address_pref" else "menu"; message = "" }) {
                 Text("戻る", color = Color.White)
             }
@@ -1692,7 +1692,7 @@ private fun AlpineSearchPanel(
     @Composable
     fun tile(label: String, icon: String, action: () -> Unit) {
         Column(Modifier.fillMaxWidth().padding(4.dp).height(100.dp)
-            .background(Color(0xFF182433), RoundedCornerShape(7.dp))
+            .background(Color(0xA0182433), RoundedCornerShape(7.dp))
             .border(1.dp, Color(0xFF4C718C), RoundedCornerShape(7.dp))
             .clickable(onClick = action).padding(6.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -1707,7 +1707,7 @@ private fun AlpineSearchPanel(
             LazyVerticalGrid(columns = GridCells.Fixed(3), modifier = Modifier.height(180.dp)) {
                 items(keys) { key ->
                     TextButton(onClick = { query = if (key == "⌫") query.dropLast(1) else query + key },
-                        modifier = Modifier.padding(3.dp).height(50.dp).background(Color(0xFF263342))) {
+                        modifier = Modifier.padding(3.dp).height(50.dp).background(Color(0xA8263342))) {
                         Text(key, color = Color.White, fontSize = 22.sp)
                     }
                 }
@@ -1729,32 +1729,32 @@ private fun AlpineSearchPanel(
                             "" -> Unit
                             else -> query += key
                         }
-                    }, modifier = Modifier.padding(1.dp).height(42.dp).background(Color(0xFF1B2735))) {
+                    }, modifier = Modifier.padding(1.dp).height(42.dp).background(Color(0xA81B2735))) {
                         Text(key, color = Color.White, fontSize = 15.sp)
                     }
                 }
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            TextButton(onClick = { query = query.dropLast(1) }, modifier = Modifier.weight(1f).background(Color(0xFF303B49))) {
+            TextButton(onClick = { query = query.dropLast(1) }, modifier = Modifier.weight(1f).background(Color(0xA8303B49))) {
                 Text("一文字削除", color = Color.White)
             }
-            TextButton(onClick = { query = "" }, modifier = Modifier.weight(1f).background(Color(0xFF303B49))) {
+            TextButton(onClick = { query = "" }, modifier = Modifier.weight(1f).background(Color(0xA8303B49))) {
                 Text("クリア", color = Color.White)
             }
             TextButton(onClick = { search(if (page == "address_input") prefecture + query else query) },
-                modifier = Modifier.weight(1f).background(Color(0xFF805800))) { Text("完了", color = Color.White) }
+                modifier = Modifier.weight(1f).background(Color(0xCC805800))) { Text("完了", color = Color.White) }
         }
     }
     Box(Modifier.fillMaxSize().background(Color(0xB8000000)), Alignment.Center) {
         Column(Modifier.fillMaxWidth(0.96f).fillMaxHeight(0.94f)
-            .background(Color(0xE91D2735), RoundedCornerShape(10.dp))
+            .background(Color(0xB81D2735), RoundedCornerShape(10.dp))
             .border(2.dp, Color(0xFF667D91), RoundedCornerShape(10.dp))) {
             when (page) {
                 "menu" -> {
                     header("目的地検索", false)
                     Row(Modifier.weight(1f)) {
-                        Column(Modifier.width(120.dp).fillMaxHeight().background(Color(0xFF182433))) {
+                        Column(Modifier.width(120.dp).fillMaxHeight().background(Color(0xA0182433))) {
                             listOf("検索履歴","登録地点","設定").forEach { label ->
                                 TextButton(onClick = { message = "この項目は準備中です" },
                                     modifier = Modifier.fillMaxWidth().weight(1f)) { Text(label, color = Color.White) }
@@ -1788,7 +1788,7 @@ private fun AlpineSearchPanel(
                     LazyVerticalGrid(columns = GridCells.Fixed(4), modifier = Modifier.weight(1f).padding(8.dp)) {
                         items(JAPAN_PREFECTURES) { pref ->
                             TextButton(onClick = { prefecture = pref; query = ""; page = "address_input" },
-                                modifier = Modifier.padding(2.dp).background(Color(0xFF263442))) {
+                                modifier = Modifier.padding(2.dp).background(Color(0xA8263442))) {
                                 Text(pref, color = Color.White, fontSize = 12.sp)
                             }
                         }
@@ -1796,7 +1796,7 @@ private fun AlpineSearchPanel(
                 }
                 "address_input", "name", "phone" -> {
                     header(if (page == "address_input") prefecture + "：住所入力" else if (page == "phone") "電話番号で探す" else "名称で探す")
-                    Box(Modifier.fillMaxWidth().padding(10.dp).background(Color(0xFF111A25), RoundedCornerShape(4.dp)).padding(12.dp)) {
+                    Box(Modifier.fillMaxWidth().padding(10.dp).background(Color(0xB8111A25), RoundedCornerShape(4.dp)).padding(12.dp)) {
                         Text(if (query.isBlank()) "入力してください" else query,
                             color = if (query.isBlank()) Color.LightGray else Color.White, fontSize = 20.sp)
                     }
@@ -1833,7 +1833,7 @@ private fun AlpineSearchPanel(
                             val compass = listOf("↑","↗","→","↘","↓","↙","←","↖")[
                                 (((bearing / 45.0).roundToInt() % 8) + 8) % 8]
                             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)
-                                .background(Color(0xFF303B49), RoundedCornerShape(5.dp))
+                                .background(Color(0xB8303B49), RoundedCornerShape(5.dp))
                                 .clickable { onPick(candidate) }.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(compass, color = Color(0xFF4FD8FF), fontSize = 24.sp)
                                 Text("📍", color = Color.White, fontSize = 18.sp, modifier = Modifier.padding(horizontal = 6.dp))
