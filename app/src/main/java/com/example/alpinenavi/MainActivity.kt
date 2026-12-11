@@ -736,8 +736,11 @@ fun NaviScreenInner() {
                                 // 広域表示・詳細表示はCompose側で独立表示を維持する。
                                 m.compass.enabled = false
                             }
-                            // ジェスチャー中にCompose stateを毎フレーム更新しない。
-                            override fun onMove(d: MoveGestureDetector): Boolean = false
+                            // 座標に設置したピンを地図のパン操作中も追従させる。
+                            override fun onMove(d: MoveGestureDetector): Boolean {
+                                camTick++
+                                return false
+                            }
                             override fun onMoveEnd(d: MoveGestureDetector) {
                                 scope.launch {
                                     var previous = m.mapboxMap.cameraState.center
@@ -747,6 +750,7 @@ fun NaviScreenInner() {
                                         if (dist(previous, current) < 1.5f) {
                                             mapBrowseCenter = current
                                             mapBrowseTick++
+                                            camTick++
                                             mapBrowseMoving = false
                                             return@launch
                                         }
@@ -754,6 +758,7 @@ fun NaviScreenInner() {
                                     }
                                     mapBrowseCenter = m.mapboxMap.cameraState.center
                                     mapBrowseTick++
+                                    camTick++
                                     mapBrowseMoving = false
                                 }
                             }
@@ -1335,7 +1340,9 @@ fun NaviScreenInner() {
             if (searchStartsNearby) "nearby" else "menu",
             if (mapBrowseMode) "地図中央" else "現在地",
             { showSearch = false; showSettings = true },
-            animateEntrance = !searchStartsNearby
+            animateEntrance = !searchStartsNearby,
+            nearbyCenter = if (mapBrowseMode) (mapBrowseCenter ?: mv?.mapboxMap?.cameraState?.center) else me,
+            nearbySearchTick = mapBrowseTick
         )
     }}
 
@@ -2874,8 +2881,9 @@ private fun AlpineSearchPanel(
                     }
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
                         results.forEach { candidate ->
-                            val meters = me?.let { dm(it, candidate.point) } ?: 0.0
-                            val bearing = me?.let { bearingDeg(it, candidate.point) } ?: 0.0
+                            val measureOrigin = if (page == "nearby_results") nearbyCenter else me
+                            val meters = measureOrigin?.let { dm(it, candidate.point) } ?: 0.0
+                            val bearing = measureOrigin?.let { bearingDeg(it, candidate.point) } ?: 0.0
                             val compass = listOf("↑","↗","→","↘","↓","↙","←","↖")[
                                 (((bearing / 45.0).roundToInt() % 8) + 8) % 8]
                             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)
