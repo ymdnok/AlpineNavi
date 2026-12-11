@@ -895,11 +895,70 @@ fun NaviScreenInner() {
                     ) { Text("↩", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold) }
                 }
                 if (mapBrowseMode || !mapBrowseMoving) {
-                    MapBtn("広域表示", modifier = Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 124.dp)) {
-                        mv?.mapboxMap?.let { it.setCamera(CameraOptions.Builder().zoom(it.cameraState.zoom - 1).build()) }; camTick++
-                    }
-                    MapBtn("詳細表示", modifier = Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 78.dp)) {
-                        mv?.mapboxMap?.let { it.setCamera(CameraOptions.Builder().zoom(it.cameraState.zoom + 1).build()) }; camTick++
+                    val density = LocalDensity.current.density
+                    val map = mv?.mapboxMap
+                    val camera = map?.cameraState
+                    val latRad = Math.toRadians(camera?.center?.latitude() ?: 0.0)
+                    val metersPer100Dp = if (camera != null) {
+                        40075016.686 * kotlin.math.cos(latRad) * (100.0 * density) /
+                            (512.0 * Math.pow(2.0, camera.zoom))
+                    } else 200.0
+                    val scaleMeters = (kotlin.math.round(metersPer100Dp / 10.0) * 10.0).toInt().coerceAtLeast(10)
+                    val scaleText = if (scaleMeters >= 1000) {
+                        if (scaleMeters % 1000 == 0) "${scaleMeters / 1000}km" else "%.1fkm".format(scaleMeters / 1000.0)
+                    } else "${scaleMeters}m"
+                    Column(
+                        Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 8.dp),
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        // 渋滞API接続前の表示枠。通常時・案内時の両方で常時表示する。
+                        Column(Modifier.width(112.dp).background(Color(0xE018202B), RoundedCornerShape(5.dp))
+                            .border(1.dp, Blue, RoundedCornerShape(5.dp)).padding(horizontal = 8.dp, vertical = 5.dp)) {
+                            Text("渋滞情報", color = Color(0xFF8EDFFF), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text("情報なし", color = Color.LightGray, fontSize = 11.sp)
+                        }
+                        // 方位コンパス。地図の回転に合わせて針を回す。
+                        Box(Modifier.size(width = 112.dp, height = 42.dp)
+                            .background(Color(0xE018202B), RoundedCornerShape(5.dp))
+                            .border(1.dp, Blue, RoundedCornerShape(5.dp)),
+                            contentAlignment = Alignment.Center) {
+                            Text("▲", color = Color(0xFFFF5B55), fontSize = 25.sp,
+                                modifier = Modifier.graphicsLayer { rotationZ = -(camera?.bearing ?: 0.0).toFloat() })
+                        }
+                        ScaleMapButton("広域表示", -1, scaleMeters) {
+                            val m = mv?.mapboxMap
+                            if (m != null) {
+                                val cs = m.cameraState
+                                val centerLat = Math.toRadians(cs.center.latitude())
+                                val current = 40075016.686 * kotlin.math.cos(centerLat) * (100.0 * density) /
+                                    (512.0 * Math.pow(2.0, cs.zoom))
+                                val target = (current + 200.0).coerceAtLeast(10.0)
+                                val z = kotlin.math.ln((40075016.686 * kotlin.math.cos(centerLat) * (100.0 * density)) /
+                                    (512.0 * target)) / kotlin.math.ln(2.0)
+                                m.setCamera(CameraOptions.Builder().zoom(z.coerceIn(1.0, 22.0)).build())
+                                camTick++
+                            }
+                        }
+                        Box(Modifier.width(112.dp).background(Color(0xD91A2029), RoundedCornerShape(4.dp))
+                            .border(1.dp, Color(0xFF8B9AA8), RoundedCornerShape(4.dp)).padding(vertical = 5.dp),
+                            contentAlignment = Alignment.Center) {
+                            Text(scaleText, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                        }
+                        ScaleMapButton("詳細表示", 1, scaleMeters) {
+                            val m = mv?.mapboxMap
+                            if (m != null) {
+                                val cs = m.cameraState
+                                val centerLat = Math.toRadians(cs.center.latitude())
+                                val current = 40075016.686 * kotlin.math.cos(centerLat) * (100.0 * density) /
+                                    (512.0 * Math.pow(2.0, cs.zoom))
+                                val target = (current - 200.0).coerceAtLeast(10.0)
+                                val z = kotlin.math.ln((40075016.686 * kotlin.math.cos(centerLat) * (100.0 * density)) /
+                                    (512.0 * target)) / kotlin.math.ln(2.0)
+                                m.setCamera(CameraOptions.Builder().zoom(z.coerceIn(1.0, 22.0)).build())
+                                camTick++
+                            }
+                        }
                     }
                 }
             }
@@ -1375,6 +1434,29 @@ private fun AlpineMainMenu(onClose: () -> Unit, onSettings: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+@Composable
+fun ScaleMapButton(label: String, direction: Int, scaleMeters: Int, onStep: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    LaunchedEffect(pressed) {
+        if (pressed) {
+            delay(500)
+            while (pressed) {
+                Sfx.play(Sfx.CLICK)
+                onStep()
+                delay(300)
+            }
+        }
+    }
+    Box(Modifier.width(112.dp).background(Color(0xE018202B), RoundedCornerShape(5.dp))
+        .border(1.dp, Blue, RoundedCornerShape(5.dp))
+        .combinedClickable(interactionSource = interaction, indication = null,
+            onClick = { Sfx.play(Sfx.CLICK); onStep() }, onLongClick = {})
+        .padding(horizontal = 8.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+        Text(label, color = Color(0xFF8EDFFF), fontSize = 14.sp, fontWeight = FontWeight.Bold)
     }
 }
 
