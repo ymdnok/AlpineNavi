@@ -867,7 +867,7 @@ fun NaviScreenInner() {
 
                 }
                 }
-                if (mapBrowseMode && !showRouteOptions) {
+                if ((mapBrowseMode || showFacilityList) && !showRouteOptions) {
                     // 施設リスト表示中は左側地図の中央(画面全体の左1/4)へ十字を移す。
                     val crosshairModifier = if (showFacilityList) Modifier.align(Alignment.CenterStart).fillMaxWidth(0.5f) else Modifier.align(Alignment.Center)
                     Box(crosshairModifier, contentAlignment = Alignment.Center) {
