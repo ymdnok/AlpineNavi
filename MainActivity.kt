@@ -1079,7 +1079,7 @@ private fun advanceAlong(pts: List<Point>, i0: Int, start: Point, meters: Float)
     return Triple(pos, r[1], idx)
 }
 
-// 高速モード: 次の出口・分岐を、距離と所要時間つきで3件ずつ並べる。入りきらない分は上の矢印で次のページへ
+// 高速モード: 参考画像に合わせた縦型の高速道路案内パネル
 @Composable
 fun HighwayList(r: Route, idx: Int, myAlong: Double, page: Int, onPage: (Int) -> Unit) {
     val all = r.steps.drop(idx).filter {
@@ -1089,27 +1089,89 @@ fun HighwayList(r: Route, idx: Int, myAlong: Double, page: Int, onPage: (Int) ->
     val p = page.coerceIn(0, pages - 1)
     val items = all.drop(p * 3).take(3)
     val avg = if (r.sec > 0) r.meters / r.sec else 20.0
-    Column(Modifier.fillMaxSize().background(Color(0xFF0E2A1A)).padding(6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("高速道路", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+
+    Column(
+        Modifier.fillMaxSize().background(Color(0xFF080B10)).padding(horizontal = 10.dp, vertical = 8.dp)
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("高速道路", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f))
             if (pages > 1) {
-                Text("↑", color = Color.White, fontSize = 18.sp, modifier = Modifier
-                    .clickable { Sfx.play(Sfx.CLICK); onPage((p + 1) % pages) }
-                    .padding(horizontal = 6.dp))
+                Text("▲", color = Color(0xFFB8C6D8), fontSize = 22.sp,
+                    modifier = Modifier.clickable { Sfx.play(Sfx.CLICK); onPage((p + 1) % pages) }
+                        .padding(horizontal = 10.dp, vertical = 2.dp))
             }
         }
-        for (st in items) {
-            val d = (st.along - myAlong).coerceAtLeast(0.0)
-            val min = (d / avg / 60).roundToInt()
-            val name = st.label.ifEmpty { st.text }
-            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)
-                .background(Color(0xFF138A3D), RoundedCornerShape(4.dp)).padding(6.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Text(name, color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 1)
-                Text("${min}分 " + "%.1f".format(d / 1000) + "km", color = Color.White, fontSize = 12.sp)
+        if (items.isEmpty()) {
+            Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
+                Text("この先の高速道路施設情報はありません", color = Color.LightGray, fontSize = 15.sp)
+            }
+        } else {
+            Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                items.forEachIndexed { i, st ->
+                    val d = (st.along - myAlong).coerceAtLeast(0.0)
+                    val min = (d / avg / 60).roundToInt()
+                    val name = st.label.ifEmpty { st.text }.ifBlank { "施設名未取得" }
+                    val kind = when (st.type) {
+                        "fork", "merge" -> "JCT"
+                        "on ramp", "off ramp" -> "IC"
+                        else -> if (st.exits.isNotBlank()) "IC" else "道路"
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        // 進行方向を示す縦のルート線と現在の案内位置
+                        Column(
+                            Modifier.width(38.dp).height(88.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Box(Modifier.width(5.dp).weight(1f).background(Color(0xFF1688FF)))
+                            Text("▲", color = Color(0xFFFF3B45), fontSize = 22.sp,
+                                modifier = Modifier.padding(vertical = 1.dp))
+                            Box(Modifier.width(5.dp).weight(1f).background(Color(0xFF1688FF)))
+                        }
+                        Row(
+                            Modifier.weight(1f).heightIn(min = 76.dp)
+                                .background(Color(0xFF087D2D), RoundedCornerShape(7.dp))
+                                .border(1.dp, Color(0xFF22A447), RoundedCornerShape(7.dp))
+                                .padding(horizontal = 9.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                Modifier.background(Color(0xFF159B42), RoundedCornerShape(4.dp))
+                                    .border(1.dp, Color(0xFFB7F3C7), RoundedCornerShape(4.dp))
+                                    .padding(horizontal = 7.dp, vertical = 5.dp)
+                            ) {
+                                Text(kind, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Text(name, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold,
+                                maxLines = 2, modifier = Modifier.weight(1f))
+                        }
+                        Spacer(Modifier.width(7.dp))
+                        Column(
+                            Modifier.width(66.dp).heightIn(min = 76.dp)
+                                .background(Color(0xFF15191F), RoundedCornerShape(6.dp))
+                                .border(1.dp, Color(0xFF303743), RoundedCornerShape(6.dp))
+                                .padding(horizontal = 4.dp, vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text("${min}分", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(5.dp))
+                            Text(if (d >= 1000) "${"%.1f".format(d / 1000)}km" else "${d.toInt()}m",
+                                color = Color(0xFFE3E8EF), fontSize = 14.sp)
+                        }
+                    }
+                }
+            }
+            if (pages > 1) {
+                Text("施設一覧  ${p + 1} / $pages", color = Color(0xFF9AA8B8), fontSize = 11.sp,
+                    modifier = Modifier.align(Alignment.End).padding(top = 5.dp))
             }
         }
-        if (items.isEmpty()) Text("この先、出口はありません", color = Color.LightGray, fontSize = 13.sp)
     }
 }
 
