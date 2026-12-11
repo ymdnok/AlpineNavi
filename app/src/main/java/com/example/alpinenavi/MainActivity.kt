@@ -767,20 +767,8 @@ fun NaviScreenInner() {
                     MapBtn("キャンセル", Modifier.padding(horizontal = 8.dp)) { dismissedIdx = stepIdx }
                 }
             } else if (showRouteOptions) {
-                Column(Modifier.width(300.dp).fillMaxHeight().background(Color(0xE6222935)).padding(10.dp)) {
+                Column(Modifier.width(300.dp).fillMaxHeight().padding(bottom = 56.dp).background(Color(0xE6222935)).padding(10.dp)) {
                     val chosen = selectedRoute ?: routeOptions.firstOrNull()
-                    val firstHighway = chosen?.steps?.firstOrNull {
-                        it.type == "on ramp" || it.type == "merge" || it.highway
-                    }
-                    if (firstHighway != null) {
-                        Box(Modifier.fillMaxWidth().background(Color(0xFF079B36), RoundedCornerShape(4.dp)).padding(8.dp)) {
-                            Column {
-                                Text("入口", color = Color.White, fontSize = 12.sp)
-                                Text(firstHighway.label.ifBlank { firstHighway.text }, color = Color.White,
-                                    fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 2)
-                            }
-                        }
-                    }
                     Text("ルート選択", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(vertical = 8.dp))
                     Text("候補を選択してください", color = Color.LightGray, fontSize = 11.sp)
@@ -1817,12 +1805,19 @@ private fun AlpineSearchPanel(
                 }
                 "nearby" -> {
                     header("周辺施設")
-                    Column(Modifier.weight(1f).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(Modifier.weight(1f).padding(12.dp)) {
                         Text("現在地周辺の施設を地図に表示します", color = Color.White)
-                        tile("コンビニ","🏪") { nearby("convenience_store","コンビニ") }
-                        tile("ガソリンスタンド","⛽") { nearby("gas_station","ガソリンスタンド") }
-                        tile("スーパー","▤") { nearby("supermarket","スーパー") }
-                        tile("レストラン","♨") { nearby("restaurant","レストラン") }
+                        LazyVerticalGrid(columns = GridCells.Fixed(2), modifier = Modifier.weight(1f)) {
+                            items(listOf("コンビニ","ガソリンスタンド","スーパー","レストラン")) { label ->
+                                val pair = when(label) {
+                                    "コンビニ" -> "convenience_store" to "🏪"
+                                    "ガソリンスタンド" -> "gas_station" to "⛽"
+                                    "スーパー" -> "supermarket" to "▤"
+                                    else -> "restaurant" to "♨"
+                                }
+                                tile(label, pair.second) { nearby(pair.first, label) }
+                            }
+                        }
                     }
                 }
                 "results", "nearby_results" -> {
