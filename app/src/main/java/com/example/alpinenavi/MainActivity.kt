@@ -579,21 +579,8 @@ fun NaviScreenInner() {
             if (idx >= r.pts.lastIndex && dist(np, r.pts.last()) < 15f) demoMode = false
         }
     }
-    LaunchedEffect(route) {
-        while (true) {
-            delay(500)
-            val r = route ?: continue
-            val p = me ?: continue
-            if (System.currentTimeMillis() - lastFixMs > 3000 && speedMps > 2f) {
-                estimating = true
-                val i0 = r.pts.indices.minByOrNull { dist(p, r.pts[it]) } ?: 0
-                val (np, hd, _) = advanceAlong(r.pts, i0, p, speedMps * 0.5f)
-                me = np
-                follow = true
-                mv?.mapboxMap?.setCamera(CameraOptions.Builder().center(np).bearing(hd.toDouble()).build())
-            }
-        }
-    }
+    // 通常のナビ画面ではGPSが途絶えても現在地を推測で進めない。
+    // 推測移動は明示的なデモ走行モードだけに限定する。
     LaunchedEffect(stepIdx, route) {
         route?.steps?.getOrNull(stepIdx)?.let { st ->
             if (st.highway) return@let
