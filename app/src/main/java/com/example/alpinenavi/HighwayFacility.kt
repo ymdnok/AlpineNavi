@@ -65,8 +65,8 @@ data class HighwayFacility(
         }
         require(latitude == null || latitude in -90.0..90.0) { "invalid latitude" }
         require(longitude == null || longitude in -180.0..180.0) { "invalid longitude" }
-        require(routeProgressMeters == null || routeProgressMeters >= 0.0) {
-            "routeProgressMeters must not be negative"
+        require(routeProgressMeters == null || (routeProgressMeters.isFinite() && routeProgressMeters >= 0.0)) {
+            "routeProgressMeters must be finite and not negative"
         }
         require(amenities.map { it.amenity }.distinct().size == amenities.size) {
             "each amenity may only appear once per facility"
@@ -133,10 +133,21 @@ fun matchFacilitiesToRoute(
     route: Route,
     maxDistanceMeters: Double = 250.0
 ): List<HighwayFacility> {
-    require(maxDistanceMeters >= 0.0) { "maxDistanceMeters must not be negative" }
+    require(maxDistanceMeters.isFinite() && maxDistanceMeters >= 0.0) {
+        "maxDistanceMeters must be finite and not negative"
+    }
     if (route.pts.size < 2) return emptyList()
 
-    val cumulative = if (route.cum.size == route.pts.size) {
+    // Reject malformed cumulative distances; recompute them from route geometry.
+    val suppliedCumulativeIsValid = route.cum.size == route.pts.size &&
+        route.cum.firstOrNull()?.let { it.isFinite() && it >= 0.0 } == true &&
+        route.cum.zipWithNext().all { pair ->
+            val previous = pair.first
+            val current = pair.second
+            current.isFinite() && current >= previous
+        }
+
+    val cumulative = if (suppliedCumulativeIsValid) {
         route.cum
     } else {
         buildList {
@@ -178,8 +189,9 @@ fun matchFacilitiesToRoute(
             }
         }
 
-        if (bestDistance > maxDistanceMeters) null
-        else facility.copy(routeProgressMeters = bestProgress)
+        if (!bestDistance.isFinite() || bestDistance > maxDistanceMeters ||
+            bestProgress == null || !bestProgress.isFinite()
+        ) null else facility.copy(routeProgressMeters = bestProgress)
     }.sortedBy { it.routeProgressMeters }
 }
 
