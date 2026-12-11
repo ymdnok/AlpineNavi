@@ -805,7 +805,7 @@ fun NaviScreenInner() {
                 Column(Modifier.align(Alignment.TopStart)
                     .padding(start = 8.dp, top = if (showEntranceIcPanel) 82.dp else 8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (!showRouteOptions && !mapBrowseMode) {
+                    if (!showRouteOptions && !mapBrowseMode && !(showSearch && searchStartsNearby)) {
                         Box(Modifier.background(Navy, RoundedCornerShape(7.dp)).padding(horizontal = 14.dp, vertical = 8.dp)) {
                             Text(clock.format(Date(now)), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
                         }
@@ -1129,7 +1129,7 @@ fun NaviScreenInner() {
                 }
             }
         }
-        if (!mapBrowseMoving && !showRouteOptions && !mapBrowseMode) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(72.dp).background(Navy), verticalAlignment = Alignment.CenterVertically) {
+        if (!mapBrowseMoving && !showRouteOptions && !mapBrowseMode && !(showSearch && searchStartsNearby)) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(72.dp).background(Navy), verticalAlignment = Alignment.CenterVertically) {
             BarBtn("MENU", sound = Sfx.MENU) { showMenu = true }
             run {
                 val homeSrc = remember { MutableInteractionSource() }
@@ -1345,6 +1345,10 @@ fun NaviScreenInner() {
             nearbySearchTick = mapBrowseTick,
             onFocusCandidate = { candidate ->
                 mv?.mapboxMap?.setCamera(CameraOptions.Builder().center(candidate.point).build())
+                if (mapBrowseMode) {
+                    mapBrowseCenter = candidate.point
+                    mapBrowseTick++
+                }
                 camTick++
             }
         )
@@ -2293,6 +2297,7 @@ private fun AlpineSearchPanel(
         "","ろ","゛","も","ほ","の","と","そ","こ","お")
     fun search(text: String) {
         if (text.isBlank()) return
+        focusedResultKey = null
         addSearchHistory(text)
         scope.launch {
             busy = true
@@ -2309,6 +2314,7 @@ private fun AlpineSearchPanel(
     var nearbyActive by remember { mutableStateOf(false) }
     fun nearby(id: String, label: String) {
         if (nearbyCenter == null) { message = "現在地を取得中です"; return }
+        focusedResultKey = null
         nearbyCategoryId = id
         nearbyCategory = label
         nearbyActive = true
