@@ -62,9 +62,13 @@ def main():
         download_archive(archive)
         with zipfile.ZipFile(archive) as zf:
             zf.extractall(unpack)
-        sources = list(unpack.rglob("Joint.shp")) + list(unpack.rglob("Joint.gml")) + list(unpack.rglob("Joint.xml"))
+        # Layer names are prefixed by dataset/year (for example N06-25_Joint.shp).
+        sources = [path for path in unpack.rglob("*")
+                   if path.is_file() and "joint" in path.stem.lower()
+                   and path.suffix.lower() in (".shp", ".gml", ".xml")]
         if not sources:
-            raise RuntimeError("Joint point layer was not found in the official N06 archive")
+            inventory = [str(path.relative_to(unpack)) for path in unpack.rglob("*") if path.is_file()]
+            raise RuntimeError("Joint point layer was not found. Archive files: " + ", ".join(inventory[:100]))
         source = sources[0]
         geojson = Path(temp) / "joint.geojson"
         subprocess.run(["ogr2ogr", "-f", "GeoJSON", str(geojson), str(source)], check=True)
