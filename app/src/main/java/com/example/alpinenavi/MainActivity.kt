@@ -1129,41 +1129,68 @@ fun NaviScreenInner() {
     if (showBrowseSaveDialog) {
         AlertDialog(
             onDismissRequest = { showBrowseSaveDialog = false; browseSavePoint = null },
-            title = { Text("登録方法") },
-            text = { Text("この地点をどちらに登録しますか？") },
+            title = { Text("登録地点", color = Color.White, fontWeight = FontWeight.Bold) },
+            text = { Text("この地点の登録先を選択してください", color = Color(0xFFD5DCE4)) },
+            containerColor = Color(0xFF1D2735),
             confirmButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = {
+                        Sfx.play(Sfx.CLICK)
                         browseSavePoint?.let { p ->
                             val count = prefs.getInt("map_saved_place_count", 0)
                             prefs.edit()
                                 .putString("map_saved_place_${count}_lat", p.latitude().toString())
                                 .putString("map_saved_place_${count}_lon", p.longitude().toString())
                                 .putString("map_saved_place_${count}_name", "登録地点 ${count + 1}")
+                                .putString("map_saved_place_${count}_address", "")
+                                .putString("map_saved_place_${count}_reading", "")
+                                .putString("map_saved_place_${count}_phone", "")
+                                .putString("map_saved_place_${count}_memo", "")
+                                .putString("map_saved_place_${count}_marker", "📍")
                                 .putString("map_saved_place_${count}_category", "特別")
                                 .putInt("map_saved_place_count", count + 1).apply()
+                            scope.launch {
+                                val address = runCatching { reverseGeocode(p, token) }.getOrNull()?.let { cleanAddress(it) }.orEmpty()
+                                if (address.isNotBlank()) prefs.edit()
+                                    .putString("map_saved_place_${count}_name", address)
+                                    .putString("map_saved_place_${count}_address", address).apply()
+                            }
                         }
                         showBrowseSaveDialog = false
                         browseSavePoint = null
-                        Toast.makeText(ctx, "特別に登録しました", Toast.LENGTH_SHORT).show()
-                    }) { Text("特別") }
+                        Toast.makeText(ctx, "特別地点に登録しました", Toast.LENGTH_SHORT).show()
+                    }, colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
+                        modifier = Modifier.background(Color(0xFFB78A35), RoundedCornerShape(4.dp))) { Text("特別地点") }
                     TextButton(onClick = {
+                        Sfx.play(Sfx.CLICK)
                         browseSavePoint?.let { p ->
                             val count = prefs.getInt("map_saved_place_count", 0)
                             prefs.edit()
                                 .putString("map_saved_place_${count}_lat", p.latitude().toString())
                                 .putString("map_saved_place_${count}_lon", p.longitude().toString())
                                 .putString("map_saved_place_${count}_name", "登録地点 ${count + 1}")
+                                .putString("map_saved_place_${count}_address", "")
+                                .putString("map_saved_place_${count}_reading", "")
+                                .putString("map_saved_place_${count}_phone", "")
+                                .putString("map_saved_place_${count}_memo", "")
+                                .putString("map_saved_place_${count}_marker", "📍")
                                 .putString("map_saved_place_${count}_category", "その他")
                                 .putInt("map_saved_place_count", count + 1).apply()
+                            scope.launch {
+                                val address = runCatching { reverseGeocode(p, token) }.getOrNull()?.let { cleanAddress(it) }.orEmpty()
+                                if (address.isNotBlank()) prefs.edit()
+                                    .putString("map_saved_place_${count}_name", address)
+                                    .putString("map_saved_place_${count}_address", address).apply()
+                            }
                         }
                         showBrowseSaveDialog = false
                         browseSavePoint = null
                         Toast.makeText(ctx, "その他に登録しました", Toast.LENGTH_SHORT).show()
-                    }) { Text("その他") }
+                    }, colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
+                        modifier = Modifier.background(Color(0xFF40566D), RoundedCornerShape(4.dp))) { Text("その他") }
                 }
             },
-            dismissButton = { TextButton(onClick = { showBrowseSaveDialog = false; browseSavePoint = null }) { Text("キャンセル") } }
+            dismissButton = { TextButton(onClick = { Sfx.play(Sfx.CLICK); showBrowseSaveDialog = false; browseSavePoint = null }) { Text("キャンセル", color = Color.LightGray) } }
         )
     }
 
