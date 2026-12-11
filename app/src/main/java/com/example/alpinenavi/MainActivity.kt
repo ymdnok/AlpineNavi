@@ -805,7 +805,7 @@ fun NaviScreenInner() {
                 Column(Modifier.align(Alignment.TopStart)
                     .padding(start = 8.dp, top = if (showEntranceIcPanel) 82.dp else 8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (!showRouteOptions && !mapBrowseMode && !(showSearch && searchStartsNearby)) {
+                    if (!showRouteOptions && !mapBrowseMode && !showSearch) {
                         Box(Modifier.background(Navy, RoundedCornerShape(7.dp)).padding(horizontal = 14.dp, vertical = 8.dp)) {
                             Text(clock.format(Date(now)), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
                         }
@@ -1129,7 +1129,7 @@ fun NaviScreenInner() {
                 }
             }
         }
-        if (!mapBrowseMoving && !showRouteOptions && !mapBrowseMode && !(showSearch && searchStartsNearby)) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(72.dp).background(Navy), verticalAlignment = Alignment.CenterVertically) {
+        if (!mapBrowseMoving && !showRouteOptions && !mapBrowseMode && !showSearch) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(72.dp).background(Navy), verticalAlignment = Alignment.CenterVertically) {
             BarBtn("MENU", sound = Sfx.MENU) { showMenu = true }
             run {
                 val homeSrc = remember { MutableInteractionSource() }
@@ -1344,11 +1344,12 @@ fun NaviScreenInner() {
             nearbyCenter = if (mapBrowseMode) (mapBrowseCenter ?: mv?.mapboxMap?.cameraState?.center) else me,
             nearbySearchTick = mapBrowseTick,
             onFocusCandidate = { candidate ->
+                follow = false
+                mapBrowseMode = true
+                mapBrowseCenter = candidate.point
+                nearbyPins = listOf(candidate)
                 mv?.mapboxMap?.setCamera(CameraOptions.Builder().center(candidate.point).build())
-                if (mapBrowseMode) {
-                    mapBrowseCenter = candidate.point
-                    mapBrowseTick++
-                }
+                mapBrowseTick++
                 camTick++
             }
         )
