@@ -632,17 +632,30 @@ fun NaviScreenInner() {
                         m.location.addOnIndicatorPositionChangedListener { p ->
                             val t = System.currentTimeMillis()
                             val prev = me
-                            val movedM = if (prev != null) dist(prev, p) else 999f
-                            // 止まっているときの小さなブレ(GPSジッター)は無視する
-                            if (speedMps < 0.6f && prev != null && movedM < 8f) {
+                            val movedM = if (prev != null) dist(prev, p) else Float.MAX_VALUE
+                            val elapsedSec = if (anchorMs > 0L) ((t - anchorMs) / 1000f).coerceAtLeast(0.1f) else 0f
+                            val measuredSpeed = if (anchor != null && elapsedSec > 0f) dist(anchor!!, p) / elapsedSec else 0f
+
+                            // GPSジッター対策: 停車中は大きめの移動閾値を設け、
+                            // 短時間の飛び値・異常な速度は採用しない。
+                            val likelyStationary = speedMps < 1.5f && measuredSpeed < 2.5f
+                            val minimumMoveMeters = if (likelyStationary) 12f else 4f
+                            val implausibleJump = prev != null && elapsedSec in 0.1f..5f && measuredSpeed > 45f
+
+                            if (prev != null && (movedM < minimumMoveMeters || implausibleJump)) {
                                 lastFixMs = t
+                                if (anchor == null || t - anchorMs >= 2500L) {
+                                    anchor = p
+                                    anchorMs = t
+                                }
                             } else {
                                 val a = anchor
-                                if (a == null) { anchor = p; anchorMs = t }
-                                else if (t - anchorMs > 800) {
-                                    val v = dist(a, p) / ((t - anchorMs) / 1000f)
-                                    if (v < 70f) speedMps = speedMps * 0.5f + v * 0.5f
-                                    anchor = p; anchorMs = t
+                                if (a == null || t - anchorMs >= 2500L) {
+                                    anchor = p
+                                    anchorMs = t
+                                }
+                                if (prev != null && elapsedSec >= 1.5f && measuredSpeed < 45f) {
+                                    speedMps = speedMps * 0.75f + measuredSpeed * 0.25f
                                 }
                                 lastFixMs = t
                                 estimating = false
