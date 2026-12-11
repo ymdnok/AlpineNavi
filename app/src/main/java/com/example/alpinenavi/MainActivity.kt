@@ -770,9 +770,10 @@ fun NaviScreenInner() {
                 val routeForEntry = routeOptions.firstOrNull { it.kind == selectedRoute?.kind }
                     ?: routeOptions.firstOrNull { it.kind == "推奨" }
                     ?: routeOptions.firstOrNull()
-                // 一般道ルートでは入口IC表示を出さない。高速道路を含む候補のときだけ表示する。
-                val showEntranceIcPanel = showRouteOptions && routeForEntry != null &&
-                    routeForEntry.kind != "一般道"
+                // 推奨ルートでも、実際に高速道路区間を通る場合だけ入口ICを表示する。
+                // 「推奨」というルート種別だけでは高速道路利用の根拠にしない。
+                val usesHighway = routeForEntry?.steps?.any { it.highway } == true
+                val showEntranceIcPanel = showRouteOptions && usesHighway
                 // 案内文の文字列だけで判定せず、確認済み入口座標と選択ルートを照合する。
                 val entranceIcName = if (showEntranceIcPanel && routeForEntry != null) {
                     findVerifiedEntranceIc(ctx, routeForEntry)
