@@ -1437,6 +1437,7 @@ private fun AlpineMainMenu(onClose: () -> Unit, onSettings: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ScaleMapButton(label: String, direction: Int, scaleMeters: Int, onStep: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
