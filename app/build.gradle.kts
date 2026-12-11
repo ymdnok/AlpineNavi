@@ -46,4 +46,6 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation("com.mapbox.maps:android:11.8.0")
+    // Mapbox LocationComponent uses Google Fused Location Provider when available.
+    implementation("com.google.android.gms:play-services-location:21.3.0")
 }
