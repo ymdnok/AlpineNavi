@@ -1342,7 +1342,11 @@ fun NaviScreenInner() {
             { showSearch = false; showSettings = true },
             animateEntrance = !searchStartsNearby,
             nearbyCenter = if (mapBrowseMode) (mapBrowseCenter ?: mv?.mapboxMap?.cameraState?.center) else me,
-            nearbySearchTick = mapBrowseTick
+            nearbySearchTick = mapBrowseTick,
+            onFocusCandidate = { candidate ->
+                mv?.mapboxMap?.setCamera(CameraOptions.Builder().center(candidate.point).build())
+                camTick++
+            }
         )
     }}
 
@@ -2204,7 +2208,8 @@ private fun AlpineSearchPanel(
     onSettings: () -> Unit = {},
     animateEntrance: Boolean = true,
     nearbyCenter: Point? = me,
-    nearbySearchTick: Int = 0
+    nearbySearchTick: Int = 0,
+    onFocusCandidate: (DestinationCandidate) -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
@@ -2277,6 +2282,9 @@ private fun AlpineSearchPanel(
     }
     var prefecture by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<DestinationCandidate>>(emptyList()) }
+    var focusedResultKey by remember { mutableStateOf<String?>(null) }
+    fun resultKey(candidate: DestinationCandidate) =
+        "${candidate.point.longitude()},${candidate.point.latitude()}"
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var nearbyCategory by remember { mutableStateOf("") }
@@ -2478,7 +2486,7 @@ private fun AlpineSearchPanel(
         entranceStage = 2
     }
     BoxWithConstraints(
-        Modifier.fillMaxSize().background(
+        Modifier.fillMaxSize().clipToBounds().background(
             if (page in setOf("results", "nearby_results")) Color.Transparent else Color.Black.copy(
                 alpha = if (animateEntrance) animateFloatAsState(
                     if (overlayVisible) 0xB8 / 255f else 0f,
@@ -2497,7 +2505,7 @@ private fun AlpineSearchPanel(
         val panelScale = if (animateEntrance) animateFloatAsState(if (entranceStage >= 2) 1f else 0.10f, tween(375), label = "searchPanelScale").value else 1f
         Column(
             (if (page in setOf("results", "nearby_results")) {
-                Modifier.fillMaxWidth(0.50f).fillMaxHeight().align(Alignment.CenterEnd)
+                Modifier.fillMaxWidth(0.50f).fillMaxHeight().align(Alignment.CenterEnd).clipToBounds()
             } else if (page == "saved_keyboard") {
                 Modifier.fillMaxSize()
             } else {
@@ -2879,16 +2887,29 @@ private fun AlpineSearchPanel(
                         Text(results.size.toString() + "件", color = Color.White, modifier = Modifier.weight(1f))
                         Text("距離順", color = Color(0xFFFFD36A))
                     }
-                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
+                    Column(Modifier.weight(1f).clipToBounds().verticalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
                         results.forEach { candidate ->
+                            val candidateKey = resultKey(candidate)
+                            val isFocused = focusedResultKey == candidateKey
                             val measureOrigin = if (page == "nearby_results") nearbyCenter else me
                             val meters = measureOrigin?.let { dm(it, candidate.point) } ?: 0.0
                             val bearing = measureOrigin?.let { bearingDeg(it, candidate.point) } ?: 0.0
                             val compass = listOf("↑","↗","→","↘","↓","↙","←","↖")[
                                 (((bearing / 45.0).roundToInt() % 8) + 8) % 8]
                             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)
-                                .background(Color(0xB8303B49), RoundedCornerShape(5.dp))
-                                .clickable { Sfx.play(Sfx.CLICK); onPick(candidate) }.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                                .background(if (isFocused) Color(0xCC66501B) else Color(0xB8303B49), RoundedCornerShape(5.dp))
+                                .border(if (isFocused) 2.dp else 1.dp, if (isFocused) Color(0xFFFFD36A) else Color(0xFF536273), RoundedCornerShape(5.dp))
+                                .clickable {
+                                    Sfx.play(Sfx.CLICK)
+                                    if (focusedResultKey == candidateKey) {
+                                        focusedResultKey = null
+                                        onPick(candidate)
+                                    } else {
+                                        focusedResultKey = candidateKey
+                                        onFocusCandidate(candidate)
+                                        message = "地図中央に表示しました。もう一度タップするとルート選択へ進みます"
+                                    }
+                                }.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(compass, color = Color(0xFF4FD8FF), fontSize = 24.sp)
                                 Text("📍", color = Color.White, fontSize = 18.sp, modifier = Modifier.padding(horizontal = 6.dp))
                                 Column(Modifier.weight(1f)) {
