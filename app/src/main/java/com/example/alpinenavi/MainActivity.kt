@@ -824,8 +824,10 @@ fun NaviScreenInner() {
                 }
                 if (mapBrowseMode && !showRouteOptions) {
                     // 地図中央に固定表示する十字。目的地・経由地・周辺・登録はこの座標を使う。
-                    Box(Modifier.align(Alignment.Center).size(42.dp), contentAlignment = Alignment.Center) {
-                        Text("+", color = Color.White, fontSize = 42.sp, fontWeight = FontWeight.Light)
+                    Box(Modifier.align(Alignment.Center).size(38.dp)
+                        .background(Color(0xAA182536), CircleShape)
+                        .border(2.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
+                        Text("+", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Light)
                     }
                 }
                 if (!mapBrowseMoving && mapBrowseMode && !showRouteOptions) {
