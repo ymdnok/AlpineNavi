@@ -722,6 +722,9 @@ fun NaviScreenInner() {
                                 follow = false
                                 mapBrowseMode = true
                                 mapBrowseMoving = true
+                                // 地図を操作している間だけMapbox標準コンパスを隠す。
+                                // 広域表示・詳細表示はCompose側で独立表示を維持する。
+                                m.compass.enabled = false
                             }
                             // ジェスチャー中にCompose stateを毎フレーム更新しない。
                             override fun onMove(d: MoveGestureDetector): Boolean = false
@@ -735,6 +738,7 @@ fun NaviScreenInner() {
                                             mapBrowseCenter = current
                                             mapBrowseTick++
                                             mapBrowseMoving = false
+                                            m.compass.enabled = true
                                             return@launch
                                         }
                                         previous = current
@@ -742,6 +746,7 @@ fun NaviScreenInner() {
                                     mapBrowseCenter = m.mapboxMap.cameraState.center
                                     mapBrowseTick++
                                     mapBrowseMoving = false
+                                    m.compass.enabled = true
                                 }
                             }
                         })
