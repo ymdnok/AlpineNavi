@@ -2298,18 +2298,13 @@ private fun AlpineSearchPanel(
                                                 lat to lon
                                             )
                                         }
-                                        val edit = savedPrefs.edit().clear()
-                                        // 既存のナビ設定は保持し、登録地点のキーだけを再構成する。
-                                        for ((key, value) in savedPrefs.all) {
-                                            if (!key.startsWith("map_saved_place_") && key != "map_saved_place_count") {
-                                                when (value) {
-                                                    is String -> edit.putString(key, value)
-                                                    is Boolean -> edit.putBoolean(key, value)
-                                                    is Int -> edit.putInt(key, value)
-                                                    is Long -> edit.putLong(key, value)
-                                                    is Float -> edit.putFloat(key, value)
-                                                }
-                                            }
+                                        // ナビ設定には触れず、登録地点のキーだけを詰め直す。
+                                        val edit = savedPrefs.edit()
+                                        for (i in 0 until savedCount) {
+                                            edit.remove("map_saved_place_${i}_name")
+                                                .remove("map_saved_place_${i}_category")
+                                                .remove("map_saved_place_${i}_lat")
+                                                .remove("map_saved_place_${i}_lon")
                                         }
                                         all.forEachIndexed { n, entry ->
                                             edit.putString("map_saved_place_${n}_name", entry.first)
