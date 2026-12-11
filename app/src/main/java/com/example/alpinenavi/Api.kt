@@ -109,9 +109,9 @@ suspend fun searchDestinations(q: String, near: Point?, token: String): List<Des
 /** Search Boxカテゴリ検索。周辺施設を現在地の近い順に返す */
 suspend fun searchNearbyDestinations(categoryId: String, near: Point, token: String): List<DestinationCandidate> =
     withContext(Dispatchers.IO) {
-        val proximity = "\${near.longitude()},\${near.latitude()}"
-        val url = "https://api.mapbox.com/search/searchbox/v1/category/\$categoryId" +
-            "?proximity=\$proximity&limit=25&language=ja&access_token=\$token"
+        val proximity = "${near.longitude()},${near.latitude()}"
+        val url = "https://api.mapbox.com/search/searchbox/v1/category/$categoryId" +
+            "?proximity=$proximity&limit=25&language=ja&access_token=$token"
         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 12000
@@ -122,7 +122,7 @@ suspend fun searchNearbyDestinations(categoryId: String, near: Point, token: Str
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             val body = stream?.bufferedReader()?.use { it.readText() } ?: ""
             if (code !in 200..299) {
-                android.util.Log.e("DestinationSearch", "Category HTTP \$code: \$body")
+                android.util.Log.e("DestinationSearch", "Category HTTP $code: $body")
                 return@withContext emptyList()
             }
             val features = JSONObject(body).optJSONArray("features") ?: return@withContext emptyList()
@@ -144,7 +144,7 @@ suspend fun searchNearbyDestinations(categoryId: String, near: Point, token: Str
                 results.add(DestinationCandidate(Point.fromLngLat(lon, lat), name, address,
                     properties.optString("feature_type", "poi")))
             }
-            results.distinctBy { "\${it.name}|\${it.point.longitude()}|\${it.point.latitude()}" }
+            results.distinctBy { "${it.name}|${it.point.longitude()}|${it.point.latitude()}" }
                 .sortedBy { dm(near, it.point) }
         } finally {
             connection.disconnect()
