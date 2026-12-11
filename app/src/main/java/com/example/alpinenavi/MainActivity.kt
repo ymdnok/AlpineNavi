@@ -433,6 +433,8 @@ fun NaviScreenInner() {
         scope.launch {
             val opts = runCatching { fetchRouteOptions(from, dest, name, token) }.getOrDefault(emptyList())
             if (opts.isEmpty()) { Toast.makeText(ctx, "ルートが見つかりません", Toast.LENGTH_SHORT).show(); return@launch }
+            // ルート選択中は前回の案内ルート（青）を残さず、候補線だけを表示する。
+            drawRoute(null)
             routeOptions = opts
             selectedRoute = opts.firstOrNull { it.kind == "推奨" } ?: opts.firstOrNull()
             showRouteOptions = true
@@ -1260,7 +1262,9 @@ private fun applyStyle(m: MapView, night: Boolean, pts: List<Point>, lm: Set<Str
         // 目的地検索後のルート候補プレビュー(推奨=オレンジ、一般道=青、有料=緑、幹線=黄)
         for ((id, color) in listOf("preview-rec" to "#FF8A1E", "preview-gen" to "#1E6BFF", "preview-toll" to "#1EBF5A", "preview-arterial" to "#F2D11E")) {
             st.addSource(geoJsonSource(id) {})
-            st.addLayer(lineLayer("$id-line", id) { lineColor(color); lineWidth(6.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND) })
+            // 候補線の縁取りと本線を同じ色系で描き、ルート選択カードの色と視認性を統一する。
+            st.addLayer(lineLayer("$id-casing", id) { lineColor("#17212D"); lineWidth(11.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND) })
+            st.addLayer(lineLayer("$id-line", id) { lineColor(color); lineWidth(7.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND) })
         }
         onReady()
     }
