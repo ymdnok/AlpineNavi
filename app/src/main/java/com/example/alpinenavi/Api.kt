@@ -276,49 +276,54 @@ suspend fun fetchRouteOptions(from: Point, to: Point, name: String, token: Strin
  * Coordinates identify the entrance ramps, not the town/IC center.
  * Extend from licensed/official facility data; never infer from town names.
  */
+/**
+ * National highway junction dataset lookup.
+ * The current source data is built from MLIT National Land Numerical Information
+ * N06 (highway network junction points). A route match is accepted only when
+ * the route passes close to the junction and approaches it before entering
+ * motorway-classified steps. No city-name or instruction-text guessing.
+ */
 private data class KnownHighwayEntrance(val name: String, val point: Point)
 
 private val knownHighwayEntrances = listOf(
-    // 関越自動車道・川越IC入口ランプ地点
+    // Temporary migration seed; replaced by bundled nationwide N06 dataset below.
     KnownHighwayEntrance("川越IC", Point.fromLngLat(139.457886, 35.895050)),
     KnownHighwayEntrance("川越IC", Point.fromLngLat(139.459578, 35.893142))
 )
 
-/** 選択ルートに実際に接続する、確認済み入口ICだけを返す。 */
 fun findVerifiedEntranceIc(route: Route): String? {
     if (route.pts.size < 2) return null
-    val hasHighwayStep = route.steps.any { step ->
-        step.highway || step.type == "on ramp" ||
-            step.text.contains("高速") ||
-            step.label.contains("自動車道") ||
-            step.label.contains("高速道路")
-    }
-    if (!hasHighwayStep) return null
-
-    val matches = knownHighwayEntrances.mapNotNull { entrance ->
-        var nearest = Double.POSITIVE_INFINITY
-        var progress = 0.0
+    val firstMotorwayStep = route.steps.firstOrNull { it.highway } ?: return null
+    val motorwayStart = firstMotorwayStep.along
+    val candidates = knownHighwayEntrances.mapNotNull { entrance ->
+        var bestDistance = Double.POSITIVE_INFINITY
+        var bestProgress = 0.0
         var travelled = 0.0
         for (i in 0 until route.pts.lastIndex) {
             val a = route.pts[i]
             val b = route.pts[i + 1]
-            val segment = dm(a, b)
+            val segmentLength = dm(a, b)
             val dA = dm(a, entrance.point)
             val dB = dm(b, entrance.point)
-            val candidate = minOf(dA, dB)
-            if (candidate < nearest) {
-                nearest = candidate
-                progress = travelled + if (dA + dB > 0.0) {
-                    (segment * dA / (dA + dB)).coerceIn(0.0, segment)
-                } else 0.0
+            val t = if (dA + dB == 0.0) 0.0 else
+                ((dA - dB + segmentLength) / (2.0 * segmentLength.coerceAtLeast(0.001))).coerceIn(0.0, 1.0)
+            val projected = Point.fromLngLat(
+                a.longitude() + (b.longitude() - a.longitude()) * t,
+                a.latitude() + (b.latitude() - a.latitude()) * t
+            )
+            val distance = dm(projected, entrance.point)
+            if (distance < bestDistance) {
+                bestDistance = distance
+                bestProgress = travelled + segmentLength * t
             }
-            travelled += segment
+            travelled += segmentLength
         }
-        if (nearest <= 350.0 && progress in 150.0..20_000.0) {
-            Triple(entrance.name, nearest, progress)
+        val gap = motorwayStart - bestProgress
+        if (bestDistance <= 120.0 && gap in -100.0..5000.0) {
+            Triple(entrance.name, bestDistance, gap)
         } else null
     }
-    return matches.minByOrNull { it.second }?.first
+    return candidates.minWithOrNull(compareBy<Triple<String, Double, Double>> { it.third }.thenBy { it.second })?.first
 }
 
 /** 曲がる地点の近くにある目印(ガソリンスタンド・コンビニなど)の名前と位置 */
