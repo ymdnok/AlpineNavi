@@ -1694,13 +1694,58 @@ private fun AlpineSearchPanel(
         }
     }
     @Composable
+    fun SearchMenuIcon(label: String, fallback: String) {
+        val edge = when (label) {
+            "住所" -> Color(0xFF42E6D2)
+            "名称" -> Color(0xFFD77BFF)
+            "自宅" -> Color(0xFF55BFFF)
+            "電話番号" -> Color(0xFF62E879)
+            "周辺" -> Color(0xFFFF9B45)
+            "ジャンル" -> Color(0xFF54B9FF)
+            else -> Color(0xFF6BCBFF)
+        }
+        Box(
+            Modifier.size(58.dp)
+                .background(Color(0xFF07151D), RoundedCornerShape(11.dp))
+                .border(2.dp, edge, RoundedCornerShape(11.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            when (label) {
+                "住所" -> Text("📍", fontSize = 37.sp)
+                "名称" -> Text("あ", color = Color(0xFFE66BFF), fontSize = 39.sp, fontWeight = FontWeight.Bold)
+                "自宅" -> Text("🏠", fontSize = 36.sp)
+                "電話番号" -> Text("📞", fontSize = 36.sp)
+                "周辺" -> Text("🧭", fontSize = 36.sp)
+                "ジャンル" -> Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Box(Modifier.size(22.dp, 20.dp).background(Color(0xFF087F4C), RoundedCornerShape(3.dp)), contentAlignment = Alignment.Center) {
+                            Text("24", color = Color(0xFF42F59B), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Box(Modifier.size(22.dp, 20.dp).background(Color(0xFF44321B), RoundedCornerShape(3.dp)), contentAlignment = Alignment.Center) {
+                            Text("🍴", fontSize = 13.sp)
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Box(Modifier.size(22.dp, 20.dp).background(Color(0xFF501326), RoundedCornerShape(3.dp)), contentAlignment = Alignment.Center) {
+                            Text("⛽", fontSize = 13.sp)
+                        }
+                        Box(Modifier.size(22.dp, 20.dp).background(Color(0xFF102F58), RoundedCornerShape(3.dp)), contentAlignment = Alignment.Center) {
+                            Text("P", color = Color(0xFF31B8FF), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                else -> Text(fallback, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+    @Composable
     fun tile(label: String, icon: String, action: () -> Unit) {
         Column(Modifier.fillMaxWidth().padding(4.dp).height(100.dp)
             .background(Color(0xA0182433), RoundedCornerShape(7.dp))
             .border(1.dp, Color(0xFF4C718C), RoundedCornerShape(7.dp))
             .clickable(onClick = { Sfx.play(Sfx.CLICK); action() }).padding(6.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Text(icon, color = Color(0xFF4FD8FF), fontSize = 27.sp, fontWeight = FontWeight.Bold)
+            SearchMenuIcon(label, icon)
             Text(label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         }
     }
