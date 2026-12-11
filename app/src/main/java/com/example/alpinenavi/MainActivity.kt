@@ -231,7 +231,9 @@ fun NaviScreenInner() {
     var stepIdx by remember { mutableIntStateOf(0) }
     var follow by remember { mutableStateOf(true) }
     var mapBrowseMode by remember { mutableStateOf(false) }
+    var mapBrowseMoving by remember { mutableStateOf(false) }
     var mapBrowseCenter by remember { mutableStateOf<Point?>(null) }
+    var searchStartsNearby by remember { mutableStateOf(false) }
     var mapBrowseTick by remember { mutableIntStateOf(0) }
     var showBrowseSaveDialog by remember { mutableStateOf(false) }
     var browseSavePoint by remember { mutableStateOf<Point?>(null) }
@@ -325,7 +327,8 @@ fun NaviScreenInner() {
         }
     }
 
-    LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
+    // 時計・到着予定時刻・住所キャッシュ判定は10秒単位で十分。毎秒の画面全体再描画を避ける。
+    LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(10_000) } }
     LaunchedEffect(Unit) {
         while (true) {
             nowPlaying = runCatching {
@@ -337,7 +340,8 @@ fun NaviScreenInner() {
                 val artist = md?.getString(MediaMetadata.METADATA_KEY_ARTIST)
                 if (title.isNullOrBlank()) "" else if (artist.isNullOrBlank()) title else "$title - $artist"
             }.getOrDefault("")
-            delay(2000)
+            // 音楽セッション照会を2秒間隔から10秒間隔にし、不要なOS問い合わせを減らす。
+            delay(10_000)
         }
     }
     LaunchedEffect(me == null, now / 60000) {
@@ -712,11 +716,28 @@ fun NaviScreenInner() {
                             override fun onMoveBegin(d: MoveGestureDetector) {
                                 follow = false
                                 mapBrowseMode = true
+                                mapBrowseMoving = true
                             }
-                            override fun onMove(d: MoveGestureDetector): Boolean { camTick++; return false }
+                            // ジェスチャー中にCompose stateを毎フレーム更新しない。
+                            override fun onMove(d: MoveGestureDetector): Boolean = false
                             override fun onMoveEnd(d: MoveGestureDetector) {
-                                mapBrowseCenter = m.mapboxMap.cameraState.center
-                                mapBrowseTick++
+                                scope.launch {
+                                    var previous = m.mapboxMap.cameraState.center
+                                    repeat(10) {
+                                        delay(150)
+                                        val current = m.mapboxMap.cameraState.center
+                                        if (dist(previous, current) < 1.5f) {
+                                            mapBrowseCenter = current
+                                            mapBrowseTick++
+                                            mapBrowseMoving = false
+                                            return@launch
+                                        }
+                                        previous = current
+                                    }
+                                    mapBrowseCenter = m.mapboxMap.cameraState.center
+                                    mapBrowseTick++
+                                    mapBrowseMoving = false
+                                }
                             }
                         })
                     }
@@ -798,7 +819,7 @@ fun NaviScreenInner() {
                     }
 
                 }
-                if (mapBrowseMode && !showRouteOptions) {
+                if (!mapBrowseMoving && mapBrowseMode && !showRouteOptions) {
                     val center = mapBrowseCenter ?: mv?.mapboxMap?.cameraState?.center
                     val offsetMeters = if (center != null && me != null) dist(me!!, center).toInt() else 0
                     val offsetLabel = if (offsetMeters >= 1000) "%.1fkm".format(offsetMeters / 1000.0) else "${offsetMeters}m"
@@ -817,6 +838,7 @@ fun NaviScreenInner() {
                                 }
                                 BrowseActionButton("周辺", Color(0xFFE28B32), true) {
                                     mapBrowseCenter = center
+                                    searchStartsNearby = true
                                     showSearch = true
                                 }
                                 BrowseActionButton("経由地", Color(0xFF159B83), route != null) {
@@ -841,6 +863,7 @@ fun NaviScreenInner() {
                             .clickable {
                                 Sfx.play(Sfx.CLICK)
                                 mapBrowseMode = false
+                                mapBrowseMoving = false
                                 mapBrowseCenter = null
                                 follow = true
                                 me?.let { mv?.mapboxMap?.setCamera(CameraOptions.Builder().center(it).build()) }
@@ -848,7 +871,7 @@ fun NaviScreenInner() {
                         contentAlignment = Alignment.Center
                     ) { Text("↩", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold) }
                 }
-                if (!mapBrowseMode) {
+                if (!mapBrowseMoving) {
                     MapBtn("広域表示", modifier = Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 124.dp)) {
                         mv?.mapboxMap?.let { it.setCamera(CameraOptions.Builder().zoom(it.cameraState.zoom - 1).build()) }; camTick++
                     }
@@ -1968,13 +1991,14 @@ private val JAPAN_PREFECTURES = listOf(
 private fun AlpineSearchPanel(
     token: String, me: Point?, canClearRoute: Boolean, onClearRoute: () -> Unit, onClose: () -> Unit,
     onPick: (DestinationCandidate) -> Unit, onVia: (DestinationCandidate) -> Unit,
-    onHome: () -> Unit, onNearby: (List<DestinationCandidate>) -> Unit
+    onHome: () -> Unit, onNearby: (List<DestinationCandidate>) -> Unit,
+    initialPage: String = "menu"
 ) {
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
     val savedPrefs = remember { ctx.getSharedPreferences("navi", Context.MODE_PRIVATE) }
     var savedCategory by remember { mutableStateOf("特別") }
-    var page by remember { mutableStateOf("menu") }
+    var page by remember { mutableStateOf(initialPage) }
     var query by remember { mutableStateOf("") }
     var prefecture by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<DestinationCandidate>>(emptyList()) }
