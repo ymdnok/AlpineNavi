@@ -86,6 +86,8 @@ import com.mapbox.maps.CameraOptions
 import com.mapbox.maps.EdgeInsets
 import com.mapbox.maps.ImageHolder
 import com.mapbox.maps.MapView
+import com.mapbox.maps.plugin.Plugin
+import com.mapbox.maps.plugin.compass.CompassPlugin
 import com.mapbox.maps.Style
 import com.mapbox.maps.extension.style.layers.addLayer
 import com.mapbox.maps.extension.style.layers.generated.circleLayer
@@ -724,7 +726,7 @@ fun NaviScreenInner() {
                                 mapBrowseMoving = true
                                 // 地図を操作している間だけMapbox標準コンパスを隠す。
                                 // 広域表示・詳細表示はCompose側で独立表示を維持する。
-                                m.compass.enabled = false
+                                m.mapboxMap.getPlugin<CompassPlugin>(Plugin.MAPBOX_COMPASS_PLUGIN_ID)?.enabled = false
                             }
                             // ジェスチャー中にCompose stateを毎フレーム更新しない。
                             override fun onMove(d: MoveGestureDetector): Boolean = false
@@ -738,7 +740,7 @@ fun NaviScreenInner() {
                                             mapBrowseCenter = current
                                             mapBrowseTick++
                                             mapBrowseMoving = false
-                                            m.compass.enabled = true
+                                            m.mapboxMap.getPlugin<CompassPlugin>(Plugin.MAPBOX_COMPASS_PLUGIN_ID)?.enabled = true
                                             return@launch
                                         }
                                         previous = current
@@ -746,7 +748,7 @@ fun NaviScreenInner() {
                                     mapBrowseCenter = m.mapboxMap.cameraState.center
                                     mapBrowseTick++
                                     mapBrowseMoving = false
-                                    m.compass.enabled = true
+                                    m.mapboxMap.getPlugin<CompassPlugin>(Plugin.MAPBOX_COMPASS_PLUGIN_ID)?.enabled = true
                                 }
                             }
                         })
