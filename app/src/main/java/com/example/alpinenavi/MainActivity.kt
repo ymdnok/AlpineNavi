@@ -667,9 +667,15 @@ fun NaviScreenInner() {
                     }
                 }
                 val routeForEntry = selectedRoute ?: routeOptions.firstOrNull()
+                // 入口ICとして確認できる名称を持つ on-ramp のみ採用する。
+                // Mapboxの道路名だけではIC名と断定できないため、推測表示しない。
                 val entranceIc = if (showRouteOptions && routeForEntry != null &&
                     routeForEntry.steps.any { it.highway || it.type == "on ramp" }) {
-                    routeForEntry.steps.firstOrNull { it.type == "on ramp" }
+                    routeForEntry.steps.firstOrNull { step ->
+                        step.type == "on ramp" && step.label.isNotBlank() &&
+                            (step.label.contains("IC", ignoreCase = true) ||
+                             step.label.contains("インター") || step.label.contains("入口"))
+                    }
                 } else null
                 val entranceIcName = entranceIc?.label?.takeIf { it.isNotBlank() }
                 if (entranceIcName != null) {
@@ -684,8 +690,10 @@ fun NaviScreenInner() {
                 Column(Modifier.align(Alignment.TopStart)
                     .padding(start = 8.dp, top = if (entranceIcName != null) 82.dp else 8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(Modifier.background(Navy, RoundedCornerShape(6.dp)).padding(horizontal = 10.dp, vertical = 4.dp)) {
-                        Text(clock.format(Date(now)), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    if (!showRouteOptions) {
+                        Box(Modifier.background(Navy, RoundedCornerShape(6.dp)).padding(horizontal = 10.dp, vertical = 4.dp)) {
+                            Text(clock.format(Date(now)), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                     route?.let { r ->
                         val remainVias = r.vias.drop(arrivedVia)
