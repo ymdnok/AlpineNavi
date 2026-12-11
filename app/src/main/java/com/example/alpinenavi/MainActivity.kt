@@ -666,22 +666,23 @@ fun NaviScreenInner() {
                         MapFlag(mv, v.first, Color(0xFFFFC107), num, t1, t2)
                     }
                 }
-                if (showRouteOptions) {
-                    val routeForSign = selectedRoute ?: routeOptions.firstOrNull()
-                    val entry = routeForSign?.steps?.firstOrNull {
-                        it.type == "on ramp" || it.type == "merge" || it.highway
-                    }
-                    if (entry != null) {
-                        Column(Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 8.dp)
-                            .widthIn(max = 290.dp).background(Color(0xFF078C32), RoundedCornerShape(5.dp))
-                            .border(2.dp, Color.White, RoundedCornerShape(5.dp)).padding(horizontal = 14.dp, vertical = 7.dp)) {
-                            Text("入口", color = Color.White, fontSize = 12.sp)
-                            Text(entry.label.ifBlank { entry.text }, color = Color.White, fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold, maxLines = 2)
-                        }
+                val routeForEntry = selectedRoute ?: routeOptions.firstOrNull()
+                val entranceIc = if (showRouteOptions && routeForEntry != null &&
+                    routeForEntry.steps.any { it.highway || it.type == "on ramp" }) {
+                    routeForEntry.steps.firstOrNull { it.type == "on ramp" }
+                } else null
+                if (entranceIc != null) {
+                    Column(Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 8.dp)
+                        .widthIn(max = 290.dp).background(Color(0xFF078C32), RoundedCornerShape(5.dp))
+                        .border(2.dp, Color.White, RoundedCornerShape(5.dp)).padding(horizontal = 14.dp, vertical = 7.dp)) {
+                        Text("高速道路 入口IC", color = Color.White, fontSize = 12.sp)
+                        Text(entranceIc.label.ifBlank { entranceIc.exits }.ifBlank { "入口IC名を取得できません" },
+                            color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 2)
                     }
                 }
-                Column(Modifier.align(Alignment.TopStart).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.align(Alignment.TopStart)
+                    .padding(start = 8.dp, top = if (entranceIc != null) 82.dp else 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(Modifier.background(Navy, RoundedCornerShape(6.dp)).padding(horizontal = 10.dp, vertical = 4.dp)) {
                         Text(clock.format(Date(now)), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     }
