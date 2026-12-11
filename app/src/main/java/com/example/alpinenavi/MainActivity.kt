@@ -557,7 +557,7 @@ fun NaviScreenInner() {
     LaunchedEffect(estimating) {
         mv?.location?.updateSettings {
             enabled = !estimating
-            puckBearingEnabled = speedMps > 2.5f
+            puckBearingEnabled = true
             puckBearing = PuckBearing.COURSE
             locationPuck = LocationPuck2D(bearingImage = ImageHolder.from(R.drawable.alpine_puck))
         }
@@ -634,9 +634,8 @@ fun NaviScreenInner() {
                             val prev = me
                             val movedM = if (prev != null) dist(prev, p) else 999f
                             // 止まっているときの小さなブレ(GPSジッター)は無視する
-                            if (speedMps < 2.5f && prev != null && movedM < 12f) {
+                            if (speedMps < 0.6f && prev != null && movedM < 8f) {
                                 lastFixMs = t
-                                m.location.updateSettings { puckBearingEnabled = false }
                             } else {
                                 val a = anchor
                                 if (a == null) { anchor = p; anchorMs = t }
@@ -646,7 +645,6 @@ fun NaviScreenInner() {
                                     anchor = p; anchorMs = t
                                 }
                                 lastFixMs = t
-                                m.location.updateSettings { puckBearingEnabled = speedMps > 2.5f }
                                 estimating = false
                                 me = p
                                 if (follow) m.mapboxMap.setCamera(CameraOptions.Builder().center(p).build())
@@ -656,7 +654,7 @@ fun NaviScreenInner() {
                             val prevH = heading
                             if (prevH >= 0 && angDiff(b, prevH) > 28.0) turningUntil = System.currentTimeMillis() + 500
                             // 止まっている・ごく低速のときは、向きがぐるぐる回って見えるのを防ぐため更新しない
-                            if (speedMps > 2.5f) {
+                            if (speedMps > 1.2f) {
                                 heading = b
                                 if (follow && route != null) m.mapboxMap.setCamera(CameraOptions.Builder().bearing(b).build())
                             }
