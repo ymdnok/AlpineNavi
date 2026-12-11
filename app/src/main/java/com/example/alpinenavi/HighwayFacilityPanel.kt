@@ -79,7 +79,7 @@ fun HighwayFacilityPanel(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        selected.type.name,
+                        when (selected.type) {\n                            HighwayFacilityType.IC -> "IC"\n                            HighwayFacilityType.JCT -> "JCT"\n                            HighwayFacilityType.SA -> "SA"\n                            HighwayFacilityType.PA -> "PA"\n                            HighwayFacilityType.REST_AREA -> "休憩施設"\n                        },
                         color = Color.White,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
