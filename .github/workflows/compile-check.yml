@@ -1,11 +1,11 @@
-name: Compile check (feature branch)
+name: Build APK (feature branch)
 on:
   push:
     branches:
       - feature/highway-facility-data
   workflow_dispatch:
 jobs:
-  compile:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,32 +16,70 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
-      # Compile-only placeholders. These values are not suitable for runtime API access.
-      - name: Create placeholder API resources
-        run: |
-          mkdir -p app/src/main/res/values
-          cat > app/src/main/res/values/mapbox_access_token.xml <<'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <resources>
-              <string name="mapbox_access_token" translatable="false">compile-only-placeholder</string>
-          </resources>
-          EOF
-          cat > app/src/main/res/values/geoapify_api_key.xml <<'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <resources>
-              <string name="geoapify_api_key" translatable="false">compile-only-placeholder</string>
-          </resources>
-          EOF
-      - name: Create temporary debug signing key
-        run: |
-          keytool -genkeypair -v -keystore app/compile-check.jks -storetype PKCS12 \
-            -storepass compilecheck -keypass compilecheck -alias compilecheck \
-            -keyalg RSA -keysize 2048 -validity 2 \
-            -dname "CN=Compile Check, OU=CI, O=AlpineNavi, L=Tokyo, S=Tokyo, C=JP"
-      - name: Compile debug APK
+      - name: Write Mapbox token
         env:
-          SIGNING_STORE_FILE: compile-check.jks
-          SIGNING_STORE_PASSWORD: compilecheck
-          SIGNING_KEY_ALIAS: compilecheck
-          SIGNING_KEY_PASSWORD: compilecheck
+          MAPBOX_TOKEN: ${{ secrets.MAPBOX_TOKEN }}
+        run: |
+          if [ -z "$MAPBOX_TOKEN" ]; then
+            echo "Missing MAPBOX_TOKEN repository secret."
+            exit 1
+          fi
+          mkdir -p app/src/main/res/values
+          cat > app/src/main/res/values/mapbox_access_token.xml <<EOF
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string name="mapbox_access_token" translatable="false">$MAPBOX_TOKEN</string>
+          </resources>
+          EOF
+      - name: Write Geoapify API key
+        env:
+          GEOAPIFY_API_KEY: ${{ secrets.GEOAPIFY_API_KEY }}
+        run: |
+          if [ -z "$GEOAPIFY_API_KEY" ]; then
+            echo "Missing GEOAPIFY_API_KEY repository secret."
+            exit 1
+          fi
+          cat > app/src/main/res/values/geoapify_api_key.xml <<EOF
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string name="geoapify_api_key" translatable="false">$GEOAPIFY_API_KEY</string>
+          </resources>
+          EOF
+      - name: Configure stable app signing
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+        run: |
+          if [ -z "$SIGNING_KEYSTORE_BASE64" ]; then
+            echo "Missing SIGNING_KEYSTORE_BASE64 repository secret."
+            exit 1
+          fi
+          KEYSTORE_B64="$(printf '%s' "$SIGNING_KEYSTORE_BASE64" | tr -cd 'A-Za-z0-9+/=' | tr -d '=')"
+          case $(("${#KEYSTORE_B64}" % 4)) in
+            0) ;;
+            2) KEYSTORE_B64="${KEYSTORE_B64}==" ;;
+            3) KEYSTORE_B64="${KEYSTORE_B64}=" ;;
+            1) echo "Invalid Base64 length in SIGNING_KEYSTORE_BASE64."; exit 1 ;;
+          esac
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > app/release-keystore.jks
+          if [ ! -s app/release-keystore.jks ]; then
+            echo "Decoded keystore is empty."
+            exit 1
+          fi
+          if ! keytool -list -storetype PKCS12 -keystore app/release-keystore.jks -storepass "$SIGNING_STORE_PASSWORD" -alias "$SIGNING_KEY_ALIAS" >/dev/null 2>&1; then
+            echo "Keystore validation failed. Check signing secrets."
+            exit 1
+          fi
+      - name: Build installable debug APK
+        env:
+          SIGNING_STORE_FILE: release-keystore.jks
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AlpineNavi-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7
