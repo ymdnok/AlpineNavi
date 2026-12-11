@@ -145,6 +145,7 @@ suspend fun searchNearbyDestinations(categoryId: String, near: Point, token: Str
                     properties.optString("feature_type", "poi")))
             }
             results.distinctBy { "${it.name}|${it.point.longitude()}|${it.point.latitude()}" }
+                .filter { dm(near, it.point) <= 500.0 }
                 .sortedBy { dm(near, it.point) }
         } finally {
             connection.disconnect()
