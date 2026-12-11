@@ -396,14 +396,21 @@ fun NaviScreenInner() {
     LaunchedEffect(nearbyPins) { mv?.mapboxMap?.style?.getSourceAs<GeoJsonSource>("nearby-poi")?.featureCollection(FeatureCollection.fromFeatures(nearbyPins.map { Feature.fromGeometry(it.point) })) }
     // 施設リスト表示中は左側地図の100dpが地上610mになる縮尺に固定する。
     LaunchedEffect(showFacilityList, mv) {
+        val view = mv ?: return@LaunchedEffect
+        val map = view.mapboxMap
         if (showFacilityList) {
-            val map = mv?.mapboxMap ?: return@LaunchedEffect
+            // 右半分の施設リストを避け、地図の有効表示領域を左半分に寄せる。
+            val rightInset = view.width.toDouble() * 0.5
             val lat = Math.toRadians(map.cameraState.center.latitude())
             val density = ctx.resources.displayMetrics.density.toDouble()
             val zoom = kotlin.math.ln((40075016.686 * kotlin.math.cos(lat) * (100.0 * density)) / (512.0 * 610.0)) / kotlin.math.ln(2.0)
-            map.setCamera(CameraOptions.Builder().zoom(zoom.coerceIn(1.0, 22.0)).build())
-            camTick++
+            map.setCamera(CameraOptions.Builder().padding(EdgeInsets(0.0, rightInset, 0.0, 0.0))
+                .zoom(zoom.coerceIn(1.0, 22.0)).build())
+        } else {
+            // 施設リストを閉じたら通常の全画面地図の表示領域に戻す。
+            map.setCamera(CameraOptions.Builder().padding(EdgeInsets(0.0, 0.0, 0.0, 0.0)).build())
         }
+        camTick++
     }
     LaunchedEffect(showRouteOptions, routeOptions) {
         val m = mv ?: return@LaunchedEffect
