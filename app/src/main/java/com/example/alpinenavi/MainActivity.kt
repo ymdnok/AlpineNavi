@@ -2326,6 +2326,22 @@ private fun AlpineSearchPanel(
     val kana = listOf("わ","ら","や","ま","は","な","た","さ","か","あ","を","り","ゆ","み","ひ","に","ち","し","き","い",
         "ん","る","よ","む","ふ","ぬ","つ","す","く","う","ー","れ","小","め","へ","ね","て","せ","け","え",
         "","ろ","゛","も","ほ","の","と","そ","こ","お")
+    // 登録地点のかな入力用・端末内予測変換辞書。入力途中は読みの前方一致で候補を絞る。
+    val savedConversionDictionary = listOf(
+        "とうきょう" to "東京", "さいたま" to "埼玉", "かわごえ" to "川越", "しんじゅく" to "新宿",
+        "しぶや" to "渋谷", "よこはま" to "横浜", "おおさか" to "大阪", "なごや" to "名古屋",
+        "ほっかいどう" to "北海道", "あいち" to "愛知", "かながわ" to "神奈川", "ちば" to "千葉",
+        "ふくおか" to "福岡", "ひろしま" to "広島", "きょうと" to "京都", "こうべ" to "神戸",
+        "にほん" to "日本", "にっぽん" to "日本", "かんとう" to "関東", "かんさい" to "関西",
+        "とうほく" to "東北", "しこく" to "四国", "きゅうしゅう" to "九州", "ちゅうぶ" to "中部",
+        "どうろ" to "道路", "こうそく" to "高速", "じゅうしょ" to "住所", "なまえ" to "名前",
+        "めいしょう" to "名称", "えき" to "駅", "こうえん" to "公園", "びょういん" to "病院",
+        "がっこう" to "学校", "しやくしょ" to "市役所", "ゆうびんきょく" to "郵便局", "こんびに" to "コンビニ",
+        "すーぱー" to "スーパー", "ほてる" to "ホテル", "れすとらん" to "レストラン", "じどうしゃ" to "自動車",
+        "かいしゃ" to "会社", "じたく" to "自宅", "きた" to "北", "みなみ" to "南",
+        "ひがし" to "東", "にし" to "西", "ちゅうおう" to "中央", "しん" to "新",
+        "ひがしぐち" to "東口", "にしぐち" to "西口", "みなみぐち" to "南口", "きたぐち" to "北口"
+    )
     fun search(text: String) {
         if (text.isBlank()) return
         focusedResultKey = null
@@ -2756,6 +2772,32 @@ private fun AlpineSearchPanel(
                                     TextButton(onClick = { Sfx.play(Sfx.CLICK); if (key.isNotEmpty()) appendSavedKana(key) },
                                         modifier = Modifier.padding(2.dp).fillMaxWidth().height(42.dp).background(Color(0xFF253447), RoundedCornerShape(5.dp))) {
                                         Text(key, color = Color.White, fontSize = 18.sp)
+                                    }
+                                }
+                            }
+                            val composing = currentSavedKeyboardText()
+                            val conversionCandidates = remember(composing) {
+                                if (composing.isBlank()) emptyList() else {
+                                    val exact = savedConversionDictionary.filter { it.first == composing }.map { it.second }
+                                    val prefix = savedConversionDictionary.filter { it.first.startsWith(composing) && it.first != composing }.map { it.second }
+                                    (exact + prefix + composing + android.icu.text.Transliterator
+                                        .getInstance("Hiragana-Katakana").transliterate(composing))
+                                        .distinct().take(6)
+                                }
+                            }
+                            Row(Modifier.fillMaxWidth().height(48.dp).background(Color(0xFF202A38), RoundedCornerShape(5.dp))
+                                .padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                if (conversionCandidates.isEmpty()) {
+                                    Text("予測変換", color = Color(0xFF9EADBD), fontSize = 13.sp, modifier = Modifier.padding(horizontal = 8.dp))
+                                } else {
+                                    conversionCandidates.forEach { candidate ->
+                                        TextButton(onClick = {
+                                            Sfx.play(Sfx.CLICK)
+                                            updateSavedText(candidate)
+                                        }, modifier = Modifier.weight(1f).height(40.dp)) {
+                                            Text(candidate, color = Color.White, fontSize = 15.sp, maxLines = 1)
+                                        }
                                     }
                                 }
                             }
