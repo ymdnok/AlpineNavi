@@ -1318,7 +1318,8 @@ fun NaviScreenInner() {
                 }
             },
             if (searchStartsNearby) "nearby" else "menu",
-            if (mapBrowseMode) "地図中央" else "現在地"
+            if (mapBrowseMode) "地図中央" else "現在地",
+            { showSearch = false; showSettings = true }
         )
     }}
 
@@ -2165,7 +2166,8 @@ private fun AlpineSearchPanel(
     onPick: (DestinationCandidate) -> Unit, onVia: (DestinationCandidate) -> Unit,
     onHome: () -> Unit, onNearby: (List<DestinationCandidate>) -> Unit,
     initialPage: String = "menu",
-    originLabel: String = "現在地"
+    originLabel: String = "現在地",
+    onSettings: () -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
@@ -2182,6 +2184,19 @@ private fun AlpineSearchPanel(
     var savedLon by remember { mutableStateOf("") }
     var page by remember { mutableStateOf(initialPage) }
     var query by remember { mutableStateOf("") }
+    var searchHistory by remember { mutableStateOf(runCatching {
+        val raw = savedPrefs.getString("destination_search_history", "[]") ?: "[]"
+        val arr = org.json.JSONArray(raw)
+        List(arr.length()) { arr.getString(it) }
+    }.getOrDefault(emptyList())) }
+    fun addSearchHistory(value: String) {
+        val item = value.trim()
+        if (item.isBlank()) return
+        searchHistory = (listOf(item) + searchHistory.filterNot { it.equals(item, true) }).take(100)
+        val arr = org.json.JSONArray()
+        searchHistory.forEach { arr.put(it) }
+        savedPrefs.edit().putString("destination_search_history", arr.toString()).apply()
+    }
     var prefecture by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<DestinationCandidate>>(emptyList()) }
     var busy by remember { mutableStateOf(false) }
@@ -2192,6 +2207,7 @@ private fun AlpineSearchPanel(
         "","ろ","゛","も","ほ","の","と","そ","こ","お")
     fun search(text: String) {
         if (text.isBlank()) return
+        addSearchHistory(text)
         scope.launch {
             busy = true
             message = "検索中…"
@@ -2407,7 +2423,11 @@ private fun AlpineSearchPanel(
                                 TextButton(onClick = {
                                     Sfx.play(Sfx.CLICK)
                                     if (label == "登録地点") { savedCategory = "特別"; page = "saved_places"; message = "" }
-                                    else message = "この項目は準備中です"
+                                    else if (label == "検索履歴") { searchHistory = runCatching {
+                                        val arr = org.json.JSONArray(savedPrefs.getString("destination_search_history", "[]") ?: "[]")
+                                        List(arr.length()) { arr.getString(it) }
+                                    }.getOrDefault(emptyList()); page = "search_history"; message = "" }
+                                    else onSettings()
                                 }, modifier = Modifier.fillMaxWidth().weight(1f)) { Text(label, color = Color.White) }
                             }
                         }
@@ -2459,6 +2479,41 @@ private fun AlpineSearchPanel(
                         }
                     }
                     if (message.isNotBlank()) Text(message, color = Color(0xFFFFD36A), modifier = Modifier.padding(8.dp))
+                }
+                "search_history" -> {
+                    header("検索履歴")
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("最大100件・新しい順", color = Color.LightGray, modifier = Modifier.weight(1f), fontSize = 12.sp)
+                        TextButton(onClick = {
+                            Sfx.play(Sfx.CLICK)
+                            searchHistory = emptyList()
+                            savedPrefs.edit().remove("destination_search_history").apply()
+                        }) { Text("全消去", color = Color(0xFFFF8A80)) }
+                    }
+                    if (searchHistory.isEmpty()) {
+                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            Text("検索履歴はありません", color = Color.LightGray)
+                        }
+                    } else {
+                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
+                            searchHistory.forEachIndexed { index, term ->
+                                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)
+                                    .background(Color(0xB8303B49), RoundedCornerShape(5.dp))
+                                    .clickable { Sfx.play(Sfx.CLICK); query = term; search(term) }
+                                    .padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("⌕", color = Color(0xFF4FD8FF), fontSize = 22.sp)
+                                    Text(term, color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                                    TextButton(onClick = {
+                                        Sfx.play(Sfx.CLICK)
+                                        searchHistory = searchHistory.toMutableList().also { it.removeAt(index) }
+                                        val arr = org.json.JSONArray()
+                                        searchHistory.forEach { arr.put(it) }
+                                        savedPrefs.edit().putString("destination_search_history", arr.toString()).apply()
+                                    }) { Text("削除", color = Color.LightGray) }
+                                }
+                            }
+                        }
+                    }
                 }
                 "saved_places" -> {
                     header("登録地点")
