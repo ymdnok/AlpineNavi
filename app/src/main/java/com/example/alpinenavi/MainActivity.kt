@@ -666,18 +666,13 @@ fun NaviScreenInner() {
                         MapFlag(mv, v.first, Color(0xFFFFC107), num, t1, t2)
                     }
                 }
-                val routeForEntry = selectedRoute ?: routeOptions.firstOrNull()
-                // 入口ICとして確認できる名称を持つ on-ramp のみ採用する。
-                // Mapboxの道路名だけではIC名と断定できないため、推測表示しない。
-                val entranceIc = if (showRouteOptions && routeForEntry != null &&
-                    routeForEntry.steps.any { it.highway || it.type == "on ramp" }) {
-                    routeForEntry.steps.firstOrNull { step ->
-                        step.type == "on ramp" && step.label.isNotBlank() &&
-                            (step.label.contains("IC", ignoreCase = true) ||
-                             step.label.contains("インター") || step.label.contains("入口"))
-                    }
+                val routeForEntry = routeOptions.firstOrNull { it.kind == selectedRoute?.kind }
+                    ?: routeOptions.firstOrNull { it.kind == "推奨" }
+                    ?: routeOptions.firstOrNull()
+                // 案内文の文字列だけで判定せず、確認済み入口座標と選択ルートを照合する。
+                val entranceIcName = if (showRouteOptions && routeForEntry != null) {
+                    findVerifiedEntranceIc(routeForEntry)
                 } else null
-                val entranceIcName = entranceIc?.label?.takeIf { it.isNotBlank() }
                 if (entranceIcName != null) {
                     Column(Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 8.dp)
                         .widthIn(max = 290.dp).background(Color(0xFF078C32), RoundedCornerShape(5.dp))
