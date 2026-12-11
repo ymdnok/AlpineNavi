@@ -1770,25 +1770,28 @@ private fun AlpineSearchPanel(
         }
     }
     @Composable
-    fun keyboard(numbers: Boolean = false) {
+    fun keyboard(numbers: Boolean = false, modifier: Modifier = Modifier) {
         if (numbers) {
             // 電話番号用テンキー：最下段の中央を0にし、クリアは左下へ配置
             val keys = listOf("1","2","3","4","5","6","7","8","9","クリア","0","⌫")
-            LazyVerticalGrid(columns = GridCells.Fixed(3), modifier = Modifier.height(220.dp)) {
-                items(keys) { key ->
-                    TextButton(onClick = {
-                        Sfx.play(Sfx.CLICK)
-                        query = when (key) {
-                            "⌫" -> query.dropLast(1)
-                            "クリア" -> ""
-                            else -> query + key
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val keyHeight = maxHeight / 4
+                LazyVerticalGrid(columns = GridCells.Fixed(3), modifier = Modifier.fillMaxSize()) {
+                    items(keys) { key ->
+                        TextButton(onClick = {
+                            Sfx.play(Sfx.CLICK)
+                            query = when (key) {
+                                "⌫" -> query.dropLast(1)
+                                "クリア" -> ""
+                                else -> query + key
+                            }
+                        }, modifier = Modifier.padding(3.dp).height(keyHeight).fillMaxWidth().background(Color(0xA8263342))) {
+                            Text(key, color = Color.White, fontSize = if (key == "クリア") 15.sp else 22.sp)
                         }
-                    }, modifier = Modifier.padding(3.dp).height(50.dp).background(Color(0xA8263342))) {
-                        Text(key, color = Color.White, fontSize = if (key == "クリア") 15.sp else 22.sp)
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().height(56.dp)) {
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = { Sfx.play(Sfx.CLICK); search(query) },
                     modifier = Modifier.weight(1f).background(Color(0xCC805800))) {
@@ -1797,25 +1800,28 @@ private fun AlpineSearchPanel(
             }
             return
         } else {
-            LazyVerticalGrid(columns = GridCells.Fixed(10), modifier = Modifier.height(245.dp)) {
-                items(kana) { key ->
-                    TextButton(onClick = {
-                        Sfx.play(Sfx.CLICK)
-                        when (key) {
-                            "小" -> query = query.dropLast(1) + when (query.lastOrNull()) {
-                                'や' -> "ゃ"; 'ゆ' -> "ゅ"; 'よ' -> "ょ"; 'つ' -> "っ"; else -> "小"
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val keyHeight = maxHeight / 5
+                LazyVerticalGrid(columns = GridCells.Fixed(10), modifier = Modifier.fillMaxSize()) {
+                    items(kana) { key ->
+                        TextButton(onClick = {
+                            Sfx.play(Sfx.CLICK)
+                            when (key) {
+                                "小" -> query = query.dropLast(1) + when (query.lastOrNull()) {
+                                    'や' -> "ゃ"; 'ゆ' -> "ゅ"; 'よ' -> "ょ"; 'つ' -> "っ"; else -> "小"
+                                }
+                                "゛" -> query = query.dropLast(1) + when (query.lastOrNull()) {
+                                    'か' -> "が"; 'き' -> "ぎ"; 'く' -> "ぐ"; 'け' -> "げ"; 'こ' -> "ご"
+                                    'さ' -> "ざ"; 'し' -> "じ"; 'す' -> "ず"; 'せ' -> "ぜ"; 'そ' -> "ぞ"
+                                    'た' -> "だ"; 'ち' -> "ぢ"; 'つ' -> "づ"; 'て' -> "で"; 'と' -> "ど"
+                                    'は' -> "ば"; 'ひ' -> "び"; 'ふ' -> "ぶ"; 'へ' -> "べ"; 'ほ' -> "ぼ"; else -> "゛"
+                                }
+                                "" -> Unit
+                                else -> query += key
                             }
-                            "゛" -> query = query.dropLast(1) + when (query.lastOrNull()) {
-                                'か' -> "が"; 'き' -> "ぎ"; 'く' -> "ぐ"; 'け' -> "げ"; 'こ' -> "ご"
-                                'さ' -> "ざ"; 'し' -> "じ"; 'す' -> "ず"; 'せ' -> "ぜ"; 'そ' -> "ぞ"
-                                'た' -> "だ"; 'ち' -> "ぢ"; 'つ' -> "づ"; 'て' -> "で"; 'と' -> "ど"
-                                'は' -> "ば"; 'ひ' -> "び"; 'ふ' -> "ぶ"; 'へ' -> "べ"; 'ほ' -> "ぼ"; else -> "゛"
-                            }
-                            "" -> Unit
-                            else -> query += key
+                        }, modifier = Modifier.padding(1.dp).height(keyHeight).fillMaxWidth().background(Color(0xA81B2735))) {
+                            Text(key, color = Color.White, fontSize = 15.sp)
                         }
-                    }, modifier = Modifier.padding(1.dp).height(42.dp).background(Color(0xA81B2735))) {
-                        Text(key, color = Color.White, fontSize = 15.sp)
                     }
                 }
             }
@@ -1858,7 +1864,7 @@ private fun AlpineSearchPanel(
         val panelX by animateFloatAsState(if (entranceStage >= 2) 0f else startX, tween(375), label = "searchPanelX")
         val panelY by animateFloatAsState(if (entranceStage >= 1) 0f else startY, tween(375), label = "searchPanelY")
         val panelScale by animateFloatAsState(if (entranceStage >= 2) 1f else 0.10f, tween(375), label = "searchPanelScale")
-        Column(Modifier.fillMaxWidth(0.96f).fillMaxHeight(0.94f)
+        Column(Modifier.fillMaxWidth(0.96f).fillMaxHeight(if (page in setOf("address_input", "name", "phone")) 0.99f else 0.94f)
             .graphicsLayer {
                 translationX = panelX
                 translationY = panelY
@@ -1918,7 +1924,7 @@ private fun AlpineSearchPanel(
                         Text(if (query.isBlank()) "入力してください" else query,
                             color = if (query.isBlank()) Color.LightGray else Color.White, fontSize = 20.sp)
                     }
-                    keyboard(numbers = page == "phone")
+                    keyboard(numbers = page == "phone", modifier = Modifier.weight(1f).fillMaxWidth())
                     if (message.isNotBlank()) Text(message, color = Color(0xFFFFD36A), modifier = Modifier.padding(8.dp))
                 }
                 "nearby" -> {
