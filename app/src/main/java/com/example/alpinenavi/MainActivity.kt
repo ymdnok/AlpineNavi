@@ -624,7 +624,7 @@ fun NaviScreenInner() {
                             m.mapboxMap.setCamera(CameraOptions.Builder().zoom(16.0).build())
                             m.location.updateSettings {
                                 enabled = true
-                                puckBearingEnabled = speedMps > 2.5f
+                                puckBearingEnabled = true
                                 puckBearing = PuckBearing.COURSE
                                 locationPuck = LocationPuck2D(bearingImage = ImageHolder.from(R.drawable.alpine_puck))
                             }
