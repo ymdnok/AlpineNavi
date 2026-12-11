@@ -105,6 +105,52 @@ suspend fun searchDestinations(q: String, near: Point?, token: String): List<Des
         }
     }
 
+
+/** Search Boxカテゴリ検索。周辺施設を現在地の近い順に返す */
+suspend fun searchNearbyDestinations(categoryId: String, near: Point, token: String): List<DestinationCandidate> =
+    withContext(Dispatchers.IO) {
+        val proximity = "\${near.longitude()},\${near.latitude()}"
+        val url = "https://api.mapbox.com/search/searchbox/v1/category/\$categoryId" +
+            "?proximity=\$proximity&limit=25&language=ja&access_token=\$token"
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 12000
+            readTimeout = 12000
+        }
+        try {
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val body = stream?.bufferedReader()?.use { it.readText() } ?: ""
+            if (code !in 200..299) {
+                android.util.Log.e("DestinationSearch", "Category HTTP \$code: \$body")
+                return@withContext emptyList()
+            }
+            val features = JSONObject(body).optJSONArray("features") ?: return@withContext emptyList()
+            val results = ArrayList<DestinationCandidate>()
+            for (i in 0 until features.length()) {
+                val feature = features.optJSONObject(i) ?: continue
+                val geometry = feature.optJSONObject("geometry") ?: continue
+                val coordinates = geometry.optJSONArray("coordinates") ?: continue
+                if (coordinates.length() < 2) continue
+                val lon = coordinates.optDouble(0, Double.NaN)
+                val lat = coordinates.optDouble(1, Double.NaN)
+                if (!lon.isFinite() || !lat.isFinite()) continue
+                val properties = feature.optJSONObject("properties") ?: continue
+                val name = properties.optString("name_preferred")
+                    .takeIf { it.isNotBlank() } ?: properties.optString("name").ifBlank { "施設" }
+                val address = properties.optString("full_address").ifBlank {
+                    properties.optString("place_formatted")
+                }
+                results.add(DestinationCandidate(Point.fromLngLat(lon, lat), name, address,
+                    properties.optString("feature_type", "poi")))
+            }
+            results.distinctBy { "\${it.name}|\${it.point.longitude()}|\${it.point.latitude()}" }
+                .sortedBy { dm(near, it.point) }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
 private class Ix(val loc: Point, val signal: Boolean, val tunnel: Boolean, val lanes: Int = 0, val motorway: Boolean = false)
 
 private fun nearestIdx(pts: List<Point>, p: Point): Int {
