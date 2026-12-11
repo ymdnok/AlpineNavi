@@ -368,8 +368,8 @@ fun NaviScreenInner() {
         val pts = r?.pts ?: emptyList()
         mv?.mapboxMap?.style?.getSourceAs<GeoJsonSource>("route")?.geometry(LineString.fromLngLats(pts))
     }
-    fun resetRouteState() {
-        stepIdx = 0; follow = true; dismissedIdx = -1; arrivedVia = 0; showDest = false
+    fun resetRouteState(resetFollow: Boolean = true) {
+        stepIdx = 0; if (resetFollow) follow = true; dismissedIdx = -1; arrivedVia = 0; showDest = false
         hwPage = 0; minD = Float.MAX_VALUE; spoken.clear(); routeIdx = 0; offSince = 0L
         landmarks.clear(); lmAsked.clear()
     }
@@ -550,7 +550,7 @@ fun NaviScreenInner() {
             // 位置が更新されるたびにこの処理が中断されないよう、別のスコープで実行する
             scope.launch {
                 val n = runCatching { fetchRoute(p, goal, gname, token, hd, remainVias) }.getOrNull()
-                if (n != null) { route = n; resetRouteState(); drawRoute(n) }
+                if (n != null) { route = n; resetRouteState(resetFollow = false); drawRoute(n) }
             }
         }
     }
