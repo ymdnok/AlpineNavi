@@ -622,6 +622,7 @@ fun NaviScreenInner() {
                         // (順番が逆だと、現在地マークがルート線の下に隠れることがある)
                         applyStyle(m, isNight, route?.pts ?: emptyList(), if (lmSet.size == LM.size) null else lmSet) {
                             m.mapboxMap.setCamera(CameraOptions.Builder().zoom(16.0).build())
+                            m.location.setLocationProvider(FilteredLocationProvider(c))
                             m.location.updateSettings {
                                 enabled = true
                                 puckBearingEnabled = true
