@@ -1331,15 +1331,7 @@ fun NaviScreenInner() {
                 if (lat == null || lon == null) Toast.makeText(ctx, "自宅が登録されていません", Toast.LENGTH_SHORT).show()
                 else { showSearch = false; nearbyPins = emptyList(); startRouteWithOptions(Point.fromLngLat(lon, lat), "自宅") }
             },
-            { found ->
-                nearbyPins = found
-                if (found.isNotEmpty()) {
-                    val points = found.map { it.point }
-                    // 左側の地図領域に検索結果の全ピンが収まるよう、余白を確保して自動ズームする。
-                    mv?.mapboxMap?.cameraForCoordinates(points, EdgeInsets(42.0,42.0,42.0,42.0), null, null)
-                        ?.let { mv?.mapboxMap?.setCamera(it) }
-                }
-            },
+            { found -> nearbyPins = found },
             if (searchStartsNearby) "nearby" else "menu",
             if (mapBrowseMode) "地図中央" else "現在地",
             { showSearch = false; showSettings = true },
@@ -2203,7 +2195,9 @@ private fun AlpineSearchPanel(
     initialPage: String = "menu",
     originLabel: String = "現在地",
     onSettings: () -> Unit = {},
-    animateEntrance: Boolean = true
+    animateEntrance: Boolean = true,
+    nearbyCenter: Point? = me,
+    nearbySearchTick: Int = 0
 ) {
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
@@ -2296,28 +2290,36 @@ private fun AlpineSearchPanel(
             page = "results"
         }
     }
+    var nearbyCategoryId by remember { mutableStateOf("") }
+    var nearbyActive by remember { mutableStateOf(false) }
     fun nearby(id: String, label: String) {
-        val origin = me
-        if (origin == null) { message = "現在地を取得中です"; return }
+        if (nearbyCenter == null) { message = "現在地を取得中です"; return }
+        nearbyCategoryId = id
         nearbyCategory = label
-        scope.launch {
-            busy = true
-            message = "周辺施設を検索中…"
-            results = runCatching { searchNearbyDestinations(id, origin, token) }
-                .onFailure { android.util.Log.e("DestinationSearch", "Nearby search failed", it) }
-                .getOrDefault(emptyList())
-            onNearby(results)
-            busy = false
-            message = if (results.isEmpty()) "周辺に候補が見つかりませんでした" else ""
-            page = "nearby_results"
-        }
+        nearbyActive = true
+        page = "nearby_results"
+    }
+    LaunchedEffect(nearbyActive, nearbyCategoryId, nearbyCenter, nearbySearchTick) {
+        if (!nearbyActive || nearbyCategoryId.isBlank()) return@LaunchedEffect
+        val origin = nearbyCenter ?: return@LaunchedEffect
+        busy = true
+        message = "周辺500mの施設を検索中…"
+        val found = runCatching { searchNearbyDestinations(nearbyCategoryId, origin, token) }
+            .onFailure { android.util.Log.e("DestinationSearch", "Nearby search failed", it) }
+            .getOrDefault(emptyList())
+            .filter { dm(origin, it.point) <= 500.0 }
+            .sortedBy { dm(origin, it.point) }
+        results = found
+        onNearby(found)
+        busy = false
+        message = if (found.isEmpty()) "半径500m以内に施設がありません" else ""
     }
     @Composable
     fun header(label: String, back: Boolean = true) {
         Row(Modifier.fillMaxWidth().background(Color(0xB8202A38)).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (back) TextButton(onClick = {
                 Sfx.play(Sfx.CLICK)
-                if (page in setOf("results", "nearby_results")) onNearby(emptyList())
+                if (page in setOf("results", "nearby_results")) { onNearby(emptyList()); nearbyActive = false }
                 page = if (page == "address_input") "address_pref" else "menu"
                 message = ""
             }) {
@@ -2489,6 +2491,8 @@ private fun AlpineSearchPanel(
         Column(
             (if (page in setOf("results", "nearby_results")) {
                 Modifier.fillMaxWidth(0.50f).fillMaxHeight().align(Alignment.CenterEnd)
+            } else if (page == "saved_keyboard") {
+                Modifier.fillMaxSize()
             } else {
                 Modifier.fillMaxWidth(0.96f).fillMaxHeight(if (page in setOf("address_input", "name", "phone")) 0.99f else 0.94f)
             }).graphicsLayer {
@@ -2679,6 +2683,47 @@ private fun AlpineSearchPanel(
                         }
                     }
                 }
+                "saved_keyboard" -> {
+                    Column(Modifier.fillMaxSize().background(Color(0xFF111A25)).padding(12.dp)) {
+                        Row(Modifier.fillMaxWidth().background(Color(0xFF202A38)).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("登録地点：${savedKeyboardTarget}入力", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { Sfx.play(Sfx.CLICK); page = "saved_detail" }) {
+                                Text("完了", color = Color(0xFFFFD36A), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        Box(Modifier.fillMaxWidth().padding(vertical = 12.dp).background(Color(0xFF263342), RoundedCornerShape(6.dp)).padding(14.dp)) {
+                            Text(currentSavedKeyboardText().ifBlank { "入力してください" }, color = if (currentSavedKeyboardText().isBlank()) Color.LightGray else Color.White, fontSize = 22.sp)
+                        }
+                        if (savedKeyboardTarget == "TEL") {
+                            val phoneKeys = listOf("1","2","3","4","5","6","7","8","9","クリア","0","⌫")
+                            LazyVerticalGrid(columns = GridCells.Fixed(3), modifier = Modifier.weight(1f).fillMaxWidth()) {
+                                items(phoneKeys) { key ->
+                                    TextButton(onClick = { Sfx.play(Sfx.CLICK); appendSavedNumber(key) },
+                                        modifier = Modifier.padding(3.dp).fillMaxWidth().height(64.dp).background(Color(0xFF253447), RoundedCornerShape(5.dp))) {
+                                        Text(key, color = Color.White, fontSize = if (key == "クリア") 16.sp else 25.sp)
+                                    }
+                                }
+                            }
+                        } else {
+                            LazyVerticalGrid(columns = GridCells.Fixed(10), modifier = Modifier.weight(1f).fillMaxWidth()) {
+                                items(kana) { key ->
+                                    TextButton(onClick = { Sfx.play(Sfx.CLICK); if (key.isNotEmpty()) appendSavedKana(key) },
+                                        modifier = Modifier.padding(2.dp).fillMaxWidth().height(56.dp).background(Color(0xFF253447), RoundedCornerShape(5.dp))) {
+                                        Text(key, color = Color.White, fontSize = 18.sp)
+                                    }
+                                }
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = { Sfx.play(Sfx.CLICK); if (savedKeyboardTarget == "TEL") appendSavedNumber("⌫") else appendSavedKana("⌫") },
+                                modifier = Modifier.weight(1f).height(54.dp).background(Color(0xFF3A4655), RoundedCornerShape(5.dp))) { Text("一文字削除", color = Color.White, fontSize = 16.sp) }
+                            TextButton(onClick = { Sfx.play(Sfx.CLICK); updateSavedText("") },
+                                modifier = Modifier.weight(1f).height(54.dp).background(Color(0xFF3A4655), RoundedCornerShape(5.dp))) { Text("クリア", color = Color.White, fontSize = 16.sp) }
+                            TextButton(onClick = { Sfx.play(Sfx.CLICK); page = "saved_detail" },
+                                modifier = Modifier.weight(1f).height(54.dp).background(Color(0xFF805800), RoundedCornerShape(5.dp))) { Text("完了", color = Color.White, fontSize = 16.sp) }
+                        }
+                    }
+                }
                 "saved_detail" -> {
                     header("登録地点", false)
                     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -2698,7 +2743,7 @@ private fun AlpineSearchPanel(
                                 fun detailField(label: String, value: String, onValue: (String) -> Unit, keyboard: KeyboardType = KeyboardType.Text, multiline: Boolean = false, appKeyboard: Boolean = false) {
                                     Row(Modifier.fillMaxWidth().heightIn(min = if (multiline) 76.dp else 54.dp)
                                         .border(width = 0.5.dp, color = if (appKeyboard && savedKeyboardTarget == label) Color(0xFFFFD36A) else Color(0xFF536273))
-                                        .clickable(enabled = appKeyboard) { savedKeyboardTarget = label; Sfx.play(Sfx.CLICK) }
+                                        .clickable(enabled = appKeyboard) { savedKeyboardTarget = label; page = "saved_keyboard"; Sfx.play(Sfx.CLICK) }
                                         .padding(horizontal = 7.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Box(Modifier.width(76.dp).background(Color(0xFF52677D), RoundedCornerShape(3.dp)).padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
                                             Text(label, color = Color.White, fontSize = 14.sp)
@@ -2723,33 +2768,7 @@ private fun AlpineSearchPanel(
                                 detailField("読み", savedReading, { savedReading = it }, appKeyboard = true)
                                 detailField("TEL", savedPhone, { savedPhone = it }, KeyboardType.Phone, appKeyboard = true)
                                 detailField("メモ", savedMemo, { savedMemo = it }, multiline = true, appKeyboard = true)
-                                Column(Modifier.fillMaxWidth().padding(top = 8.dp).background(Color(0xFF172331), RoundedCornerShape(5.dp)).padding(4.dp)) {
-                                    Text("${savedKeyboardTarget}入力", color = Color(0xFFFFD36A), fontSize = 12.sp)
-                                    if (savedKeyboardTarget == "TEL") {
-                                        val phoneKeys = listOf("1","2","3","4","5","6","7","8","9","クリア","0","⌫")
-                                        LazyVerticalGrid(columns = GridCells.Fixed(3), modifier = Modifier.fillMaxWidth().height(150.dp)) {
-                                            items(phoneKeys) { key ->
-                                                TextButton(onClick = { Sfx.play(Sfx.CLICK); appendSavedNumber(key) },
-                                                    modifier = Modifier.padding(1.dp).height(36.dp).background(Color(0xA81B2735))) {
-                                                    Text(key, color = Color.White, fontSize = if (key == "クリア") 12.sp else 18.sp)
-                                                }
-                                            }
-                                        }
-                                    } else {
-                                        LazyVerticalGrid(columns = GridCells.Fixed(10), modifier = Modifier.fillMaxWidth().height(150.dp)) {
-                                            items(kana) { key ->
-                                                TextButton(onClick = { Sfx.play(Sfx.CLICK); if (key.isNotEmpty()) appendSavedKana(key) },
-                                                    modifier = Modifier.padding(1.dp).height(29.dp).background(Color(0xA81B2735))) {
-                                                    Text(key, color = Color.White, fontSize = 13.sp)
-                                                }
-                                            }
-                                        }
-                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                            TextButton(onClick = { Sfx.play(Sfx.CLICK); appendSavedKana("⌫") }, modifier = Modifier.weight(1f).background(Color(0xA8303B49))) { Text("一文字削除", color = Color.White, fontSize = 12.sp) }
-                                            TextButton(onClick = { Sfx.play(Sfx.CLICK); updateSavedText("") }, modifier = Modifier.weight(1f).background(Color(0xA8303B49))) { Text("クリア", color = Color.White, fontSize = 12.sp) }
-                                        }
-                                    }
-                                }
+
                             }
                         }
                         1 -> {
