@@ -742,6 +742,8 @@ fun NaviScreenInner() {
                         })
                     }
                 })
+                // 地図操作中は十字とズーム操作だけを残し、その他の地図UIを一時的に隠す。
+                if (!mapBrowseMoving) {
                 // MapView上には診断表示を置かず、親Boxの最前面に表示する
                 if (inTunnel) Box(Modifier.fillMaxSize().background(Color(0xAA000000)))
                 if (estimating) Image(painterResource(R.drawable.alpine_puck), null, Modifier.size(64.dp).align(Alignment.Center))
@@ -819,6 +821,14 @@ fun NaviScreenInner() {
                     }
 
                 }
+                }
+                if (mapBrowseMode && !showRouteOptions) {
+                    // 地図中央に固定表示する十字。目的地・経由地・周辺・登録はこの座標を使う。
+                    Box(Modifier.align(Alignment.Center).size(42.dp), contentAlignment = Alignment.Center) {
+                        Text("+", color = Color.White, fontSize = 42.sp, fontWeight = FontWeight.Light,
+                            modifier = Modifier.shadow(3.dp, CircleShape))
+                    }
+                }
                 if (!mapBrowseMoving && mapBrowseMode && !showRouteOptions) {
                     val center = mapBrowseCenter ?: mv?.mapboxMap?.cameraState?.center
                     val offsetMeters = if (center != null && me != null) dist(me!!, center).toInt() else 0
@@ -871,7 +881,7 @@ fun NaviScreenInner() {
                         contentAlignment = Alignment.Center
                     ) { Text("↩", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold) }
                 }
-                if (!mapBrowseMoving) {
+                if (mapBrowseMode || !mapBrowseMoving) {
                     MapBtn("広域表示", modifier = Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 124.dp)) {
                         mv?.mapboxMap?.let { it.setCamera(CameraOptions.Builder().zoom(it.cameraState.zoom - 1).build()) }; camTick++
                     }
@@ -883,7 +893,7 @@ fun NaviScreenInner() {
             val r = route
             val nextStep = r?.steps?.getOrNull(stepIdx)
             val dNext = if (nextStep != null && me != null) dist(me!!, nextStep.loc).toInt() else Int.MAX_VALUE
-            if (navPanelShow && r != null && nextStep != null) {
+            if (!mapBrowseMoving && navPanelShow && r != null && nextStep != null) {
                 Column(Modifier.weight(1f).fillMaxHeight().background(Color(0xC012161F)).padding(bottom = 72.dp)) {
                     Box(Modifier.fillMaxWidth().padding(8.dp).background(Color(0xB8222733), RoundedCornerShape(4.dp)).padding(6.dp), Alignment.Center) {
                         Text(r.dest, color = Color.White, fontSize = 16.sp, maxLines = 1)
@@ -994,7 +1004,7 @@ fun NaviScreenInner() {
                 }
             }
         }
-        if (!showRouteOptions && !mapBrowseMode) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(72.dp).background(Navy), verticalAlignment = Alignment.CenterVertically) {
+        if (!mapBrowseMoving && !showRouteOptions && !mapBrowseMode) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(72.dp).background(Navy), verticalAlignment = Alignment.CenterVertically) {
             BarBtn("MENU", sound = Sfx.MENU) { showMenu = true }
             run {
                 val homeSrc = remember { MutableInteractionSource() }
