@@ -91,6 +91,35 @@ class OpenStreetMapHighwayProvider(
                         else center?.optDouble("lon", Double.NaN) ?: Double.NaN
                     if (!lat.isFinite() || !lon.isFinite()) return@mapNotNull null
 
+                    val amenities = buildList {
+                        fun present(amenity: HighwayAmenity) {
+                            add(
+                                HighwayAmenityInfo(
+                                    amenity = amenity,
+                                    presence = FacilityPresence.PRESENT,
+                                    sourceName = "OpenStreetMap",
+                                    sourceUrl = "https://www.openstreetmap.org/$osmId"
+                                )
+                            )
+                        }
+                        val amenityTag = tags.optString("amenity")
+                        val shopTag = tags.optString("shop")
+                        if (tags.optString("fuel") == "yes" || amenityTag == "fuel") {
+                            present(HighwayAmenity.GAS_STATION)
+                        }
+                        if (tags.optString("restaurant") == "yes" ||
+                            amenityTag == "restaurant" || amenityTag == "fast_food"
+                        ) present(HighwayAmenity.RESTAURANT)
+                        if (shopTag == "convenience") {
+                            present(HighwayAmenity.CONVENIENCE_STORE)
+                        } else if (shopTag.isNotBlank() && shopTag != "no") {
+                            present(HighwayAmenity.SHOP)
+                        }
+                        if (tags.optString("picnic_table") == "yes") {
+                            present(HighwayAmenity.PARK_AND_REST)
+                        }
+                    }
+
                     HighwayFacility(
                         facilityId = osmId,
                         sourceName = "OpenStreetMap",
@@ -101,6 +130,7 @@ class OpenStreetMapHighwayProvider(
                         type = facilityType,
                         latitude = lat,
                         longitude = lon,
+                        amenities = amenities,
                         sourceUrl = "https://www.openstreetmap.org/$osmId"
                     )
                 }.distinctBy { it.facilityId }
