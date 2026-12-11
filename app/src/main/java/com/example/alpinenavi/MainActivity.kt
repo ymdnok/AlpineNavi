@@ -683,11 +683,14 @@ fun NaviScreenInner() {
                 val routeForEntry = routeOptions.firstOrNull { it.kind == selectedRoute?.kind }
                     ?: routeOptions.firstOrNull { it.kind == "推奨" }
                     ?: routeOptions.firstOrNull()
+                // 一般道ルートでは入口IC表示を出さない。高速道路を含む候補のときだけ表示する。
+                val showEntranceIcPanel = showRouteOptions && routeForEntry != null &&
+                    routeForEntry.kind != "一般道"
                 // 案内文の文字列だけで判定せず、確認済み入口座標と選択ルートを照合する。
-                val entranceIcName = if (showRouteOptions && routeForEntry != null) {
+                val entranceIcName = if (showEntranceIcPanel && routeForEntry != null) {
                     findVerifiedEntranceIc(ctx, routeForEntry)
                 } else null
-                if (showRouteOptions) {
+                if (showEntranceIcPanel) {
                     Column(Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 8.dp)
                         .widthIn(max = 290.dp).background(Color(0xFF078C32), RoundedCornerShape(5.dp))
                         .border(2.dp, Color.White, RoundedCornerShape(5.dp)).padding(horizontal = 14.dp, vertical = 7.dp)) {
@@ -697,7 +700,7 @@ fun NaviScreenInner() {
                     }
                 }
                 Column(Modifier.align(Alignment.TopStart)
-                    .padding(start = 8.dp, top = if (entranceIcName != null) 82.dp else 8.dp),
+                    .padding(start = 8.dp, top = if (showEntranceIcPanel) 82.dp else 8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (!showRouteOptions) {
                         Box(Modifier.background(Navy, RoundedCornerShape(7.dp)).padding(horizontal = 14.dp, vertical = 8.dp)) {
