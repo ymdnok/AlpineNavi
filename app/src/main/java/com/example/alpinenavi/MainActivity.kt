@@ -627,7 +627,7 @@ fun NaviScreenInner() {
                             // GPSジッター対策: 停車中は大きめの移動閾値を設け、
                             // 短時間の飛び値・異常な速度は採用しない。
                             val likelyStationary = speedMps < 1.5f && measuredSpeed < 2.5f
-                            val minimumMoveMeters = if (likelyStationary) 12f else 4f
+                            val minimumMoveMeters = if (likelyStationary) 5f else 4f
                             val implausibleJump = prev != null && elapsedSec in 0.1f..5f && measuredSpeed > 45f
 
                             if (prev != null && (movedM < minimumMoveMeters || implausibleJump)) {
