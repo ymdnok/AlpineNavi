@@ -268,7 +268,6 @@ fun NaviScreenInner() {
     val baseNight = when (dayMode) { "day" -> false; "night" -> true; else -> autoNight }
     val isNight = baseNight || inTunnel
     var showSettings by remember { mutableStateOf(false) }
-    var showApps by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     var showRouteOptions by remember { mutableStateOf(false) }
     var routeOptions by remember { mutableStateOf<List<Route>>(emptyList()) }
@@ -916,15 +915,10 @@ fun NaviScreenInner() {
     }
 
     if (showMenu) {
-        AlertDialog(onDismissRequest = { showMenu = false },
-            title = { Text("MENU") },
-            text = {
-                Column {
-                    TextButton(onClick = { Sfx.play(Sfx.CLICK); showMenu = false; showSettings = true }) { Text("設定") }
-                    TextButton(onClick = { Sfx.play(Sfx.CLICK); showMenu = false; showApps = true }) { Text("アプリ一覧") }
-                }
-            },
-            confirmButton = { TextButton(onClick = { Sfx.play(Sfx.CLICK); showMenu = false }) { Text("閉じる") } })
+        AlpineMainMenu(
+            onClose = { showMenu = false },
+            onSettings = { showMenu = false; showSettings = true }
+        )
     }
 
     if (showSettings) {
@@ -981,32 +975,6 @@ fun NaviScreenInner() {
             confirmButton = { TextButton(onClick = { Sfx.play(Sfx.CLICK); showLm = false }) { Text("閉じる") } })
     }
 
-    if (showApps) {
-        val pm = ctx.packageManager
-        val apps = remember {
-            pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
-                .filter { it.activityInfo.packageName != ctx.packageName }
-                .sortedBy { it.loadLabel(pm).toString() }
-        }
-        AlertDialog(onDismissRequest = { showApps = false },
-            title = { Text("アプリ一覧") },
-            text = {
-                LazyVerticalGrid(GridCells.Adaptive(84.dp), modifier = Modifier.heightIn(max = 260.dp)) {
-                    items(apps) { ri ->
-                        val icon = remember(ri) { ri.loadIcon(pm).toBitmap(96, 96).asImageBitmap() }
-                        Column(Modifier.clickable {
-                            pm.getLaunchIntentForPackage(ri.activityInfo.packageName)?.let { ctx.startActivity(it) }
-                            showApps = false
-                        }.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Image(icon, null, Modifier.size(44.dp))
-                            Text(ri.loadLabel(pm).toString(), fontSize = 11.sp, maxLines = 2)
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { Sfx.play(Sfx.CLICK); showApps = false }) { Text("閉じる") } })
-    }
-
     if (showSearch) {
         AlpineSearchPanel(token, me, { showSearch = false },
             { c -> showSearch = false; nearbyPins = emptyList(); startRouteWithOptions(c.point, c.name) },
@@ -1027,6 +995,153 @@ fun NaviScreenInner() {
             }
         )
     }}
+
+@Composable
+private fun AlpineMainMenu(onClose: () -> Unit, onSettings: () -> Unit) {
+    val ctx = LocalContext.current
+    val pm = ctx.packageManager
+    var category by remember { mutableStateOf("ソース") }
+    var entranceStage by remember { mutableIntStateOf(0) }
+    var overlayVisible by remember { mutableStateOf(false) }
+
+    val launcherApps = remember {
+        pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+            .filter { it.activityInfo.packageName != ctx.packageName }
+            .distinctBy { it.activityInfo.packageName }
+            .sortedBy { it.loadLabel(pm).toString() }
+    }
+    val mediaPackages = remember {
+        val musicCategory = pm.queryIntentActivities(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MUSIC), 0
+        ).map { it.activityInfo.packageName }
+        val mediaBrowserServices = pm.queryIntentServices(
+            Intent("android.media.browse.MediaBrowserService"), 0
+        ).mapNotNull { it.serviceInfo?.packageName }
+        (musicCategory + mediaBrowserServices).toSet()
+    }
+    val visibleApps = remember(category, launcherApps, mediaPackages) {
+        if (category == "ソース") launcherApps.filter { it.activityInfo.packageName in mediaPackages }
+        else launcherApps
+    }
+
+    LaunchedEffect(Unit) {
+        overlayVisible = true
+        kotlinx.coroutines.delay(375)
+        entranceStage = 1
+        kotlinx.coroutines.delay(375)
+        entranceStage = 2
+    }
+
+    BoxWithConstraints(
+        Modifier.fillMaxSize().background(
+            Color.Black.copy(alpha = animateFloatAsState(
+                if (overlayVisible) 0xB8 / 255f else 0f, tween(750), label = "mainMenuOverlayAlpha"
+            ).value)
+        ),
+        contentAlignment = Alignment.Center
+    ) {
+        val density = LocalDensity.current
+        // 目的地メニューの出現アニメーションを左右反転
+        val startX = with(density) { -maxWidth.toPx() * 0.42f }
+        val startY = with(density) { maxHeight.toPx() * 0.40f }
+        val panelX by animateFloatAsState(if (entranceStage >= 2) 0f else startX, tween(375), label = "mainMenuPanelX")
+        val panelY by animateFloatAsState(if (entranceStage >= 1) 0f else startY, tween(375), label = "mainMenuPanelY")
+        val panelScale by animateFloatAsState(if (entranceStage >= 2) 1f else 0.10f, tween(375), label = "mainMenuPanelScale")
+
+        Column(
+            Modifier.fillMaxWidth(0.96f).fillMaxHeight(0.94f)
+                .graphicsLayer {
+                    translationX = panelX
+                    translationY = panelY
+                    scaleX = panelScale
+                    scaleY = panelScale
+                    transformOrigin = TransformOrigin(0f, 1f)
+                }
+                .background(Color(0xB81D2735), RoundedCornerShape(10.dp))
+                .border(2.dp, Color(0xFF667D91), RoundedCornerShape(10.dp))
+        ) {
+            Row(
+                Modifier.fillMaxWidth().background(Color(0xB8202A38)).padding(horizontal = 10.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("MENU", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f))
+                TextButton(onClick = { Sfx.play(Sfx.CLICK); onSettings() }) {
+                    Text("設定", color = Color.White, fontSize = 16.sp)
+                }
+                TextButton(onClick = { Sfx.play(Sfx.CLICK); onClose() }) {
+                    Text("閉じる", color = Color.White, fontSize = 16.sp)
+                }
+            }
+            Row(Modifier.weight(1f).fillMaxWidth()) {
+                Column(
+                    Modifier.width(150.dp).fillMaxHeight().background(Color(0xA0182433)).padding(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf("ソース", "アプリ").forEach { label ->
+                        val selected = category == label
+                        Column(
+                            Modifier.fillMaxWidth().weight(1f)
+                                .background(if (selected) Color(0xCC805800) else Color(0xA8303B49), RoundedCornerShape(6.dp))
+                                .border(1.dp, if (selected) Color(0xFFFFD36A) else Color(0xFF667D91), RoundedCornerShape(6.dp))
+                                .clickable { Sfx.play(Sfx.CLICK); category = label }
+                                .padding(8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(if (label == "ソース") "♫" else "▦",
+                                color = if (selected) Color.White else Color(0xFFB8C8D8), fontSize = 34.sp)
+                            Text(label, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                Column(Modifier.weight(1f).fillMaxHeight().padding(6.dp)) {
+                    Text(
+                        if (category == "ソース") "メディアアプリ" else "インストール済みアプリ",
+                        color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.fillMaxWidth().padding(start = 6.dp, bottom = 4.dp)
+                    )
+                    if (visibleApps.isEmpty()) {
+                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            Text(
+                                if (category == "ソース") "メディアアプリが見つかりません" else "アプリが見つかりません",
+                                color = Color.LightGray, fontSize = 16.sp
+                            )
+                        }
+                    } else {
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(3),
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            verticalArrangement = Arrangement.Bottom,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            items(visibleApps, key = { it.activityInfo.packageName }) { app ->
+                                val label = app.loadLabel(pm).toString()
+                                val icon = remember(app) { app.loadIcon(pm).toBitmap(128, 128).asImageBitmap() }
+                                Column(
+                                    Modifier.fillMaxWidth().aspectRatio(1f).padding(4.dp)
+                                        .background(Color(0xA0182433), RoundedCornerShape(7.dp))
+                                        .border(1.dp, Color(0xFF4C718C), RoundedCornerShape(7.dp))
+                                        .clickable {
+                                            Sfx.play(Sfx.CLICK)
+                                            pm.getLaunchIntentForPackage(app.activityInfo.packageName)?.let { ctx.startActivity(it) }
+                                            onClose()
+                                        }.padding(8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Image(icon, contentDescription = label, modifier = Modifier.weight(1f).fillMaxWidth())
+                                    Text(label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                                        maxLines = 2)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 fun MapBtn(t: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
