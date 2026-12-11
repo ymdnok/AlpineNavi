@@ -1774,9 +1774,10 @@ private fun AlpineSearchPanel(
         if (numbers) {
             // 電話番号用テンキー：最下段の中央を0にし、クリアは左下へ配置
             val keys = listOf("1","2","3","4","5","6","7","8","9","クリア","0","⌫")
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                val keyHeight = maxHeight / 4
-                LazyVerticalGrid(columns = GridCells.Fixed(3), modifier = Modifier.fillMaxSize()) {
+            BoxWithConstraints(modifier.fillMaxWidth()) {
+                val gridHeight = (maxHeight - 56.dp).coerceAtLeast(120.dp)
+                val keyHeight = gridHeight / 4
+                LazyVerticalGrid(columns = GridCells.Fixed(3), modifier = Modifier.height(gridHeight).fillMaxWidth()) {
                     items(keys) { key ->
                         TextButton(onClick = {
                             Sfx.play(Sfx.CLICK)
@@ -1800,9 +1801,10 @@ private fun AlpineSearchPanel(
             }
             return
         } else {
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                val keyHeight = maxHeight / 5
-                LazyVerticalGrid(columns = GridCells.Fixed(10), modifier = Modifier.fillMaxSize()) {
+            BoxWithConstraints(modifier.fillMaxWidth()) {
+                val gridHeight = (maxHeight - 56.dp).coerceAtLeast(150.dp)
+                val keyHeight = gridHeight / 5
+                LazyVerticalGrid(columns = GridCells.Fixed(10), modifier = Modifier.height(gridHeight).fillMaxWidth()) {
                     items(kana) { key ->
                         TextButton(onClick = {
                             Sfx.play(Sfx.CLICK)
