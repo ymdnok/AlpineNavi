@@ -69,6 +69,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.mapbox.android.gestures.MoveGestureDetector
 import com.mapbox.bindgen.Value
+import com.mapbox.geojson.Feature
+import com.mapbox.geojson.FeatureCollection
 import com.mapbox.geojson.LineString
 import com.mapbox.geojson.Point
 import com.mapbox.maps.CameraOptions
@@ -226,6 +228,7 @@ fun NaviScreenInner() {
     var follow by remember { mutableStateOf(true) }
     var showSearch by remember { mutableStateOf(false) }
     var searchCandidates by remember { mutableStateOf<List<DestinationCandidate>>(emptyList()) }
+    var nearbyPins by remember { mutableStateOf<List<DestinationCandidate>>(emptyList()) }
     var searchingDestinations by remember { mutableStateOf(false) }
     var dismissedIdx by remember { mutableIntStateOf(-1) }
     var inTunnel by remember { mutableStateOf(false) }
@@ -336,6 +339,7 @@ fun NaviScreenInner() {
         }
     }
     LaunchedEffect(isNight, lmSet) { mv?.let { applyStyle(it, isNight, route?.pts ?: emptyList(), if (lmSet.size == LM.size) null else lmSet) } }
+    LaunchedEffect(nearbyPins) { mv?.mapboxMap?.style?.getSourceAs<GeoJsonSource>("nearby-poi")?.featureCollection(FeatureCollection.fromFeatures(nearbyPins.map { Feature.fromGeometry(it.point) })) }
     LaunchedEffect(showRouteOptions, routeOptions) {
         val m = mv ?: return@LaunchedEffect
         val st = m.mapboxMap.style ?: return@LaunchedEffect
@@ -988,75 +992,25 @@ fun NaviScreenInner() {
     }
 
     if (showSearch) {
-        var q by remember { mutableStateOf("") }
-        AlertDialog(onDismissRequest = { showSearch = false; searchCandidates = emptyList() },
-            title = { Text("目的地検索") },
-            text = {
-                Column {
-                    OutlinedTextField(q, { q = it }, singleLine = true,
-                        placeholder = { Text("例: 川越駅、市役所、ファミリーマート") })
-                    if (searchingDestinations) {
-                        Text("検索中…", modifier = Modifier.padding(top = 8.dp))
-                    }
-                    if (searchCandidates.isNotEmpty()) {
-                        Text("候補を選択してください", modifier = Modifier.padding(top = 10.dp))
-                        searchCandidates.forEach { candidate ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    TextButton(
-                                        onClick = {
-                                            showSearch = false
-                                            searchCandidates = emptyList()
-                                            startRouteWithOptions(candidate.point, candidate.name)
-                                        },
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Column(modifier = Modifier.fillMaxWidth()) {
-                                            Text(candidate.name, modifier = Modifier.fillMaxWidth())
-                                            if (candidate.address.isNotBlank()) {
-                                                Text(candidate.address, fontSize = 11.sp,
-                                                    color = Color.Gray, modifier = Modifier.fillMaxWidth())
-                                            }
-                                        }
-                                    }
-                                }
-                                TextButton(onClick = {
-                                    addVia(candidate.point, candidate.name)
-                                    showSearch = false
-                                    searchCandidates = emptyList()
-                                }) { Text("経由地") }
-                            }
-                        }
-                    }
+        AlpineSearchPanel(token, me, { showSearch = false },
+            { c -> showSearch = false; nearbyPins = emptyList(); startRouteWithOptions(c.point, c.name) },
+            { c -> addVia(c.point, c.name); showSearch = false },
+            {
+                val lat = prefs.getString("home_lat", null)?.toDoubleOrNull()
+                val lon = prefs.getString("home_lng", null)?.toDoubleOrNull()
+                if (lat == null || lon == null) Toast.makeText(ctx, "自宅が登録されていません", Toast.LENGTH_SHORT).show()
+                else { showSearch = false; startRouteWithOptions(Point.fromLngLat(lon, lat), "自宅") }
+            },
+            { found ->
+                nearbyPins = found
+                if (found.isNotEmpty()) {
+                    val points = found.map { it.point }
+                    mv?.mapboxMap?.cameraForCoordinates(points, EdgeInsets(70.0,70.0,70.0,70.0), null, null)
+                        ?.let { mv?.mapboxMap?.setCamera(it) }
                 }
-            },
-            confirmButton = {
-                TextButton(enabled = q.isNotBlank() && !searchingDestinations, onClick = {
-                    Sfx.play(Sfx.CLICK)
-                    scope.launch {
-                        searchingDestinations = true
-                        searchCandidates = runCatching { searchDestinations(q, me, token) }
-                            .onFailure { android.util.Log.e("DestinationSearch", "Search failed", it) }
-                            .getOrDefault(emptyList())
-                        searchingDestinations = false
-                        if (searchCandidates.isEmpty()) {
-                            Toast.makeText(ctx, "候補が見つかりませんでした", Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                }) { Text("検索") }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    Sfx.play(Sfx.CLICK)
-                    showSearch = false
-                    searchCandidates = emptyList()
-                }) { Text("閉じる") }
-            })
-    }
-}
+            }
+        )
+    }}
 
 @Composable
 fun MapBtn(t: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
@@ -1130,6 +1084,8 @@ private fun applyStyle(m: MapView, night: Boolean, pts: List<Point>, lm: Set<Str
         st.addLayer(lineLayer("route-line", "route") { lineColor("#1E9BFF"); lineWidth(8.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND) })
         st.addSource(geoJsonSource("lm") {})
         st.addLayer(circleLayer("lm-c", "lm") { circleColor("#FFC107"); circleRadius(7.0); circleStrokeColor("#222222"); circleStrokeWidth(1.5) })
+        st.addSource(geoJsonSource("nearby-poi") {})
+        st.addLayer(circleLayer("nearby-poi-circles", "nearby-poi") { circleColor("#00D8C3"); circleRadius(9.0); circleStrokeColor("#FFFFFF"); circleStrokeWidth(2.0) })
         // 目的地検索後のルート候補プレビュー(推奨=オレンジ、一般道=青、有料=緑、幹線=黄)
         for ((id, color) in listOf("preview-rec" to "#FF8A1E", "preview-gen" to "#1E6BFF", "preview-toll" to "#1EBF5A", "preview-arterial" to "#F2D11E")) {
             st.addSource(geoJsonSource(id) {})
@@ -1678,5 +1634,232 @@ object Sfx {
     fun play(i: Int) {
         val id = ids[i]
         if (id != 0) pool?.play(id, 1f, 1f, 1, 0, 1f)
+    }
+}
+
+
+private val JAPAN_PREFECTURES = listOf(
+"北海道","青森県","岩手県","宮城県","秋田県","山形県","福島県","茨城県","栃木県","群馬県",
+"埼玉県","千葉県","東京都","神奈川県","新潟県","富山県","石川県","福井県","山梨県","長野県",
+"岐阜県","静岡県","愛知県","三重県","滋賀県","京都府","大阪府","兵庫県","奈良県","和歌山県",
+"鳥取県","島根県","岡山県","広島県","山口県","徳島県","香川県","愛媛県","高知県","福岡県",
+"佐賀県","長崎県","熊本県","大分県","宮崎県","鹿児島県","沖縄県")
+
+@Composable
+private fun AlpineSearchPanel(
+    token: String, me: Point?, onClose: () -> Unit,
+    onPick: (DestinationCandidate) -> Unit, onVia: (DestinationCandidate) -> Unit,
+    onHome: () -> Unit, onNearby: (List<DestinationCandidate>) -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var page by remember { mutableStateOf("menu") }
+    var query by remember { mutableStateOf("") }
+    var prefecture by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<DestinationCandidate>>(emptyList()) }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    var nearbyCategory by remember { mutableStateOf("") }
+    val kana = listOf("わ","ら","や","ま","は","な","た","さ","か","あ","を","り","ゆ","み","ひ","に","ち","し","き","い",
+        "ん","る","よ","む","ふ","ぬ","つ","す","く","う","ー","れ","小","め","へ","ね","て","せ","け","え",
+        "","ろ","゛","も","ほ","の","と","そ","こ","お")
+    fun search(text: String) {
+        if (text.isBlank()) return
+        scope.launch {
+            busy = true
+            message = "検索中…"
+            results = runCatching { searchDestinations(text, me, token) }
+                .onFailure { android.util.Log.e("DestinationSearch", "Search failed", it) }
+                .getOrDefault(emptyList()).sortedBy { c -> me?.let { dm(it, c.point) } ?: 0.0 }
+            busy = false
+            message = if (results.isEmpty()) "候補が見つかりませんでした" else ""
+            page = "results"
+        }
+    }
+    fun nearby(id: String, label: String) {
+        val origin = me
+        if (origin == null) { message = "現在地を取得中です"; return }
+        nearbyCategory = label
+        scope.launch {
+            busy = true
+            message = "周辺施設を検索中…"
+            results = runCatching { searchNearbyDestinations(id, origin, token) }
+                .onFailure { android.util.Log.e("DestinationSearch", "Nearby search failed", it) }
+                .getOrDefault(emptyList())
+            onNearby(results)
+            busy = false
+            message = if (results.isEmpty()) "周辺に候補が見つかりませんでした" else ""
+            page = "nearby_results"
+        }
+    }
+    @Composable
+    fun header(label: String, back: Boolean = true) {
+        Row(Modifier.fillMaxWidth().background(Color(0xFF202A38)).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (back) TextButton(onClick = { page = if (page == "address_input") "address_pref" else "menu"; message = "" }) {
+                Text("戻る", color = Color.White)
+            }
+            Text(label, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            TextButton(onClick = onClose) { Text("閉じる", color = Color.White) }
+        }
+    }
+    @Composable
+    fun tile(label: String, icon: String, action: () -> Unit) {
+        Column(Modifier.fillMaxWidth().padding(4.dp).height(100.dp)
+            .background(Color(0xFF182433), RoundedCornerShape(7.dp))
+            .border(1.dp, Color(0xFF4C718C), RoundedCornerShape(7.dp))
+            .clickable(onClick = action).padding(6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Text(icon, color = Color(0xFF4FD8FF), fontSize = 27.sp, fontWeight = FontWeight.Bold)
+            Text(label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+    @Composable
+    fun keyboard(numbers: Boolean = false) {
+        if (numbers) {
+            val keys = listOf("1","2","3","4","5","6","7","8","9","-","0","⌫")
+            LazyVerticalGrid(columns = GridCells.Fixed(3), modifier = Modifier.height(180.dp)) {
+                items(keys) { key ->
+                    TextButton(onClick = { query = if (key == "⌫") query.dropLast(1) else query + key },
+                        modifier = Modifier.padding(3.dp).height(50.dp).background(Color(0xFF263342))) {
+                        Text(key, color = Color.White, fontSize = 22.sp)
+                    }
+                }
+            }
+        } else {
+            LazyVerticalGrid(columns = GridCells.Fixed(10), modifier = Modifier.height(245.dp)) {
+                items(kana) { key ->
+                    TextButton(onClick = {
+                        when (key) {
+                            "小" -> query = query.dropLast(1) + when (query.lastOrNull()) {
+                                'や' -> "ゃ"; 'ゆ' -> "ゅ"; 'よ' -> "ょ"; 'つ' -> "っ"; else -> "小"
+                            }
+                            "゛" -> query = query.dropLast(1) + when (query.lastOrNull()) {
+                                'か' -> "が"; 'き' -> "ぎ"; 'く' -> "ぐ"; 'け' -> "げ"; 'こ' -> "ご"
+                                'さ' -> "ざ"; 'し' -> "じ"; 'す' -> "ず"; 'せ' -> "ぜ"; 'そ' -> "ぞ"
+                                'た' -> "だ"; 'ち' -> "ぢ"; 'つ' -> "づ"; 'て' -> "で"; 'と' -> "ど"
+                                'は' -> "ば"; 'ひ' -> "び"; 'ふ' -> "ぶ"; 'へ' -> "べ"; 'ほ' -> "ぼ"; else -> "゛"
+                            }
+                            "" -> Unit
+                            else -> query += key
+                        }
+                    }, modifier = Modifier.padding(1.dp).height(42.dp).background(Color(0xFF1B2735))) {
+                        Text(key, color = Color.White, fontSize = 15.sp)
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            TextButton(onClick = { query = query.dropLast(1) }, modifier = Modifier.weight(1f).background(Color(0xFF303B49))) {
+                Text("一文字削除", color = Color.White)
+            }
+            TextButton(onClick = { query = "" }, modifier = Modifier.weight(1f).background(Color(0xFF303B49))) {
+                Text("クリア", color = Color.White)
+            }
+            TextButton(onClick = { search(if (page == "address_input") prefecture + query else query) },
+                modifier = Modifier.weight(1f).background(Color(0xFF805800))) { Text("完了", color = Color.White) }
+        }
+    }
+    Box(Modifier.fillMaxSize().background(Color(0xB8000000)), Alignment.Center) {
+        Column(Modifier.fillMaxWidth(0.96f).fillMaxHeight(0.94f)
+            .background(Color(0xE91D2735), RoundedCornerShape(10.dp))
+            .border(2.dp, Color(0xFF667D91), RoundedCornerShape(10.dp))) {
+            when (page) {
+                "menu" -> {
+                    header("目的地検索", false)
+                    Row(Modifier.weight(1f)) {
+                        Column(Modifier.width(120.dp).fillMaxHeight().background(Color(0xFF182433))) {
+                            listOf("検索履歴","登録地点","設定").forEach { label ->
+                                TextButton(onClick = { message = "この項目は準備中です" },
+                                    modifier = Modifier.fillMaxWidth().weight(1f)) { Text(label, color = Color.White) }
+                            }
+                        }
+                        Column(Modifier.weight(1f).padding(6.dp)) {
+                            LazyVerticalGrid(columns = GridCells.Fixed(3), modifier = Modifier.weight(1f)) {
+                                items(listOf("住所","名称","自宅","電話番号","周辺","ジャンル")) { label ->
+                                    val icon = when(label) {
+                                        "住所" -> "●"; "名称" -> "あ"; "自宅" -> "⌂"; "電話番号" -> "☎"; "周辺" -> "➤"; else -> "▦"
+                                    }
+                                    tile(label, icon) {
+                                        when(label) {
+                                            "住所" -> { page = "address_pref"; query = ""; message = "" }
+                                            "名称" -> { page = "name"; query = ""; message = "" }
+                                            "自宅" -> onHome()
+                                            "電話番号" -> { page = "phone"; query = ""; message = "" }
+                                            "周辺" -> { page = "nearby"; message = "" }
+                                            else -> message = "開発中です"
+                                        }
+                                    }
+                                }
+                            }
+                            TextButton(onClick = { message = "その他検索は準備中です" }) { Text("その他検索", color = Color.White) }
+                        }
+                    }
+                    if (message.isNotBlank()) Text(message, color = Color(0xFFFFD36A), modifier = Modifier.padding(8.dp))
+                }
+                "address_pref" -> {
+                    header("住所：都道府県を選択")
+                    LazyVerticalGrid(columns = GridCells.Fixed(4), modifier = Modifier.weight(1f).padding(8.dp)) {
+                        items(JAPAN_PREFECTURES) { pref ->
+                            TextButton(onClick = { prefecture = pref; query = ""; page = "address_input" },
+                                modifier = Modifier.padding(2.dp).background(Color(0xFF263442))) {
+                                Text(pref, color = Color.White, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+                "address_input", "name", "phone" -> {
+                    header(if (page == "address_input") prefecture + "：住所入力" else if (page == "phone") "電話番号で探す" else "名称で探す")
+                    Box(Modifier.fillMaxWidth().padding(10.dp).background(Color(0xFF111A25), RoundedCornerShape(4.dp)).padding(12.dp)) {
+                        Text(if (query.isBlank()) "入力してください" else query,
+                            color = if (query.isBlank()) Color.LightGray else Color.White, fontSize = 20.sp)
+                    }
+                    keyboard(numbers = page == "phone")
+                    if (message.isNotBlank()) Text(message, color = Color(0xFFFFD36A), modifier = Modifier.padding(8.dp))
+                }
+                "nearby" -> {
+                    header("周辺施設")
+                    Column(Modifier.weight(1f).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("現在地周辺の施設を地図に表示します", color = Color.White)
+                        tile("コンビニ","🏪") { nearby("convenience_store","コンビニ") }
+                        tile("ガソリンスタンド","⛽") { nearby("gas_station","ガソリンスタンド") }
+                        tile("スーパー","▤") { nearby("supermarket","スーパー") }
+                        tile("レストラン","♨") { nearby("restaurant","レストラン") }
+                    }
+                }
+                "results", "nearby_results" -> {
+                    header(if (page == "results") "施設リスト" else nearbyCategory + "：施設リスト")
+                    Row(Modifier.fillMaxWidth().padding(12.dp)) {
+                        Text(results.size.toString() + "件", color = Color.White, modifier = Modifier.weight(1f))
+                        Text("距離順", color = Color(0xFFFFD36A))
+                    }
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
+                        results.forEach { candidate ->
+                            val meters = me?.let { dm(it, candidate.point) } ?: 0.0
+                            val bearing = me?.let { bearingDeg(it, candidate.point) } ?: 0.0
+                            val compass = listOf("↑","↗","→","↘","↓","↙","←","↖")[
+                                (((bearing / 45.0).roundToInt() % 8) + 8) % 8]
+                            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)
+                                .background(Color(0xFF303B49), RoundedCornerShape(5.dp))
+                                .clickable { onPick(candidate) }.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(compass, color = Color(0xFF4FD8FF), fontSize = 24.sp)
+                                Text("📍", color = Color.White, fontSize = 18.sp, modifier = Modifier.padding(horizontal = 6.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(candidate.name, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                    if (candidate.address.isNotBlank()) Text(candidate.address, color = Color.LightGray, fontSize = 10.sp, maxLines = 2)
+                                }
+                                Text(if (meters >= 1000) "%.1fkm".format(meters/1000) else meters.toInt().toString()+"m",
+                                    color = Color(0xFFFFD36A), fontSize = 12.sp)
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                TextButton(onClick = { onVia(candidate) }) { Text("経由地", color = Color.LightGray) }
+                            }
+                        }
+                    }
+                }
+            }
+            if (busy) Text(message, color = Color(0xFF4FD8FF), modifier = Modifier.padding(8.dp))
+            else if (message.isNotBlank() && page !in setOf("menu","address_input","name","phone")) {
+                Text(message, color = Color(0xFFFFD36A), modifier = Modifier.padding(8.dp))
+            }
+        }
     }
 }
