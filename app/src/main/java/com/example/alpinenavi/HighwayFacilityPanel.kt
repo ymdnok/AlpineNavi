@@ -1,6 +1,7 @@
 package com.example.alpinenavi
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -123,14 +124,15 @@ fun HighwayFacilityPanel(
                 color = if (index > 0) HighwayPanelText else HighwayMuted,
                 modifier = Modifier
                     .background(Color(0xFF26323B), RoundedCornerShape(4.dp))
+                    .clickable(enabled = index > 0) { onSelectedIndexChange(index - 1) }
                     .padding(horizontal = 12.dp, vertical = 8.dp)
-                    .then(Modifier)
             )
             Text(
                 "次の施設 ▶",
                 color = if (index < ordered.lastIndex) HighwayPanelText else HighwayMuted,
                 modifier = Modifier
                     .background(Color(0xFF26323B), RoundedCornerShape(4.dp))
+                    .clickable(enabled = index < ordered.lastIndex) { onSelectedIndexChange(index + 1) }
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             )
         }
