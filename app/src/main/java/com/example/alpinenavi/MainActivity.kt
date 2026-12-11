@@ -1109,30 +1109,35 @@ private fun AlpineMainMenu(onClose: () -> Unit, onSettings: () -> Unit) {
                             )
                         }
                     } else {
-                        LazyVerticalGrid(
-                            columns = GridCells.Fixed(3),
-                            modifier = Modifier.weight(1f).fillMaxWidth(),
-                            verticalArrangement = Arrangement.Bottom,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            items(visibleApps, key = { it.activityInfo.packageName }) { app ->
-                                val label = app.loadLabel(pm).toString()
-                                val icon = remember(app) { app.loadIcon(pm).toBitmap(128, 128).asImageBitmap() }
-                                Column(
-                                    Modifier.fillMaxWidth().aspectRatio(1f).padding(4.dp)
-                                        .background(Color(0xA0182433), RoundedCornerShape(7.dp))
-                                        .border(1.dp, Color(0xFF4C718C), RoundedCornerShape(7.dp))
-                                        .clickable {
-                                            Sfx.play(Sfx.CLICK)
-                                            pm.getLaunchIntentForPackage(app.activityInfo.packageName)?.let { ctx.startActivity(it) }
-                                            onClose()
-                                        }.padding(8.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center
-                                ) {
-                                    Image(icon, contentDescription = label, modifier = Modifier.weight(1f).fillMaxWidth())
-                                    Text(label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                                        maxLines = 2)
+                        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                            val tileSize = minOf(maxWidth / 3f, maxHeight / 2f)
+                            LazyVerticalGrid(
+                                columns = GridCells.Fixed(3),
+                                modifier = Modifier.fillMaxSize(),
+                                verticalArrangement = Arrangement.spacedBy(0.dp),
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                items(visibleApps, key = { it.activityInfo.packageName }) { app ->
+                                    val label = app.loadLabel(pm).toString()
+                                    val icon = remember(app) { app.loadIcon(pm).toBitmap(128, 128).asImageBitmap() }
+                                    Box(Modifier.fillMaxWidth().height(tileSize), contentAlignment = Alignment.Center) {
+                                        Column(
+                                            Modifier.size(tileSize).padding(3.dp)
+                                                .background(Color(0xA0182433), RoundedCornerShape(7.dp))
+                                                .border(1.dp, Color(0xFF4C718C), RoundedCornerShape(7.dp))
+                                                .clickable {
+                                                    Sfx.play(Sfx.CLICK)
+                                                    pm.getLaunchIntentForPackage(app.activityInfo.packageName)?.let { ctx.startActivity(it) }
+                                                    onClose()
+                                                }.padding(8.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.Center
+                                        ) {
+                                            Image(icon, contentDescription = label, modifier = Modifier.weight(1f).fillMaxWidth())
+                                            Text(label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                                                maxLines = 2)
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1888,10 +1893,13 @@ private fun AlpineSearchPanel(
         }
     }
     @Composable
-    fun tile(label: String, icon: String, square: Boolean = false, action: () -> Unit) {
-        val tileModifier = if (square) Modifier.fillMaxWidth().aspectRatio(1f)
-            else Modifier.fillMaxWidth().height(100.dp)
-        Column(tileModifier.padding(4.dp)
+    fun tile(label: String, icon: String, square: Boolean = false, tileSize: Dp? = null, action: () -> Unit) {
+        val tileModifier = when {
+            tileSize != null -> Modifier.size(tileSize)
+            square -> Modifier.fillMaxWidth().aspectRatio(1f)
+            else -> Modifier.fillMaxWidth().height(100.dp)
+        }
+        Column(tileModifier.padding(3.dp)
             .background(Color(0xA0182433), RoundedCornerShape(7.dp))
             .border(1.dp, Color(0xFF4C718C), RoundedCornerShape(7.dp))
             .clickable(onClick = { Sfx.play(Sfx.CLICK); action() }).padding(6.dp),
@@ -2018,29 +2026,38 @@ private fun AlpineSearchPanel(
                                     modifier = Modifier.fillMaxWidth().weight(1f)) { Text(label, color = Color.White) }
                             }
                         }
-                        Column(Modifier.weight(1f).padding(6.dp)) {
-                            LazyVerticalGrid(
-                                columns = GridCells.Fixed(3),
-                                modifier = Modifier.weight(1f).fillMaxWidth(),
-                                verticalArrangement = Arrangement.Bottom
-                            ) {
-                                items(listOf("住所","名称","自宅","電話番号","周辺","ジャンル")) { label ->
-                                    val icon = when(label) {
-                                        "住所" -> "●"; "名称" -> "あ"; "自宅" -> "⌂"; "電話番号" -> "☎"; "周辺" -> "➤"; else -> "▦"
-                                    }
-                                    tile(label, icon) {
-                                        when(label) {
-                                            "住所" -> { page = "address_pref"; query = ""; message = "" }
-                                            "名称" -> { page = "name"; query = ""; message = "" }
-                                            "自宅" -> onHome()
-                                            "電話番号" -> { page = "phone"; query = ""; message = "" }
-                                            "周辺" -> { page = "nearby"; message = "" }
-                                            else -> message = "開発中です"
+                        Column(Modifier.weight(1f).fillMaxHeight().padding(6.dp)) {
+                            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                                val tileSize = minOf(maxWidth / 3f, maxHeight / 2f)
+                                LazyVerticalGrid(
+                                    columns = GridCells.Fixed(3),
+                                    modifier = Modifier.fillMaxSize(),
+                                    verticalArrangement = Arrangement.spacedBy(0.dp),
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    items(listOf("住所","名称","自宅","電話番号","周辺","ジャンル")) { label ->
+                                        val icon = when(label) {
+                                            "住所" -> "●"; "名称" -> "あ"; "自宅" -> "⌂"; "電話番号" -> "☎"; "周辺" -> "➤"; else -> "▦"
+                                        }
+                                        Box(Modifier.fillMaxWidth().height(tileSize), contentAlignment = Alignment.Center) {
+                                            tile(label, icon, square = true, tileSize = tileSize) {
+                                                when(label) {
+                                                    "住所" -> { page = "address_pref"; query = ""; message = "" }
+                                                    "名称" -> { page = "name"; query = ""; message = "" }
+                                                    "自宅" -> onHome()
+                                                    "電話番号" -> { page = "phone"; query = ""; message = "" }
+                                                    "周辺" -> { page = "nearby"; message = "" }
+                                                    else -> message = "開発中です"
+                                                }
+                                            }
                                         }
                                     }
                                 }
                             }
-                            TextButton(onClick = { Sfx.play(Sfx.CLICK); message = "その他検索は準備中です" }) { Text("その他検索", color = Color.White) }
+                            TextButton(onClick = { Sfx.play(Sfx.CLICK); message = "その他検索は準備中です" },
+                                modifier = Modifier.fillMaxWidth().height(36.dp)) {
+                                Text("その他検索", color = Color.White)
+                            }
                         }
                     }
                     if (message.isNotBlank()) Text(message, color = Color(0xFFFFD36A), modifier = Modifier.padding(8.dp))
