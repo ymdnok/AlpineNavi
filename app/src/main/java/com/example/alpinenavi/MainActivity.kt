@@ -933,38 +933,43 @@ fun NaviScreenInner() {
                             Text("渋滞情報", color = Color(0xFF8EDFFF), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                             Text("情報なし", color = Color.LightGray, fontSize = 11.sp)
                         }
-                        // 写真に合わせた円形・目盛り付きの方位コンパス
+                        // 横長の長方形ベゼルと楕円形ダイヤルを採用した方位コンパス
                         Box(Modifier.width(80.dp).height(54.dp)
-                            .background(Color(0xE018202B), RoundedCornerShape(5.dp))
-                            .border(1.dp, Blue, RoundedCornerShape(5.dp))
+                            .background(Color(0xE018202B), RoundedCornerShape(3.dp))
+                            .border(1.dp, Blue, RoundedCornerShape(3.dp))
                             .clickable {
                                 Sfx.play(Sfx.CLICK)
                                 mv?.mapboxMap?.setCamera(CameraOptions.Builder().bearing(0.0).build())
                                 camTick++
                             },
                             contentAlignment = Alignment.Center) {
-                            androidx.compose.foundation.Canvas(Modifier.size(48.dp)) {
+                            androidx.compose.foundation.Canvas(Modifier.width(66.dp).height(36.dp)) {
                                 val cx = size.width / 2f
                                 val cy = size.height / 2f
-                                val radius = size.minDimension * 0.43f
-                                drawCircle(Color(0xFF101820), radius = radius)
-                                drawCircle(Color(0xFFB8C5D1), radius = radius, style = Stroke(width = 2.dp.toPx()))
+                                val rx = size.width * 0.43f
+                                val ry = size.height * 0.40f
+                                drawOval(Color(0xFF101820),
+                                    topLeft = Offset(cx - rx, cy - ry),
+                                    size = androidx.compose.ui.geometry.Size(rx * 2f, ry * 2f))
+                                drawOval(Color(0xFFB8C5D1),
+                                    topLeft = Offset(cx - rx, cy - ry),
+                                    size = androidx.compose.ui.geometry.Size(rx * 2f, ry * 2f),
+                                    style = Stroke(width = 2.dp.toPx()))
                                 for (i in 0 until 32) {
                                     val angle = Math.toRadians(i * 11.25).toFloat()
-                                    val inner = radius * if (i % 4 == 0) 0.72f else 0.84f
-                                    val outer = radius * 0.94f
-                                    val x1 = cx + kotlin.math.sin(angle) * inner
-                                    val y1 = cy - kotlin.math.cos(angle) * inner
-                                    val x2 = cx + kotlin.math.sin(angle) * outer
-                                    val y2 = cy - kotlin.math.cos(angle) * outer
+                                    val factor = if (i % 4 == 0) 0.72f else 0.84f
+                                    val x1 = cx + kotlin.math.sin(angle) * rx * factor
+                                    val y1 = cy - kotlin.math.cos(angle) * ry * factor
+                                    val x2 = cx + kotlin.math.sin(angle) * rx * 0.94f
+                                    val y2 = cy - kotlin.math.cos(angle) * ry * 0.94f
                                     drawLine(Color(0xFFB8C5D1), Offset(x1, y1), Offset(x2, y2),
                                         strokeWidth = if (i % 4 == 0) 1.5.dp.toPx() else 0.7.dp.toPx())
                                 }
                                 val bearing = Math.toRadians(camera?.bearing ?: 0.0).toFloat()
-                                val tip = Offset(cx + kotlin.math.sin(bearing) * radius * 0.72f,
-                                    cy - kotlin.math.cos(bearing) * radius * 0.72f)
-                                val tail = Offset(cx - kotlin.math.sin(bearing) * radius * 0.42f,
-                                    cy + kotlin.math.cos(bearing) * radius * 0.42f)
+                                val tip = Offset(cx + kotlin.math.sin(bearing) * rx * 0.72f,
+                                    cy - kotlin.math.cos(bearing) * ry * 0.72f)
+                                val tail = Offset(cx - kotlin.math.sin(bearing) * rx * 0.42f,
+                                    cy + kotlin.math.cos(bearing) * ry * 0.42f)
                                 drawLine(Color(0xFFFF4D45), Offset(cx, cy), tip, strokeWidth = 3.dp.toPx())
                                 drawLine(Color(0xFFE2E8EF), Offset(cx, cy), tail, strokeWidth = 2.dp.toPx())
                                 drawCircle(Color.White, radius = 2.dp.toPx(), center = Offset(cx, cy))
