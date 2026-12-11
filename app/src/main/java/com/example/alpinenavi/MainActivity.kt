@@ -36,6 +36,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -2012,6 +2015,15 @@ private fun AlpineSearchPanel(
     val ctx = LocalContext.current
     val savedPrefs = remember { ctx.getSharedPreferences("navi", Context.MODE_PRIVATE) }
     var savedCategory by remember { mutableStateOf("特別") }
+    var selectedSavedIndex by remember { mutableIntStateOf(-1) }
+    var savedDetailTab by remember { mutableIntStateOf(0) }
+    var savedAddress by remember { mutableStateOf("") }
+    var savedReading by remember { mutableStateOf("") }
+    var savedPhone by remember { mutableStateOf("") }
+    var savedMemo by remember { mutableStateOf("") }
+    var savedMarker by remember { mutableStateOf("📍") }
+    var savedLat by remember { mutableStateOf("") }
+    var savedLon by remember { mutableStateOf("") }
     var page by remember { mutableStateOf(initialPage) }
     var query by remember { mutableStateOf("") }
     var prefecture by remember { mutableStateOf("") }
