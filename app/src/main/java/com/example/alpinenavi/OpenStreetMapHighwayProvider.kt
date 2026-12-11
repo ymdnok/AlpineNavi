@@ -27,13 +27,18 @@ class OpenStreetMapHighwayProvider(
                 )
             }
             try {
+                val cumulative = if (route.cum.size == route.pts.size &&
+                    route.cum.firstOrNull()?.let { it.isFinite() && it >= 0.0 } == true &&
+                    route.cum.zipWithNext().all { it.second.isFinite() && it.second >= it.first }
+                ) route.cum else buildList {
+                    add(0.0)
+                    for (i in 1 until route.pts.size) add(last() + dm(route.pts[i - 1], route.pts[i]))
+                }
                 val sampleIndices = buildList {
                     add(0)
                     var lastAdded = 0
                     for (i in 1 until route.pts.lastIndex) {
-                        if (route.cum.getOrElse(i) { 0.0 } -
-                            route.cum.getOrElse(lastAdded) { 0.0 } >= SAMPLE_SPACING_METERS
-                        ) {
+                        if (cumulative[i] - cumulative[lastAdded] >= SAMPLE_SPACING_METERS) {
                             add(i)
                             lastAdded = i
                         }
