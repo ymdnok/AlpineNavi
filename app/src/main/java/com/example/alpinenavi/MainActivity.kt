@@ -1163,7 +1163,7 @@ fun NaviScreenInner() {
     }
 
     if (showSearch) {
-        AlpineSearchPanel(token, if (mapBrowseMode) (mapBrowseCenter ?: mv?.mapboxMap?.cameraState?.center) else me, route != null, { cancel() }, { showSearch = false; searchStartsNearby = false },
+        AlpineSearchPanel(token, if (mapBrowseMode) (mapBrowseCenter ?: mv?.mapboxMap?.cameraState?.center) else me, route != null, { showSearch = false; searchStartsNearby = false }, { showSearch = false; searchStartsNearby = false },
             { c -> showSearch = false; nearbyPins = emptyList(); startRouteWithOptions(c.point, c.name) },
             { c -> addVia(c.point, c.name); showSearch = false },
             {
