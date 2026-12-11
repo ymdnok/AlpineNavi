@@ -277,6 +277,7 @@ fun NaviScreenInner() {
     var showRouteOptions by remember { mutableStateOf(false) }
     var routeOptions by remember { mutableStateOf<List<Route>>(emptyList()) }
     var selectedRoute by remember { mutableStateOf<Route?>(null) }
+    var routeOptionsFromBrowse by remember { mutableStateOf(false) }
     var voiceOn by remember { mutableStateOf(prefs.getBoolean("voice", true)) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var lastReroute by remember { mutableLongStateOf(0L) }
@@ -423,6 +424,9 @@ fun NaviScreenInner() {
         }
     }
     fun chooseRoute(r: Route, demo: Boolean = false) {
+        mapBrowseMode = false
+        mapBrowseCenter = null
+        routeOptionsFromBrowse = false
         route = r
         resetRouteState()
         showRouteOptions = false
@@ -433,15 +437,20 @@ fun NaviScreenInner() {
         }
         drawRoute(r)
     }
-    fun startRouteWithOptions(dest: Point, name: String) {
+    fun startRouteWithOptions(
+        dest: Point, name: String,
+        vias: List<Pair<Point, String>> = emptyList(),
+        fromBrowse: Boolean = false
+    ) {
         val from = me ?: run { Toast.makeText(ctx, "現在地を取得中です", Toast.LENGTH_SHORT).show(); return }
         scope.launch {
-            val opts = runCatching { fetchRouteOptions(from, dest, name, token) }.getOrDefault(emptyList())
+            val opts = runCatching { fetchRouteOptions(from, dest, name, token, vias) }.getOrDefault(emptyList())
             if (opts.isEmpty()) { Toast.makeText(ctx, "ルートが見つかりません", Toast.LENGTH_SHORT).show(); return@launch }
-            // ルート選択中は前回の案内ルート（青）を残さず、候補線だけを表示する。
             drawRoute(null)
             routeOptions = opts
             selectedRoute = opts.firstOrNull { it.kind == "推奨" } ?: opts.firstOrNull()
+            routeOptionsFromBrowse = fromBrowse
+            if (fromBrowse) mapBrowseMode = false
             showRouteOptions = true
         }
     }
@@ -792,7 +801,7 @@ fun NaviScreenInner() {
                 if (mapBrowseMode && !showRouteOptions) {
                     val center = mapBrowseCenter ?: mv?.mapboxMap?.cameraState?.center
                     val offsetMeters = if (center != null && me != null) dist(me!!, center).toInt() else 0
-                    val offsetLabel = if (offsetMeters >= 1000) "%.2fkm".format(offsetMeters / 1000.0) else "${offsetMeters}m"
+                    val offsetLabel = if (offsetMeters >= 1000) "%.1fkm".format(offsetMeters / 1000.0) else "${offsetMeters}m"
                     Row(
                         Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 10.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -811,10 +820,15 @@ fun NaviScreenInner() {
                                     showSearch = true
                                 }
                                 BrowseActionButton("経由地", Color(0xFF159B83), route != null) {
-                                    center?.let { addVia(it, "地図上の経由地") }
+                                    val current = route
+                                    val point = center
+                                    if (current != null && point != null) {
+                                        val vias = current.vias.drop(arrivedVia) + (point to "地図上の経由地")
+                                        startRouteWithOptions(current.pts.last(), current.dest, vias, fromBrowse = true)
+                                    }
                                 }
                                 BrowseActionButton("目的地", Color(0xFF2386D8), true) {
-                                    center?.let { startRouteWithOptions(it, "地図上の地点") }
+                                    center?.let { startRouteWithOptions(it, "地図上の地点", fromBrowse = true) }
                                 }
                             }
                         }
@@ -948,6 +962,11 @@ fun NaviScreenInner() {
                     MapBtn("戻る", Modifier.fillMaxWidth().padding(top = 6.dp)) {
                         showRouteOptions = false
                         selectedRoute = null
+                        if (routeOptionsFromBrowse) {
+                            mapBrowseMode = true
+                            mapBrowseCenter = mv?.mapboxMap?.cameraState?.center
+                        }
+                        routeOptionsFromBrowse = false
                     }
                 }
             }
