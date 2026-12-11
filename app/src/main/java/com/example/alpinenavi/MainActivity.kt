@@ -739,7 +739,6 @@ fun NaviScreenInner() {
                                             mapBrowseCenter = current
                                             mapBrowseTick++
                                             mapBrowseMoving = false
-                                            m.compass.enabled = true
                                             return@launch
                                         }
                                         previous = current
@@ -747,7 +746,6 @@ fun NaviScreenInner() {
                                     mapBrowseCenter = m.mapboxMap.cameraState.center
                                     mapBrowseTick++
                                     mapBrowseMoving = false
-                                    m.compass.enabled = true
                                 }
                             }
                         })
@@ -922,7 +920,12 @@ fun NaviScreenInner() {
                         // 写真に合わせた円形・目盛り付きの方位コンパス
                         Box(Modifier.width(112.dp).height(54.dp)
                             .background(Color(0xE018202B), RoundedCornerShape(5.dp))
-                            .border(1.dp, Blue, RoundedCornerShape(5.dp)),
+                            .border(1.dp, Blue, RoundedCornerShape(5.dp))
+                            .clickable {
+                                Sfx.play(Sfx.CLICK)
+                                mv?.mapboxMap?.setCamera(CameraOptions.Builder().bearing(0.0).build())
+                                camTick++
+                            },
                             contentAlignment = Alignment.Center) {
                             androidx.compose.foundation.Canvas(Modifier.size(48.dp)) {
                                 val cx = size.width / 2f
