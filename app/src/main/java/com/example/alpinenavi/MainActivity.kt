@@ -934,7 +934,7 @@ fun NaviScreenInner() {
                     }
                     MapBtn("キャンセル", Modifier.padding(horizontal = 8.dp)) { dismissedIdx = stepIdx }
                 }
-            } else if (showRouteOptions) {
+            } else if (showRouteOptions && !mapBrowseMoving) {
                 Column(Modifier.width(300.dp).fillMaxHeight().padding(bottom = if (showRouteOptions) 0.dp else 56.dp).background(Color(0xB8222935)).padding(10.dp)) {
                     val chosen = selectedRoute ?: routeOptions.firstOrNull()
                     Text("ルート選択", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
