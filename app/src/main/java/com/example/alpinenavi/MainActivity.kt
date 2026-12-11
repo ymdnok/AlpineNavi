@@ -1752,19 +1752,32 @@ private fun AlpineSearchPanel(
         }
     }
     var entranceStage by remember { mutableIntStateOf(0) }
+    var overlayVisible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(420)
+        overlayVisible = true
+        kotlinx.coroutines.delay(375)
         entranceStage = 1
-        kotlinx.coroutines.delay(420)
+        kotlinx.coroutines.delay(375)
         entranceStage = 2
     }
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xB8000000)), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(
+        Modifier.fillMaxSize().background(
+            Color.Black.copy(
+                alpha = animateFloatAsState(
+                    if (overlayVisible) 0xB8 / 255f else 0f,
+                    tween(750),
+                    label = "searchOverlayAlpha"
+                ).value
+            )
+        ),
+        contentAlignment = Alignment.Center
+    ) {
         val density = LocalDensity.current
         val startX = with(density) { maxWidth.toPx() * 0.42f }
         val startY = with(density) { maxHeight.toPx() * 0.40f }
-        val panelX by animateFloatAsState(if (entranceStage >= 2) 0f else startX, tween(420), label = "searchPanelX")
-        val panelY by animateFloatAsState(if (entranceStage >= 1) 0f else startY, tween(420), label = "searchPanelY")
-        val panelScale by animateFloatAsState(if (entranceStage >= 2) 1f else 0.10f, tween(420), label = "searchPanelScale")
+        val panelX by animateFloatAsState(if (entranceStage >= 2) 0f else startX, tween(375), label = "searchPanelX")
+        val panelY by animateFloatAsState(if (entranceStage >= 1) 0f else startY, tween(375), label = "searchPanelY")
+        val panelScale by animateFloatAsState(if (entranceStage >= 2) 1f else 0.10f, tween(375), label = "searchPanelScale")
         Column(Modifier.fillMaxWidth(0.96f).fillMaxHeight(0.94f)
             .graphicsLayer {
                 translationX = panelX
