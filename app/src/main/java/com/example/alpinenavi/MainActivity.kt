@@ -825,8 +825,7 @@ fun NaviScreenInner() {
                 if (mapBrowseMode && !showRouteOptions) {
                     // 地図中央に固定表示する十字。目的地・経由地・周辺・登録はこの座標を使う。
                     Box(Modifier.align(Alignment.Center).size(42.dp), contentAlignment = Alignment.Center) {
-                        Text("+", color = Color.White, fontSize = 42.sp, fontWeight = FontWeight.Light,
-                            modifier = Modifier.shadow(3.dp, CircleShape))
+                        Text("+", color = Color.White, fontSize = 42.sp, fontWeight = FontWeight.Light)
                     }
                 }
                 if (!mapBrowseMoving && mapBrowseMode && !showRouteOptions) {
@@ -1164,7 +1163,7 @@ fun NaviScreenInner() {
     }
 
     if (showSearch) {
-        AlpineSearchPanel(token, if (mapBrowseMode) (mapBrowseCenter ?: mv?.mapboxMap?.cameraState?.center) else me, route != null, { cancel() }, { showSearch = false },
+        AlpineSearchPanel(token, if (mapBrowseMode) (mapBrowseCenter ?: mv?.mapboxMap?.cameraState?.center) else me, route != null, { cancel() }, { showSearch = false; searchStartsNearby = false },
             { c -> showSearch = false; nearbyPins = emptyList(); startRouteWithOptions(c.point, c.name) },
             { c -> addVia(c.point, c.name); showSearch = false },
             {
@@ -1180,7 +1179,9 @@ fun NaviScreenInner() {
                     mv?.mapboxMap?.cameraForCoordinates(points, EdgeInsets(70.0,70.0,70.0,70.0), null, null)
                         ?.let { mv?.mapboxMap?.setCamera(it) }
                 }
-            }
+            },
+            if (searchStartsNearby) "nearby" else "menu",
+            if (mapBrowseMode) "地図中央" else "現在地"
         )
     }}
 
@@ -2002,7 +2003,8 @@ private fun AlpineSearchPanel(
     token: String, me: Point?, canClearRoute: Boolean, onClearRoute: () -> Unit, onClose: () -> Unit,
     onPick: (DestinationCandidate) -> Unit, onVia: (DestinationCandidate) -> Unit,
     onHome: () -> Unit, onNearby: (List<DestinationCandidate>) -> Unit,
-    initialPage: String = "menu"
+    initialPage: String = "menu",
+    originLabel: String = "現在地"
 ) {
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
@@ -2377,7 +2379,7 @@ private fun AlpineSearchPanel(
                 "nearby" -> {
                     header("周辺施設")
                     Column(Modifier.weight(1f).padding(12.dp)) {
-                        Text("現在地周辺の施設を地図に表示します", color = Color.White)
+                        Text("${originLabel}周辺の施設を地図に表示します", color = Color.White)
                         LazyVerticalGrid(columns = GridCells.Fixed(2), modifier = Modifier.weight(1f)) {
                             items(listOf("コンビニ","ガソリンスタンド","スーパー","レストラン")) { label ->
                                 val pair = when(label) {
