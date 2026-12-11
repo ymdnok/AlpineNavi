@@ -225,6 +225,8 @@ fun NaviScreenInner() {
     var stepIdx by remember { mutableIntStateOf(0) }
     var follow by remember { mutableStateOf(true) }
     var showSearch by remember { mutableStateOf(false) }
+    var searchCandidates by remember { mutableStateOf<List<DestinationCandidate>>(emptyList()) }
+    var searchingDestinations by remember { mutableStateOf(false) }
     var dismissedIdx by remember { mutableIntStateOf(-1) }
     var inTunnel by remember { mutableStateOf(false) }
     val spoken = remember { mutableSetOf<String>() }
@@ -911,28 +913,71 @@ fun NaviScreenInner() {
 
     if (showSearch) {
         var q by remember { mutableStateOf("") }
-        AlertDialog(onDismissRequest = { showSearch = false },
+        AlertDialog(onDismissRequest = { showSearch = false; searchCandidates = emptyList() },
             title = { Text("目的地検索") },
-            text = { OutlinedTextField(q, { q = it }, singleLine = true, placeholder = { Text("例: 川越駅") }) },
-            confirmButton = {
-                TextButton(onClick = { Sfx.play(Sfx.CLICK)
-                    showSearch = false
-                    scope.launch {
-                        val geoapifyKey = runCatching { ctx.getString(R.string.geoapify_api_key) }.getOrDefault("")
-                        val g = runCatching { geocode(q, me, geoapifyKey) }.getOrNull()
-                        if (g == null) Toast.makeText(ctx, "見つかりません", Toast.LENGTH_SHORT).show() else startRouteWithOptions(g.first, g.second)
+            text = {
+                Column {
+                    OutlinedTextField(q, { q = it }, singleLine = true,
+                        placeholder = { Text("例: 川越駅、市役所、ファミリーマート") })
+                    if (searchingDestinations) {
+                        Text("検索中…", modifier = Modifier.padding(top = 8.dp))
                     }
-                }) { Text("目的地にして案内開始") }
+                    if (searchCandidates.isNotEmpty()) {
+                        Text("候補を選択してください", modifier = Modifier.padding(top = 10.dp))
+                        searchCandidates.forEach { candidate ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    TextButton(
+                                        onClick = {
+                                            showSearch = false
+                                            searchCandidates = emptyList()
+                                            startRouteWithOptions(candidate.point, candidate.name)
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Column(modifier = Modifier.fillMaxWidth()) {
+                                            Text(candidate.name, modifier = Modifier.fillMaxWidth())
+                                            if (candidate.address.isNotBlank()) {
+                                                Text(candidate.address, fontSize = 11.sp,
+                                                    color = Color.Gray, modifier = Modifier.fillMaxWidth())
+                                            }
+                                        }
+                                    }
+                                }
+                                TextButton(onClick = {
+                                    addVia(candidate.point, candidate.name)
+                                    showSearch = false
+                                    searchCandidates = emptyList()
+                                }) { Text("経由地") }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = q.isNotBlank() && !searchingDestinations, onClick = {
+                    Sfx.play(Sfx.CLICK)
+                    scope.launch {
+                        searchingDestinations = true
+                        searchCandidates = runCatching { searchDestinations(q, me, token) }
+                            .onFailure { android.util.Log.e("DestinationSearch", "Search failed", it) }
+                            .getOrDefault(emptyList())
+                        searchingDestinations = false
+                        if (searchCandidates.isEmpty()) {
+                            Toast.makeText(ctx, "候補が見つかりませんでした", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }) { Text("検索") }
             },
             dismissButton = {
-                TextButton(onClick = { Sfx.play(Sfx.CLICK)
+                TextButton(onClick = {
+                    Sfx.play(Sfx.CLICK)
                     showSearch = false
-                    scope.launch {
-                        val geoapifyKey = runCatching { ctx.getString(R.string.geoapify_api_key) }.getOrDefault("")
-                        val g = runCatching { geocode(q, me, geoapifyKey) }.getOrNull()
-                        if (g == null) Toast.makeText(ctx, "見つかりません", Toast.LENGTH_SHORT).show() else addVia(g.first, g.second)
-                    }
-                }) { Text("経由地に追加") }
+                    searchCandidates = emptyList()
+                }) { Text("閉じる") }
             })
     }
 }
