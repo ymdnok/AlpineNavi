@@ -1686,7 +1686,7 @@ private fun AlpineSearchPanel(
     @Composable
     fun header(label: String, back: Boolean = true) {
         Row(Modifier.fillMaxWidth().background(Color(0xB8202A38)).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (back) TextButton(onClick = { Sfx.play(Sfx.PANEL); page = if (page == "address_input") "address_pref" else "menu"; message = "" }) {
+            if (back) TextButton(onClick = { Sfx.play(Sfx.CLICK); page = if (page == "address_input") "address_pref" else "menu"; message = "" }) {
                 Text("戻る", color = Color.White)
             }
             Text(label, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -1698,7 +1698,7 @@ private fun AlpineSearchPanel(
         Column(Modifier.fillMaxWidth().padding(4.dp).height(100.dp)
             .background(Color(0xA0182433), RoundedCornerShape(7.dp))
             .border(1.dp, Color(0xFF4C718C), RoundedCornerShape(7.dp))
-            .clickable(onClick = { Sfx.play(Sfx.PANEL); action() }).padding(6.dp),
+            .clickable(onClick = { Sfx.play(Sfx.CLICK); action() }).padding(6.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Text(icon, color = Color(0xFF4FD8FF), fontSize = 27.sp, fontWeight = FontWeight.Bold)
             Text(label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
@@ -1825,7 +1825,7 @@ private fun AlpineSearchPanel(
                     header("住所：都道府県を選択")
                     LazyVerticalGrid(columns = GridCells.Fixed(4), modifier = Modifier.weight(1f).padding(8.dp)) {
                         items(JAPAN_PREFECTURES) { pref ->
-                            TextButton(onClick = { Sfx.play(Sfx.PANEL); prefecture = pref; query = ""; page = "address_input" },
+                            TextButton(onClick = { Sfx.play(Sfx.CLICK); prefecture = pref; query = ""; page = "address_input" },
                                 modifier = Modifier.padding(2.dp).background(Color(0xA8263442))) {
                                 Text(pref, color = Color.White, fontSize = 12.sp)
                             }
