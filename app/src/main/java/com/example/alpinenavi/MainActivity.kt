@@ -233,6 +233,8 @@ fun NaviScreenInner() {
     var mapBrowseMode by remember { mutableStateOf(false) }
     var mapBrowseCenter by remember { mutableStateOf<Point?>(null) }
     var mapBrowseTick by remember { mutableIntStateOf(0) }
+    var showBrowseSaveDialog by remember { mutableStateOf(false) }
+    var browseSavePoint by remember { mutableStateOf<Point?>(null) }
     var showSearch by remember { mutableStateOf(false) }
     var searchCandidates by remember { mutableStateOf<List<DestinationCandidate>>(emptyList()) }
     var nearbyPins by remember { mutableStateOf<List<DestinationCandidate>>(emptyList()) }
@@ -799,27 +801,20 @@ fun NaviScreenInner() {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("現在地から $offsetLabel", color = Color.White, fontSize = 13.sp,
                                 modifier = Modifier.background(Color(0xCC182536), RoundedCornerShape(5.dp)).padding(horizontal = 8.dp, vertical = 4.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                BrowseActionButton("目的地", Color(0xFF2386D8), true) {
-                                    center?.let { startRouteWithOptions(it, "地図上の地点") }
-                                }
-                                BrowseActionButton("経由地", Color(0xFF159B83), route != null) {
-                                    center?.let { addVia(it, "地図上の経由地") }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
+                                BrowseActionButton("登録", Color(0xFF7956B8), true) {
+                                    browseSavePoint = center
+                                    showBrowseSaveDialog = center != null
                                 }
                                 BrowseActionButton("周辺", Color(0xFFE28B32), true) {
                                     mapBrowseCenter = center
                                     showSearch = true
                                 }
-                                BrowseActionButton("登録", Color(0xFF7956B8), true) {
-                                    center?.let { p ->
-                                        val count = prefs.getInt("map_saved_place_count", 0)
-                                        prefs.edit()
-                                            .putString("map_saved_place_${count}_lat", p.latitude().toString())
-                                            .putString("map_saved_place_${count}_lon", p.longitude().toString())
-                                            .putString("map_saved_place_${count}_name", "登録地点 ${count + 1}")
-                                            .putInt("map_saved_place_count", count + 1).apply()
-                                        Toast.makeText(ctx, "地図上の地点を登録しました", Toast.LENGTH_SHORT).show()
-                                    }
+                                BrowseActionButton("経由地", Color(0xFF159B83), route != null) {
+                                    center?.let { addVia(it, "地図上の経由地") }
+                                }
+                                BrowseActionButton("目的地", Color(0xFF2386D8), true) {
+                                    center?.let { startRouteWithOptions(it, "地図上の地点") }
                                 }
                             }
                         }
@@ -839,11 +834,13 @@ fun NaviScreenInner() {
                         contentAlignment = Alignment.Center
                     ) { Text("↩", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold) }
                 }
-                MapBtn("広域表示", modifier = Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 124.dp)) {
-                    mv?.mapboxMap?.let { it.setCamera(CameraOptions.Builder().zoom(it.cameraState.zoom - 1).build()) }; camTick++
-                }
-                MapBtn("詳細表示", modifier = Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 78.dp)) {
-                    mv?.mapboxMap?.let { it.setCamera(CameraOptions.Builder().zoom(it.cameraState.zoom + 1).build()) }; camTick++
+                if (!mapBrowseMode) {
+                    MapBtn("広域表示", modifier = Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 124.dp)) {
+                        mv?.mapboxMap?.let { it.setCamera(CameraOptions.Builder().zoom(it.cameraState.zoom - 1).build()) }; camTick++
+                    }
+                    MapBtn("詳細表示", modifier = Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 78.dp)) {
+                        mv?.mapboxMap?.let { it.setCamera(CameraOptions.Builder().zoom(it.cameraState.zoom + 1).build()) }; camTick++
+                    }
                 }
             }
             val r = route
@@ -1071,6 +1068,47 @@ fun NaviScreenInner() {
                 }
             },
             confirmButton = { TextButton(onClick = { Sfx.play(Sfx.CLICK); showLm = false }) { Text("閉じる") } })
+    }
+
+    if (showBrowseSaveDialog) {
+        AlertDialog(
+            onDismissRequest = { showBrowseSaveDialog = false; browseSavePoint = null },
+            title = { Text("登録方法") },
+            text = { Text("この地点をどちらに登録しますか？") },
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = {
+                        browseSavePoint?.let { p ->
+                            val count = prefs.getInt("map_saved_place_count", 0)
+                            prefs.edit()
+                                .putString("map_saved_place_${count}_lat", p.latitude().toString())
+                                .putString("map_saved_place_${count}_lon", p.longitude().toString())
+                                .putString("map_saved_place_${count}_name", "登録地点 ${count + 1}")
+                                .putString("map_saved_place_${count}_category", "特別")
+                                .putInt("map_saved_place_count", count + 1).apply()
+                        }
+                        showBrowseSaveDialog = false
+                        browseSavePoint = null
+                        Toast.makeText(ctx, "特別に登録しました", Toast.LENGTH_SHORT).show()
+                    }) { Text("特別") }
+                    TextButton(onClick = {
+                        browseSavePoint?.let { p ->
+                            val count = prefs.getInt("map_saved_place_count", 0)
+                            prefs.edit()
+                                .putString("map_saved_place_${count}_lat", p.latitude().toString())
+                                .putString("map_saved_place_${count}_lon", p.longitude().toString())
+                                .putString("map_saved_place_${count}_name", "登録地点 ${count + 1}")
+                                .putString("map_saved_place_${count}_category", "その他")
+                                .putInt("map_saved_place_count", count + 1).apply()
+                        }
+                        showBrowseSaveDialog = false
+                        browseSavePoint = null
+                        Toast.makeText(ctx, "その他に登録しました", Toast.LENGTH_SHORT).show()
+                    }) { Text("その他") }
+                }
+            },
+            dismissButton = { TextButton(onClick = { showBrowseSaveDialog = false; browseSavePoint = null }) { Text("キャンセル") } }
+        )
     }
 
     if (showSearch) {
