@@ -11,7 +11,9 @@ enum class HighwayFacilityType {
     IC,
     JCT,
     SA,
-    PA
+    PA,
+    /** OSM service/rest area where SA vs PA is not explicitly verified. */
+    REST_AREA
 }
 
 enum class HighwayAmenity {
@@ -99,7 +101,7 @@ data class HighwayFacilityLookup(
 }
 
 /**
- * Provider boundary for official NEXCO / other approved datasets.
+ * Provider boundary for route-matched highway facility datasets, including OpenStreetMap.
  *
  * Implementations must return only facilities confirmed to lie on the selected route.
  * They must not infer missing amenities or use opening hours as a display dependency.
