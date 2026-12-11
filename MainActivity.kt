@@ -615,8 +615,37 @@ fun NaviScreenInner() {
                     }
                 }
                 Column(Modifier.align(Alignment.TopStart).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(Modifier.background(Navy, RoundedCornerShape(6.dp)).padding(horizontal = 10.dp, vertical = 4.dp)) {
-                        Text(clock.format(Date(now)), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    if (!showRouteOptions) {
+                        Box(Modifier.background(Navy, RoundedCornerShape(6.dp)).padding(horizontal = 10.dp, vertical = 4.dp)) {
+                            Text(clock.format(Date(now)), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        }
+                    } else {
+                        // ルート選択画面のみ時計を隠し、高速ルートで入口IC名を確認できた場合だけ表示
+                        val highwayCandidate = routeOptions.firstOrNull { it.kind != "一般道" }
+                        val entranceIcName = highwayCandidate
+                            ?.takeIf { candidate -> candidate.steps.any { it.highway } }
+                            ?.steps
+                            ?.firstOrNull { step ->
+                                step.type == "on ramp" &&
+                                    (step.label.contains("IC", ignoreCase = true) ||
+                                     step.label.contains("インター") ||
+                                     step.label.contains("入口"))
+                            }?.label?.takeIf { it.isNotBlank() }
+                        if (entranceIcName != null) {
+                            Column(
+                                Modifier.fillMaxWidth(0.78f)
+                                    .background(Color(0xFF00A91C), RoundedCornerShape(6.dp))
+                                    .border(2.dp, Color(0xFFB8F4C0), RoundedCornerShape(6.dp))
+                                    .padding(horizontal = 12.dp, vertical = 5.dp)
+                            ) {
+                                Text("入口", color = Color(0xFF08751A), fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.background(Color.White, RoundedCornerShape(2.dp))
+                                        .padding(horizontal = 8.dp, vertical = 1.dp))
+                                Text(entranceIcName, color = Color.White, fontSize = 23.sp,
+                                    fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
+                        }
                     }
                     route?.let { r ->
                         val remainVias = r.vias.drop(arrivedVia)
