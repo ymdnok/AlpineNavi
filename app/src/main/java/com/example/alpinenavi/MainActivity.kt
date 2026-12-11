@@ -1319,7 +1319,8 @@ fun NaviScreenInner() {
             },
             if (searchStartsNearby) "nearby" else "menu",
             if (mapBrowseMode) "地図中央" else "現在地",
-            { showSearch = false; showSettings = true }
+            { showSearch = false; showSettings = true },
+            animateEntrance = !searchStartsNearby
         )
     }}
 
@@ -1351,12 +1352,17 @@ private fun AlpineMainMenu(onClose: () -> Unit, onSettings: () -> Unit) {
         else launcherApps
     }
 
-    LaunchedEffect(Unit) {
-        overlayVisible = true
-        kotlinx.coroutines.delay(375)
-        entranceStage = 1
-        kotlinx.coroutines.delay(375)
-        entranceStage = 2
+    LaunchedEffect(animateEntrance) {
+        if (animateEntrance) {
+            overlayVisible = true
+            kotlinx.coroutines.delay(375)
+            entranceStage = 1
+            kotlinx.coroutines.delay(375)
+            entranceStage = 2
+        } else {
+            overlayVisible = true
+            entranceStage = 2
+        }
     }
 
     BoxWithConstraints(
@@ -2167,7 +2173,8 @@ private fun AlpineSearchPanel(
     onHome: () -> Unit, onNearby: (List<DestinationCandidate>) -> Unit,
     initialPage: String = "menu",
     originLabel: String = "現在地",
-    onSettings: () -> Unit = {}
+    onSettings: () -> Unit = {},
+    animateEntrance: Boolean = true
 ) {
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
@@ -2389,11 +2396,11 @@ private fun AlpineSearchPanel(
     BoxWithConstraints(
         Modifier.fillMaxSize().background(
             Color.Black.copy(
-                alpha = animateFloatAsState(
+                alpha = if (animateEntrance) animateFloatAsState(
                     if (overlayVisible) 0xB8 / 255f else 0f,
                     tween(750),
                     label = "searchOverlayAlpha"
-                ).value
+                ).value else if (overlayVisible) 0xB8 / 255f else 0f
             )
         ),
         contentAlignment = Alignment.Center
@@ -2401,9 +2408,9 @@ private fun AlpineSearchPanel(
         val density = LocalDensity.current
         val startX = with(density) { maxWidth.toPx() * 0.42f }
         val startY = with(density) { maxHeight.toPx() * 0.40f }
-        val panelX by animateFloatAsState(if (entranceStage >= 2) 0f else startX, tween(375), label = "searchPanelX")
-        val panelY by animateFloatAsState(if (entranceStage >= 1) 0f else startY, tween(375), label = "searchPanelY")
-        val panelScale by animateFloatAsState(if (entranceStage >= 2) 1f else 0.10f, tween(375), label = "searchPanelScale")
+        val panelX = if (animateEntrance) animateFloatAsState(if (entranceStage >= 2) 0f else startX, tween(375), label = "searchPanelX").value else 0f
+        val panelY = if (animateEntrance) animateFloatAsState(if (entranceStage >= 1) 0f else startY, tween(375), label = "searchPanelY").value else 0f
+        val panelScale = if (animateEntrance) animateFloatAsState(if (entranceStage >= 2) 1f else 0.10f, tween(375), label = "searchPanelScale").value else 1f
         Column(Modifier.fillMaxWidth(0.96f).fillMaxHeight(if (page in setOf("address_input", "name", "phone")) 0.99f else 0.94f)
             .graphicsLayer {
                 translationX = panelX
