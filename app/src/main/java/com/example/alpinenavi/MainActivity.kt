@@ -898,70 +898,104 @@ fun NaviScreenInner() {
                     val density = LocalDensity.current.density
                     val map = mv?.mapboxMap
                     val camera = map?.cameraState
+                    val scaleTick = camTick
                     val latRad = Math.toRadians(camera?.center?.latitude() ?: 0.0)
-                    val metersPer100Dp = if (camera != null) {
-                        40075016.686 * kotlin.math.cos(latRad) * (100.0 * density) /
-                            (512.0 * Math.pow(2.0, camera.zoom))
-                    } else 200.0
-                    val scaleMeters = (kotlin.math.round(metersPer100Dp / 10.0) * 10.0).toInt().coerceAtLeast(10)
+                    // 画面上の100dpが地上で何mに相当するかをズーム・緯度から算出
+                    val scaleMeters = if (camera != null) {
+                        (40075016.686 * kotlin.math.cos(latRad) * (100.0 * density) /
+                            (512.0 * Math.pow(2.0, camera.zoom))).roundToInt().coerceAtLeast(1)
+                    } else 100
                     val scaleText = if (scaleMeters >= 1000) {
                         if (scaleMeters % 1000 == 0) "${scaleMeters / 1000}km" else "%.1fkm".format(scaleMeters / 1000.0)
                     } else "${scaleMeters}m"
                     Column(
-                        Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 8.dp),
-                        horizontalAlignment = Alignment.End,
+                        Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 78.dp),
+                        horizontalAlignment = Alignment.Start,
                         verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        // 渋滞API接続前の表示枠。通常時・案内時の両方で常時表示する。
+                        // 渋滞情報はAPI接続前のUI。通常時・案内時とも同じ位置に表示。
                         Column(Modifier.width(112.dp).background(Color(0xE018202B), RoundedCornerShape(5.dp))
                             .border(1.dp, Blue, RoundedCornerShape(5.dp)).padding(horizontal = 8.dp, vertical = 5.dp)) {
                             Text("渋滞情報", color = Color(0xFF8EDFFF), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                             Text("情報なし", color = Color.LightGray, fontSize = 11.sp)
                         }
-                        // 方位コンパス。地図の回転に合わせて針を回す。
-                        Box(Modifier.size(width = 112.dp, height = 42.dp)
+                        // 写真に合わせた円形・目盛り付きの方位コンパス
+                        Box(Modifier.width(112.dp).height(54.dp)
                             .background(Color(0xE018202B), RoundedCornerShape(5.dp))
                             .border(1.dp, Blue, RoundedCornerShape(5.dp)),
                             contentAlignment = Alignment.Center) {
-                            Text("▲", color = Color(0xFFFF5B55), fontSize = 25.sp,
-                                modifier = Modifier.graphicsLayer { rotationZ = -(camera?.bearing ?: 0.0).toFloat() })
+                            androidx.compose.foundation.Canvas(Modifier.size(48.dp)) {
+                                val cx = size.width / 2f
+                                val cy = size.height / 2f
+                                val radius = size.minDimension * 0.43f
+                                drawCircle(Color(0xFF101820), radius = radius)
+                                drawCircle(Color(0xFFB8C5D1), radius = radius, style = Stroke(width = 2.dp.toPx()))
+                                for (i in 0 until 32) {
+                                    val angle = Math.toRadians(i * 11.25).toFloat()
+                                    val inner = radius * if (i % 4 == 0) 0.72f else 0.84f
+                                    val outer = radius * 0.94f
+                                    val x1 = cx + kotlin.math.sin(angle) * inner
+                                    val y1 = cy - kotlin.math.cos(angle) * inner
+                                    val x2 = cx + kotlin.math.sin(angle) * outer
+                                    val y2 = cy - kotlin.math.cos(angle) * outer
+                                    drawLine(Color(0xFFB8C5D1), Offset(x1, y1), Offset(x2, y2),
+                                        strokeWidth = if (i % 4 == 0) 1.5.dp.toPx() else 0.7.dp.toPx())
+                                }
+                                val bearing = Math.toRadians(camera?.bearing ?: 0.0).toFloat()
+                                val tip = Offset(cx + kotlin.math.sin(bearing) * radius * 0.72f,
+                                    cy - kotlin.math.cos(bearing) * radius * 0.72f)
+                                val tail = Offset(cx - kotlin.math.sin(bearing) * radius * 0.42f,
+                                    cy + kotlin.math.cos(bearing) * radius * 0.42f)
+                                drawLine(Color(0xFFFF4D45), Offset(cx, cy), tip, strokeWidth = 3.dp.toPx())
+                                drawLine(Color(0xFFE2E8EF), Offset(cx, cy), tail, strokeWidth = 2.dp.toPx())
+                                drawCircle(Color.White, radius = 2.dp.toPx(), center = Offset(cx, cy))
+                            }
+                            Text("N", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold,
+                                modifier = Modifier.align(Alignment.TopCenter).padding(top = 1.dp))
                         }
                         ScaleMapButton("広域表示", -1, scaleMeters) {
                             val m = mv?.mapboxMap
                             if (m != null) {
                                 val cs = m.cameraState
-                                val centerLat = Math.toRadians(cs.center.latitude())
-                                val current = 40075016.686 * kotlin.math.cos(centerLat) * (100.0 * density) /
+                                val lat = Math.toRadians(cs.center.latitude())
+                                val current = 40075016.686 * kotlin.math.cos(lat) * (100.0 * density) /
                                     (512.0 * Math.pow(2.0, cs.zoom))
-                                val target = (current + 200.0).coerceAtLeast(10.0)
-                                val z = kotlin.math.ln((40075016.686 * kotlin.math.cos(centerLat) * (100.0 * density)) /
+                                val target = current + 200.0
+                                val zoom = kotlin.math.ln((40075016.686 * kotlin.math.cos(lat) * (100.0 * density)) /
                                     (512.0 * target)) / kotlin.math.ln(2.0)
-                                m.setCamera(CameraOptions.Builder().zoom(z.coerceIn(1.0, 22.0)).build())
+                                m.setCamera(CameraOptions.Builder().zoom(zoom.coerceIn(1.0, 22.0)).build())
                                 camTick++
                             }
                         }
                         Box(Modifier.width(112.dp).background(Color(0xD91A2029), RoundedCornerShape(4.dp))
-                            .border(1.dp, Color(0xFF8B9AA8), RoundedCornerShape(4.dp)).padding(vertical = 5.dp),
+                            .border(1.dp, Color(0xFF8B9AA8), RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 5.dp),
                             contentAlignment = Alignment.Center) {
-                            Text(scaleText, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(scaleText, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                                androidx.compose.foundation.Canvas(Modifier.width(88.dp).height(8.dp)) {
+                                    val y = size.height / 2f
+                                    drawLine(Color.White, Offset(2.dp.toPx(), y), Offset(size.width - 2.dp.toPx(), y), 2.dp.toPx())
+                                    drawLine(Color.White, Offset(2.dp.toPx(), 0f), Offset(2.dp.toPx(), size.height), 2.dp.toPx())
+                                    drawLine(Color.White, Offset(size.width - 2.dp.toPx(), 0f), Offset(size.width - 2.dp.toPx(), size.height), 2.dp.toPx())
+                                }
+                            }
                         }
                         ScaleMapButton("詳細表示", 1, scaleMeters) {
                             val m = mv?.mapboxMap
                             if (m != null) {
                                 val cs = m.cameraState
-                                val centerLat = Math.toRadians(cs.center.latitude())
-                                val current = 40075016.686 * kotlin.math.cos(centerLat) * (100.0 * density) /
+                                val lat = Math.toRadians(cs.center.latitude())
+                                val current = 40075016.686 * kotlin.math.cos(lat) * (100.0 * density) /
                                     (512.0 * Math.pow(2.0, cs.zoom))
                                 val target = (current - 200.0).coerceAtLeast(10.0)
-                                val z = kotlin.math.ln((40075016.686 * kotlin.math.cos(centerLat) * (100.0 * density)) /
+                                val zoom = kotlin.math.ln((40075016.686 * kotlin.math.cos(lat) * (100.0 * density)) /
                                     (512.0 * target)) / kotlin.math.ln(2.0)
-                                m.setCamera(CameraOptions.Builder().zoom(z.coerceIn(1.0, 22.0)).build())
+                                m.setCamera(CameraOptions.Builder().zoom(zoom.coerceIn(1.0, 22.0)).build())
                                 camTick++
                             }
                         }
                     }
-                }
-            }
+                }            }
             val r = route
             val nextStep = r?.steps?.getOrNull(stepIdx)
             val dNext = if (nextStep != null && me != null) dist(me!!, nextStep.loc).toInt() else Int.MAX_VALUE
