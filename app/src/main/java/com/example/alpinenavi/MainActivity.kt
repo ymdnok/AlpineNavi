@@ -671,17 +671,18 @@ fun NaviScreenInner() {
                     routeForEntry.steps.any { it.highway || it.type == "on ramp" }) {
                     routeForEntry.steps.firstOrNull { it.type == "on ramp" }
                 } else null
-                if (entranceIc != null) {
+                val entranceIcName = entranceIc?.label?.takeIf { it.isNotBlank() }
+                if (entranceIcName != null) {
                     Column(Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 8.dp)
                         .widthIn(max = 290.dp).background(Color(0xFF078C32), RoundedCornerShape(5.dp))
                         .border(2.dp, Color.White, RoundedCornerShape(5.dp)).padding(horizontal = 14.dp, vertical = 7.dp)) {
                         Text("高速道路 入口IC", color = Color.White, fontSize = 12.sp)
-                        Text(entranceIc.label.ifBlank { entranceIc.exits }.ifBlank { "入口IC名を取得できません" },
-                            color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                        Text(entranceIcName, color = Color.White, fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold, maxLines = 2)
                     }
                 }
                 Column(Modifier.align(Alignment.TopStart)
-                    .padding(start = 8.dp, top = if (entranceIc != null) 82.dp else 8.dp),
+                    .padding(start = 8.dp, top = if (entranceIcName != null) 82.dp else 8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(Modifier.background(Navy, RoundedCornerShape(6.dp)).padding(horizontal = 10.dp, vertical = 4.dp)) {
                         Text(clock.format(Date(now)), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -1433,7 +1434,7 @@ private fun advanceAlong(pts: List<Point>, i0: Int, start: Point, meters: Float)
     return Triple(pos, r[1], idx)
 }
 
-// 高速モード: 次の出口・分岐を、距離と所要時間つきで3件ずつ並べる。入りきらない分は上の矢印で次のページへ
+// 高速モード: ルート上の出口・分岐と、施設データの取得状態を表示する。
 @Composable
 fun HighwayList(r: Route, idx: Int, myAlong: Double, page: Int, onPage: (Int) -> Unit) {
     val all = r.steps.drop(idx).filter {
@@ -1443,7 +1444,11 @@ fun HighwayList(r: Route, idx: Int, myAlong: Double, page: Int, onPage: (Int) ->
     val p = page.coerceIn(0, pages - 1)
     val items = all.drop(p * 3).take(3)
     val avg = if (r.sec > 0) r.meters / r.sec else 20.0
-    Column(Modifier.fillMaxSize().background(Color(0xFF0E2A1A)).padding(6.dp)) {
+    var facilityIndex by remember(r) { mutableIntStateOf(0) }
+    // Official facility provider is not configured yet: never invent facilities or amenities.
+    val facilities = emptyList<HighwayFacility>()
+    Column(Modifier.fillMaxSize().background(Color(0xFF0E2A1A)).padding(6.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("高速道路", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             if (pages > 1) {
@@ -1464,6 +1469,12 @@ fun HighwayList(r: Route, idx: Int, myAlong: Double, page: Int, onPage: (Int) ->
             }
         }
         if (items.isEmpty()) Text("この先、出口はありません", color = Color.LightGray, fontSize = 13.sp)
+        HighwayFacilityPanel(
+            facilities = facilities,
+            selectedIndex = facilityIndex,
+            onSelectedIndexChange = { facilityIndex = it },
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 
