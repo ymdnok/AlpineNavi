@@ -686,8 +686,8 @@ fun NaviScreenInner() {
                     .padding(start = 8.dp, top = if (entranceIcName != null) 82.dp else 8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (!showRouteOptions) {
-                        Box(Modifier.background(Navy, RoundedCornerShape(6.dp)).padding(horizontal = 10.dp, vertical = 4.dp)) {
-                            Text(clock.format(Date(now)), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        Box(Modifier.background(Navy, RoundedCornerShape(7.dp)).padding(horizontal = 14.dp, vertical = 8.dp)) {
+                            Text(clock.format(Date(now)), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                     route?.let { r ->
@@ -776,7 +776,7 @@ fun NaviScreenInner() {
                     MapBtn("キャンセル", Modifier.padding(horizontal = 8.dp)) { dismissedIdx = stepIdx }
                 }
             } else if (showRouteOptions) {
-                Column(Modifier.width(300.dp).fillMaxHeight().padding(bottom = 56.dp).background(Color(0xB8222935)).padding(10.dp)) {
+                Column(Modifier.width(300.dp).fillMaxHeight().padding(bottom = if (showRouteOptions) 0.dp else 56.dp).background(Color(0xB8222935)).padding(10.dp)) {
                     val chosen = selectedRoute ?: routeOptions.firstOrNull()
                     Text("ルート選択", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(vertical = 8.dp))
@@ -839,7 +839,7 @@ fun NaviScreenInner() {
                 }
             }
         }
-        Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(56.dp).background(Navy), verticalAlignment = Alignment.CenterVertically) {
+        if (!showRouteOptions) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(56.dp).background(Navy), verticalAlignment = Alignment.CenterVertically) {
             BarBtn("MENU", sound = Sfx.MENU) { showMenu = true }
             run {
                 val homeSrc = remember { MutableInteractionSource() }
