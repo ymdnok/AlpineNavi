@@ -1,0 +1,47 @@
+name: Compile check (feature branch)
+on:
+  push:
+    branches:
+      - feature/highway-facility-data
+  workflow_dispatch:
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+      # Compile-only placeholders. These values are not suitable for runtime API access.
+      - name: Create placeholder API resources
+        run: |
+          mkdir -p app/src/main/res/values
+          cat > app/src/main/res/values/mapbox_access_token.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string name="mapbox_access_token" translatable="false">compile-only-placeholder</string>
+          </resources>
+          EOF
+          cat > app/src/main/res/values/geoapify_api_key.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string name="geoapify_api_key" translatable="false">compile-only-placeholder</string>
+          </resources>
+          EOF
+      - name: Create temporary debug signing key
+        run: |
+          keytool -genkeypair -v -keystore app/compile-check.jks -storetype PKCS12 \
+            -storepass compilecheck -keypass compilecheck -alias compilecheck \
+            -keyalg RSA -keysize 2048 -validity 2 \
+            -dname "CN=Compile Check, OU=CI, O=AlpineNavi, L=Tokyo, S=Tokyo, C=JP"
+      - name: Compile debug APK
+        env:
+          SIGNING_STORE_FILE: compile-check.jks
+          SIGNING_STORE_PASSWORD: compilecheck
+          SIGNING_KEY_ALIAS: compilecheck
+          SIGNING_KEY_PASSWORD: compilecheck
+        run: gradle assembleDebug --no-daemon
