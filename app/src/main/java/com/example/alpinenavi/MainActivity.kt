@@ -1772,39 +1772,40 @@ private fun AlpineSearchPanel(
     @Composable
     fun keyboard(numbers: Boolean = false, modifier: Modifier = Modifier) {
         if (numbers) {
-            // 電話番号用テンキー：最下段の中央を0にし、クリアは左下へ配置
+            // 電話番号用テンキー：残りの高さを4行に均等配分
             val keys = listOf("1","2","3","4","5","6","7","8","9","クリア","0","⌫")
-            BoxWithConstraints(modifier.fillMaxWidth()) {
-                val gridHeight = (maxHeight - 56.dp).coerceAtLeast(120.dp)
-                val keyHeight = gridHeight / 4
-                LazyVerticalGrid(columns = GridCells.Fixed(3), modifier = Modifier.height(gridHeight).fillMaxWidth()) {
-                    items(keys) { key ->
-                        TextButton(onClick = {
-                            Sfx.play(Sfx.CLICK)
-                            query = when (key) {
-                                "⌫" -> query.dropLast(1)
-                                "クリア" -> ""
-                                else -> query + key
+            Column(modifier.fillMaxWidth()) {
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                    val keyHeight = maxHeight / 4
+                    LazyVerticalGrid(columns = GridCells.Fixed(3), modifier = Modifier.fillMaxSize()) {
+                        items(keys) { key ->
+                            TextButton(onClick = {
+                                Sfx.play(Sfx.CLICK)
+                                query = when (key) {
+                                    "⌫" -> query.dropLast(1)
+                                    "クリア" -> ""
+                                    else -> query + key
+                                }
+                            }, modifier = Modifier.padding(3.dp).height(keyHeight).fillMaxWidth().background(Color(0xA8263342))) {
+                                Text(key, color = Color.White, fontSize = if (key == "クリア") 15.sp else 22.sp)
                             }
-                        }, modifier = Modifier.padding(3.dp).height(keyHeight).fillMaxWidth().background(Color(0xA8263342))) {
-                            Text(key, color = Color.White, fontSize = if (key == "クリア") 15.sp else 22.sp)
                         }
                     }
                 }
-            }
-            Row(Modifier.fillMaxWidth().height(56.dp)) {
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = { Sfx.play(Sfx.CLICK); search(query) },
-                    modifier = Modifier.weight(1f).background(Color(0xCC805800))) {
-                    Text("完了", color = Color.White)
+                Row(Modifier.fillMaxWidth().height(56.dp)) {
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = { Sfx.play(Sfx.CLICK); search(query) },
+                        modifier = Modifier.weight(1f).background(Color(0xCC805800))) {
+                        Text("完了", color = Color.White)
+                    }
                 }
             }
             return
-        } else {
-            BoxWithConstraints(modifier.fillMaxWidth()) {
-                val gridHeight = (maxHeight - 56.dp).coerceAtLeast(150.dp)
-                val keyHeight = gridHeight / 5
-                LazyVerticalGrid(columns = GridCells.Fixed(10), modifier = Modifier.height(gridHeight).fillMaxWidth()) {
+        }
+        Column(modifier.fillMaxWidth()) {
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val keyHeight = maxHeight / 5
+                LazyVerticalGrid(columns = GridCells.Fixed(10), modifier = Modifier.fillMaxSize()) {
                     items(kana) { key ->
                         TextButton(onClick = {
                             Sfx.play(Sfx.CLICK)
@@ -1827,16 +1828,16 @@ private fun AlpineSearchPanel(
                     }
                 }
             }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            TextButton(onClick = { Sfx.play(Sfx.CLICK); query = query.dropLast(1) }, modifier = Modifier.weight(1f).background(Color(0xA8303B49))) {
-                Text("一文字削除", color = Color.White)
+            Row(Modifier.fillMaxWidth().height(56.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                TextButton(onClick = { Sfx.play(Sfx.CLICK); query = query.dropLast(1) }, modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xA8303B49))) {
+                    Text("一文字削除", color = Color.White)
+                }
+                TextButton(onClick = { Sfx.play(Sfx.CLICK); query = "" }, modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xA8303B49))) {
+                    Text("クリア", color = Color.White)
+                }
+                TextButton(onClick = { Sfx.play(Sfx.CLICK); search(if (page == "address_input") prefecture + query else query) },
+                    modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xCC805800))) { Text("完了", color = Color.White) }
             }
-            TextButton(onClick = { Sfx.play(Sfx.CLICK); query = "" }, modifier = Modifier.weight(1f).background(Color(0xA8303B49))) {
-                Text("クリア", color = Color.White)
-            }
-            TextButton(onClick = { Sfx.play(Sfx.CLICK); search(if (page == "address_input") prefecture + query else query) },
-                modifier = Modifier.weight(1f).background(Color(0xCC805800))) { Text("完了", color = Color.White) }
         }
     }
     var entranceStage by remember { mutableIntStateOf(0) }
