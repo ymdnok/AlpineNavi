@@ -54,77 +54,55 @@ private suspend fun getRouteResponse(u: String) = withContext(Dispatchers.IO) {
     }
 }
 
-/** Geoapifyで日本国内の目的地・施設名を検索。地図とルート案内はMapboxを継続使用 */
-suspend fun geocode(q: String, near: Point?, geoapifyKey: String): Pair<Point, String>? =
+/** Mapbox Search Boxで日本国内の施設・住所を検索。地図とルート案内もMapboxを継続使用 */
+data class DestinationCandidate(
+    val point: Point,
+    val name: String,
+    val address: String,
+    val featureType: String
+)
+
+suspend fun searchDestinations(q: String, near: Point?, token: String): List<DestinationCandidate> =
     withContext(Dispatchers.IO) {
-        if (q.isBlank() || geoapifyKey.isBlank()) return@withContext null
+        if (q.isBlank() || token.isBlank()) return@withContext emptyList()
         val query = URLEncoder.encode(q.trim(), "UTF-8")
-        val bias = near?.let { "&bias=proximity:${it.longitude()},${it.latitude()}" } ?: ""
-
-        fun fetchResults(params: String): org.json.JSONArray? {
-            val url = "https://api.geoapify.com/v1/geocode/search?$params" +
-                "&lang=ja&limit=10&format=json&filter=countrycode:jp$bias&apiKey=$geoapifyKey"
-            val connection = URL(url).openConnection() as HttpURLConnection
-            try {
-                connection.requestMethod = "GET"
-                connection.connectTimeout = 12000
-                connection.readTimeout = 12000
-                val code = connection.responseCode
-                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-                val response = stream?.bufferedReader()?.use { it.readText() } ?: ""
-                if (code !in 200..299) {
-                    android.util.Log.e("DestinationSearch", "Geoapify HTTP $code")
-                    return null
-                }
-                return JSONObject(response).optJSONArray("results")
-            } finally {
-                connection.disconnect()
+        val proximity = near?.let { "&proximity=${it.longitude()},${it.latitude()}" } ?: ""
+        val url = "https://api.mapbox.com/search/searchbox/v1/forward?q=$query" +
+            "&language=ja&country=JP&limit=10$proximity&access_token=$token"
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 12000
+            readTimeout = 12000
+        }
+        try {
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val body = stream?.bufferedReader()?.use { it.readText() } ?: ""
+            if (code !in 200..299) {
+                android.util.Log.e("DestinationSearch", "Mapbox Search Box HTTP $code: $body")
+                return@withContext emptyList()
             }
-        }
-
-        val amenity = runCatching { fetchResults("name=$query&type=amenity") }.getOrNull()
-        val general = runCatching { fetchResults("text=$query") }.getOrNull()
-        val candidates = ArrayList<JSONObject>()
-        if (amenity != null) for (i in 0 until amenity.length()) {
-            amenity.optJSONObject(i)?.let { candidates.add(it) }
-        }
-        if (general != null) for (i in 0 until general.length()) {
-            val item = general.optJSONObject(i) ?: continue
-            if (candidates.none { it.optString("place_id") == item.optString("place_id") }) candidates.add(item)
-        }
-        if (candidates.isEmpty()) return@withContext null
-
-        // 施設検索結果だけに固定せず、検索語と実際に一致する候補を優先する。
-        // 「市役所」「ファミリーマート」のような検索では、近いだけの別施設を選ばない。
-        val normalizedQuery = q.trim()
-        val relevant = candidates.filter { item ->
-            listOf(
-                item.optString("name"),
-                item.optString("brand"),
-                item.optString("address_line1"),
-                item.optString("formatted")
-            ).any { value -> value.contains(normalizedQuery, ignoreCase = true) }
-        }
-        val pool = if (relevant.isNotEmpty()) relevant else candidates
-        val chosen = if (near != null) {
-            pool.minByOrNull {
-                val lat = it.optDouble("lat", Double.NaN)
-                val lon = it.optDouble("lon", Double.NaN)
-                if (lat.isNaN() || lon.isNaN()) Double.MAX_VALUE
-                else dm(near, Point.fromLngLat(lon, lat))
+            val features = JSONObject(body).optJSONArray("features") ?: return@withContext emptyList()
+            val results = ArrayList<DestinationCandidate>()
+            for (i in 0 until features.length()) {
+                val feature = features.optJSONObject(i) ?: continue
+                val geometry = feature.optJSONObject("geometry") ?: continue
+                val coordinates = geometry.optJSONArray("coordinates") ?: continue
+                if (coordinates.length() < 2) continue
+                val lon = coordinates.optDouble(0, Double.NaN)
+                val lat = coordinates.optDouble(1, Double.NaN)
+                if (!lon.isFinite() || !lat.isFinite()) continue
+                val properties = feature.optJSONObject("properties") ?: continue
+                val name = properties.optString("name").takeIf { it.isNotBlank() } ?: q.trim()
+                val address = properties.optString("full_address").takeIf { it.isNotBlank() }
+                    ?: properties.optString("place_formatted").takeIf { it.isNotBlank() }.orEmpty()
+                val type = properties.optString("feature_type")
+                results.add(DestinationCandidate(Point.fromLngLat(lon, lat), name, address, type))
             }
-        } else {
-            pool.maxByOrNull { it.optJSONObject("rank")?.optDouble("confidence", 0.0) ?: 0.0 }
-        } ?: return@withContext null
-
-        val lat = chosen.optDouble("lat", Double.NaN)
-        val lon = chosen.optDouble("lon", Double.NaN)
-        if (lat.isNaN() || lon.isNaN()) return@withContext null
-        val name = chosen.optString("name").takeIf { it.isNotBlank() }
-            ?: chosen.optString("address_line1").takeIf { it.isNotBlank() }
-            ?: chosen.optString("formatted").takeIf { it.isNotBlank() }
-            ?: q.trim()
-        Point.fromLngLat(lon, lat) to name
+            results.distinctBy { "${it.name}|${it.point.longitude()}|${it.point.latitude()}" }
+        } finally {
+            connection.disconnect()
+        }
     }
 
 private class Ix(val loc: Point, val signal: Boolean, val tunnel: Boolean, val lanes: Int = 0, val motorway: Boolean = false)
