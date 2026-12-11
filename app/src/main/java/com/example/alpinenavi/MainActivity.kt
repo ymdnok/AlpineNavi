@@ -404,13 +404,12 @@ fun NaviScreenInner() {
             val lat = Math.toRadians(map.cameraState.center.latitude())
             val density = ctx.resources.displayMetrics.density.toDouble()
             val zoom = kotlin.math.ln((40075016.686 * kotlin.math.cos(lat) * (100.0 * density)) / (512.0 * 610.0)) / kotlin.math.ln(2.0)
-            val lowerCenterInset = view.height.toDouble() * 0.14
-            map.setCamera(CameraOptions.Builder().padding(EdgeInsets(lowerCenterInset, rightInset, 0.0, 0.0))
+            // 左側地図の十字マークと現在地マークの縦位置を一致させる。
+            map.setCamera(CameraOptions.Builder().padding(EdgeInsets(0.0, rightInset, 0.0, 0.0))
                 .zoom(zoom.coerceIn(1.0, 22.0)).build())
         } else {
-            // 現在地マークを画面中央より少し下へ置き、進行方向側の地図を広く見せる。
-            val lowerCenterInset = view.height.toDouble() * 0.14
-            map.setCamera(CameraOptions.Builder().padding(EdgeInsets(lowerCenterInset, 0.0, 0.0, 0.0)).build())
+            // 全画面地図の十字マークと現在地マークを同じ画面中央に合わせる。
+            map.setCamera(CameraOptions.Builder().padding(EdgeInsets(0.0, 0.0, 0.0, 0.0)).build())
         }
         camTick++
     }
@@ -665,7 +664,7 @@ fun NaviScreenInner() {
             heading = hd.toDouble()
             if (follow) mv?.let { view ->
                 view.mapboxMap.setCamera(CameraOptions.Builder().center(np).bearing(hd.toDouble())
-                    .padding(EdgeInsets(view.height.toDouble() * 0.14, 0.0, 0.0, 0.0)).build())
+                    .padding(EdgeInsets(0.0, 0.0, 0.0, 0.0)).build())
             }
             if (idx >= r.pts.lastIndex && dist(np, r.pts.last()) < 15f) demoMode = false
         }
@@ -740,9 +739,8 @@ fun NaviScreenInner() {
                                 estimating = false
                                 me = p
                                 if (follow) {
-                                    val topInset = m.height.toDouble() * 0.14
                                     m.mapboxMap.setCamera(CameraOptions.Builder().center(p)
-                                        .padding(EdgeInsets(topInset, 0.0, 0.0, 0.0)).build())
+                                        .padding(EdgeInsets(0.0, 0.0, 0.0, 0.0)).build())
                                 }
                             }
                         }
