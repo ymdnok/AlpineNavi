@@ -51,6 +51,7 @@ import androidx.compose.runtime.*
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
@@ -2434,7 +2435,7 @@ private fun AlpineSearchPanel(
                                         }
                                         BasicTextField(
                                             value = value, onValueChange = onValue,
-                                            modifier = Modifier.weight(1f).padding(horizontal = 9.dp),
+                                            modifier = Modifier.weight(1f).padding(horizontal = 9.dp).onFocusChanged { if (it.isFocused) Sfx.play(Sfx.CLICK) },
                                             textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 15.sp),
                                             keyboardOptions = KeyboardOptions(keyboardType = keyboard),
                                             singleLine = !multiline,
