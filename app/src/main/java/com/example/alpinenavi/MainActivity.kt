@@ -45,10 +45,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -1746,8 +1750,28 @@ private fun AlpineSearchPanel(
                 modifier = Modifier.weight(1f).background(Color(0xCC805800))) { Text("完了", color = Color.White) }
         }
     }
-    Box(Modifier.fillMaxSize().background(Color(0xB8000000)), Alignment.Center) {
+    var entranceStage by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(420)
+        entranceStage = 1
+        kotlinx.coroutines.delay(420)
+        entranceStage = 2
+    }
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xB8000000)), contentAlignment = Alignment.Center) {
+        val density = LocalDensity.current
+        val startX = with(density) { maxWidth.toPx() * 0.42f }
+        val startY = with(density) { maxHeight.toPx() * 0.40f }
+        val panelX by animateFloatAsState(if (entranceStage >= 2) 0f else startX, tween(420), label = "searchPanelX")
+        val panelY by animateFloatAsState(if (entranceStage >= 1) 0f else startY, tween(420), label = "searchPanelY")
+        val panelScale by animateFloatAsState(if (entranceStage >= 2) 1f else 0.10f, tween(420), label = "searchPanelScale")
         Column(Modifier.fillMaxWidth(0.96f).fillMaxHeight(0.94f)
+            .graphicsLayer {
+                translationX = panelX
+                translationY = panelY
+                scaleX = panelScale
+                scaleY = panelScale
+                transformOrigin = TransformOrigin(1f, 1f)
+            }
             .background(Color(0xB81D2735), RoundedCornerShape(10.dp))
             .border(2.dp, Color(0xFF667D91), RoundedCornerShape(10.dp))) {
             when (page) {
