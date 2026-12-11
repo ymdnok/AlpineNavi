@@ -1753,15 +1753,30 @@ private fun AlpineSearchPanel(
     @Composable
     fun keyboard(numbers: Boolean = false) {
         if (numbers) {
-            val keys = listOf("1","2","3","4","5","6","7","8","9","-","0","⌫")
-            LazyVerticalGrid(columns = GridCells.Fixed(3), modifier = Modifier.height(180.dp)) {
+            // 電話番号用テンキー：最下段の中央を0にし、クリアは左下へ配置
+            val keys = listOf("1","2","3","4","5","6","7","8","9","クリア","0","⌫")
+            LazyVerticalGrid(columns = GridCells.Fixed(3), modifier = Modifier.height(220.dp)) {
                 items(keys) { key ->
-                    TextButton(onClick = { Sfx.play(Sfx.CLICK); query = if (key == "⌫") query.dropLast(1) else query + key },
-                        modifier = Modifier.padding(3.dp).height(50.dp).background(Color(0xA8263342))) {
-                        Text(key, color = Color.White, fontSize = 22.sp)
+                    TextButton(onClick = {
+                        Sfx.play(Sfx.CLICK)
+                        query = when (key) {
+                            "⌫" -> query.dropLast(1)
+                            "クリア" -> ""
+                            else -> query + key
+                        }
+                    }, modifier = Modifier.padding(3.dp).height(50.dp).background(Color(0xA8263342))) {
+                        Text(key, color = Color.White, fontSize = if (key == "クリア") 15.sp else 22.sp)
                     }
                 }
             }
+            Row(Modifier.fillMaxWidth()) {
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { Sfx.play(Sfx.CLICK); search(query) },
+                    modifier = Modifier.weight(1f).background(Color(0xCC805800))) {
+                    Text("完了", color = Color.White)
+                }
+            }
+            return
         } else {
             LazyVerticalGrid(columns = GridCells.Fixed(10), modifier = Modifier.height(245.dp)) {
                 items(kana) { key ->
