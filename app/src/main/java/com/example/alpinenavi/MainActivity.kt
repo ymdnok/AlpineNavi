@@ -230,6 +230,9 @@ fun NaviScreenInner() {
     var route by remember { mutableStateOf<Route?>(null) }
     var stepIdx by remember { mutableIntStateOf(0) }
     var follow by remember { mutableStateOf(true) }
+    var mapBrowseMode by remember { mutableStateOf(false) }
+    var mapBrowseCenter by remember { mutableStateOf<Point?>(null) }
+    var mapBrowseTick by remember { mutableIntStateOf(0) }
     var showSearch by remember { mutableStateOf(false) }
     var searchCandidates by remember { mutableStateOf<List<DestinationCandidate>>(emptyList()) }
     var nearbyPins by remember { mutableStateOf<List<DestinationCandidate>>(emptyList()) }
@@ -695,9 +698,15 @@ fun NaviScreenInner() {
                             }
                         }
                         m.gestures.addOnMoveListener(object : OnMoveListener {
-                            override fun onMoveBegin(d: MoveGestureDetector) { follow = false }
+                            override fun onMoveBegin(d: MoveGestureDetector) {
+                                follow = false
+                                mapBrowseMode = true
+                            }
                             override fun onMove(d: MoveGestureDetector): Boolean { camTick++; return false }
-                            override fun onMoveEnd(d: MoveGestureDetector) {}
+                            override fun onMoveEnd(d: MoveGestureDetector) {
+                                mapBrowseCenter = m.mapboxMap.cameraState.center
+                                mapBrowseTick++
+                            }
                         })
                     }
                 })
@@ -736,7 +745,7 @@ fun NaviScreenInner() {
                 Column(Modifier.align(Alignment.TopStart)
                     .padding(start = 8.dp, top = if (showEntranceIcPanel) 82.dp else 8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (!showRouteOptions) {
+                    if (!showRouteOptions && !mapBrowseMode) {
                         Box(Modifier.background(Navy, RoundedCornerShape(7.dp)).padding(horizontal = 14.dp, vertical = 8.dp)) {
                             Text(clock.format(Date(now)), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
                         }
@@ -777,6 +786,58 @@ fun NaviScreenInner() {
                         }
                     }
 
+                }
+                if (mapBrowseMode && !showRouteOptions) {
+                    val center = mapBrowseCenter ?: mv?.mapboxMap?.cameraState?.center
+                    val offsetMeters = if (center != null && me != null) dist(me!!, center).toInt() else 0
+                    val offsetLabel = if (offsetMeters >= 1000) "%.2fkm".format(offsetMeters / 1000.0) else "${offsetMeters}m"
+                    Row(
+                        Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("現在地から $offsetLabel", color = Color.White, fontSize = 13.sp,
+                                modifier = Modifier.background(Color(0xCC182536), RoundedCornerShape(5.dp)).padding(horizontal = 8.dp, vertical = 4.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                BrowseActionButton("目的地", Color(0xFF2386D8), true) {
+                                    center?.let { startRouteWithOptions(it, "地図上の地点") }
+                                }
+                                BrowseActionButton("経由地", Color(0xFF159B83), route != null) {
+                                    center?.let { addVia(it, "地図上の経由地") }
+                                }
+                                BrowseActionButton("周辺", Color(0xFFE28B32), true) {
+                                    mapBrowseCenter = center
+                                    showSearch = true
+                                }
+                                BrowseActionButton("登録", Color(0xFF7956B8), true) {
+                                    center?.let { p ->
+                                        val count = prefs.getInt("map_saved_place_count", 0)
+                                        prefs.edit()
+                                            .putString("map_saved_place_${count}_lat", p.latitude().toString())
+                                            .putString("map_saved_place_${count}_lon", p.longitude().toString())
+                                            .putString("map_saved_place_${count}_name", "登録地点 ${count + 1}")
+                                            .putInt("map_saved_place_count", count + 1).apply()
+                                        Toast.makeText(ctx, "地図上の地点を登録しました", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Box(
+                        Modifier.align(Alignment.TopEnd).padding(10.dp)
+                            .size(width = 54.dp, height = 46.dp)
+                            .background(Color(0xDD263548), RoundedCornerShape(7.dp))
+                            .border(1.dp, Color(0xFF91A9C0), RoundedCornerShape(7.dp))
+                            .clickable {
+                                Sfx.play(Sfx.CLICK)
+                                mapBrowseMode = false
+                                mapBrowseCenter = null
+                                follow = true
+                                me?.let { mv?.mapboxMap?.setCamera(CameraOptions.Builder().center(it).build()) }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) { Text("↩", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold) }
                 }
                 MapBtn("広域表示", modifier = Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 124.dp)) {
                     mv?.mapboxMap?.let { it.setCamera(CameraOptions.Builder().zoom(it.cameraState.zoom - 1).build()) }; camTick++
@@ -894,7 +955,7 @@ fun NaviScreenInner() {
                 }
             }
         }
-        if (!showRouteOptions) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(72.dp).background(Navy), verticalAlignment = Alignment.CenterVertically) {
+        if (!showRouteOptions && !mapBrowseMode) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(72.dp).background(Navy), verticalAlignment = Alignment.CenterVertically) {
             BarBtn("MENU", sound = Sfx.MENU) { showMenu = true }
             run {
                 val homeSrc = remember { MutableInteractionSource() }
@@ -1013,7 +1074,7 @@ fun NaviScreenInner() {
     }
 
     if (showSearch) {
-        AlpineSearchPanel(token, me, route != null, { cancel() }, { showSearch = false },
+        AlpineSearchPanel(token, if (mapBrowseMode) (mapBrowseCenter ?: mv?.mapboxMap?.cameraState?.center) else me, route != null, { cancel() }, { showSearch = false },
             { c -> showSearch = false; nearbyPins = emptyList(); startRouteWithOptions(c.point, c.name) },
             { c -> addVia(c.point, c.name); showSearch = false },
             {
@@ -1656,6 +1717,21 @@ fun HighwayList(r: Route, idx: Int, myAlong: Double, page: Int, onPage: (Int) ->
             onSelectedIndexChange = { facilityIndex = it },
             modifier = Modifier.fillMaxWidth()
         )
+    }
+}
+
+@Composable
+private fun BrowseActionButton(label: String, color: Color, enabled: Boolean, onClick: () -> Unit) {
+    Column(
+        Modifier.width(76.dp).height(64.dp)
+            .background(if (enabled) Color(0xE51C2B3D) else Color(0xAA555B63), RoundedCornerShape(6.dp))
+            .border(2.dp, if (enabled) color else Color(0xFF777777), RoundedCornerShape(6.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(5.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(label, color = if (enabled) Color.White else Color(0xFFAAAAAA), fontSize = 14.sp, fontWeight = FontWeight.Bold)
     }
 }
 
