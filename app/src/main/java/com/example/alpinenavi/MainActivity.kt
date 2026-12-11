@@ -1686,11 +1686,11 @@ private fun AlpineSearchPanel(
     @Composable
     fun header(label: String, back: Boolean = true) {
         Row(Modifier.fillMaxWidth().background(Color(0xB8202A38)).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (back) TextButton(onClick = { page = if (page == "address_input") "address_pref" else "menu"; message = "" }) {
+            if (back) TextButton(onClick = { Sfx.play(Sfx.PANEL); page = if (page == "address_input") "address_pref" else "menu"; message = "" }) {
                 Text("戻る", color = Color.White)
             }
             Text(label, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            TextButton(onClick = onClose) { Text("閉じる", color = Color.White) }
+            TextButton(onClick = { Sfx.play(Sfx.CLICK); onClose() }) { Text("閉じる", color = Color.White) }
         }
     }
     @Composable
@@ -1698,7 +1698,7 @@ private fun AlpineSearchPanel(
         Column(Modifier.fillMaxWidth().padding(4.dp).height(100.dp)
             .background(Color(0xA0182433), RoundedCornerShape(7.dp))
             .border(1.dp, Color(0xFF4C718C), RoundedCornerShape(7.dp))
-            .clickable(onClick = action).padding(6.dp),
+            .clickable(onClick = { Sfx.play(Sfx.PANEL); action() }).padding(6.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Text(icon, color = Color(0xFF4FD8FF), fontSize = 27.sp, fontWeight = FontWeight.Bold)
             Text(label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
@@ -1710,7 +1710,7 @@ private fun AlpineSearchPanel(
             val keys = listOf("1","2","3","4","5","6","7","8","9","-","0","⌫")
             LazyVerticalGrid(columns = GridCells.Fixed(3), modifier = Modifier.height(180.dp)) {
                 items(keys) { key ->
-                    TextButton(onClick = { query = if (key == "⌫") query.dropLast(1) else query + key },
+                    TextButton(onClick = { Sfx.play(Sfx.CLICK); query = if (key == "⌫") query.dropLast(1) else query + key },
                         modifier = Modifier.padding(3.dp).height(50.dp).background(Color(0xA8263342))) {
                         Text(key, color = Color.White, fontSize = 22.sp)
                     }
@@ -1720,6 +1720,7 @@ private fun AlpineSearchPanel(
             LazyVerticalGrid(columns = GridCells.Fixed(10), modifier = Modifier.height(245.dp)) {
                 items(kana) { key ->
                     TextButton(onClick = {
+                        Sfx.play(Sfx.CLICK)
                         when (key) {
                             "小" -> query = query.dropLast(1) + when (query.lastOrNull()) {
                                 'や' -> "ゃ"; 'ゆ' -> "ゅ"; 'よ' -> "ょ"; 'つ' -> "っ"; else -> "小"
@@ -1740,13 +1741,13 @@ private fun AlpineSearchPanel(
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            TextButton(onClick = { query = query.dropLast(1) }, modifier = Modifier.weight(1f).background(Color(0xA8303B49))) {
+            TextButton(onClick = { Sfx.play(Sfx.CLICK); query = query.dropLast(1) }, modifier = Modifier.weight(1f).background(Color(0xA8303B49))) {
                 Text("一文字削除", color = Color.White)
             }
-            TextButton(onClick = { query = "" }, modifier = Modifier.weight(1f).background(Color(0xA8303B49))) {
+            TextButton(onClick = { Sfx.play(Sfx.CLICK); query = "" }, modifier = Modifier.weight(1f).background(Color(0xA8303B49))) {
                 Text("クリア", color = Color.White)
             }
-            TextButton(onClick = { search(if (page == "address_input") prefecture + query else query) },
+            TextButton(onClick = { Sfx.play(Sfx.CLICK); search(if (page == "address_input") prefecture + query else query) },
                 modifier = Modifier.weight(1f).background(Color(0xCC805800))) { Text("完了", color = Color.White) }
         }
     }
@@ -1780,7 +1781,7 @@ private fun AlpineSearchPanel(
                     Row(Modifier.weight(1f)) {
                         Column(Modifier.width(120.dp).fillMaxHeight().background(Color(0xA0182433))) {
                             listOf("検索履歴","登録地点","設定").forEach { label ->
-                                TextButton(onClick = { message = "この項目は準備中です" },
+                                TextButton(onClick = { Sfx.play(Sfx.CLICK); message = "この項目は準備中です" },
                                     modifier = Modifier.fillMaxWidth().weight(1f)) { Text(label, color = Color.White) }
                             }
                         }
@@ -1802,7 +1803,7 @@ private fun AlpineSearchPanel(
                                     }
                                 }
                             }
-                            TextButton(onClick = { message = "その他検索は準備中です" }) { Text("その他検索", color = Color.White) }
+                            TextButton(onClick = { Sfx.play(Sfx.CLICK); message = "その他検索は準備中です" }) { Text("その他検索", color = Color.White) }
                         }
                     }
                     if (message.isNotBlank()) Text(message, color = Color(0xFFFFD36A), modifier = Modifier.padding(8.dp))
@@ -1811,7 +1812,7 @@ private fun AlpineSearchPanel(
                     header("住所：都道府県を選択")
                     LazyVerticalGrid(columns = GridCells.Fixed(4), modifier = Modifier.weight(1f).padding(8.dp)) {
                         items(JAPAN_PREFECTURES) { pref ->
-                            TextButton(onClick = { prefecture = pref; query = ""; page = "address_input" },
+                            TextButton(onClick = { Sfx.play(Sfx.PANEL); prefecture = pref; query = ""; page = "address_input" },
                                 modifier = Modifier.padding(2.dp).background(Color(0xA8263442))) {
                                 Text(pref, color = Color.White, fontSize = 12.sp)
                             }
@@ -1858,7 +1859,7 @@ private fun AlpineSearchPanel(
                                 (((bearing / 45.0).roundToInt() % 8) + 8) % 8]
                             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)
                                 .background(Color(0xB8303B49), RoundedCornerShape(5.dp))
-                                .clickable { onPick(candidate) }.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                                .clickable { Sfx.play(Sfx.CLICK); onPick(candidate) }.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(compass, color = Color(0xFF4FD8FF), fontSize = 24.sp)
                                 Text("📍", color = Color.White, fontSize = 18.sp, modifier = Modifier.padding(horizontal = 6.dp))
                                 Column(Modifier.weight(1f)) {
@@ -1869,7 +1870,7 @@ private fun AlpineSearchPanel(
                                     color = Color(0xFFFFD36A), fontSize = 12.sp)
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                TextButton(onClick = { onVia(candidate) }) { Text("経由地", color = Color.LightGray) }
+                                TextButton(onClick = { Sfx.play(Sfx.CLICK); onVia(candidate) }) { Text("経由地", color = Color.LightGray) }
                             }
                         }
                     }
