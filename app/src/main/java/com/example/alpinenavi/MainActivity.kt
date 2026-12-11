@@ -1773,8 +1773,10 @@ private fun AlpineSearchPanel(
         }
     }
     @Composable
-    fun tile(label: String, icon: String, action: () -> Unit) {
-        Column(Modifier.fillMaxWidth().padding(4.dp).height(100.dp)
+    fun tile(label: String, icon: String, square: Boolean = false, action: () -> Unit) {
+        val tileModifier = if (square) Modifier.fillMaxWidth().aspectRatio(1f)
+            else Modifier.fillMaxWidth().height(100.dp)
+        Column(tileModifier.padding(4.dp)
             .background(Color(0xA0182433), RoundedCornerShape(7.dp))
             .border(1.dp, Color(0xFF4C718C), RoundedCornerShape(7.dp))
             .clickable(onClick = { Sfx.play(Sfx.CLICK); action() }).padding(6.dp),
@@ -1902,7 +1904,11 @@ private fun AlpineSearchPanel(
                             }
                         }
                         Column(Modifier.weight(1f).padding(6.dp)) {
-                            LazyVerticalGrid(columns = GridCells.Fixed(3), modifier = Modifier.weight(1f)) {
+                            LazyVerticalGrid(
+                                columns = GridCells.Fixed(3),
+                                modifier = Modifier.weight(1f).fillMaxWidth(),
+                                verticalArrangement = Arrangement.Bottom
+                            ) {
                                 items(listOf("住所","名称","自宅","電話番号","周辺","ジャンル")) { label ->
                                     val icon = when(label) {
                                         "住所" -> "●"; "名称" -> "あ"; "自宅" -> "⌂"; "電話番号" -> "☎"; "周辺" -> "➤"; else -> "▦"
