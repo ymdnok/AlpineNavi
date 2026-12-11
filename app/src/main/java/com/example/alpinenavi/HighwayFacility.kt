@@ -174,7 +174,6 @@ fun matchFacilitiesToRoute(
 
             if (distance < bestDistance) {
                 bestDistance = distance
-                val segmentLength = kotlin.math.sqrt(lengthSquared)
                 bestProgress = cumulative[i] + (cumulative[i + 1] - cumulative[i]) * t
             }
         }
