@@ -912,13 +912,13 @@ fun NaviScreenInner() {
                         verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         // 渋滞情報はAPI接続前のUI。通常時・案内時とも同じ位置に表示。
-                        Column(Modifier.width(112.dp).background(Color(0xE018202B), RoundedCornerShape(5.dp))
+                        Column(Modifier.width(80.dp).background(Color(0xE018202B), RoundedCornerShape(5.dp))
                             .border(1.dp, Blue, RoundedCornerShape(5.dp)).padding(horizontal = 8.dp, vertical = 5.dp)) {
                             Text("渋滞情報", color = Color(0xFF8EDFFF), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                             Text("情報なし", color = Color.LightGray, fontSize = 11.sp)
                         }
                         // 写真に合わせた円形・目盛り付きの方位コンパス
-                        Box(Modifier.width(112.dp).height(54.dp)
+                        Box(Modifier.width(80.dp).height(54.dp)
                             .background(Color(0xE018202B), RoundedCornerShape(5.dp))
                             .border(1.dp, Blue, RoundedCornerShape(5.dp))
                             .clickable {
@@ -970,12 +970,12 @@ fun NaviScreenInner() {
                                 camTick++
                             }
                         }
-                        Box(Modifier.width(112.dp).background(Color(0xD91A2029), RoundedCornerShape(4.dp))
+                        Box(Modifier.width(80.dp).background(Color(0xD91A2029), RoundedCornerShape(4.dp))
                             .border(1.dp, Color(0xFF8B9AA8), RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 5.dp),
                             contentAlignment = Alignment.Center) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(scaleText, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium)
-                                androidx.compose.foundation.Canvas(Modifier.width(88.dp).height(8.dp)) {
+                                androidx.compose.foundation.Canvas(Modifier.width(64.dp).height(8.dp)) {
                                     val y = size.height / 2f
                                     drawLine(Color.White, Offset(2.dp.toPx(), y), Offset(size.width - 2.dp.toPx(), y), 2.dp.toPx())
                                     drawLine(Color.White, Offset(2.dp.toPx(), 0f), Offset(2.dp.toPx(), size.height), 2.dp.toPx())
@@ -1489,7 +1489,7 @@ fun ScaleMapButton(label: String, direction: Int, scaleMeters: Int, onStep: () -
             }
         }
     }
-    Box(Modifier.width(112.dp).background(Color(0xE018202B), RoundedCornerShape(5.dp))
+    Box(Modifier.width(80.dp).background(Color(0xE018202B), RoundedCornerShape(5.dp))
         .border(1.dp, Blue, RoundedCornerShape(5.dp))
         .combinedClickable(interactionSource = interaction, indication = null,
             onClick = { Sfx.play(Sfx.CLICK); onStep() }, onLongClick = {})
