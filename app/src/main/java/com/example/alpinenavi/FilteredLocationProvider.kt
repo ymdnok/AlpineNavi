@@ -36,7 +36,7 @@ class FilteredLocationProvider(context: android.content.Context) : LocationProvi
         private var movingSamples = 0
         private var estimatedSpeed = 0f
         private var lastBearing: Double? = null
-        private var lastAccuracy = 100.0
+        private var lastAccuracy = 10.0
 
         override fun onLocationUpdated(vararg location: Point, options: (ValueAnimator.() -> Unit)?) {
             val point = location.lastOrNull() ?: return
@@ -57,7 +57,7 @@ class FilteredLocationProvider(context: android.content.Context) : LocationProvi
 
             val anchor = accepted
             val fromAnchor = anchor?.let { distance(it, point) } ?: Float.MAX_VALUE
-            val stationaryThreshold = maxOf(15f, (lastAccuracy * 0.8).toFloat())
+            val stationaryThreshold = maxOf(5f, minOf(12f, (lastAccuracy * 0.5).toFloat()))
             val shouldAccept = anchor == null ||
                 (movingSamples >= 2 && fromAnchor >= 3f) ||
                 (movingSamples < 2 && fromAnchor >= stationaryThreshold)
