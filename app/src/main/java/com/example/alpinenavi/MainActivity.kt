@@ -406,7 +406,16 @@ fun NaviScreenInner() {
         put("preview-gen", genR); put("preview-arterial", genR)
         if (showRouteOptions && recR != null) {
             runCatching {
-                val cam = m.mapboxMap.cameraForCoordinates(recR.pts, EdgeInsets(60.0, 60.0, 60.0, 60.0), null, null)
+                // 右半分のルート選択パネルに地図が隠れないよう、左半分の表示領域で
+                // 推奨ルート全体が収まるカメラ余白を確保する。
+                val mapWidthPx = m.width.toDouble().coerceAtLeast(1.0)
+                val sidePanelInsetPx = mapWidthPx * 0.5 + 48.0
+                val cam = m.mapboxMap.cameraForCoordinates(
+                    recR.pts,
+                    EdgeInsets(56.0, 40.0, 56.0, sidePanelInsetPx),
+                    null,
+                    null
+                )
                 m.mapboxMap.setCamera(cam)
             }
         }
