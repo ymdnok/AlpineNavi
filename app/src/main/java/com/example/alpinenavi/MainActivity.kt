@@ -244,6 +244,7 @@ fun NaviScreenInner() {
     var showBrowseSaveDialog by remember { mutableStateOf(false) }
     var browseSavePoint by remember { mutableStateOf<Point?>(null) }
     var showSearch by remember { mutableStateOf(false) }
+    var showFacilityList by remember { mutableStateOf(false) }
     var searchCandidates by remember { mutableStateOf<List<DestinationCandidate>>(emptyList()) }
     var nearbyPins by remember { mutableStateOf<List<DestinationCandidate>>(emptyList()) }
     var searchingDestinations by remember { mutableStateOf(false) }
@@ -393,6 +394,17 @@ fun NaviScreenInner() {
         }
     }
     LaunchedEffect(nearbyPins) { mv?.mapboxMap?.style?.getSourceAs<GeoJsonSource>("nearby-poi")?.featureCollection(FeatureCollection.fromFeatures(nearbyPins.map { Feature.fromGeometry(it.point) })) }
+    // 施設リスト表示中は左側地図の100dpが地上610mになる縮尺に固定する。
+    LaunchedEffect(showFacilityList, mv) {
+        if (showFacilityList) {
+            val map = mv?.mapboxMap ?: return@LaunchedEffect
+            val lat = Math.toRadians(map.cameraState.center.latitude())
+            val density = ctx.resources.displayMetrics.density.toDouble()
+            val zoom = kotlin.math.ln((40075016.686 * kotlin.math.cos(lat) * (100.0 * density)) / (512.0 * 610.0)) / kotlin.math.ln(2.0)
+            map.setCamera(CameraOptions.Builder().zoom(zoom.coerceIn(1.0, 22.0)).build())
+            camTick++
+        }
+    }
     LaunchedEffect(showRouteOptions, routeOptions) {
         val m = mv ?: return@LaunchedEffect
         val st = m.mapboxMap.style ?: return@LaunchedEffect
@@ -849,11 +861,13 @@ fun NaviScreenInner() {
                 }
                 }
                 if (mapBrowseMode && !showRouteOptions) {
-                    // 地図中央に固定表示する十字。目的地・経由地・周辺・登録はこの座標を使う。
-                    Box(Modifier.align(Alignment.Center).size(38.dp)
-                        .background(Color(0xAA182536), CircleShape)
-                        .border(2.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
-                        Text("+", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Light)
+                    // 施設リスト表示中は左側地図の中央(画面全体の左1/4)へ十字を移す。
+                    val crosshairModifier = if (showFacilityList) Modifier.align(Alignment.CenterStart).fillMaxWidth(0.5f) else Modifier.align(Alignment.Center)
+                    Box(crosshairModifier, contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(38.dp).background(Color(0xAA182536), CircleShape)
+                            .border(2.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
+                            Text("+", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Light)
+                        }
                     }
                 }
                 if (!mapBrowseMoving && mapBrowseMode && !showRouteOptions) {
@@ -1348,6 +1362,7 @@ fun NaviScreenInner() {
             animateEntrance = !searchStartsNearby,
             nearbyCenter = if (mapBrowseMode) (mapBrowseCenter ?: mv?.mapboxMap?.cameraState?.center) else me,
             nearbySearchTick = mapBrowseTick,
+            onResultsVisibility = { visible -> showFacilityList = visible },
             onFocusCandidate = { candidate ->
                 follow = false
                 mapBrowseMode = true
@@ -2130,7 +2145,8 @@ fun FlagIcon(color: Color, dp: Dp = 22.dp, number: String? = null) {
 @Composable
 fun MapPinFlag(mv: MapView?, p: Point, tick1: Int, tick2: Point?) {
     val m = mv ?: return
-    val sc = runCatching { m.mapboxMap.pixelForCoordinate(p) }.getOrNull() ?: return
+    // tick1をキーにカメラ移動中もピン座標を取り直す。
+    val sc = remember(m, p, tick1) { runCatching { m.mapboxMap.pixelForCoordinate(p) }.getOrNull() } ?: return
     val w = with(LocalDensity.current) { 30.dp.roundToPx() }
     Box(Modifier.offset { IntOffset(sc.x.toInt() - w / 2, sc.y.toInt() - w) }) {
         Text("📍", fontSize = 27.sp)
@@ -2219,7 +2235,8 @@ private fun AlpineSearchPanel(
     animateEntrance: Boolean = true,
     nearbyCenter: Point? = me,
     nearbySearchTick: Int = 0,
-    onFocusCandidate: (DestinationCandidate) -> Unit = {}
+    onFocusCandidate: (DestinationCandidate) -> Unit = {},
+    onResultsVisibility: (Boolean) -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
@@ -2276,6 +2293,7 @@ private fun AlpineSearchPanel(
     var savedLat by remember { mutableStateOf("") }
     var savedLon by remember { mutableStateOf("") }
     var page by remember { mutableStateOf(initialPage) }
+    LaunchedEffect(page) { onResultsVisibility(page in setOf("results", "nearby_results")) }
     var query by remember { mutableStateOf("") }
     var searchHistory by remember { mutableStateOf(runCatching {
         val raw = savedPrefs.getString("destination_search_history", "[]") ?: "[]"
@@ -2712,12 +2730,6 @@ private fun AlpineSearchPanel(
                 }
                 "saved_keyboard" -> {
                     Column(Modifier.fillMaxSize().background(Color(0xFF111A25)).padding(12.dp)) {
-                        Row(Modifier.fillMaxWidth().background(Color(0xFF202A38)).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("登録地点：${savedKeyboardTarget}入力", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                            TextButton(onClick = { Sfx.play(Sfx.CLICK); page = "saved_detail" }) {
-                                Text("完了", color = Color(0xFFFFD36A), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
                         Box(Modifier.fillMaxWidth().padding(vertical = 12.dp).background(Color(0xFF263342), RoundedCornerShape(6.dp)).padding(14.dp)) {
                             Text(currentSavedKeyboardText().ifBlank { "入力してください" }, color = if (currentSavedKeyboardText().isBlank()) Color.LightGray else Color.White, fontSize = 22.sp)
                         }
@@ -2735,7 +2747,7 @@ private fun AlpineSearchPanel(
                             LazyVerticalGrid(columns = GridCells.Fixed(10), modifier = Modifier.weight(1f).fillMaxWidth()) {
                                 items(kana) { key ->
                                     TextButton(onClick = { Sfx.play(Sfx.CLICK); if (key.isNotEmpty()) appendSavedKana(key) },
-                                        modifier = Modifier.padding(2.dp).fillMaxWidth().height(56.dp).background(Color(0xFF253447), RoundedCornerShape(5.dp))) {
+                                        modifier = Modifier.padding(2.dp).fillMaxWidth().height(42.dp).background(Color(0xFF253447), RoundedCornerShape(5.dp))) {
                                         Text(key, color = Color.White, fontSize = 18.sp)
                                     }
                                 }
