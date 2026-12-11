@@ -673,12 +673,12 @@ fun NaviScreenInner() {
                 val entranceIcName = if (showRouteOptions && routeForEntry != null) {
                     findVerifiedEntranceIc(ctx, routeForEntry)
                 } else null
-                if (entranceIcName != null) {
+                if (showRouteOptions) {
                     Column(Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 8.dp)
                         .widthIn(max = 290.dp).background(Color(0xFF078C32), RoundedCornerShape(5.dp))
                         .border(2.dp, Color.White, RoundedCornerShape(5.dp)).padding(horizontal = 14.dp, vertical = 7.dp)) {
                         Text("高速道路 入口IC", color = Color.White, fontSize = 12.sp)
-                        Text(entranceIcName, color = Color.White, fontSize = 18.sp,
+                        Text(entranceIcName ?: "IC名を確認できません", color = Color.White, fontSize = 18.sp,
                             fontWeight = FontWeight.Bold, maxLines = 2)
                     }
                 }
