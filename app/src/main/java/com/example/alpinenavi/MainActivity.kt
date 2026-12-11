@@ -2334,9 +2334,21 @@ private fun AlpineSearchPanel(
                             savedItems.forEach { item ->
                                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)
                                     .background(Color(0xB8303B49), RoundedCornerShape(5.dp))
-                                    .clickable { Sfx.play(Sfx.CLICK); onPick(DestinationCandidate(item.third, item.second, "", "saved")) }
+                                    .clickable {
+                                        Sfx.play(Sfx.CLICK)
+                                        selectedSavedIndex = item.first
+                                        savedAddress = savedPrefs.getString("map_saved_place_${item.first}_address", item.second) ?: item.second
+                                        savedReading = savedPrefs.getString("map_saved_place_${item.first}_reading", "") ?: ""
+                                        savedPhone = savedPrefs.getString("map_saved_place_${item.first}_phone", "") ?: ""
+                                        savedMemo = savedPrefs.getString("map_saved_place_${item.first}_memo", "") ?: ""
+                                        savedMarker = savedPrefs.getString("map_saved_place_${item.first}_marker", "📍") ?: "📍"
+                                        savedLat = item.third.latitude().toString()
+                                        savedLon = item.third.longitude().toString()
+                                        savedDetailTab = 0
+                                        page = "saved_detail"
+                                    }
                                     .padding(horizontal = 10.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text("📍", fontSize = 20.sp)
+                                    Text(savedPrefs.getString("map_saved_place_${item.first}_marker", "📍") ?: "📍", fontSize = 20.sp)
                                     Text(item.second, color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(start = 8.dp))
                                     TextButton(onClick = {
                                         Sfx.play(Sfx.CLICK)
@@ -2368,6 +2380,108 @@ private fun AlpineSearchPanel(
                                 }
                             }
                         }
+                    }
+                }
+                "saved_detail" -> {
+                    header("登録地点", false)
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        listOf("基本情報", "マーク情報", "位置情報", "詳細情報").forEachIndexed { index, label ->
+                            Column(Modifier.weight(1f).clip(RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp))
+                                .background(if (savedDetailTab == index) Color(0xFFB78A35) else Color(0xFF303B49))
+                                .clickable { Sfx.play(Sfx.CLICK); savedDetailTab = index }
+                                .padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(label, color = Color.White, fontSize = 12.sp, maxLines = 1)
+                            }
+                        }
+                    }
+                    when (savedDetailTab) {
+                        0 -> {
+                            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 10.dp)) {
+                                @Composable
+                                fun detailField(label: String, value: String, onValue: (String) -> Unit, keyboard: KeyboardType = KeyboardType.Text, multiline: Boolean = false) {
+                                    Row(Modifier.fillMaxWidth().heightIn(min = if (multiline) 76.dp else 54.dp)
+                                        .border(width = 0.5.dp, color = Color(0xFF536273))
+                                        .padding(horizontal = 7.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Box(Modifier.width(76.dp).background(Color(0xFF52677D), RoundedCornerShape(3.dp)).padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                                            Text(label, color = Color.White, fontSize = 14.sp)
+                                        }
+                                        BasicTextField(
+                                            value = value, onValueChange = onValue,
+                                            modifier = Modifier.weight(1f).padding(horizontal = 9.dp),
+                                            textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 15.sp),
+                                            keyboardOptions = KeyboardOptions(keyboardType = keyboard),
+                                            singleLine = !multiline,
+                                            decorationBox = { inner ->
+                                                Box {
+                                                    if (value.isBlank()) Text(if (label == "読み") "カタカナで入力" else "タップして編集", color = Color(0xFF8995A2), fontSize = 13.sp)
+                                                    inner()
+                                                }
+                                            }
+                                        )
+                                    }
+                                }
+                                detailField("名称", savedAddress, { savedAddress = it })
+                                detailField("読み", savedReading, { savedReading = it })
+                                detailField("TEL", savedPhone, { savedPhone = it }, KeyboardType.Phone)
+                                detailField("メモ", savedMemo, { savedMemo = it }, multiline = true)
+                            }
+                        }
+                        1 -> {
+                            Column(Modifier.weight(1f).padding(14.dp)) {
+                                Text("地図上に表示するマーク", color = Color.White, fontSize = 15.sp)
+                                Spacer(Modifier.height(12.dp))
+                                val markerChoices = listOf("🏠" to "自宅", "🏫" to "学校", "🏢" to "職場", "📍" to "一般", "⭐" to "お気に入り")
+                                markerChoices.chunked(3).forEach { row ->
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        row.forEach { (symbol, label) ->
+                                            Column(Modifier.weight(1f).padding(vertical = 5.dp)
+                                                .background(if (savedMarker == symbol) Color(0xFF315D7B) else Color(0xFF263342), RoundedCornerShape(7.dp))
+                                                .border(1.dp, if (savedMarker == symbol) Color(0xFFFFC45C) else Color(0xFF536273), RoundedCornerShape(7.dp))
+                                                .clickable { Sfx.play(Sfx.CLICK); savedMarker = symbol }.padding(10.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally) {
+                                                Text(symbol, fontSize = 30.sp)
+                                                Text(label, color = Color.White, fontSize = 12.sp)
+                                            }
+                                        }
+                                    }
+                                }
+                                Text("※ マーク画像は専用アイコン素材に差し替え予定", color = Color.LightGray, fontSize = 10.sp)
+                            }
+                        }
+                        2 -> {
+                            Column(Modifier.weight(1f).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text("緯度　$savedLat", color = Color.White, fontSize = 16.sp)
+                                Text("経度　$savedLon", color = Color.White, fontSize = 16.sp)
+                                Text("この情報は編集できません", color = Color.LightGray, fontSize = 12.sp)
+                            }
+                        }
+                        else -> {
+                            Column(Modifier.weight(1f).padding(16.dp)) {
+                                Text("詳細情報", color = Color.White, fontSize = 16.sp)
+                            }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { Sfx.play(Sfx.CLICK); page = "saved_places" }) { Text("戻る", color = Color.LightGray) }
+                        TextButton(onClick = {
+                            Sfx.play(Sfx.CLICK)
+                            if (selectedSavedIndex >= 0) savedPrefs.edit()
+                                .putString("map_saved_place_${selectedSavedIndex}_name", savedAddress.ifBlank { "登録地点 ${selectedSavedIndex + 1}" })
+                                .putString("map_saved_place_${selectedSavedIndex}_address", savedAddress)
+                                .putString("map_saved_place_${selectedSavedIndex}_reading", savedReading)
+                                .putString("map_saved_place_${selectedSavedIndex}_phone", savedPhone)
+                                .putString("map_saved_place_${selectedSavedIndex}_memo", savedMemo)
+                                .putString("map_saved_place_${selectedSavedIndex}_marker", savedMarker)
+                                .apply()
+                            page = "saved_places"
+                            message = "登録地点を保存しました"
+                        }) { Text("保存", color = Color(0xFFFFD36A)) }
+                        TextButton(onClick = {
+                            Sfx.play(Sfx.CLICK)
+                            val lat = savedLat.toDoubleOrNull()
+                            val lon = savedLon.toDoubleOrNull()
+                            if (lat != null && lon != null) onPick(DestinationCandidate(Point.fromLngLat(lon, lat), savedAddress.ifBlank { "登録地点" }, savedAddress, "saved"))
+                        }) { Text("目的地に設定", color = Color.White) }
                     }
                 }
                 "address_pref" -> {
