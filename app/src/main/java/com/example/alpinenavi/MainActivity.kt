@@ -339,8 +339,33 @@ fun NaviScreenInner() {
     }
     LaunchedEffect(now / 10000) {
         me?.let { p ->
-            val raw = runCatching { reverseGeocode(p, token) }.getOrNull()
-            if (raw != null) currentAddress = cleanAddress(raw)
+            // 住所APIの結果は端末内に最大3時間保存し、同じ場所での再起動・再取得を抑制する。
+            // 250m以内では同じ住所キャッシュを利用し、移動中も10秒ごとの連続API呼び出しを防ぐ。
+            val cachedAddress = prefs.getString("reverse_geocode_address", null)
+            val cachedAt = prefs.getLong("reverse_geocode_at", 0L)
+            val cachedLat = prefs.getFloat("reverse_geocode_lat", Float.NaN).toDouble()
+            val cachedLon = prefs.getFloat("reverse_geocode_lon", Float.NaN).toDouble()
+            val cacheAge = System.currentTimeMillis() - cachedAt
+            val cacheDistance = if (cachedLat.isFinite() && cachedLon.isFinite()) {
+                val result = FloatArray(1)
+                Location.distanceBetween(cachedLat, cachedLon, p.latitude(), p.longitude(), result)
+                result[0]
+            } else Float.MAX_VALUE
+            if (!cachedAddress.isNullOrBlank() && cacheAge in 0..(3L * 60L * 60L * 1000L) && cacheDistance <= 250f) {
+                currentAddress = cachedAddress
+            } else {
+                val raw = runCatching { reverseGeocode(p, token) }.getOrNull()
+                if (raw != null) {
+                    val cleaned = cleanAddress(raw)
+                    currentAddress = cleaned
+                    prefs.edit()
+                        .putString("reverse_geocode_address", cleaned)
+                        .putLong("reverse_geocode_at", System.currentTimeMillis())
+                        .putFloat("reverse_geocode_lat", p.latitude().toFloat())
+                        .putFloat("reverse_geocode_lon", p.longitude().toFloat())
+                        .apply()
+                }
+            }
         }
     }
     LaunchedEffect(isNight, lmSet) { mv?.let { applyStyle(it, isNight, route?.pts ?: emptyList(), if (lmSet.size == LM.size) null else lmSet) } }
