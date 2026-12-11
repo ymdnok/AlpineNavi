@@ -254,6 +254,8 @@ fun NaviScreenInner() {
     var pendingVias by remember { mutableStateOf<List<Pair<Point, String>>>(emptyList()) }
     var camTick by remember { mutableIntStateOf(0) }
     var hwPage by remember { mutableIntStateOf(0) }
+    var highwayFacilityLookup by remember { mutableStateOf<HighwayFacilityLookup?>(null) }
+    var selectedHighwayFacilityIndex by remember { mutableIntStateOf(0) }
     val landmarks = remember { mutableMapOf<Int, Pair<String, Point>>() }
     val lmAsked = remember { mutableSetOf<Int>() }
     var lmSet by remember { mutableStateOf(loadLm(prefs)) }
@@ -440,6 +442,18 @@ fun NaviScreenInner() {
             }
         }
         drawRoute(null)
+    }
+
+    LaunchedEffect(route) {
+        val selected = route
+        highwayFacilityLookup = null
+        selectedHighwayFacilityIndex = 0
+        if (selected != null && selected.steps.any { it.highway || it.type == "on ramp" }) {
+            highwayFacilityLookup = OpenStreetMapHighwayProvider().findAlongRoute(selected)
+            if (highwayFacilityLookup?.status == FacilityLookupStatus.FAILED) {
+                Log.w("HighwayOSM", highwayFacilityLookup?.message ?: "OpenStreetMap lookup failed")
+            }
+        }
     }
 
     LaunchedEffect(me) {
@@ -747,7 +761,12 @@ fun NaviScreenInner() {
                         if (nextStep.highway && dNext < 1000 && nextStep.type in setOf("fork", "off ramp", "on ramp", "merge")) {
                             JunctionIllust(nextStep)
                         } else if (nextStep.highway) {
-                            HighwayList(r, stepIdx, myAlong, hwPage) { hwPage = it }
+                            HighwayFacilityPanel(
+                                facilities = highwayFacilityLookup?.facilities.orEmpty(),
+                                selectedIndex = selectedHighwayFacilityIndex,
+                                onSelectedIndexChange = { selectedHighwayFacilityIndex = it },
+                                modifier = Modifier.fillMaxSize()
+                            )
                         } else {
                             TurnMap(nextStep.loc, me, r.pts, isNight, heading, landmarks[stepIdx]?.second)
                             Box(Modifier.size(30.dp).border(3.dp, Color(0xFFFFB020), CircleShape))
