@@ -1970,6 +1970,9 @@ private fun AlpineSearchPanel(
     onHome: () -> Unit, onNearby: (List<DestinationCandidate>) -> Unit
 ) {
     val scope = rememberCoroutineScope()
+    val ctx = LocalContext.current
+    val savedPrefs = remember { ctx.getSharedPreferences("navi", Context.MODE_PRIVATE) }
+    var savedCategory by remember { mutableStateOf("特別") }
     var page by remember { mutableStateOf("menu") }
     var query by remember { mutableStateOf("") }
     var prefecture by remember { mutableStateOf("") }
@@ -2194,8 +2197,11 @@ private fun AlpineSearchPanel(
                     Row(Modifier.weight(1f)) {
                         Column(Modifier.width(120.dp).fillMaxHeight().background(Color(0xA0182433))) {
                             listOf("検索履歴","登録地点","設定").forEach { label ->
-                                TextButton(onClick = { Sfx.play(Sfx.CLICK); message = "この項目は準備中です" },
-                                    modifier = Modifier.fillMaxWidth().weight(1f)) { Text(label, color = Color.White) }
+                                TextButton(onClick = {
+                                    Sfx.play(Sfx.CLICK)
+                                    if (label == "登録地点") { savedCategory = "特別"; page = "saved_places"; message = "" }
+                                    else message = "この項目は準備中です"
+                                }, modifier = Modifier.fillMaxWidth().weight(1f)) { Text(label, color = Color.White) }
                             }
                         }
                         Column(Modifier.weight(1f).fillMaxHeight().padding(6.dp)) {
@@ -2246,6 +2252,77 @@ private fun AlpineSearchPanel(
                         }
                     }
                     if (message.isNotBlank()) Text(message, color = Color(0xFFFFD36A), modifier = Modifier.padding(8.dp))
+                }
+                "saved_places" -> {
+                    header("登録地点")
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for (category in listOf("特別", "その他")) {
+                            TextButton(onClick = { Sfx.play(Sfx.CLICK); savedCategory = category },
+                                modifier = Modifier.weight(1f).background(if (savedCategory == category) Color(0xCC246A9B) else Color(0xA8303B49), RoundedCornerShape(5.dp))) {
+                                Text(category, color = Color.White)
+                            }
+                        }
+                        TextButton(onClick = { Sfx.play(Sfx.CLICK) }, modifier = Modifier.background(Color(0xA8303B49), RoundedCornerShape(5.dp))) {
+                            Text("登録順▼", color = Color.White)
+                        }
+                    }
+                    val savedCount = savedPrefs.getInt("map_saved_place_count", 0)
+                    val savedItems = (0 until savedCount).mapNotNull { index ->
+                        val category = savedPrefs.getString("map_saved_place_${index}_category", "その他") ?: "その他"
+                        val lat = savedPrefs.getString("map_saved_place_${index}_lat", null)?.toDoubleOrNull()
+                        val lon = savedPrefs.getString("map_saved_place_${index}_lon", null)?.toDoubleOrNull()
+                        if (category != savedCategory || lat == null || lon == null) null
+                        else Triple(index, savedPrefs.getString("map_saved_place_${index}_name", "登録地点 ${index + 1}") ?: "登録地点 ${index + 1}", Point.fromLngLat(lon, lat))
+                    }
+                    if (savedItems.isEmpty()) {
+                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            Text("登録地点はありません", color = Color.LightGray)
+                        }
+                    } else {
+                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
+                            savedItems.forEach { item ->
+                                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)
+                                    .background(Color(0xB8303B49), RoundedCornerShape(5.dp))
+                                    .clickable { Sfx.play(Sfx.CLICK); onPick(DestinationCandidate(item.third, item.second, "", "saved")) }
+                                    .padding(horizontal = 10.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("📍", fontSize = 20.sp)
+                                    Text(item.second, color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(start = 8.dp))
+                                    TextButton(onClick = {
+                                        Sfx.play(Sfx.CLICK)
+                                        val all = (0 until savedCount).mapNotNull { i ->
+                                            val lat = savedPrefs.getString("map_saved_place_${i}_lat", null)
+                                            val lon = savedPrefs.getString("map_saved_place_${i}_lon", null)
+                                            if (i == item.first || lat == null || lon == null) null else Triple(
+                                                savedPrefs.getString("map_saved_place_${i}_name", "登録地点 ${i + 1}"),
+                                                savedPrefs.getString("map_saved_place_${i}_category", "その他"),
+                                                lat to lon
+                                            )
+                                        }
+                                        val edit = savedPrefs.edit().clear()
+                                        // 既存のナビ設定は保持し、登録地点のキーだけを再構成する。
+                                        for ((key, value) in savedPrefs.all) {
+                                            if (!key.startsWith("map_saved_place_") && key != "map_saved_place_count") {
+                                                when (value) {
+                                                    is String -> edit.putString(key, value)
+                                                    is Boolean -> edit.putBoolean(key, value)
+                                                    is Int -> edit.putInt(key, value)
+                                                    is Long -> edit.putLong(key, value)
+                                                    is Float -> edit.putFloat(key, value)
+                                                }
+                                            }
+                                        }
+                                        all.forEachIndexed { n, entry ->
+                                            edit.putString("map_saved_place_${n}_name", entry.first)
+                                                .putString("map_saved_place_${n}_category", entry.second)
+                                                .putString("map_saved_place_${n}_lat", entry.third.first)
+                                                .putString("map_saved_place_${n}_lon", entry.third.second)
+                                        }
+                                        edit.putInt("map_saved_place_count", all.size).apply()
+                                    }) { Text("消去", color = Color(0xFFFF8A80)) }
+                                }
+                            }
+                        }
+                    }
                 }
                 "address_pref" -> {
                     header("住所：都道府県を選択")
