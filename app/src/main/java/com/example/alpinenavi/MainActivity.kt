@@ -671,7 +671,7 @@ fun NaviScreenInner() {
                     ?: routeOptions.firstOrNull()
                 // 案内文の文字列だけで判定せず、確認済み入口座標と選択ルートを照合する。
                 val entranceIcName = if (showRouteOptions && routeForEntry != null) {
-                    findVerifiedEntranceIc(routeForEntry)
+                    findVerifiedEntranceIc(ctx, routeForEntry)
                 } else null
                 if (entranceIcName != null) {
                     Column(Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 8.dp)
