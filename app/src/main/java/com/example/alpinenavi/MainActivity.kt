@@ -1377,8 +1377,9 @@ private fun applyStyle(m: MapView, night: Boolean, pts: List<Point>, lm: Set<Str
         st.addLayer(circleLayer("lm-c", "lm") { circleColor("#FFC107"); circleRadius(7.0); circleStrokeColor("#222222"); circleStrokeWidth(1.5) })
         st.addSource(geoJsonSource("nearby-poi") {})
         st.addLayer(circleLayer("nearby-poi-circles", "nearby-poi") { circleColor("#00D8C3"); circleRadius(9.0); circleStrokeColor("#FFFFFF"); circleStrokeWidth(2.0) })
-        // 目的地検索後のルート候補プレビュー(推奨=オレンジ、一般道=青、有料=緑、幹線=黄)
-        for ((id, color) in listOf("preview-rec" to "#FF8A1E", "preview-gen" to "#1E6BFF", "preview-toll" to "#1EBF5A", "preview-arterial" to "#F2D11E")) {
+        // ルート選択画面では推奨系の線をすべてオレンジ、一般道系の線をすべて青に統一する。
+        // preview-toll / preview-arterial は旧互換レイヤーで、同じ経路を重ね描きするため色も統一する。
+        for ((id, color) in listOf("preview-rec" to "#FF8A1E", "preview-gen" to "#1E6BFF", "preview-toll" to "#FF8A1E", "preview-arterial" to "#1E6BFF")) {
             st.addSource(geoJsonSource(id) {})
             // 候補線の縁取りと本線を同じ色系で描き、ルート選択カードの色と視認性を統一する。
             st.addLayer(lineLayer("$id-casing", id) { lineColor("#17212D"); lineWidth(11.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND) })
