@@ -1,0 +1,142 @@
+package com.example.alpinenavi
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+/**
+ * OpenStreetMap / Overpass provider for route-related motorway facilities.
+ *
+ * OSM is community-maintained. It does not consistently distinguish Japanese
+ * SA from PA, so services/rest areas are intentionally labelled REST_AREA.
+ * Direction and amenities remain unknown unless explicitly tagged on the feature.
+ */
+class OpenStreetMapHighwayProvider(
+    private val endpoint: String = "https://overpass-api.de/api/interpreter"
+) : HighwayFacilityProvider {
+
+    override suspend fun findAlongRoute(route: Route): HighwayFacilityLookup =
+        withContext(Dispatchers.IO) {
+            if (route.pts.size < 2) {
+                return@withContext HighwayFacilityLookup(
+                    FacilityLookupStatus.AVAILABLE,
+                    message = "ルート形状がありません"
+                )
+            }
+            try {
+                val sampleIndices = buildList {
+                    add(0)
+                    var lastAdded = 0
+                    for (i in 1 until route.pts.lastIndex) {
+                        if (route.cum.getOrElse(i) { 0.0 } -
+                            route.cum.getOrElse(lastAdded) { 0.0 } >= SAMPLE_SPACING_METERS
+                        ) {
+                            add(i)
+                            lastAdded = i
+                        }
+                    }
+                    if (last() != route.pts.lastIndex) add(route.pts.lastIndex)
+                }.distinct()
+
+                val elements = LinkedHashMap<String, JSONObject>()
+                for (batch in sampleIndices.chunked(MAX_SAMPLES_PER_REQUEST)) {
+                    val query = buildString {
+                        append("[out:json][timeout:25];(")
+                        for (index in batch) {
+                            val point = route.pts[index]
+                            val lat = point.latitude()
+                            val lon = point.longitude()
+                            append("nwr(around:$SEARCH_RADIUS_METERS,$lat,$lon)[highway=motorway_junction];")
+                            append("nwr(around:$SEARCH_RADIUS_METERS,$lat,$lon)[highway=services];")
+                            append("nwr(around:$SEARCH_RADIUS_METERS,$lat,$lon)[highway=rest_area];")
+                        }
+                        append(");out center tags;")
+                    }
+                    val response = postQuery(query)
+                    val array = response.optJSONArray("elements") ?: continue
+                    for (i in 0 until array.length()) {
+                        val element = array.optJSONObject(i) ?: continue
+                        val type = element.optString("type")
+                        val id = element.optLong("id", -1L)
+                        if (id > 0 && type.isNotBlank()) elements["$type/$id"] = element
+                    }
+                }
+
+                val facilities = elements.mapNotNull { (osmId, element) ->
+                    val tags = element.optJSONObject("tags") ?: return@mapNotNull null
+                    val facilityType = when (tags.optString("highway")) {
+                        "motorway_junction" -> HighwayFacilityType.IC
+                        "services", "rest_area" -> HighwayFacilityType.REST_AREA
+                        else -> return@mapNotNull null
+                    }
+                    val name = tags.optString("name").takeIf { it.isNotBlank() }
+                        ?: tags.optString("ref").takeIf { it.isNotBlank() }
+                        ?: return@mapNotNull null
+                    val center = element.optJSONObject("center")
+                    val lat = if (element.has("lat")) element.optDouble("lat", Double.NaN)
+                        else center?.optDouble("lat", Double.NaN) ?: Double.NaN
+                    val lon = if (element.has("lon")) element.optDouble("lon", Double.NaN)
+                        else center?.optDouble("lon", Double.NaN) ?: Double.NaN
+                    if (!lat.isFinite() || !lon.isFinite()) return@mapNotNull null
+
+                    HighwayFacility(
+                        facilityId = osmId,
+                        sourceName = "OpenStreetMap",
+                        name = name,
+                        roadName = tags.optString("ref").takeIf { it.isNotBlank() },
+                        direction = tags.optString("direction").takeIf { it.isNotBlank() },
+                        type = facilityType,
+                        latitude = lat,
+                        longitude = lon,
+                        sourceUrl = "https://www.openstreetmap.org/$osmId"
+                    )
+                }.distinctBy { it.facilityId }
+
+                val matched = matchFacilitiesToRoute(facilities, route, MAX_ROUTE_DISTANCE_METERS)
+                HighwayFacilityLookup(
+                    status = FacilityLookupStatus.AVAILABLE,
+                    facilities = matched,
+                    message = "© OpenStreetMap contributors"
+                )
+            } catch (error: Exception) {
+                HighwayFacilityLookup(
+                    status = FacilityLookupStatus.FAILED,
+                    message = error.message ?: "OpenStreetMapデータを取得できませんでした"
+                )
+            }
+        }
+
+    private fun postQuery(query: String): JSONObject {
+        val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 15000
+            readTimeout = 35000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
+            setRequestProperty("User-Agent", "AlpineNavi/0.1 (Android highway facility lookup)")
+        }
+        try {
+            val payload = "data=" + URLEncoder.encode(query, "UTF-8")
+            connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) {
+                throw IllegalStateException("Overpass HTTP $code: ${body.take(300)}")
+            }
+            return JSONObject(body)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private companion object {
+        const val SAMPLE_SPACING_METERS = 10000.0
+        const val SEARCH_RADIUS_METERS = 5500
+        const val MAX_SAMPLES_PER_REQUEST = 16
+        const val MAX_ROUTE_DISTANCE_METERS = 250.0
+    }
+}
