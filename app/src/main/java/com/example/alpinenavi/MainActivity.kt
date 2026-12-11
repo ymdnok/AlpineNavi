@@ -260,7 +260,7 @@ fun NaviScreenInner() {
     val lmAsked = remember { mutableSetOf<Int>() }
     var lmSet by remember { mutableStateOf(loadLm(prefs)) }
     var nowPlaying by remember { mutableStateOf("") }
-    var currentAddress by remember { mutableStateOf("") }
+    var currentAddress by remember { mutableStateOf(prefs.getString("reverse_geocode_address", "") ?: "") }
     var showSongOnBar by remember { mutableStateOf(false) }
     var dayMode by remember { mutableStateOf(prefs.getString("daynight", "auto") ?: "auto") }
     var autoNight by remember { mutableStateOf(false) }
@@ -368,7 +368,14 @@ fun NaviScreenInner() {
             }
         }
     }
-    LaunchedEffect(isNight, lmSet) { mv?.let { applyStyle(it, isNight, route?.pts ?: emptyList(), if (lmSet.size == LM.size) null else lmSet) } }
+    // テーマ・ランドマーク設定の変更ではスタイル全体を再読込せず、読み込み済みStyleだけを更新する。
+    // loadStyle()を再度呼ぶと地図タイルやラベルの再読み込みが発生するため、初回生成時だけに限定する。
+    LaunchedEffect(isNight, lmSet) {
+        mv?.mapboxMap?.style?.let { style ->
+            colorize(style, isNight)
+            labelsAndLandmarks(style, if (lmSet.size == LM.size) null else lmSet)
+        }
+    }
     LaunchedEffect(nearbyPins) { mv?.mapboxMap?.style?.getSourceAs<GeoJsonSource>("nearby-poi")?.featureCollection(FeatureCollection.fromFeatures(nearbyPins.map { Feature.fromGeometry(it.point) })) }
     LaunchedEffect(showRouteOptions, routeOptions) {
         val m = mv ?: return@LaunchedEffect
