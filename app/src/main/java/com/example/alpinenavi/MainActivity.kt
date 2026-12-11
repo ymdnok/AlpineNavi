@@ -751,6 +751,8 @@ fun NaviScreenInner() {
                         })
                     }
                 })
+                // 検索結果の地点を住所メニューと同じ 📍 マークで地図上に表示する。
+                nearbyPins.forEach { candidate -> MapPinFlag(mv, candidate.point, camTick, me) }
                 // 地図操作中は十字とズーム操作だけを残し、その他の地図UIを一時的に隠す。
                 if (!mapBrowseMoving) {
                 // MapView上には診断表示を置かず、親Boxの最前面に表示する
@@ -1300,20 +1302,23 @@ fun NaviScreenInner() {
     }
 
     if (showSearch) {
-        AlpineSearchPanel(token, if (mapBrowseMode) (mapBrowseCenter ?: mv?.mapboxMap?.cameraState?.center) else me, route != null, { showSearch = false; searchStartsNearby = false }, { showSearch = false; searchStartsNearby = false },
+        AlpineSearchPanel(token, if (mapBrowseMode) (mapBrowseCenter ?: mv?.mapboxMap?.cameraState?.center) else me, route != null,
+            { showSearch = false; searchStartsNearby = false; nearbyPins = emptyList() },
+            { showSearch = false; searchStartsNearby = false; nearbyPins = emptyList() },
             { c -> showSearch = false; nearbyPins = emptyList(); startRouteWithOptions(c.point, c.name) },
-            { c -> addVia(c.point, c.name); showSearch = false },
+            { c -> addVia(c.point, c.name); showSearch = false; nearbyPins = emptyList() },
             {
                 val lat = prefs.getString("home_lat", null)?.toDoubleOrNull()
                 val lon = prefs.getString("home_lng", null)?.toDoubleOrNull()
                 if (lat == null || lon == null) Toast.makeText(ctx, "自宅が登録されていません", Toast.LENGTH_SHORT).show()
-                else { showSearch = false; startRouteWithOptions(Point.fromLngLat(lon, lat), "自宅") }
+                else { showSearch = false; nearbyPins = emptyList(); startRouteWithOptions(Point.fromLngLat(lon, lat), "自宅") }
             },
             { found ->
                 nearbyPins = found
                 if (found.isNotEmpty()) {
                     val points = found.map { it.point }
-                    mv?.mapboxMap?.cameraForCoordinates(points, EdgeInsets(70.0,70.0,70.0,70.0), null, null)
+                    // 左側の地図領域に検索結果の全ピンが収まるよう、余白を確保して自動ズームする。
+                    mv?.mapboxMap?.cameraForCoordinates(points, EdgeInsets(42.0,42.0,42.0,42.0), null, null)
                         ?.let { mv?.mapboxMap?.setCamera(it) }
                 }
             },
@@ -1352,17 +1357,12 @@ private fun AlpineMainMenu(onClose: () -> Unit, onSettings: () -> Unit) {
         else launcherApps
     }
 
-    LaunchedEffect(animateEntrance) {
-        if (animateEntrance) {
-            overlayVisible = true
-            kotlinx.coroutines.delay(375)
-            entranceStage = 1
-            kotlinx.coroutines.delay(375)
-            entranceStage = 2
-        } else {
-            overlayVisible = true
-            entranceStage = 2
-        }
+    LaunchedEffect(Unit) {
+        overlayVisible = true
+        kotlinx.coroutines.delay(375)
+        entranceStage = 1
+        kotlinx.coroutines.delay(375)
+        entranceStage = 2
     }
 
     BoxWithConstraints(
@@ -1578,7 +1578,7 @@ private fun applyStyle(m: MapView, night: Boolean, pts: List<Point>, lm: Set<Str
         st.addSource(geoJsonSource("lm") {})
         st.addLayer(circleLayer("lm-c", "lm") { circleColor("#FFC107"); circleRadius(7.0); circleStrokeColor("#222222"); circleStrokeWidth(1.5) })
         st.addSource(geoJsonSource("nearby-poi") {})
-        st.addLayer(circleLayer("nearby-poi-circles", "nearby-poi") { circleColor("#00D8C3"); circleRadius(9.0); circleStrokeColor("#FFFFFF"); circleStrokeWidth(2.0) })
+        // 検索結果の地点マークは Compose 側で住所メニューと同じ 📍 アイコンを表示する。
         // ルート選択画面では推奨系の線をすべてオレンジ、一般道系の線をすべて青に統一する。
         // preview-toll / preview-arterial は旧互換レイヤーで、同じ経路を重ね描きするため色も統一する。
         for ((id, color) in listOf("preview-rec" to "#FF8A1E", "preview-gen" to "#1E6BFF", "preview-toll" to "#FF8A1E", "preview-arterial" to "#1E6BFF")) {
@@ -2095,6 +2095,17 @@ fun FlagIcon(color: Color, dp: Dp = 22.dp, number: String? = null) {
     }
 }
 
+// 検索結果の地図ピン。住所検索メニューと同じ 📍 マークを座標に追従させる。
+@Composable
+fun MapPinFlag(mv: MapView?, p: Point, tick1: Int, tick2: Point?) {
+    val m = mv ?: return
+    val sc = runCatching { m.mapboxMap.pixelForCoordinate(p) }.getOrNull() ?: return
+    val w = with(LocalDensity.current) { 30.dp.roundToPx() }
+    Box(Modifier.offset { IntOffset(sc.x.toInt() - w / 2, sc.y.toInt() - w) }) {
+        Text("📍", fontSize = 27.sp)
+    }
+}
+
 // 地図の上の旗(地図の位置に合わせて動く)
 @Composable
 fun MapFlag(mv: MapView?, p: Point, color: Color, number: String?, tick1: Int, tick2: Point?) {
@@ -2245,7 +2256,12 @@ private fun AlpineSearchPanel(
     @Composable
     fun header(label: String, back: Boolean = true) {
         Row(Modifier.fillMaxWidth().background(Color(0xB8202A38)).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (back) TextButton(onClick = { Sfx.play(Sfx.CLICK); page = if (page == "address_input") "address_pref" else "menu"; message = "" }) {
+            if (back) TextButton(onClick = {
+                Sfx.play(Sfx.CLICK)
+                if (page in setOf("results", "nearby_results")) onNearby(emptyList())
+                page = if (page == "address_input") "address_pref" else "menu"
+                message = ""
+            }) {
                 Text("戻る", color = Color.White)
             }
             Text(label, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -2395,7 +2411,7 @@ private fun AlpineSearchPanel(
     }
     BoxWithConstraints(
         Modifier.fillMaxSize().background(
-            Color.Black.copy(
+            if (page in setOf("results", "nearby_results")) Color.Transparent else Color.Black.copy(
                 alpha = if (animateEntrance) animateFloatAsState(
                     if (overlayVisible) 0xB8 / 255f else 0f,
                     tween(750),
@@ -2411,8 +2427,12 @@ private fun AlpineSearchPanel(
         val panelX = if (animateEntrance) animateFloatAsState(if (entranceStage >= 2) 0f else startX, tween(375), label = "searchPanelX").value else 0f
         val panelY = if (animateEntrance) animateFloatAsState(if (entranceStage >= 1) 0f else startY, tween(375), label = "searchPanelY").value else 0f
         val panelScale = if (animateEntrance) animateFloatAsState(if (entranceStage >= 2) 1f else 0.10f, tween(375), label = "searchPanelScale").value else 1f
-        Column(Modifier.fillMaxWidth(0.96f).fillMaxHeight(if (page in setOf("address_input", "name", "phone")) 0.99f else 0.94f)
-            .graphicsLayer {
+        Column(
+            (if (page in setOf("results", "nearby_results")) {
+                Modifier.fillMaxWidth(0.50f).fillMaxHeight().align(Alignment.CenterEnd)
+            } else {
+                Modifier.fillMaxWidth(0.96f).fillMaxHeight(if (page in setOf("address_input", "name", "phone")) 0.99f else 0.94f)
+            }).graphicsLayer {
                 translationX = panelX
                 translationY = panelY
                 scaleX = panelScale
