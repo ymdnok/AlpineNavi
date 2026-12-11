@@ -867,9 +867,14 @@ fun NaviScreenInner() {
 
                 }
                 }
-                if (showFacilityList && !showRouteOptions) {
-                    // 「+」は施設リスト表示中だけ、左側地図領域の中央に表示する。
-                    Box(Modifier.align(Alignment.CenterStart).fillMaxWidth(0.5f), contentAlignment = Alignment.Center) {
+                if ((showFacilityList || (mapBrowseMode && !showSearch)) && !showRouteOptions) {
+                    // 施設リスト中は左側地図の中央、それ以外の全画面地図操作中は画面中央に表示。
+                    val crosshairModifier = if (showFacilityList) {
+                        Modifier.align(Alignment.CenterStart).fillMaxWidth(0.5f)
+                    } else {
+                        Modifier.align(Alignment.Center)
+                    }
+                    Box(crosshairModifier, contentAlignment = Alignment.Center) {
                         Box(Modifier.size(38.dp).background(Color(0xAA182536), CircleShape)
                             .border(2.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
                             Text("+", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Light)
