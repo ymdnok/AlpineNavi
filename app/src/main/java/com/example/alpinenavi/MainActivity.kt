@@ -2206,6 +2206,31 @@ private fun AlpineSearchPanel(
     var savedReading by remember { mutableStateOf("") }
     var savedPhone by remember { mutableStateOf("") }
     var savedMemo by remember { mutableStateOf("") }
+    var savedKeyboardTarget by remember { mutableStateOf("名称") }
+    fun updateSavedText(value: String) {
+        when (savedKeyboardTarget) {
+            "名称" -> savedAddress = value
+            "読み" -> savedReading = value
+        }
+    }
+    fun appendSavedKana(key: String) {
+        val current = if (savedKeyboardTarget == "読み") savedReading else savedAddress
+        val next = when (key) {
+            "⌫" -> current.dropLast(1)
+            "小" -> current.dropLast(1) + when (current.lastOrNull()) {
+                'や' -> "ゃ"; 'ゆ' -> "ゅ"; 'よ' -> "ょ"; 'つ' -> "っ"; else -> "小"
+            }
+            "゛" -> current.dropLast(1) + when (current.lastOrNull()) {
+                'か' -> "が"; 'き' -> "ぎ"; 'く' -> "ぐ"; 'け' -> "げ"; 'こ' -> "ご"
+                'さ' -> "ざ"; 'し' -> "じ"; 'す' -> "ず"; 'せ' -> "ぜ"; 'そ' -> "ぞ"
+                'た' -> "だ"; 'ち' -> "ぢ"; 'つ' -> "づ"; 'て' -> "で"; 'と' -> "ど"
+                'は' -> "ば"; 'ひ' -> "び"; 'ふ' -> "ぶ"; 'へ' -> "べ"; 'ほ' -> "ぼ"
+                else -> "゛"
+            }
+            else -> current + key
+        }
+        updateSavedText(next)
+    }
     var savedMarker by remember { mutableStateOf("📍") }
     var savedLat by remember { mutableStateOf("") }
     var savedLon by remember { mutableStateOf("") }
@@ -2645,17 +2670,19 @@ private fun AlpineSearchPanel(
                         0 -> {
                             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 10.dp)) {
                                 @Composable
-                                fun detailField(label: String, value: String, onValue: (String) -> Unit, keyboard: KeyboardType = KeyboardType.Text, multiline: Boolean = false) {
+                                fun detailField(label: String, value: String, onValue: (String) -> Unit, keyboard: KeyboardType = KeyboardType.Text, multiline: Boolean = false, appKana: Boolean = false) {
                                     Row(Modifier.fillMaxWidth().heightIn(min = if (multiline) 76.dp else 54.dp)
-                                        .border(width = 0.5.dp, color = Color(0xFF536273))
+                                        .border(width = 0.5.dp, color = if (appKana && savedKeyboardTarget == label) Color(0xFFFFD36A) else Color(0xFF536273))
+                                        .clickable(enabled = appKana) { savedKeyboardTarget = label; Sfx.play(Sfx.CLICK) }
                                         .padding(horizontal = 7.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Box(Modifier.width(76.dp).background(Color(0xFF52677D), RoundedCornerShape(3.dp)).padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
                                             Text(label, color = Color.White, fontSize = 14.sp)
                                         }
                                         BasicTextField(
                                             value = value, onValueChange = onValue,
-                                            modifier = Modifier.weight(1f).padding(horizontal = 9.dp).onFocusChanged { if (it.isFocused) Sfx.play(Sfx.CLICK) },
+                                            modifier = Modifier.weight(1f).padding(horizontal = 9.dp).onFocusChanged { if (it.isFocused && !appKana) Sfx.play(Sfx.CLICK) },
                                             textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 15.sp),
+                                            readOnly = appKana,
                                             keyboardOptions = KeyboardOptions(keyboardType = keyboard),
                                             singleLine = !multiline,
                                             decorationBox = { inner ->
@@ -2667,10 +2694,25 @@ private fun AlpineSearchPanel(
                                         )
                                     }
                                 }
-                                detailField("名称", savedAddress, { savedAddress = it })
-                                detailField("読み", savedReading, { savedReading = it })
+                                detailField("名称", savedAddress, { savedAddress = it }, appKana = true)
+                                detailField("読み", savedReading, { savedReading = it }, appKana = true)
                                 detailField("TEL", savedPhone, { savedPhone = it }, KeyboardType.Phone)
                                 detailField("メモ", savedMemo, { savedMemo = it }, multiline = true)
+                                Column(Modifier.fillMaxWidth().padding(top = 8.dp).background(Color(0xFF172331), RoundedCornerShape(5.dp)).padding(4.dp)) {
+                                    Text("${savedKeyboardTarget}入力", color = Color(0xFFFFD36A), fontSize = 12.sp)
+                                    LazyVerticalGrid(columns = GridCells.Fixed(10), modifier = Modifier.fillMaxWidth().height(150.dp)) {
+                                        items(kana) { key ->
+                                            TextButton(onClick = { Sfx.play(Sfx.CLICK); if (key.isNotEmpty()) appendSavedKana(key) },
+                                                modifier = Modifier.padding(1.dp).height(29.dp).background(Color(0xA81B2735))) {
+                                                Text(key, color = Color.White, fontSize = 13.sp)
+                                            }
+                                        }
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        TextButton(onClick = { Sfx.play(Sfx.CLICK); appendSavedKana("⌫") }, modifier = Modifier.weight(1f).background(Color(0xA8303B49))) { Text("一文字削除", color = Color.White, fontSize = 12.sp) }
+                                        TextButton(onClick = { Sfx.play(Sfx.CLICK); updateSavedText("") }, modifier = Modifier.weight(1f).background(Color(0xA8303B49))) { Text("クリア", color = Color.White, fontSize = 12.sp) }
+                                    }
+                                }
                             }
                         }
                         1 -> {
