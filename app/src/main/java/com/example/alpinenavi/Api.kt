@@ -262,9 +262,12 @@ suspend fun fetchRoute(
 }
 
 /** 推奨ルートと、高速を使わない一般道ルートの両方を取る(目的地検索後の候補用) */
-suspend fun fetchRouteOptions(from: Point, to: Point, name: String, token: String): List<Route> {
-    val rec = runCatching { fetchRoute(from, to, name, token) }.getOrNull()
-    val gen = runCatching { fetchRoute(from, to, name, token, exclude = "motorway") }.getOrNull()
+suspend fun fetchRouteOptions(
+    from: Point, to: Point, name: String, token: String,
+    vias: List<Pair<Point, String>> = emptyList()
+): List<Route> {
+    val rec = runCatching { fetchRoute(from, to, name, token, vias = vias) }.getOrNull()
+    val gen = runCatching { fetchRoute(from, to, name, token, vias = vias, exclude = "motorway") }.getOrNull()
     val out = ArrayList<Route>()
     if (rec != null) out.add(rec.copy(kind = "推奨"))
     if (gen != null && (rec == null || gen.meters != rec.meters)) out.add(gen.copy(kind = "一般道"))
