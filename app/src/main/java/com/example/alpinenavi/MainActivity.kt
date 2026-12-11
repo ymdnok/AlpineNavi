@@ -728,10 +728,10 @@ fun NaviScreenInner() {
 
                     if (route != null) MapBtn("案内中止") { cancel() }
                 }
-                MapBtn("広域表示", modifier = Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 102.dp)) {
+                MapBtn("広域表示", modifier = Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 124.dp)) {
                     mv?.mapboxMap?.let { it.setCamera(CameraOptions.Builder().zoom(it.cameraState.zoom - 1).build()) }; camTick++
                 }
-                MapBtn("詳細表示", modifier = Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 56.dp)) {
+                MapBtn("詳細表示", modifier = Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 78.dp)) {
                     mv?.mapboxMap?.let { it.setCamera(CameraOptions.Builder().zoom(it.cameraState.zoom + 1).build()) }; camTick++
                 }
             }
@@ -739,7 +739,7 @@ fun NaviScreenInner() {
             val nextStep = r?.steps?.getOrNull(stepIdx)
             val dNext = if (nextStep != null && me != null) dist(me!!, nextStep.loc).toInt() else Int.MAX_VALUE
             if (navPanelShow && r != null && nextStep != null) {
-                Column(Modifier.weight(1f).fillMaxHeight().background(Color(0xC012161F)).padding(bottom = 56.dp)) {
+                Column(Modifier.weight(1f).fillMaxHeight().background(Color(0xC012161F)).padding(bottom = 72.dp)) {
                     Box(Modifier.fillMaxWidth().padding(8.dp).background(Color(0xB8222733), RoundedCornerShape(4.dp)).padding(6.dp), Alignment.Center) {
                         Text(r.dest, color = Color.White, fontSize = 16.sp, maxLines = 1)
                     }
@@ -839,14 +839,14 @@ fun NaviScreenInner() {
                 }
             }
         }
-        if (!showRouteOptions) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(56.dp).background(Navy), verticalAlignment = Alignment.CenterVertically) {
+        if (!showRouteOptions) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(72.dp).background(Navy), verticalAlignment = Alignment.CenterVertically) {
             BarBtn("MENU", sound = Sfx.MENU) { showMenu = true }
             run {
                 val homeSrc = remember { MutableInteractionSource() }
                 val homePressed by homeSrc.collectIsPressedAsState()
                 val hasHome = prefs.getString("home_lat", null) != null
                 val homeBg = if (homePressed) { if (hasHome) Color(0xFFFFD700) else Color(0xFF555555) } else Color.Transparent
-                Box(Modifier.width(80.dp).height(56.dp).background(homeBg).combinedClickable(
+                Box(Modifier.width(80.dp).height(72.dp).background(homeBg).combinedClickable(
                     interactionSource = homeSrc, indication = null,
                     onClick = {
                         val la = prefs.getString("home_lat", null)?.toDoubleOrNull(); val lo = prefs.getString("home_lng", null)?.toDoubleOrNull()
@@ -867,7 +867,7 @@ fun NaviScreenInner() {
             }
             run {
                 val barEnabled = nowPlaying.isNotEmpty()
-                Box(Modifier.weight(1f).height(56.dp).clickable {
+                Box(Modifier.weight(1f).height(72.dp).clickable {
                     if (barEnabled) { Sfx.play(Sfx.CLICK); showSongOnBar = !showSongOnBar }
                 }.padding(horizontal = 12.dp), Alignment.CenterStart) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -884,7 +884,7 @@ fun NaviScreenInner() {
                 val naviSrc = remember { MutableInteractionSource() }
                 val naviPressed by naviSrc.collectIsPressedAsState()
                 val naviBg = if (naviPressed) Color(0xFFFFD700) else Color.Transparent
-                Box(Modifier.width(80.dp).height(56.dp).background(naviBg).clickable(interactionSource = naviSrc, indication = null) {
+                Box(Modifier.width(80.dp).height(72.dp).background(naviBg).clickable(interactionSource = naviSrc, indication = null) {
                     Sfx.play(Sfx.MENU); showSearch = true
                 }, Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1029,7 +1029,7 @@ fun BarBtn(t: String, sound: Int = Sfx.CLICK, enabled: Boolean = true, onClick: 
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val bgColor = if (pressed) { if (enabled) Color(0xFFFFD700) else Color(0xFF555555) } else Color.Transparent
-    Box(Modifier.height(56.dp).background(bgColor).clickable(interactionSource = src, indication = null) {
+    Box(Modifier.height(72.dp).background(bgColor).clickable(interactionSource = src, indication = null) {
         if (sound >= 0 && enabled) Sfx.play(sound)
         onClick()
     }.padding(horizontal = 14.dp), Alignment.Center) {
