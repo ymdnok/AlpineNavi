@@ -763,7 +763,9 @@ fun NaviScreenInner() {
                                 facilities = highwayFacilityLookup?.facilities.orEmpty(),
                                 selectedIndex = selectedHighwayFacilityIndex,
                                 onSelectedIndexChange = { selectedHighwayFacilityIndex = it },
-                                modifier = Modifier.fillMaxSize()
+                                modifier = Modifier.fillMaxSize(),
+                                currentRouteProgressMeters = myAlong,
+                                speedMetersPerSecond = speedMps
                             )
                         } else {
                             TurnMap(nextStep.loc, me, r.pts, isNight, heading, landmarks[stepIdx]?.second)
