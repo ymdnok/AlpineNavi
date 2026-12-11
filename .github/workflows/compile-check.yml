@@ -16,6 +16,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
+      - name: Import official nationwide MLIT N06 IC points
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gdal-bin
+          python3 tools/import_n06_highway_joints.py
+          test -s app/src/main/assets/highway_joints.json
       - name: Write Mapbox token
         env:
           MAPBOX_TOKEN: ${{ secrets.MAPBOX_TOKEN }}
