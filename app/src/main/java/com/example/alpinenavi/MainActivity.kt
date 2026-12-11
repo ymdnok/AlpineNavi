@@ -263,6 +263,7 @@ fun NaviScreenInner() {
     var showMenu by remember { mutableStateOf(false) }
     var showRouteOptions by remember { mutableStateOf(false) }
     var routeOptions by remember { mutableStateOf<List<Route>>(emptyList()) }
+    var selectedRoute by remember { mutableStateOf<Route?>(null) }
     var voiceOn by remember { mutableStateOf(prefs.getBoolean("voice", true)) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var lastReroute by remember { mutableLongStateOf(0L) }
@@ -392,6 +393,7 @@ fun NaviScreenInner() {
             val opts = runCatching { fetchRouteOptions(from, dest, name, token) }.getOrDefault(emptyList())
             if (opts.isEmpty()) { Toast.makeText(ctx, "ルートが見つかりません", Toast.LENGTH_SHORT).show(); return@launch }
             routeOptions = opts
+            selectedRoute = opts.firstOrNull { it.kind == "推奨" } ?: opts.firstOrNull()
             showRouteOptions = true
         }
     }
@@ -656,6 +658,21 @@ fun NaviScreenInner() {
                         MapFlag(mv, v.first, Color(0xFFFFC107), num, t1, t2)
                     }
                 }
+                if (showRouteOptions) {
+                    val routeForSign = selectedRoute ?: routeOptions.firstOrNull()
+                    val entry = routeForSign?.steps?.firstOrNull {
+                        it.type == "on ramp" || it.type == "merge" || it.highway
+                    }
+                    if (entry != null) {
+                        Column(Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 8.dp)
+                            .widthIn(max = 290.dp).background(Color(0xFF078C32), RoundedCornerShape(5.dp))
+                            .border(2.dp, Color.White, RoundedCornerShape(5.dp)).padding(horizontal = 14.dp, vertical = 7.dp)) {
+                            Text("入口", color = Color.White, fontSize = 12.sp)
+                            Text(entry.label.ifBlank { entry.text }, color = Color.White, fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold, maxLines = 2)
+                        }
+                    }
+                }
                 Column(Modifier.align(Alignment.TopStart).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(Modifier.background(Navy, RoundedCornerShape(6.dp)).padding(horizontal = 10.dp, vertical = 4.dp)) {
                         Text(clock.format(Date(now)), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -746,19 +763,78 @@ fun NaviScreenInner() {
                     MapBtn("キャンセル", Modifier.padding(horizontal = 8.dp)) { dismissedIdx = stepIdx }
                 }
             } else if (showRouteOptions) {
-                Column(Modifier.weight(1f).fillMaxHeight().background(Color(0xFF12161F)).padding(8.dp)) {
-                    Text("ルートを選択", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(6.dp))
-                    val recRoute = routeOptions.firstOrNull { it.kind == "推奨" }
-                    val genRoute = routeOptions.firstOrNull { it.kind == "一般道" } ?: recRoute
-                    Text("タップで案内開始・長押しでデモ走行", color = Color.LightGray, fontSize = 11.sp)
-                    for (r2 in routeOptions) {
-                        RouteOptionRow(r2, previewColor(r2.kind), onClick = { chooseRoute(r2) }, onLongClick = { chooseRoute(r2, demo = true) })
+                Column(Modifier.width(300.dp).fillMaxHeight().background(Color(0xE6222935)).padding(10.dp)) {
+                    val chosen = selectedRoute ?: routeOptions.firstOrNull()
+                    val firstHighway = chosen?.steps?.firstOrNull {
+                        it.type == "on ramp" || it.type == "merge" || it.highway
                     }
-                    recRoute?.let { rr -> RouteOptionRow(rr.copy(kind = "有料"), previewColor("有料"), onClick = { chooseRoute(rr) }, onLongClick = { chooseRoute(rr, demo = true) }) }
-                    genRoute?.let { gr -> RouteOptionRow(gr.copy(kind = "幹線"), previewColor("幹線"), onClick = { chooseRoute(gr) }, onLongClick = { chooseRoute(gr, demo = true) }) }
+                    if (firstHighway != null) {
+                        Box(Modifier.fillMaxWidth().background(Color(0xFF079B36), RoundedCornerShape(4.dp)).padding(8.dp)) {
+                            Column {
+                                Text("入口", color = Color.White, fontSize = 12.sp)
+                                Text(firstHighway.label.ifBlank { firstHighway.text }, color = Color.White,
+                                    fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                            }
+                        }
+                    }
+                    Text("ルート選択", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(vertical = 8.dp))
+                    Text("候補を選択してください", color = Color.LightGray, fontSize = 11.sp)
+                    for (r2 in routeOptions) {
+                        val color = previewColor(r2.kind)
+                        val isSelected = chosen == r2
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                                .background(if (isSelected) Color(0xFF66501B) else Color(0xFF303946),
+                                    RoundedCornerShape(5.dp))
+                                .border(if (isSelected) 2.dp else 1.dp,
+                                    if (isSelected) color else Color(0xFF657080), RoundedCornerShape(5.dp))
+                                .clickable { Sfx.play(Sfx.CLICK); selectedRoute = r2 }
+                                .padding(9.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(Modifier.width(8.dp).height(48.dp).background(color, RoundedCornerShape(4.dp)))
+                            Spacer(Modifier.width(9.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(r2.kind, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                Text("\${(r2.sec / 60).roundToInt()}分", color = Color(0xFFFFD36A), fontSize = 13.sp)
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text("%.1fkm".format(r2.meters / 1000), color = Color.White, fontSize = 17.sp)
+                                if (r2.steps.any { it.highway || it.type == "on ramp" }) {
+                                    Text("高速利用", color = Color.LightGray, fontSize = 11.sp)
+                                } else {
+                                    Text("一般道", color = Color.LightGray, fontSize = 11.sp)
+                                }
+                            }
+                        }
+                    }
                     Spacer(Modifier.weight(1f))
-                    MapBtn("キャンセル") { showRouteOptions = false }
+                    Text("タップで選択・案内開始を長押しでデモ走行", color = Color.LightGray, fontSize = 10.sp)
+                    val startInteraction = remember { MutableInteractionSource() }
+                    Box(
+                        Modifier.fillMaxWidth().padding(top = 6.dp)
+                            .background(Color(0xFF8A5B00), RoundedCornerShape(6.dp))
+                            .combinedClickable(
+                                interactionSource = startInteraction,
+                                indication = null,
+                                onClick = {
+                                    Sfx.play(Sfx.CLICK)
+                                    chosen?.let { chooseRoute(it) }
+                                },
+                                onLongClick = {
+                                    Sfx.play(Sfx.LONGPRESS)
+                                    chosen?.let { chooseRoute(it, demo = true) }
+                                }
+                            ).padding(vertical = 14.dp),
+                        Alignment.Center
+                    ) {
+                        Text("案内開始", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    }
+                    MapBtn("戻る", Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                        showRouteOptions = false
+                        selectedRoute = null
+                    }
                 }
             }
         }
