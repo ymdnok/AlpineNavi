@@ -72,14 +72,18 @@ class OpenStreetMapHighwayProvider(
 
                 val facilities = elements.mapNotNull { (osmId, element) ->
                     val tags = element.optJSONObject("tags") ?: return@mapNotNull null
-                    val facilityType = when (tags.optString("highway")) {
-                        "motorway_junction" -> HighwayFacilityType.IC
-                        "services", "rest_area" -> HighwayFacilityType.REST_AREA
-                        else -> return@mapNotNull null
-                    }
                     val name = tags.optString("name").takeIf { it.isNotBlank() }
                         ?: tags.optString("ref").takeIf { it.isNotBlank() }
                         ?: return@mapNotNull null
+                    val facilityType = when (tags.optString("highway")) {
+                        "motorway_junction" -> if (
+                            Regex("(JCT|ジャンクション)", RegexOption.IGNORE_CASE).containsMatchIn(name)
+                        ) HighwayFacilityType.JCT else HighwayFacilityType.IC
+                        // 日本のOSMタグ付け指針: services=SA、rest_area=PA
+                        "services" -> HighwayFacilityType.SA
+                        "rest_area" -> HighwayFacilityType.PA
+                        else -> return@mapNotNull null
+                    }
                     val center = element.optJSONObject("center")
                     val lat = if (element.has("lat")) element.optDouble("lat", Double.NaN)
                         else center?.optDouble("lat", Double.NaN) ?: Double.NaN
@@ -92,7 +96,8 @@ class OpenStreetMapHighwayProvider(
                         sourceName = "OpenStreetMap",
                         name = name,
                         roadName = tags.optString("ref").takeIf { it.isNotBlank() },
-                        direction = tags.optString("direction").takeIf { it.isNotBlank() },
+                        direction = tags.optString("direction:ja").takeIf { it.isNotBlank() }
+                            ?: tags.optString("direction").takeIf { it.isNotBlank() },
                         type = facilityType,
                         latitude = lat,
                         longitude = lon,
