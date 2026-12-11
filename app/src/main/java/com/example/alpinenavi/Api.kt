@@ -271,6 +271,56 @@ suspend fun fetchRouteOptions(from: Point, to: Point, name: String, token: Strin
     return out
 }
 
+/**
+ * Route-matched, source-verified highway entrance names.
+ * Coordinates identify the entrance ramps, not the town/IC center.
+ * Extend from licensed/official facility data; never infer from town names.
+ */
+private data class KnownHighwayEntrance(val name: String, val point: Point)
+
+private val knownHighwayEntrances = listOf(
+    // 関越自動車道・川越IC入口ランプ地点
+    KnownHighwayEntrance("川越IC", Point.fromLngLat(139.457886, 35.895050)),
+    KnownHighwayEntrance("川越IC", Point.fromLngLat(139.459578, 35.893142))
+)
+
+/** 選択ルートに実際に接続する、確認済み入口ICだけを返す。 */
+fun findVerifiedEntranceIc(route: Route): String? {
+    if (route.pts.size < 2) return null
+    val hasHighwayStep = route.steps.any { step ->
+        step.highway || step.type == "on ramp" ||
+            step.text.contains("高速") ||
+            step.label.contains("自動車道") ||
+            step.label.contains("高速道路")
+    }
+    if (!hasHighwayStep) return null
+
+    val matches = knownHighwayEntrances.mapNotNull { entrance ->
+        var nearest = Double.POSITIVE_INFINITY
+        var progress = 0.0
+        var travelled = 0.0
+        for (i in 0 until route.pts.lastIndex) {
+            val a = route.pts[i]
+            val b = route.pts[i + 1]
+            val segment = dm(a, b)
+            val dA = dm(a, entrance.point)
+            val dB = dm(b, entrance.point)
+            val candidate = minOf(dA, dB)
+            if (candidate < nearest) {
+                nearest = candidate
+                progress = travelled + if (dA + dB > 0.0) {
+                    (segment * dA / (dA + dB)).coerceIn(0.0, segment)
+                } else 0.0
+            }
+            travelled += segment
+        }
+        if (nearest <= 350.0 && progress in 150.0..20_000.0) {
+            Triple(entrance.name, nearest, progress)
+        } else null
+    }
+    return matches.minByOrNull { it.second }?.first
+}
+
 /** 曲がる地点の近くにある目印(ガソリンスタンド・コンビニなど)の名前と位置 */
 suspend fun nearbyLandmark(p: Point, token: String): Pair<String, Point>? {
     val j = JSONObject(get("https://api.mapbox.com/geocoding/v5/mapbox.places/" +
