@@ -797,7 +797,7 @@ fun NaviScreenInner() {
                             Spacer(Modifier.width(9.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(r2.kind, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                                Text("\${(r2.sec / 60).roundToInt()}分", color = Color(0xFFFFD36A), fontSize = 13.sp)
+                                Text("${(r2.sec / 60).roundToInt()}分", color = Color(0xFFFFD36A), fontSize = 13.sp)
                             }
                             Column(horizontalAlignment = Alignment.End) {
                                 Text("%.1fkm".format(r2.meters / 1000), color = Color.White, fontSize = 17.sp)
