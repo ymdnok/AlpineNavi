@@ -33,7 +33,9 @@ fun HighwayFacilityPanel(
     facilities: List<HighwayFacility>,
     selectedIndex: Int,
     onSelectedIndexChange: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    loading: Boolean = false,
+    lookupStatus: FacilityLookupStatus? = null
 ) {
     val ordered = orderFacilitiesAlongRoute(facilities)
     val selected = selectedIndex.coerceIn(0, (ordered.size - 1).coerceAtLeast(0))
@@ -77,8 +79,15 @@ fun HighwayFacilityPanel(
         }
 
         if (ordered.isEmpty()) {
+            val statusText = when {
+                loading -> "高速道路の施設情報を取得しています…"
+                lookupStatus == FacilityLookupStatus.FAILED -> "施設情報を取得できませんでした"
+                lookupStatus == FacilityLookupStatus.NOT_CONFIGURED -> "施設情報の提供元が設定されていません"
+                lookupStatus == FacilityLookupStatus.AVAILABLE -> "このルートで確認できる施設情報はありません"
+                else -> "ルート上の施設情報は未取得です"
+            }
             Text(
-                "ルート上の施設情報は未取得です",
+                statusText,
                 color = HighwayMuted,
                 fontSize = 13.sp,
                 modifier = Modifier
