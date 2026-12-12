@@ -460,14 +460,12 @@ fun NaviScreenInner() {
             runCatching {
                 // 右半分のルート選択パネルに地図が隠れないよう、左半分の表示領域で
                 // 推奨ルート全体が収まるカメラ余白を確保する。
-                val mapWidthPx = m.width.toDouble().coerceAtLeast(1.0)
-                val sidePanelInsetPx = mapWidthPx * 0.5 + 48.0
-                // 右側に候補パネルがあるため、右余白を確保する(左余白に入れると
-                // ルート線がパネル側へ押し出され、表示領域で途切れて見える)。
+                // ルート選択パネルはMapViewの外側に配置されるため、
+                // MapView全体を使って全候補ルートを収める。
                 val previewPoints = routeOptions.flatMap { it.pts }.distinct()
                 val cam = m.mapboxMap.cameraForCoordinates(
                     previewPoints,
-                    EdgeInsets(56.0, sidePanelInsetPx, 56.0, 40.0),
+                    EdgeInsets(56.0, 40.0, 56.0, 40.0),
                     null,
                     null
                 )
