@@ -2406,13 +2406,13 @@ private fun AlpineSearchPanel(
                 'は' -> "ば"; 'ひ' -> "び"; 'ふ' -> "ぶ"; 'へ' -> "べ"; 'ほ' -> "ぼ"
                 else -> "゛"
             }
-            "ぱ" -> when (current.lastOrNull()) {
+            "゜" -> when (current.lastOrNull()) {
                 'は' -> current.dropLast(1) + "ぱ"
                 'ひ' -> current.dropLast(1) + "ぴ"
                 'ふ' -> current.dropLast(1) + "ぷ"
                 'へ' -> current.dropLast(1) + "ぺ"
                 'ほ' -> current.dropLast(1) + "ぽ"
-                else -> current + "ぱ"
+                else -> current
             }
             else -> current + key
         }
@@ -2447,7 +2447,7 @@ private fun AlpineSearchPanel(
     var nearbyCategory by remember { mutableStateOf("") }
     val kana = listOf("わ","ら","や","ま","は","な","た","さ","か","あ","を","り","ゆ","み","ひ","に","ち","し","き","い",
         "ん","る","よ","む","ふ","ぬ","つ","す","く","う","ー","れ","小","め","へ","ね","て","せ","け","え",
-        "ぱ","ろ","゛","も","ほ","の","と","そ","こ","お")
+        "゜","ろ","゛","も","ほ","の","と","そ","こ","お")
     // 登録地点のかな入力用・端末内予測変換辞書。入力途中は読みの前方一致で候補を絞る。
     val savedConversionDictionary = listOf(
         "とうきょう" to "東京", "さいたま" to "埼玉", "かわごえ" to "川越", "しんじゅく" to "新宿",
@@ -2634,8 +2634,15 @@ private fun AlpineSearchPanel(
                                 "゛" -> query = query.dropLast(1) + when (query.lastOrNull()) {
                                     'か' -> "が"; 'き' -> "ぎ"; 'く' -> "ぐ"; 'け' -> "げ"; 'こ' -> "ご"
                                     'さ' -> "ざ"; 'し' -> "じ"; 'す' -> "ず"; 'せ' -> "ぜ"; 'そ' -> "ぞ"
-                                    'た' -> "だ"; 'ち' -> "ぢ"; 'つ' -> "づ"; 'て' -> "で"; 'と' -> "ど"
-                                    'は' -> "ば"; 'ひ' -> "び"; 'ふ' -> "ぶ"; 'へ' -> "べ"; 'ほ' -> "ぼ"; else -> "゛"
+                                    'た' -> "だ"; 'ち' -> "ぢ"; 'つ' -> "づ"; 'て' -> "で"; 'と' -> "ど"; else -> "゛"
+                                }
+                                "゜" -> query = when (query.lastOrNull()) {
+                                    'は' -> query.dropLast(1) + "ぱ"
+                                    'ひ' -> query.dropLast(1) + "ぴ"
+                                    'ふ' -> query.dropLast(1) + "ぷ"
+                                    'へ' -> query.dropLast(1) + "ぺ"
+                                    'ほ' -> query.dropLast(1) + "ぽ"
+                                    else -> query
                                 }
                                 "" -> Unit
                                 else -> query += key
