@@ -2283,7 +2283,7 @@ fun TurnMap(
                     else -> ""
                 }
                 if (countdownLabel.isNotEmpty()) {
-                    Text(countdownLabel, color = if (countdownLabel == "次") Color(0xFFFFD21F) else Color.White,
+                    Text(countdownLabel, color = Color.White,
                         fontSize = if (countdownLabel == "次") 48.sp else 58.sp,
                         fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.Center))
                 }
