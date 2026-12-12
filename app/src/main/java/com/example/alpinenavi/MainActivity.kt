@@ -41,6 +41,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -104,6 +106,8 @@ import com.mapbox.maps.plugin.gestures.addOnMoveListener
 import com.mapbox.maps.plugin.gestures.gestures
 import com.mapbox.maps.plugin.locationcomponent.location
 import com.mapbox.maps.plugin.scalebar.scalebar
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -348,11 +352,25 @@ fun NaviScreenInner() {
     var routeOptionsLoading by remember { mutableStateOf(false) }
     var routeOptions by remember { mutableStateOf<List<Route>>(emptyList()) }
     var selectedRoute by remember { mutableStateOf<Route?>(null) }
+    var verifiedEntranceIcName by remember { mutableStateOf<String?>(null) }
     var routeOptionsFromBrowse by remember { mutableStateOf(false) }
     var voiceOn by remember { mutableStateOf(prefs.getBoolean("voice", true)) }
     var navigationVolume by remember { mutableFloatStateOf(prefs.getFloat("navigation_volume", 0.85f)) }
     var effectsVolume by remember { mutableFloatStateOf(prefs.getFloat("effects_volume", 0.75f)) }
     SideEffect { Sfx.setVolume(effectsVolume) }
+    LaunchedEffect(showRouteOptions, routeOptions, selectedRoute) {
+        val target = routeOptions.firstOrNull { it.kind == selectedRoute?.kind }
+            ?: routeOptions.firstOrNull { it.kind == "推奨" }
+            ?: routeOptions.firstOrNull()
+        verifiedEntranceIcName = null
+        if (showRouteOptions && target != null &&
+            target.steps.any { it.highway || it.type == "on ramp" || it.type == "off ramp" }
+        ) {
+            verifiedEntranceIcName = withContext(Dispatchers.Default) {
+                findVerifiedEntranceIc(ctx, target)
+            }
+        }
+    }
     var startAnnouncementPending by remember { mutableStateOf(false) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var lastReroute by remember { mutableLongStateOf(0L) }
@@ -558,6 +576,8 @@ fun NaviScreenInner() {
         }
         val recLine = previewLine(recR)
         val genLine = previewLine(genR)
+        st.getSourceAs<GeoJsonSource>("preview-rec")?.geometry(recLine)
+        st.getSourceAs<GeoJsonSource>("preview-gen")?.geometry(genLine)
         // ルート候補ごとに1つのGeoJSONソースだけを更新する。
         // ルート選択への遷移時はネイティブ側のカメラ範囲計算を行わず、現在の表示位置を維持する。
     }
@@ -1067,9 +1087,7 @@ fun NaviScreenInner() {
                 } == true
                 val showEntranceIcPanel = showRouteOptions && usesHighway
                 // 案内文の文字列だけで判定せず、確認済み入口座標と選択ルートを照合する。
-                val entranceIcName = if (showEntranceIcPanel && routeForEntry != null) {
-                    findVerifiedEntranceIc(ctx, routeForEntry)
-                } else null
+                val entranceIcName = if (showEntranceIcPanel) verifiedEntranceIcName else null
                 if (showEntranceIcPanel) {
                     Column(Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 8.dp)
                         .widthIn(max = 290.dp).background(Color(0xFF078C32), RoundedCornerShape(5.dp))
@@ -1217,7 +1235,6 @@ fun NaviScreenInner() {
                         // 横長の長方形ベゼルと楕円形ダイヤルを採用した方位コンパス
                         Box(Modifier.width(80.dp).height(30.dp)
                             .background(Color(0xE018202B), RoundedCornerShape(3.dp))
-                            .border(1.dp, Blue, RoundedCornerShape(3.dp))
                             .clickable {
                                 Sfx.play(Sfx.CLICK)
                                 mv?.mapboxMap?.setCamera(CameraOptions.Builder().bearing(0.0).build())
@@ -2617,7 +2634,7 @@ object Sfx {
 
     fun play(i: Int) {
         val id = ids[i]
-        val v = if (i == CLICK) 1f else volume
+        val v = volume
         if (id != 0) pool?.play(id, v, v, 1, 0, 1f)
     }
 }
@@ -3422,8 +3439,11 @@ private fun AlpineSearchPanel(
                         Text(results.size.toString() + "件", color = Color.White, modifier = Modifier.weight(1f))
                         Text("距離順", color = Color(0xFFFFD36A))
                     }
-                    Column(Modifier.weight(1f).clipToBounds().verticalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
-                        results.forEach { candidate ->
+                    LazyColumn(
+                        modifier = Modifier.weight(1f).clipToBounds().padding(horizontal = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        items(results, key = { resultKey(it) }) { candidate ->
                             val candidateKey = resultKey(candidate)
                             val isFocused = focusedResultKey == candidateKey
                             val measureOrigin = if (page == "nearby_results") nearbyCenter else me
