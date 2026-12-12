@@ -317,8 +317,8 @@ private suspend fun fetchRouteRaw(
             exits = so.optString("exits"),
             along = cum[pointIndex.nearest(Point.fromLngLat(l.getDouble(0), l.getDouble(1)))],
             interAlongs = prev.map { cum[pointIndex.nearest(it.loc)] },
-            signalAlongs = prev.filter { it.signal }.map { cum[nearestIdx(pts, it.loc)] },
-            cornerAlongs = prev.map { cum[nearestIdx(pts, it.loc)] }
+            signalAlongs = prev.filter { it.signal }.map { cum[pointIndex.nearest(it.loc)] },
+            cornerAlongs = prev.map { cum[pointIndex.nearest(it.loc)] }
         )
     }
 
