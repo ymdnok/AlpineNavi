@@ -130,7 +130,7 @@ fun HighwayFacilityPanel(
                 Box(modifier = Modifier.weight(0.78f).fillMaxHeight()) {
                     // 施設カードの裏側を縦に通すルート線。種別と名称の間に見せる。
                     androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                        val x = 61.dp.toPx()
+                        val x = 66.dp.toPx()
                         drawLine(
                             color = Color(0xFF1688FF),
                             start = Offset(x, 8.dp.toPx()),
@@ -252,7 +252,7 @@ private fun HighwayFacilityRow(
                 Brush.verticalGradient(listOf(HighwayDeepGreen, HighwayGreen)),
                 RoundedCornerShape(7.dp)
             )
-            .padding(horizontal = 5.dp, vertical = 5.dp),
+            .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
