@@ -401,30 +401,34 @@ fun NaviScreenInner() {
     val facilityListVisible = rememberUpdatedState(showFacilityList)
     val auxiliaryScreenOpen = showSearch || showMenu || showSettings || showLm ||
         showRouteOptions || showDest
+    // 検索・施設画面を離れて地図へ戻る全経路で、施設用の十字と閲覧状態を同時に解除する。
+    fun clearFacilityMapBrowseState() {
+        showFacilityList = false
+        nearbyPins = emptyList()
+        mapBrowseMode = false
+        mapBrowseMoving = false
+        mapBrowseCenter = null
+        follow = true
+        val view = mv
+        val position = me
+        if (view != null && position != null) {
+            val lat = Math.toRadians(position.latitude())
+            val density = ctx.resources.displayMetrics.density.toDouble()
+            val zoom = kotlin.math.ln((40075016.686 * kotlin.math.cos(lat) * (100.0 * density)) /
+                (512.0 * 210.0)) / kotlin.math.ln(2.0)
+            view.mapboxMap.setCamera(CameraOptions.Builder().center(position)
+                .zoom(zoom.coerceIn(1.0, 22.0))
+                .padding(EdgeInsets(0.0, 0.0, 0.0, 0.0)).build())
+            camTick++
+        }
+    }
     LaunchedEffect(auxiliaryScreenOpen, me, mv) {
         if (auxiliaryScreenOpen) {
             wasAuxiliaryScreenOpen = true
         } else if (wasAuxiliaryScreenOpen) {
             wasAuxiliaryScreenOpen = false
-            val view = mv
-            val position = me
-            follow = true
-            // 補助画面から地図へ戻る際は施設リスト・検索ピン・地図閲覧状態をまとめて解除し、十字を残さない。
-            showFacilityList = false
-            nearbyPins = emptyList()
-            mapBrowseMode = false
-            mapBrowseMoving = false
-            mapBrowseCenter = null
-            if (view != null && position != null) {
-                val map = view.mapboxMap
-                val lat = Math.toRadians(position.latitude())
-                val density = ctx.resources.displayMetrics.density.toDouble()
-                val zoom = kotlin.math.ln((40075016.686 * kotlin.math.cos(lat) * (100.0 * density)) /
-                    (512.0 * 210.0)) / kotlin.math.ln(2.0)
-                map.setCamera(CameraOptions.Builder().center(position).zoom(zoom.coerceIn(1.0, 22.0))
-                    .padding(EdgeInsets(0.0, 0.0, 0.0, 0.0)).build())
-                camTick++
-            }
+            // 補助画面から自動で地図へ戻る場合も十字を残さない。
+            clearFacilityMapBrowseState()
         }
     }
     LaunchedEffect(showFacilityList, mv) {
@@ -968,14 +972,8 @@ fun NaviScreenInner() {
                             .border(1.dp, Color(0xFF91A9C0), RoundedCornerShape(7.dp))
                             .clickable {
                                 Sfx.play(Sfx.CLICK)
-                                // ↩ボタンでも施設リスト由来の十字を含め、地図閲覧状態を完全に解除する。
-                                showFacilityList = false
-                                nearbyPins = emptyList()
-                                mapBrowseMode = false
-                                mapBrowseMoving = false
-                                mapBrowseCenter = null
-                                follow = true
-                                me?.let { mv?.mapboxMap?.setCamera(CameraOptions.Builder().center(it).build()) }
+                                // ↩ボタンでも施設用十字と地図閲覧状態をまとめて解除する。
+                                clearFacilityMapBrowseState()
                             },
                         contentAlignment = Alignment.Center
                     ) { Text("↩", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold) }
@@ -1409,19 +1407,28 @@ fun NaviScreenInner() {
                 showRouteOptions = false
                 routeOptionsFromBrowse = false
             },
-            { showSearch = false; searchStartsNearby = false; nearbyPins = emptyList() },
-            { c -> showSearch = false; nearbyPins = emptyList(); startRouteWithOptions(c.point, c.name) },
-            { c -> addVia(c.point, c.name); showSearch = false; nearbyPins = emptyList() },
+            {
+                // ヘッダーの「閉じる」でも施設用十字を含む閲覧状態を解除する。
+                clearFacilityMapBrowseState()
+                showSearch = false
+                searchStartsNearby = false
+            },
+            { c -> clearFacilityMapBrowseState(); showSearch = false; startRouteWithOptions(c.point, c.name) },
+            { c -> clearFacilityMapBrowseState(); addVia(c.point, c.name); showSearch = false },
             {
                 val lat = prefs.getString("home_lat", null)?.toDoubleOrNull()
                 val lon = prefs.getString("home_lng", null)?.toDoubleOrNull()
                 if (lat == null || lon == null) Toast.makeText(ctx, "自宅が登録されていません", Toast.LENGTH_SHORT).show()
-                else { showSearch = false; nearbyPins = emptyList(); startRouteWithOptions(Point.fromLngLat(lon, lat), "自宅") }
+                else {
+                    clearFacilityMapBrowseState()
+                    showSearch = false
+                    startRouteWithOptions(Point.fromLngLat(lon, lat), "自宅")
+                }
             },
             { found -> nearbyPins = found },
             if (searchStartsNearby) "nearby" else "menu",
             if (mapBrowseMode) "地図中央" else "現在地",
-            { showSearch = false; showSettings = true },
+            { clearFacilityMapBrowseState(); showSearch = false; showSettings = true },
             animateEntrance = !searchStartsNearby,
             nearbyCenter = if (mapBrowseMode) (mapBrowseCenter ?: mv?.mapboxMap?.cameraState?.center) else me,
             nearbySearchTick = mapBrowseTick,
