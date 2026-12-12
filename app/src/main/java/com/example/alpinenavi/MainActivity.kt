@@ -395,20 +395,46 @@ fun NaviScreenInner() {
     }
     LaunchedEffect(nearbyPins) { mv?.mapboxMap?.style?.getSourceAs<GeoJsonSource>("nearby-poi")?.featureCollection(FeatureCollection.fromFeatures(nearbyPins.map { Feature.fromGeometry(it.point) })) }
     // 施設リスト表示中は左側地図の100dpが地上610mになる縮尺に固定する。
+    var wasAuxiliaryScreenOpen by remember { mutableStateOf(false) }
+    val auxiliaryScreenOpen = showSearch || showMenu || showSettings || showLm ||
+        showRouteOptions || showDest
+    LaunchedEffect(auxiliaryScreenOpen, me, mv) {
+        if (auxiliaryScreenOpen) {
+            wasAuxiliaryScreenOpen = true
+        } else if (wasAuxiliaryScreenOpen) {
+            wasAuxiliaryScreenOpen = false
+            val view = mv
+            val position = me
+            if (view != null && position != null) {
+                val map = view.mapboxMap
+                val lat = Math.toRadians(position.latitude())
+                val density = ctx.resources.displayMetrics.density.toDouble()
+                val zoom = kotlin.math.ln((40075016.686 * kotlin.math.cos(lat) * (100.0 * density)) /
+                    (512.0 * 210.0)) / kotlin.math.ln(2.0)
+                follow = true
+                mapBrowseMode = false
+                mapBrowseMoving = false
+                mapBrowseCenter = null
+                map.setCamera(CameraOptions.Builder().center(position).zoom(zoom.coerceIn(1.0, 22.0))
+                    .padding(EdgeInsets(0.0, 0.0, 0.0, 0.0)).build())
+                camTick++
+            } else {
+                follow = true
+            }
+        }
+    }
     LaunchedEffect(showFacilityList, mv) {
         val view = mv ?: return@LaunchedEffect
         val map = view.mapboxMap
         if (showFacilityList) {
-            // 右半分の施設リストを避け、地図の有効表示領域を左半分に寄せる。
-            val rightInset = view.width.toDouble() * 0.5
+            // MapView自体が左側領域に配置されているため、追加の左右paddingは設定しない。
+            // これにより現在地マークと左側地図の中央十字を同じ位置にする。
             val lat = Math.toRadians(map.cameraState.center.latitude())
             val density = ctx.resources.displayMetrics.density.toDouble()
             val zoom = kotlin.math.ln((40075016.686 * kotlin.math.cos(lat) * (100.0 * density)) / (512.0 * 610.0)) / kotlin.math.ln(2.0)
-            // 左側地図の十字マークと現在地マークの縦位置を一致させる。
-            map.setCamera(CameraOptions.Builder().padding(EdgeInsets(0.0, rightInset, 0.0, 0.0))
+            map.setCamera(CameraOptions.Builder().padding(EdgeInsets(0.0, 0.0, 0.0, 0.0))
                 .zoom(zoom.coerceIn(1.0, 22.0)).build())
         } else {
-            // 全画面地図の十字マークと現在地マークを同じ画面中央に合わせる。
             map.setCamera(CameraOptions.Builder().padding(EdgeInsets(0.0, 0.0, 0.0, 0.0)).build())
         }
         camTick++
@@ -876,11 +902,7 @@ fun NaviScreenInner() {
                 }
                 if ((showFacilityList || (mapBrowseMode && !showSearch)) && !showRouteOptions) {
                     // 施設リスト中は左側地図の中央、それ以外の全画面地図操作中は画面中央に表示。
-                    val crosshairModifier = if (showFacilityList) {
-                        Modifier.align(Alignment.CenterStart).fillMaxWidth(0.5f)
-                    } else {
-                        Modifier.align(Alignment.Center)
-                    }
+                    val crosshairModifier = Modifier.align(Alignment.Center).fillMaxWidth()
                     Box(crosshairModifier, contentAlignment = Alignment.Center) {
                         Box(Modifier.size(38.dp).background(Color(0xAA182536), CircleShape)
                             .border(2.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
