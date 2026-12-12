@@ -43,6 +43,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -3526,7 +3527,7 @@ private fun AlpineSearchPanel(
                         modifier = Modifier.weight(1f).clipToBounds().padding(horizontal = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        items(results, key = { index, candidate -> "$index:${resultKey(candidate)}" }) { candidate ->
+                        itemsIndexed(results, key = { index, candidate -> "$index:${resultKey(candidate)}" }) { _, candidate ->
                             val candidateKey = resultKey(candidate)
                             val isFocused = focusedResultKey == candidateKey
                             val measureOrigin = if (page == "nearby_results") nearbyCenter else me
