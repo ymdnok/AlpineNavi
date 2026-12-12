@@ -61,7 +61,7 @@ class OpenStreetMapHighwayProvider(
                             append("nwr(around:$SEARCH_RADIUS_METERS,$lat,$lon)[amenity=parking][parking=services];")
                             // Some Japanese SA/PA objects are mapped as named POIs
                             // without highway=services / amenity=rest_area tags.
-                            append("nwr(around:$SEARCH_RADIUS_METERS,$lat,$lon)[name~\"サービスエリア|パーキングエリア|ＳＡ|ＰＡ|\\\\bSA\\\\b|\\\\bPA\\\\b\",i];")
+                            append("nwr(around:$SEARCH_RADIUS_METERS,$lat,$lon)[name~\"サービスエリア|パーキングエリア|ＳＡ|ＰＡ|\\bSA\\b|\\bPA\\b\",i];")
                         }
                         append(");out center tags;")
                     }
