@@ -290,6 +290,7 @@ fun NaviScreenInner() {
     var mapStyleTick by remember { mutableIntStateOf(0) }
     var hwPage by remember { mutableIntStateOf(0) }
     var highwayFacilityLookup by remember { mutableStateOf<HighwayFacilityLookup?>(null) }
+    var highwayFacilityLoading by remember { mutableStateOf(false) }
     var selectedHighwayFacilityIndex by remember { mutableIntStateOf(0) }
     val landmarks = remember { mutableMapOf<Int, Pair<String, Point>>() }
     val lmAsked = remember { mutableSetOf<Int>() }
@@ -614,11 +615,17 @@ fun NaviScreenInner() {
     LaunchedEffect(route) {
         val selected = route
         highwayFacilityLookup = null
+        highwayFacilityLoading = false
         selectedHighwayFacilityIndex = 0
         if (selected != null && selected.steps.any { it.highway || it.type == "on ramp" }) {
-            highwayFacilityLookup = createHighwayFacilityProvider(ctx).findAlongRoute(selected)
-            if (highwayFacilityLookup?.status == FacilityLookupStatus.FAILED) {
-                Log.w("HighwayOSM", highwayFacilityLookup?.message ?: "OpenStreetMap lookup failed")
+            highwayFacilityLoading = true
+            try {
+                highwayFacilityLookup = createHighwayFacilityProvider(ctx).findAlongRoute(selected)
+                if (highwayFacilityLookup?.status == FacilityLookupStatus.FAILED) {
+                    Log.w("HighwayOSM", highwayFacilityLookup?.message ?: "OpenStreetMap lookup failed")
+                }
+            } finally {
+                highwayFacilityLoading = false
             }
         }
     }
@@ -1192,7 +1199,9 @@ fun NaviScreenInner() {
                                 facilities = highwayFacilityLookup?.facilities.orEmpty(),
                                 selectedIndex = selectedHighwayFacilityIndex,
                                 onSelectedIndexChange = { selectedHighwayFacilityIndex = it },
-                                modifier = Modifier.fillMaxSize()
+                                modifier = Modifier.fillMaxSize(),
+                                loading = highwayFacilityLoading,
+                                lookupStatus = highwayFacilityLookup?.status
                             )
                         } else {
                             TurnMap(nextStep.loc, me, r.pts, isNight, heading, landmarks[stepIdx]?.second)
