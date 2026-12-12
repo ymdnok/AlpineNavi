@@ -2,7 +2,6 @@ package com.example.alpinenavi
 
 import android.content.Context
 import org.json.JSONObject
-import com.mapbox.geojson.Point
 
 /**
  * MLIT N06 nationwide interchange/junction point provider.
@@ -14,7 +13,7 @@ class MlItHighwayJointProvider(
     private val appContext = context.applicationContext
 
     override suspend fun findAlongRoute(route: Route): HighwayFacilityLookup {
-        val facilities = try {
+        val facilities: List<HighwayFacility> = try {
             val root = JSONObject(
                 appContext.assets.open("highway_joints.json")
                     .bufferedReader(Charsets.UTF_8).use { it.readText() }
@@ -24,32 +23,39 @@ class MlItHighwayJointProvider(
                     FacilityLookupStatus.FAILED,
                     message = "国土交通省IC・JCTデータが見つかりません"
                 )
-            buildList {
-                for (i in 0 until entries.length()) {
-                    val item = entries.optJSONObject(i) ?: continue
-                    val name = item.optString("name").trim()
-                    val type = item.optString("type")
-                    val lon = item.optDouble("lon", Double.NaN)
-                    val lat = item.optDouble("lat", Double.NaN)
-                    val facilityType = when (type) {
-                        "IC", "SMART_IC" -> HighwayFacilityType.IC
-                        "JCT" -> HighwayFacilityType.JCT
-                        else -> continue
-                    }
-                    if (name.isBlank() || !lon.isFinite() || !lat.isFinite()) continue
-                    add(
-                        HighwayFacility(
-                            facilityId = "N06:$type:$name:$lon:$lat",
-                            sourceName = "MLIT N06",
-                            name = name,
-                            type = facilityType,
-                            latitude = lat,
-                            longitude = lon,
-                            sourceUrl = "https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N06-2025.html"
-                        )
-                    )
+
+            val parsedFacilities = mutableListOf<HighwayFacility>()
+            for (i in 0 until entries.length()) {
+                val item = entries.optJSONObject(i) ?: continue
+                val name = item.optString("name").trim()
+                val sourceType = item.optString("type")
+                val lon = item.optDouble("lon", Double.NaN)
+                val lat = item.optDouble("lat", Double.NaN)
+
+                val facilityType: HighwayFacilityType? = when (sourceType) {
+                    "IC", "SMART_IC" -> HighwayFacilityType.IC
+                    "JCT" -> HighwayFacilityType.JCT
+                    else -> null
                 }
+                if (facilityType == null || name.isBlank() ||
+                    !lon.isFinite() || !lat.isFinite()
+                ) {
+                    continue
+                }
+
+                parsedFacilities.add(
+                    HighwayFacility(
+                        facilityId = "N06:$sourceType:$name:$lon:$lat",
+                        sourceName = "MLIT N06",
+                        name = name,
+                        type = facilityType,
+                        latitude = lat,
+                        longitude = lon,
+                        sourceUrl = "https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N06-2025.html"
+                    )
+                )
             }
+            parsedFacilities
         } catch (error: Exception) {
             return HighwayFacilityLookup(
                 FacilityLookupStatus.FAILED,
