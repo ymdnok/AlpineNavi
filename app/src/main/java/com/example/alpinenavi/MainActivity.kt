@@ -1433,33 +1433,11 @@ fun NaviScreenInner() {
                                 lookupMessage = highwayFacilityLookup?.message
                             )
                         } else {
-                            TurnMap(nextStep.loc, me, r.pts, isNight, heading, landmarks[stepIdx]?.second)
+                            TurnMap(nextStep, me, r.pts, isNight, heading, landmarks[stepIdx]?.second, myAlong) { dismissedIdx = stepIdx }
                             Box(Modifier.size(30.dp).border(3.dp, Color(0xFFFFB020), CircleShape))
                         }
                     }
-                    if (!highwayModeActive) {
-                        val s = r.steps.getOrNull(stepIdx)
-                        val d = if (s != null && me != null) dist(me!!, s.loc).toInt() else 0
-                        Row(Modifier.fillMaxWidth().padding(8.dp).border(2.dp, Teal).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(s?.let { guideText(it) } ?: "", color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                            val isHw = s?.highway == true
-                            val stageList = intArrayOf(300, 200, 100, 50, 40, 30, 20)
-                            val shown = if (isHw) ((d + 5) / 10) * 10 else (stageList.firstOrNull { d >= it } ?: 0)
-                            if (d < 10) {
-                                Text("ここです", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
-                            } else {
-                                Text("約 ", color = Color.White, fontSize = 16.sp)
-                                if (d >= 1000) {
-                                    Text("%.1f".format(d / 1000f), color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Bold)
-                                    Text("km", color = Color.White, fontSize = 18.sp)
-                                } else {
-                                    Text("$shown", color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Bold)
-                                    Text("m", color = Color.White, fontSize = 18.sp)
-                                }
-                            }
-                        }
-                        MapBtn("キャンセル", Modifier.padding(horizontal = 8.dp)) { dismissedIdx = stepIdx }
-                    }
+
                 }
             } else if (showRouteOptions) {
                 Column(Modifier.width(300.dp).fillMaxHeight().padding(bottom = if (showRouteOptions) 0.dp else 56.dp).background(Color(0xB8222935)).padding(10.dp)) {
@@ -2153,36 +2131,93 @@ private fun applyStyle(m: MapView, night: Boolean, pts: List<Point>, lm: Set<Str
 
 // 右パネルの曲がる位置の地図: 進行方向を上にして、現在地との距離に応じて自動でズームする。操作は効かない
 @Composable
-fun TurnMap(center: Point, me: Point?, pts: List<Point>, night: Boolean, heading: Double, landmark: Point?) {
+fun TurnMap(
+    step: Step, me: Point?, pts: List<Point>, night: Boolean, heading: Double,
+    landmark: Point?, currentProgressMeters: Double, onCancel: () -> Unit
+) {
     val ctx = LocalContext.current
+    val center = step.loc
     val distNow = if (me != null) dist(me, center) else 80f
     val z = (18.8 - (distNow.coerceIn(15f, 260f) / 260f) * 3.0).toDouble()
-    // 曲がる地点を常に中心に置き、現在地は外側から近づくように見せる(前は中間地点にしていて分かりにくかった)
-    val camCenter = center
     val bearing = if (heading >= 0) heading else 0.0
-    AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
-        MapView(c).also { m ->
-            attachMapDebugLogging(m)
-            m.scalebar.enabled = false
-            m.gestures.updateSettings {
-                scrollEnabled = false; pinchToZoomEnabled = false; rotateEnabled = false
-                pitchEnabled = false; doubleTapToZoomInEnabled = false; quickZoomEnabled = false
-            }
-            applyStyle(m, night, pts) {
-                m.location.updateSettings {
-                    enabled = true
-                    puckBearingEnabled = true
-                    puckBearing = PuckBearing.COURSE
-                    locationPuck = alpineLocationPuck(ctx)
+    val direction = when (step.modifier) {
+        "left", "sharp left" -> "↰"
+        "right", "sharp right" -> "↱"
+        "slight left" -> "↖"
+        "slight right" -> "↗"
+        "uturn" -> "↶"
+        else -> "↑"
+    }
+    val remainingIntersections = step.interAlongs.count { it > currentProgressMeters } + 1
+    val countdown = when {
+        remainingIntersections >= 3 -> "3"
+        remainingIntersections == 2 -> "2"
+        else -> ""
+    }
+    val distanceText = if (distNow >= 1000f) "約 %.1fkm".format(distNow / 1000f)
+        else "約 ${(distNow / 10).roundToInt() * 10}m"
+    Box(Modifier.fillMaxSize().background(Color(0xFF111923))) {
+        AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
+            MapView(c).also { m ->
+                attachMapDebugLogging(m)
+                m.scalebar.enabled = false
+                m.gestures.updateSettings {
+                    scrollEnabled = false; pinchToZoomEnabled = false; rotateEnabled = false
+                    pitchEnabled = false; doubleTapToZoomInEnabled = false; quickZoomEnabled = false
                 }
-                m.mapboxMap.setCamera(CameraOptions.Builder().center(camCenter).zoom(z).bearing(bearing).build())
+                applyStyle(m, night, pts) {
+                    m.location.updateSettings {
+                        enabled = true
+                        puckBearingEnabled = true
+                        puckBearing = PuckBearing.COURSE
+                        locationPuck = alpineLocationPuck(ctx)
+                    }
+                    m.mapboxMap.setCamera(CameraOptions.Builder().center(center).zoom(z).bearing(bearing).build())
+                }
+            }
+        }, update = { m ->
+            m.mapboxMap.setCamera(CameraOptions.Builder().center(center).zoom(z).bearing(bearing).build())
+            val lmSrc = m.mapboxMap.style?.getSourceAs<GeoJsonSource>("lm")
+            if (landmark != null) lmSrc?.geometry(landmark) else lmSrc?.geometry(LineString.fromLngLats(emptyList()))
+        })
+        // 曲がる地点の交差点名・道路名。APIから名称が得られない場合は案内文を使う。
+        Box(
+            Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)
+                .background(Color(0xE910171F), RoundedCornerShape(6.dp))
+                .border(1.dp, Color.White, RoundedCornerShape(6.dp)).padding(8.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(step.label.ifBlank { step.text }, color = Color.White, fontSize = 20.sp,
+                fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        // 曲がる地点だけを黄色い円で強調。信号情報はルートAPIが返した場合のみ表示。
+        Box(Modifier.align(Alignment.Center).size(76.dp).border(3.dp, Color(0xFFFFD21F), CircleShape))
+        if (step.turnSignal || countdown.isNotEmpty()) {
+            Column(
+                Modifier.align(Alignment.CenterStart).padding(start = 10.dp)
+                    .background(Color(0xD9000000), RoundedCornerShape(6.dp))
+                    .border(1.dp, Color(0xFF20DCC0), RoundedCornerShape(6.dp)).padding(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                if (step.turnSignal) Text("🚥", fontSize = 25.sp)
+                if (countdown.isNotEmpty()) Text(countdown, color = Color(0xFF73D9F4),
+                    fontSize = 34.sp, fontWeight = FontWeight.Bold)
             }
         }
-    }, update = { m ->
-        m.mapboxMap.setCamera(CameraOptions.Builder().center(camCenter).zoom(z).bearing(bearing).build())
-        val lmSrc = m.mapboxMap.style?.getSourceAs<GeoJsonSource>("lm")
-        if (landmark != null) lmSrc?.geometry(landmark) else lmSrc?.geometry(LineString.fromLngLats(emptyList()))
-    })
+        Row(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(58.dp)
+                .background(Color(0xE91C2735))
+                .border(2.dp, Color(0xFF20DCC0), RoundedCornerShape(4.dp))
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(direction, color = Color(0xFF20DCC0), fontSize = 38.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.width(12.dp))
+            Text(distanceText, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f))
+            MapBtn("キャンセル", onClick = onCancel)
+        }
+    }
 }
 
 // 日の出・日の入り(現在地と日付から計算)。夜なら true
