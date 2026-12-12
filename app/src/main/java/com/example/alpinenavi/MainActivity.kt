@@ -554,6 +554,16 @@ fun NaviScreenInner() {
         // 候補決定の連続タップで複数の画面遷移・ルート取得が走らないようにする。
         if (routeOptionsLoading) return
         routeOptionsLoading = true
+        // 施設リストから目的地を確定した場合、検索画面が破棄されると
+        // onResultsVisibility(false) が実行されないため、親側の表示状態を先に解除する。
+        if (keepSearchUntilRouteOptions) {
+            showFacilityList = false
+            nearbyPins = emptyList()
+            mapBrowseMode = false
+            mapBrowseMoving = false
+            mapBrowseCenter = null
+            follow = true
+        }
         scope.launch {
             try {
                 val opts = runCatching { fetchRouteOptions(from, dest, name, token, vias) }
