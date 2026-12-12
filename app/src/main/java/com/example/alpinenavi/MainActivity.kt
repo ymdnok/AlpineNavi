@@ -598,7 +598,7 @@ fun NaviScreenInner() {
         highwayFacilityLookup = null
         selectedHighwayFacilityIndex = 0
         if (selected != null && selected.steps.any { it.highway || it.type == "on ramp" }) {
-            highwayFacilityLookup = OpenStreetMapHighwayProvider().findAlongRoute(selected)
+            highwayFacilityLookup = createHighwayFacilityProvider().findAlongRoute(selected)
             if (highwayFacilityLookup?.status == FacilityLookupStatus.FAILED) {
                 Log.w("HighwayOSM", highwayFacilityLookup?.message ?: "OpenStreetMap lookup failed")
             }
