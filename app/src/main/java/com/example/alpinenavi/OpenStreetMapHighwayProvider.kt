@@ -72,8 +72,9 @@ class OpenStreetMapHighwayProvider(
 
                 val facilities = elements.mapNotNull { (osmId, element) ->
                     val tags = element.optJSONObject("tags") ?: return@mapNotNull null
-                    val name = tags.optString("name").takeIf { it.isNotBlank() }
-                        ?: tags.optString("ref").takeIf { it.isNotBlank() }
+                    val name = sequenceOf("name", "name:ja", "official_name", "short_name", "alt_name", "ref")
+                        .map { tags.optString(it).trim() }
+                        .firstOrNull { it.isNotBlank() }
                         ?: return@mapNotNull null
                     val highwayTag = tags.optString("highway")
                     val facilityType = when (highwayTag) {
@@ -363,7 +364,7 @@ class OpenStreetMapHighwayProvider(
         const val SEARCH_RADIUS_METERS = 5500
         const val MAX_SAMPLES_PER_REQUEST = 16
         const val MAX_JOINT_DISTANCE_METERS = 250.0
-        const val MAX_REST_AREA_DISTANCE_METERS = 400.0
+        const val MAX_REST_AREA_DISTANCE_METERS = 1200.0
     }
 }
 
@@ -375,10 +376,10 @@ class OpenStreetMapHighwayProvider(
 private fun classifyRestAreaType(name: String): HighwayFacilityType {
     val normalized = name.replace(" ", "").replace("　", "")
     return when {
-        Regex("(PA|パーキングエリア)(?:[（(]|$)", RegexOption.IGNORE_CASE).containsMatchIn(normalized) ->
-            HighwayFacilityType.PA
-        Regex("(SA|サービスエリア)(?:[（(]|$)", RegexOption.IGNORE_CASE).containsMatchIn(normalized) ->
-            HighwayFacilityType.SA
+        Regex("(?:^|[^A-Za-z])PA(?:$|[^A-Za-z])|パーキングエリア", RegexOption.IGNORE_CASE)
+            .containsMatchIn(normalized) -> HighwayFacilityType.PA
+        Regex("(?:^|[^A-Za-z])SA(?:$|[^A-Za-z])|サービスエリア", RegexOption.IGNORE_CASE)
+            .containsMatchIn(normalized) -> HighwayFacilityType.SA
         else -> HighwayFacilityType.REST_AREA
     }
 }
