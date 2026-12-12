@@ -1088,7 +1088,7 @@ fun NaviScreenInner() {
                             // 止まっている・ごく低速のときは、向きがぐるぐる回って見えるのを防ぐため更新しない
                             if (speedMps > 1.2f) {
                                 heading = b
-                                if (follow && route != null) m.mapboxMap.setCamera(CameraOptions.Builder().bearing(b).build())
+                                if (follow && (route != null || mapDisplayMode == "split")) m.mapboxMap.setCamera(CameraOptions.Builder().bearing(b).build())
                             }
                         }
                         // 地図ドラッグ中のCompose再描画を間引き、操作レスポンスを確保する。
