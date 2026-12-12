@@ -1399,9 +1399,7 @@ fun NaviScreenInner() {
                         Text(r.dest, color = Color.White, fontSize = 16.sp, maxLines = 1)
                     }
                     Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp), Alignment.Center) {
-                        if (highwayModeActive && nextStep.highway && dNext < 1000 && nextStep.type in setOf("fork", "off ramp", "on ramp", "merge")) {
-                            JunctionIllust(nextStep)
-                        } else if (highwayModeActive) {
+                        if (highwayModeActive) {
                             HighwayFacilityPanel(
                                 facilities = highwayFacilityLookup?.facilities.orEmpty(),
                                 selectedIndex = selectedHighwayFacilityIndex,
