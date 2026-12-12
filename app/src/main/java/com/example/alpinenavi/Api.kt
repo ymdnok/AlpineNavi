@@ -225,7 +225,9 @@ private suspend fun fetchRouteRaw(
             Point.fromLngLat(l.getDouble(0), l.getDouble(1)),
             m.optString("type"), m.optString("modifier"),
             prev.count { it.signal } + (if (turnSig) 1 else 0), prev.size + 1, turnSig,
-            ixs[i].firstOrNull()?.lanes ?: 0, i > 0 && ixs[i - 1].any { it.motorway },
+            ixs[i].firstOrNull()?.lanes ?: 0,
+            // 高速道路クラスは当該ステップの交差点属性を優先し、境界で前後ステップも確認する。
+            ixs[i].any { it.motorway } || (i > 0 && ixs[i - 1].any { it.motorway }),
             leg = leg,
             label = so.optString("destinations").ifEmpty { so.optString("name") },
             exits = so.optString("exits"),
@@ -345,7 +347,9 @@ fun findVerifiedEntranceIc(context: android.content.Context, route: Route): Stri
             travelled += segmentLength
         }
         val gap = motorwayStart - bestProgress
-        if (bestDistance <= 120.0 && gap in -100.0..5000.0) {
+        // N06の接合部座標はIC入口ランプの道路線形そのものとは限らないため、
+        // 本線への接続位置のずれを考慮しつつ、進入直前の範囲に限定する。
+        if (bestDistance <= 350.0 && gap in -500.0..8000.0) {
             Triple(entrance.name, bestDistance, gap)
         } else null
     }
