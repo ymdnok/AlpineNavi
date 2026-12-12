@@ -675,22 +675,29 @@ fun NaviScreenInner() {
                 if (remainingMeters > 3000.0 && spoken.add("$stepIdx-straight")) {
                     say("この先、しばらく道なりです。次の案内ポイントに近づいたら案内します。", "straight$stepIdx")
                 }
-                for (stage in intArrayOf(3000, 1000, 500)) {
+                // 距離案内は3km→1km→700m→500m→300m。
+                // 4つ目以降の信号・角はカウントダウンで案内せず、3つ目になってから開始する。
+                val distanceStages = intArrayOf(3000, 1000, 700, 500, 300)
+                for (stage in distanceStages) {
+                    val countdownAlreadyStarted = spoken.any { it.startsWith("$stepIdx-count-") }
                     if (dir != "" && remainingMeters <= stage && remainingMeters > stage - 100.0 &&
-                        spoken.add("$stepIdx-$stage")) {
-                        say("およそ${if (stage == 3000) "3キロ" else if (stage == 1000) "1キロ" else "500メートル"}先、${dir}方向です。",
-                            "near$stepIdx-$stage")
+                        !(stage == 300 && countdownAlreadyStarted) && spoken.add("$stepIdx-$stage")) {
+                        val distanceText = when (stage) {
+                            3000 -> "3キロ"
+                            1000 -> "1キロ"
+                            700 -> "700メートル"
+                            500 -> "500メートル"
+                            else -> "300メートル"
+                        }
+                        say("およそ${distanceText}先、${dir}方向です。", "near$stepIdx-$stage")
                     }
                 }
-                val countdownStartsAt = if (totalIntersections >= 3) 500.0 else 300.0
-                if (dir != "" && remainingMeters <= countdownStartsAt) {
-                    if (remainingIntersections < 3 && remainingMeters <= 300.0 &&
-                        spoken.add("$stepIdx-300")) {
-                        say("およそ300メートル先、${dir}方向です。", "near$stepIdx-300")
-                    }
-                    if (spoken.add("$stepIdx-count-$remainingIntersections")) {
-                        say(countdownGuideText(cur, remainingIntersections), "count$stepIdx-$remainingIntersections")
-                    }
+                // 4つ目以前は案内しない。残り3つ目になった時点から3→2→1の順で案内する。
+                // 3つ目のカウントダウンは500m以降、または300m以降に対象地点が近づいた時に開始。
+                if (dir != "" && remainingIntersections in 1..3 &&
+                    remainingMeters <= 500.0 &&
+                    spoken.add("$stepIdx-count-$remainingIntersections")) {
+                    say(countdownGuideText(cur, remainingIntersections), "count$stepIdx-$remainingIntersections")
                 }
                 if (dir != "" && remainingMeters <= 100.0 && spoken.add("$stepIdx-final")) {
                     val lane = if (side != "" && cur.lanes >= 3) "${side}の車線にお進みください。" else ""
