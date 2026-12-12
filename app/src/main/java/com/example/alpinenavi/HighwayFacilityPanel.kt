@@ -34,6 +34,7 @@ import kotlin.math.roundToInt
 
 private val HighwayWhite = Color(0xFFFFFFFF)
 private val HighwayNight = Color(0xFF080D14)
+private val HighwayCharcoal = Color(0xFF30343A)
 private val HighwayGreen = Color(0xFF087A19)
 private val HighwayGreenName = Color(0xFF00A82A)
 private val HighwayRedName = Color(0xFFE01818)
@@ -67,8 +68,7 @@ fun HighwayFacilityPanel(
 
     Column(
         modifier = modifier
-            .background(HighwayGreen, RoundedCornerShape(8.dp))
-            .border(2.dp, Color.White, RoundedCornerShape(8.dp))
+            .background(HighwayCharcoal)
             .padding(horizontal = 9.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp)
@@ -104,7 +104,8 @@ fun HighwayFacilityPanel(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                page.forEachIndexed { index, facility ->
+                // 進行方向は画面下から上。最も近い施設を一番下に配置する。
+                page.asReversed().forEachIndexed { index, facility ->
                     HighwayFacilityRow(
                         facility = facility,
                         currentProgressMeters = currentProgressMeters,
@@ -176,13 +177,7 @@ private fun HighwayFacilityRow(
         HighwayFacilityType.PA -> "PA"
         HighwayFacilityType.REST_AREA -> ""
     }
-    val nameBackground = if (isJct) HighwayGreenName else HighwayRedName
-    val typeBackground = when (facility.type) {
-        HighwayFacilityType.IC -> HighwayIcPurple
-        HighwayFacilityType.JCT -> HighwayJctOrange
-        HighwayFacilityType.SA, HighwayFacilityType.PA -> HighwayRestCyan
-        HighwayFacilityType.REST_AREA -> Color.Transparent
-    }
+    // 種別・名称は色付きの帯を敷かず、施設リストの緑背景に白文字で直接表示する。
     val remaining = if (currentProgressMeters != null && facility.routeProgressMeters != null) {
         (facility.routeProgressMeters!! - currentProgressMeters).coerceAtLeast(0.0)
     } else null
@@ -205,14 +200,13 @@ private fun HighwayFacilityRow(
             modifier = Modifier
                 .width(56.dp)
                 .height(58.dp)
-                .background(typeBackground, RoundedCornerShape(5.dp))
-                .border(2.dp, Color.White, RoundedCornerShape(5.dp)),
+                .background(Color.Transparent),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 typeLabel,
                 color = HighwayWhite,
-                fontSize = 20.sp,
+                fontSize = 27.sp,
                 fontWeight = FontWeight.Black,
                 maxLines = 1
             )
@@ -222,8 +216,6 @@ private fun HighwayFacilityRow(
             modifier = Modifier
                 .weight(1f)
                 .height(60.dp)
-                .background(nameBackground, RoundedCornerShape(4.dp))
-                .border(2.dp, Color.White, RoundedCornerShape(4.dp))
                 .padding(horizontal = 10.dp),
             contentAlignment = Alignment.CenterStart
         ) {
@@ -254,13 +246,14 @@ private fun HighwayFacilityRow(
         Spacer(Modifier.width(6.dp))
         Column(
             modifier = Modifier.width(82.dp)
+                .background(HighwayCharcoal, RoundedCornerShape(5.dp))
                 .border(2.dp, Color.White, RoundedCornerShape(5.dp))
                 .padding(vertical = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Text(etaText, color = HighwayTimeBlue, fontSize = 18.sp, fontWeight = FontWeight.Normal, maxLines = 1)
-            Text(distanceText, color = HighwayDistancePink, fontSize = 15.sp, fontWeight = FontWeight.Normal, maxLines = 1)
+            Text(etaText, color = HighwayWhite, fontSize = 18.sp, fontWeight = FontWeight.Normal, maxLines = 1)
+            Text(distanceText, color = HighwayWhite, fontSize = 15.sp, fontWeight = FontWeight.Normal, maxLines = 1)
         }
     }
 }
