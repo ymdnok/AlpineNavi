@@ -2639,11 +2639,73 @@ private fun AlpineSearchPanel(
         if (numbers) {
             // 電話番号用テンキー：残りの高さを4行に均等配分
             val keys = listOf("1","2","3","4","5","6","7","8","9","クリア","0","⌫")
-            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
+            Column(modifier.fillMaxWidth()) {
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                    val keyHeight = maxHeight / 4
+                    LazyVerticalGrid(columns = GridCells.Fixed(3), modifier = Modifier.fillMaxSize()) {
+                        items(keys) { key ->
+                            TextButton(onClick = {
+                                Sfx.play(Sfx.CLICK)
+                                query = when (key) {
+                                    "⌫" -> query.dropLast(1)
+                                    "クリア" -> ""
+                                    else -> query + key
+                                }
+                            }, modifier = Modifier.padding(3.dp).height(keyHeight).fillMaxWidth().background(Color(0xA8263342))) {
+                                Text(key, color = Color.White, fontSize = if (key == "クリア") 15.sp else 22.sp)
+                            }
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth().height(56.dp)) {
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = { Sfx.play(Sfx.CLICK); search(query) },
+                        modifier = Modifier.weight(1f).background(Color(0xCC805800))) {
+                        Text("完了", color = Color.White)
+                    }
+                }
+            }
+            return
+        }
+        Column(modifier.fillMaxWidth()) {
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val keyHeight = maxHeight / 5
                 LazyVerticalGrid(columns = GridCells.Fixed(10), modifier = Modifier.fillMaxSize()) {
                     items(kanaGrid) { key ->
+                        TextButton(onClick = {
+                            Sfx.play(Sfx.CLICK)
+                            when (key) {
+                                "小" -> query = query.dropLast(1) + when (query.lastOrNull()) {
+                                    'や' -> "ゃ"; 'ゆ' -> "ゅ"; 'よ' -> "ょ"; 'つ' -> "っ"; else -> "小"
+                                }
+                                "゛" -> query = query.dropLast(1) + when (query.lastOrNull()) {
+                                    'か' -> "が"; 'き' -> "ぎ"; 'く' -> "ぐ"; 'け' -> "げ"; 'こ' -> "ご"
+                                    'さ' -> "ざ"; 'し' -> "じ"; 'す' -> "ず"; 'せ' -> "ぜ"; 'そ' -> "ぞ"
+                                    'た' -> "だ"; 'ち' -> "ぢ"; 'つ' -> "づ"; 'て' -> "で"; 'と' -> "ど"; else -> "゛"
+                                }
+                                "゜" -> query = when (query.lastOrNull()) {
+                                    'は' -> query.dropLast(1) + "ぱ"
+                                    'ひ' -> query.dropLast(1) + "ぴ"
+                                    'ふ' -> query.dropLast(1) + "ぷ"
+                                    'へ' -> query.dropLast(1) + "ぺ"
+                                    'ほ' -> query.dropLast(1) + "ぽ"
+                                    else -> query
+                                }
+                                "" -> Unit
+                                else -> query += key
+                            }
+                        }, modifier = Modifier.padding(1.dp).height(keyHeight).fillMaxWidth().background(Color(0xA81B2735))) {
+                            Text(key, color = Color.White, fontSize = 15.sp)
+                        }
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().height(56.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                TextButton(onClick = { Sfx.play(Sfx.CLICK); query = query.dropLast(1) }, modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xA8303B49))) {
+                    Text("一文字削除", color = Color.White)
+                }
+                Row(Modifier.weight(1f).fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    listOf("゜", "゛", "小").forEach { key ->
                         TextButton(onClick = {
                             Sfx.play(Sfx.CLICK)
                             when (key) {
@@ -2661,24 +2723,14 @@ private fun AlpineSearchPanel(
                                     'ふ' -> query.dropLast(1) + "ぷ"; 'へ' -> query.dropLast(1) + "ぺ"
                                     'ほ' -> query.dropLast(1) + "ぽ"; else -> query
                                 }
-                                else -> query += key
                             }
-                        }, modifier = Modifier.padding(1.dp).height(keyHeight).fillMaxWidth().background(Color(0xA81B2735))) {
-                            Text(key, color = Color.White, fontSize = 15.sp)
+                        }, modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xA8303B49))) {
+                            Text(key, color = Color.White, fontSize = 18.sp)
                         }
                     }
                 }
-            }
-            Column(Modifier.width(104.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = { Sfx.play(Sfx.CLICK); query = query.dropLast(1) },
-                    modifier = Modifier.weight(2f).fillMaxWidth().background(Color(0xA8303B49))) {
-                    Text("⌫\n削除", color = Color.White, fontSize = 17.sp)
-                }
-                Spacer(Modifier.weight(2f))
                 TextButton(onClick = { Sfx.play(Sfx.CLICK); search(if (page == "address_input") prefecture + query else query) },
-                    modifier = Modifier.weight(1f).fillMaxWidth().background(Color(0xCC805800))) {
-                    Text("完了", color = Color.White, fontSize = 18.sp)
-                }
+                    modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xCC805800))) { Text("完了", color = Color.White) }
             }
         }
     }
