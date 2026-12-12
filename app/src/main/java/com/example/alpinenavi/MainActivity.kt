@@ -362,26 +362,20 @@ fun NaviScreenInner() {
     val entranceIcTarget = routeOptions.firstOrNull { it.kind == selectedRoute?.kind }
         ?: routeOptions.firstOrNull { it.kind == "推奨" }
         ?: routeOptions.firstOrNull()
-    LaunchedEffect(
-        showRouteOptions,
-        entranceIcTarget?.kind,
-        entranceIcTarget?.pts?.size,
-        entranceIcTarget?.pts?.firstOrNull(),
-        entranceIcTarget?.pts?.lastOrNull()
-    ) {
-        if (!showRouteOptions || entranceIcTarget == null ||
-            !entranceIcTarget.steps.any { it.highway || it.type == "on ramp" || it.type == "off ramp" }
+    LaunchedEffect(showRouteOptions, entranceIcTarget) {
+        verifiedEntranceIcName = null
+        if (showRouteOptions && entranceIcTarget != null &&
+            entranceIcTarget.steps.any { it.highway || it.type == "on ramp" || it.type == "off ramp" }
         ) {
-            verifiedEntranceIcName = null
-        } else {
+            val target = entranceIcTarget
             val resolvedName = withContext(Dispatchers.Default) {
-                findVerifiedEntranceIc(ctx, entranceIcTarget)
+                findVerifiedEntranceIc(ctx, target)
             }
-            // 計算中に選択ルートが切り替わっていない場合だけ反映する。
+            // 検索中にルート候補が差し替わっていない場合だけ結果を反映する。
             val stillSelected = routeOptions.firstOrNull { it.kind == selectedRoute?.kind }
                 ?: routeOptions.firstOrNull { it.kind == "推奨" }
                 ?: routeOptions.firstOrNull()
-            if (showRouteOptions && stillSelected === entranceIcTarget) {
+            if (showRouteOptions && stillSelected == target) {
                 verifiedEntranceIcName = resolvedName
             }
         }
@@ -613,18 +607,25 @@ fun NaviScreenInner() {
             val spanX = (right - left).coerceAtLeast(1e-7)
             val spanY = (bottom - top).coerceAtLeast(1e-7)
             val density = ctx.resources.displayMetrics.density.toDouble()
-            val panelPx = (300.0 * density).coerceAtMost(m.width * 0.45)
-            // 端末比率・パネル重なり・ルート線の太さを見込んで表示領域に余裕を持たせる。
-            // 従来は理論上の最大ズームを使っていたため、実画面では端点が見切れることがあった。
-            val availableWidth = (m.width - panelPx - 72.0 * density).coerceAtLeast(160.0) * 0.78
-            val availableHeight = (m.height - 112.0 * density).coerceAtLeast(160.0) * 0.82
-            val zoomX = kotlin.math.ln(availableWidth / (512.0 * spanX)) / kotlin.math.ln(2.0)
-            val zoomY = kotlin.math.ln(availableHeight / (512.0 * spanY)) / kotlin.math.ln(2.0)
-            val zoom = (minOf(zoomX, zoomY) - 0.12).coerceIn(2.0, 17.0)
+            // 地図が実際に見えている左半分だけを使用領域とする。
+            // 左端の操作UIと入口IC表示、右端のルート選択パネルを避けた内側に収める。
+            val visibleMapWidth = m.width * 0.5
+            val safeLeft = (112.0 * density).coerceAtMost(visibleMapWidth * 0.32)
+            val safeRight = 16.0 * density
+            val safeTop = (132.0 * density).coerceAtMost(m.height * 0.30)
+            val safeBottom = 52.0 * density
+            val availableWidth = (visibleMapWidth - safeLeft - safeRight).coerceAtLeast(120.0)
+            val availableHeight = (m.height - safeTop - safeBottom).coerceAtLeast(120.0)
+            // ルート線・端点マーカーが安全領域の境界に触れないよう少し余裕を取る。
+            val zoomX = kotlin.math.ln((availableWidth * 0.90) / (512.0 * spanX)) / kotlin.math.ln(2.0)
+            val zoomY = kotlin.math.ln((availableHeight * 0.90) / (512.0 * spanY)) / kotlin.math.ln(2.0)
+            val zoom = (minOf(zoomX, zoomY) - 0.08).coerceIn(2.0, 17.0)
             val worldScale = 512.0 * Math.pow(2.0, zoom)
-            // 右側パネルに隠れないよう、地図の表示中心を左側の可視領域へ寄せる。
-            val centerX = (left + right) / 2.0 + panelPx / (2.0 * worldScale)
-            val centerY = (top + bottom) / 2.0
+            // 安全領域の中心を地図左半分の中心へ投影する。右側UIの領域は計算に含めない。
+            val safeCenterX = (safeLeft + visibleMapWidth - safeRight) / 2.0
+            val safeCenterY = (safeTop + m.height - safeBottom) / 2.0
+            val centerX = (left + right) / 2.0 + (m.width / 2.0 - safeCenterX) / worldScale
+            val centerY = (top + bottom) / 2.0 + (safeCenterY - m.height / 2.0) / worldScale
             val centerLon = centerX * 360.0 - 180.0
             val centerLat = Math.toDegrees(kotlin.math.atan(kotlin.math.sinh(Math.PI * (1.0 - 2.0 * centerY))))
             m.mapboxMap.setCamera(CameraOptions.Builder()
@@ -3525,7 +3526,7 @@ private fun AlpineSearchPanel(
                         modifier = Modifier.weight(1f).clipToBounds().padding(horizontal = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        items(results, key = { resultKey(it) }) { candidate ->
+                        items(results, key = { index, candidate -> "$index:${resultKey(candidate)}" }) { candidate ->
                             val candidateKey = resultKey(candidate)
                             val isFocused = focusedResultKey == candidateKey
                             val measureOrigin = if (page == "nearby_results") nearbyCenter else me
