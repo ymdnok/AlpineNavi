@@ -39,7 +39,8 @@ fun HighwayFacilityPanel(
     modifier: Modifier = Modifier,
     loading: Boolean = false,
     lookupStatus: FacilityLookupStatus? = null,
-    currentProgressMeters: Double? = null
+    currentProgressMeters: Double? = null,
+    lookupMessage: String? = null
 ) {
     val ordered = orderFacilitiesAlongRoute(facilities)
     val selected = selectedIndex.coerceIn(0, (ordered.size - 1).coerceAtLeast(0))
@@ -66,6 +67,10 @@ fun HighwayFacilityPanel(
                     .background(Color(0xFF263640), RoundedCornerShape(4.dp))
                     .padding(horizontal = 8.dp, vertical = 5.dp)
             )
+        }
+
+        lookupMessage?.takeIf { it.isNotBlank() }?.let {
+            Text(it, color = HighwayMuted, fontSize = 9.sp)
         }
 
         if (ordered.isEmpty()) {
