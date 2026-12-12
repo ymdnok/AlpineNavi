@@ -172,19 +172,22 @@ private suspend fun fetchRouteRaw(
 ): Route? {
     val mid = vias.joinToString("") { "${it.first.longitude()},${it.first.latitude()};" }
     val ex = if (exclude != null) "&exclude=$exclude" else ""
-    val j = JSONObject(getRouteResponse("https://api.mapbox.com/directions/v5/mapbox/driving/" +
+    val response = getRouteResponse("https://api.mapbox.com/directions/v5/mapbox/driving/" +
         "${from.longitude()},${from.latitude()};$mid${to.longitude()},${to.latitude()}" +
-        "?geometries=geojson&overview=full&steps=true&language=ja$ex$bq&access_token=$token"))
+        "?geometries=geojson&overview=full&steps=true&language=ja$ex$bq&access_token=$token")
+    // 長距離ルートは座標・交差点データが大きくなるため、JSON解析と距離計算をUIスレッドで実行しない。
+    return withContext(Dispatchers.Default) {
+    val j = JSONObject(response)
     val routes = j.optJSONArray("routes")
     val r = routes?.optJSONObject(0) ?: run {
         android.util.Log.e("RouteDebug", "Mapbox returned no routes: ${j.optString("message", "unknown error")}")
-        return null
+        return@withContext null
     }
     val co = r.getJSONObject("geometry").getJSONArray("coordinates")
     // ルート選択画面へ渡す前に、空・不正なGeometryを除外する。
     if (co.length() < 2) {
         android.util.Log.e("RouteDebug", "Mapbox returned an incomplete route geometry")
-        return null
+        return@withContext null
     }
     val pts = List(co.length()) {
         val coordinate = co.getJSONArray(it)
@@ -264,8 +267,9 @@ private suspend fun fetchRouteRaw(
     val legMeters = (0 until legs.length()).map { legs.getJSONObject(it).getDouble("distance") }
     val legSec = (0 until legs.length()).map { legs.getJSONObject(it).getDouble("duration") }
 
-    return Route(pts, r.getDouble("duration"), r.getDouble("distance"), steps, name, tunnels, cum,
+    Route(pts, r.getDouble("duration"), r.getDouble("distance"), steps, name, tunnels, cum,
         vias, legMeters, legSec)
+    }
 }
 
 /** 進行方向(bearing)を渡すと、今走っている道と同じ向きの道を優先して探す。失敗したら向きなしでやり直す */
