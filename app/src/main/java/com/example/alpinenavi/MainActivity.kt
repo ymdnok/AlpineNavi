@@ -2258,7 +2258,9 @@ fun TurnMap(
                 // 背景には太めの半透明方向矢印、手前にカウントダウンを重ねる。
                 Text(direction, color = guideColor.copy(alpha = 0.38f),
                     fontSize = 132.sp, fontWeight = FontWeight.Black,
-                    modifier = Modifier.align(Alignment.Center))
+                    modifier = Modifier.align(Alignment.Center)
+                        .offset(y = (-9).dp)
+                        .graphicsLayer(scaleX = 1.35f))
                 if (step.turnSignal) {
                     Text("🚥", modifier = Modifier.align(Alignment.TopCenter).padding(top = 1.dp),
                         fontSize = 19.sp)
@@ -2270,7 +2272,7 @@ fun TurnMap(
                     else -> ""
                 }
                 if (countdownLabel.isNotEmpty()) {
-                    Text(countdownLabel, color = if (countdownLabel == "次") guideColor else Color.White,
+                    Text(countdownLabel, color = if (countdownLabel == "次") Color(0xFFFFD21F) else Color.White,
                         fontSize = if (countdownLabel == "次") 48.sp else 58.sp,
                         fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.Center))
                 }
