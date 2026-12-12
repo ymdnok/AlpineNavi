@@ -856,7 +856,7 @@ fun NaviScreenInner() {
                         m.gestures.addOnMoveListener(object : OnMoveListener {
                             override fun onMoveBegin(d: MoveGestureDetector) {
                                 follow = false
-                                mapBrowseMode = true
+                                if (!showRouteOptions) mapBrowseMode = true
                                 mapBrowseMoving = true
                                 // 地図を操作している間だけMapbox標準コンパスを隠す。
                                 // 広域表示・詳細表示はCompose側で独立表示を維持する。
@@ -891,8 +891,15 @@ fun NaviScreenInner() {
                         })
                     }
                 })
-                // 検索結果の地点を住所メニューと同じ 📍 マークで地図上に表示する。
-                nearbyPins.forEach { candidate -> MapPinFlag(mv, candidate.point, camTick, me) }
+                // 目的地候補のピンは候補画面だけに表示し、ルート選択画面では全て消す。
+                if (!showRouteOptions) {
+                    nearbyPins.forEach { candidate -> MapPinFlag(mv, candidate.point, camTick, me) }
+                } else if (route == null) {
+                    // ルート選択画面では選択中の目的地ピンだけを残す。
+                    selectedRoute?.pts?.lastOrNull()?.let {
+                        MapFlag(mv, it, Color(0xFFE53935), null, camTick, me)
+                    }
+                }
                 // 地図操作中は十字とズーム操作だけを残し、その他の地図UIを一時的に隠す。
                 if (!mapBrowseMoving) {
                 // MapView上には診断表示を置かず、親Boxの最前面に表示する
@@ -1195,7 +1202,7 @@ fun NaviScreenInner() {
                     }
                     MapBtn("キャンセル", Modifier.padding(horizontal = 8.dp)) { dismissedIdx = stepIdx }
                 }
-            } else if (showRouteOptions && !mapBrowseMoving) {
+            } else if (showRouteOptions) {
                 Column(Modifier.width(300.dp).fillMaxHeight().padding(bottom = if (showRouteOptions) 0.dp else 56.dp).background(Color(0xB8222935)).padding(10.dp)) {
                     val chosen = selectedRoute ?: routeOptions.firstOrNull()
                     Text("ルート選択", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
