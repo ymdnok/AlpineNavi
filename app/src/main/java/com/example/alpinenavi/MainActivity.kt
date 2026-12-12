@@ -122,7 +122,8 @@ private val Blue = Color(0xFF1E9BFF)
 
 // 外部投影(大画面)では現在地マークだけを拡大する。スマートフォンは従来サイズを維持。
 private fun alpineLocationPuck(ctx: Context): LocationPuck2D {
-    val projectedDisplay = ctx.resources.configuration.screenWidthDp >= 1000
+    val cfg = ctx.resources.configuration
+    val projectedDisplay = cfg.smallestScreenWidthDp >= 600 || cfg.screenWidthDp >= 1000
     return LocationPuck2D(
         bearingImage = ImageHolder.from(R.drawable.alpine_puck),
         scaleExpression = if (projectedDisplay) "1.6" else null
@@ -270,13 +271,11 @@ private fun midpoint(a: Point, b: Point) =
 fun NaviScreen() {
     val cfg = LocalConfiguration.current
     val base = LocalDensity.current
-    // 表示先の幅・高さの両方から画面スケールを算出する。
-    // min() だけだと横長テレビや大画面タブレットで片方の余裕を使い切れないため、
-    // 幅比・高さ比の幾何平均で全UIを均等に拡大縮小する。
-    // 850x400dp付近のスマートフォン表示はほぼ等倍を維持し、大画面では上限を設ける。
+    // スマートフォンは倍率を一切変更しない。タブレット/外部投影など大画面だけ調節する。
+    val largeDisplay = cfg.smallestScreenWidthDp >= 600 || cfg.screenWidthDp >= 1000
     val widthScale = cfg.screenWidthDp / 850f
     val heightScale = cfg.screenHeightDp / 400f
-    val k = kotlin.math.sqrt(widthScale * heightScale).coerceIn(0.85f, 1.65f)
+    val k = if (largeDisplay) kotlin.math.sqrt(widthScale * heightScale).coerceIn(0.85f, 1.65f) else 1f
     CompositionLocalProvider(LocalDensity provides Density(base.density * k, base.fontScale)) {
         NaviScreenInner()
     }
@@ -1178,6 +1177,9 @@ fun NaviScreenInner() {
                         Box(Modifier.background(Navy, RoundedCornerShape(7.dp)).padding(horizontal = 14.dp, vertical = 8.dp)) {
                             Text(clock.format(Date(now)), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
                         }
+                    } else if (!showRouteOptions && !showSearch) {
+                        // 時計を隠しても、その下の到着時刻・残距離の位置は動かさない。
+                        Spacer(Modifier.height(48.dp))
                     }
                     route?.let { r ->
                         val remainVias = r.vias.drop(arrivedVia)
@@ -1409,7 +1411,7 @@ fun NaviScreenInner() {
                 val lastHighwayAlong = highwaySteps.last().along
                 myAlong >= firstHighwayAlong && myAlong <= lastHighwayAlong + 80.0
             } else false
-            if (!mapBrowseMoving && navPanelShow && r != null && nextStep != null) {
+            if (!mapBrowseMoving && !mapBrowseMode && navPanelShow && r != null && nextStep != null) {
                 Column(Modifier.weight(1f).fillMaxHeight().background(Color(0xC012161F)).padding(bottom = 72.dp)) {
                     Box(Modifier.fillMaxWidth().padding(8.dp).background(Color(0xB8222733), RoundedCornerShape(4.dp)).padding(6.dp), Alignment.Center) {
                         Text(r.dest, color = Color.White, fontSize = 16.sp, maxLines = 1)
@@ -1999,7 +2001,9 @@ private fun AlpineMainMenu(onClose: () -> Unit, onSettings: () -> Unit) {
 @Composable
 fun ScaleMapButton(label: String, direction: Int, scaleMeters: Int, onStep: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
-    Box(Modifier.width(112.dp).background(Color(0xE018202B), RoundedCornerShape(5.dp))
+    val cfg = androidx.compose.ui.platform.LocalConfiguration.current
+    val largeDisplay = cfg.smallestScreenWidthDp >= 600 || cfg.screenWidthDp >= 1000
+    Box(Modifier.width(if (largeDisplay) 112.dp else 80.dp).background(Color(0xE018202B), RoundedCornerShape(5.dp))
         .border(1.dp, Blue, RoundedCornerShape(5.dp))
         .combinedClickable(interactionSource = interaction, indication = null,
             onClick = { Sfx.play(Sfx.CLICK); onStep() },
