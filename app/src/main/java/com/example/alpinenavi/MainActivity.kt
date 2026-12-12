@@ -1118,8 +1118,12 @@ fun NaviScreenInner() {
                         Box(Modifier.background(Color.White).padding(horizontal = 18.dp, vertical = 1.dp)) {
                             Text("入口", color = Color(0xFF075B25), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         }
-                        Text(entranceIcName ?: "IC名を確認できません", color = Color.White, fontSize = 23.sp,
-                            fontWeight = FontWeight.Normal, maxLines = 2, textAlign = TextAlign.Center)
+                        Box(Modifier.heightIn(min = 31.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            if (!entranceIcName.isNullOrBlank()) {
+                                Text(entranceIcName, color = Color.White, fontSize = 23.sp,
+                                    fontWeight = FontWeight.Normal, maxLines = 2, textAlign = TextAlign.Center)
+                            }
+                        }
                     }
                 }
                 Column(Modifier.align(Alignment.TopStart)
@@ -1249,14 +1253,15 @@ fun NaviScreenInner() {
                     Column(
                         Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 78.dp),
                         horizontalAlignment = Alignment.Start,
-                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                        verticalArrangement = Arrangement.spacedBy(0.dp)
                     ) {
-                        // 渋滞情報はAPI接続前のUI。通常時・案内時とも同じ位置に表示。
+                        // 渋滞情報はAPI接続前のUI。通常時・案内時とも同じ位置に表示.
                         Column(Modifier.width(80.dp).background(Color(0xE018202B), RoundedCornerShape(5.dp))
                             .border(1.dp, Blue, RoundedCornerShape(5.dp)).padding(horizontal = 8.dp, vertical = 5.dp)) {
                             Text("渋滞情報", color = Color(0xFF4FD8FF), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                             Text("情報なし", color = Color.LightGray, fontSize = 11.sp)
                         }
+                        Spacer(Modifier.height(5.dp))
                         // 横長の長方形ベゼルと楕円形ダイヤルを採用した方位コンパス
                         Box(Modifier.width(80.dp).height(30.dp)
                             .background(Color(0xE018202B), RoundedCornerShape(3.dp))
@@ -1300,6 +1305,7 @@ fun NaviScreenInner() {
                             Text("N", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold,
                                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 1.dp))
                         }
+                        Spacer(Modifier.height(5.dp))
                         ScaleMapButton("広域表示", -1, scaleMeters) {
                             val m = mv?.mapboxMap
                             if (m != null) {
