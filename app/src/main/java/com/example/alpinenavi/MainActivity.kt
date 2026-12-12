@@ -593,8 +593,46 @@ fun NaviScreenInner() {
         val genLine = previewLine(genR)
         st.getSourceAs<GeoJsonSource>("preview-rec")?.geometry(recLine)
         st.getSourceAs<GeoJsonSource>("preview-gen")?.geometry(genLine)
+
+        // ルート選択画面では現在地から目的地までの全ルートが左側地図に収まるように表示する。
+        // 右側の候補パネル分を除いた表示領域で縮尺を計算し、長距離でも全体を見渡せるようにする。
+        if (showRouteOptions && recR != null && recR.pts.isNotEmpty() && m.width > 0 && m.height > 0) {
+            val points = recR.pts
+            val minLat = points.minOf { it.latitude() }.coerceIn(-85.0, 85.0)
+            val maxLat = points.maxOf { it.latitude() }.coerceIn(-85.0, 85.0)
+            val minLon = points.minOf { it.longitude() }
+            val maxLon = points.maxOf { it.longitude() }
+            fun mercatorY(lat: Double): Double {
+                val rad = Math.toRadians(lat.coerceIn(-85.0, 85.0))
+                return (1.0 - kotlin.math.ln(kotlin.math.tan(rad) + 1.0 / kotlin.math.cos(rad)) / Math.PI) / 2.0
+            }
+            val left = (minLon + 180.0) / 360.0
+            val right = (maxLon + 180.0) / 360.0
+            val top = mercatorY(minLat)
+            val bottom = mercatorY(maxLat)
+            val spanX = (right - left).coerceAtLeast(1e-7)
+            val spanY = (bottom - top).coerceAtLeast(1e-7)
+            val density = ctx.resources.displayMetrics.density.toDouble()
+            val panelPx = (300.0 * density).coerceAtMost(m.width * 0.45)
+            val availableWidth = (m.width - panelPx - 48.0 * density).coerceAtLeast(160.0)
+            val availableHeight = (m.height - 80.0 * density).coerceAtLeast(160.0)
+            val zoomX = kotlin.math.ln(availableWidth / (512.0 * spanX)) / kotlin.math.ln(2.0)
+            val zoomY = kotlin.math.ln(availableHeight / (512.0 * spanY)) / kotlin.math.ln(2.0)
+            val zoom = minOf(zoomX, zoomY).coerceIn(2.0, 17.0)
+            val worldScale = 512.0 * Math.pow(2.0, zoom)
+            // 右側パネルに隠れないよう、地図の表示中心を左側の可視領域へ寄せる。
+            val centerX = (left + right) / 2.0 + panelPx / (2.0 * worldScale)
+            val centerY = (top + bottom) / 2.0
+            val centerLon = centerX * 360.0 - 180.0
+            val centerLat = Math.toDegrees(kotlin.math.atan(kotlin.math.sinh(Math.PI * (1.0 - 2.0 * centerY))))
+            m.mapboxMap.setCamera(CameraOptions.Builder()
+                .center(Point.fromLngLat(centerLon, centerLat))
+                .zoom(zoom)
+                .padding(EdgeInsets(0.0, 0.0, 0.0, 0.0))
+                .build())
+            camTick++
+        }
         // ルート候補ごとに1つのGeoJSONソースだけを更新する。
-        // ルート選択への遷移時はネイティブ側のカメラ範囲計算を行わず、現在の表示位置を維持する。
     }
 
     fun drawRoute(r: Route?) {
