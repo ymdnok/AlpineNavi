@@ -2487,8 +2487,8 @@ private fun AlpineSearchPanel(
     var message by remember { mutableStateOf("") }
     var nearbyCategory by remember { mutableStateOf("") }
     val kana = listOf("わ","ら","や","ま","は","な","た","さ","か","あ","を","り","ゆ","み","ひ","に","ち","し","き","い",
-        "ん","る","よ","む","ふ","ぬ","つ","す","く","う","ー","れ","小","め","へ","ね","て","せ","け","え",
-        "゜","ろ","゛","も","ほ","の","と","そ","こ","お")
+        "ん","る","よ","む","ふ","ぬ","つ","す","く","う","ー","れ","め","へ","ね","て","せ","け","え",
+        "ろ","も","ほ","の","と","そ","こ","お")
     // 登録地点のかな入力用・端末内予測変換辞書。入力途中は読みの前方一致で候補を絞る。
     val savedConversionDictionary = listOf(
         "とうきょう" to "東京", "さいたま" to "埼玉", "かわごえ" to "川越", "しんじゅく" to "新宿",
@@ -2698,8 +2698,28 @@ private fun AlpineSearchPanel(
                 TextButton(onClick = { Sfx.play(Sfx.CLICK); query = query.dropLast(1) }, modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xA8303B49))) {
                     Text("一文字削除", color = Color.White)
                 }
-                TextButton(onClick = { Sfx.play(Sfx.CLICK); query = "" }, modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xA8303B49))) {
-                    Text("クリア", color = Color.White)
+                listOf("゜", "゛", "小").forEach { key ->
+                    TextButton(onClick = {
+                        Sfx.play(Sfx.CLICK)
+                        when (key) {
+                            "小" -> query = query.dropLast(1) + when (query.lastOrNull()) {
+                                'や' -> "ゃ"; 'ゆ' -> "ゅ"; 'よ' -> "ょ"; 'つ' -> "っ"; else -> "小"
+                            }
+                            "゛" -> query = query.dropLast(1) + when (query.lastOrNull()) {
+                                'か' -> "が"; 'き' -> "ぎ"; 'く' -> "ぐ"; 'け' -> "げ"; 'こ' -> "ご"
+                                'さ' -> "ざ"; 'し' -> "じ"; 'す' -> "ず"; 'せ' -> "ぜ"; 'そ' -> "ぞ"
+                                'た' -> "だ"; 'ち' -> "ぢ"; 'つ' -> "づ"; 'て' -> "で"; 'と' -> "ど"
+                                'は' -> "ば"; 'ひ' -> "び"; 'ふ' -> "ぶ"; 'へ' -> "べ"; 'ほ' -> "ぼ"; else -> "゛"
+                            }
+                            "゜" -> query = when (query.lastOrNull()) {
+                                'は' -> query.dropLast(1) + "ぱ"; 'ひ' -> query.dropLast(1) + "ぴ"
+                                'ふ' -> query.dropLast(1) + "ぷ"; 'へ' -> query.dropLast(1) + "ぺ"
+                                'ほ' -> query.dropLast(1) + "ぽ"; else -> query
+                            }
+                        }
+                    }, modifier = Modifier.weight(0.75f).fillMaxHeight().background(Color(0xA8303B49))) {
+                        Text(key, color = Color.White, fontSize = 18.sp)
+                    }
                 }
                 TextButton(onClick = { Sfx.play(Sfx.CLICK); search(if (page == "address_input") prefecture + query else query) },
                     modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xCC805800))) { Text("完了", color = Color.White) }
@@ -2979,13 +2999,22 @@ private fun AlpineSearchPanel(
                                 }
                             }
                         }
-                        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             TextButton(onClick = { Sfx.play(Sfx.CLICK); if (savedKeyboardTarget == "TEL") appendSavedNumber("⌫") else appendSavedKana("⌫") },
                                 modifier = Modifier.weight(1f).height(54.dp).background(Color(0xFF3A4655), RoundedCornerShape(5.dp))) { Text("一文字削除", color = Color.White, fontSize = 16.sp) }
-                            TextButton(onClick = { Sfx.play(Sfx.CLICK); updateSavedText("") },
-                                modifier = Modifier.weight(1f).height(54.dp).background(Color(0xFF3A4655), RoundedCornerShape(5.dp))) { Text("クリア", color = Color.White, fontSize = 16.sp) }
-                            TextButton(onClick = { Sfx.play(Sfx.CLICK); page = "saved_detail" },
-                                modifier = Modifier.weight(1f).height(54.dp).background(Color(0xFF805800), RoundedCornerShape(5.dp))) { Text("完了", color = Color.White, fontSize = 16.sp) }
+                            if (savedKeyboardTarget == "TEL") {
+                                TextButton(onClick = { Sfx.play(Sfx.CLICK); page = "saved_detail" },
+                                    modifier = Modifier.weight(1f).height(54.dp).background(Color(0xFF805800), RoundedCornerShape(5.dp))) { Text("完了", color = Color.White, fontSize = 16.sp) }
+                            } else {
+                                listOf("゜", "゛", "小").forEach { key ->
+                                    TextButton(onClick = { Sfx.play(Sfx.CLICK); appendSavedKana(key) },
+                                        modifier = Modifier.weight(0.65f).height(54.dp).background(Color(0xFF3A4655), RoundedCornerShape(5.dp))) {
+                                        Text(key, color = Color.White, fontSize = 18.sp)
+                                    }
+                                }
+                                TextButton(onClick = { Sfx.play(Sfx.CLICK); page = "saved_detail" },
+                                    modifier = Modifier.weight(1f).height(54.dp).background(Color(0xFF805800), RoundedCornerShape(5.dp))) { Text("完了", color = Color.White, fontSize = 16.sp) }
+                            }
                         }
                     }
                 }
