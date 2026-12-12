@@ -261,8 +261,13 @@ private fun midpoint(a: Point, b: Point) =
 fun NaviScreen() {
     val cfg = LocalConfiguration.current
     val base = LocalDensity.current
-    // ミラーリングやAndroid Autoでの表示比率に合わせて、全体の大きさを自動調整する
-    val k = minOf(cfg.screenWidthDp / 800f, cfg.screenHeightDp / 400f).coerceIn(0.85f, 1.7f)
+    // 表示先の幅・高さの両方から画面スケールを算出する。
+    // min() だけだと横長テレビや大画面タブレットで片方の余裕を使い切れないため、
+    // 幅比・高さ比の幾何平均で全UIを均等に拡大縮小する。
+    // 850x400dp付近のスマートフォン表示はほぼ等倍を維持し、大画面では上限を設ける。
+    val widthScale = cfg.screenWidthDp / 850f
+    val heightScale = cfg.screenHeightDp / 400f
+    val k = kotlin.math.sqrt(widthScale * heightScale).coerceIn(0.85f, 1.65f)
     CompositionLocalProvider(LocalDensity provides Density(base.density * k, base.fontScale)) {
         NaviScreenInner()
     }
