@@ -428,8 +428,8 @@ fun NaviScreenInner() {
         val view = mv ?: return@LaunchedEffect
         val map = view.mapboxMap
         if (showFacilityList) {
-            // MapView自体が左側領域に配置されているため、追加の左右paddingは設定しない。
-            // これにより現在地マークと左側地図の中央十字を同じ位置にする。
+            // MapViewは全幅で、右半分に施設リストが重なる。
+            // 右側50%をカメラ余白にして、現在地を左側地図の中央へ投影する。
             val lat = Math.toRadians(map.cameraState.center.latitude())
             val density = ctx.resources.displayMetrics.density.toDouble()
             val zoom = kotlin.math.ln((40075016.686 * kotlin.math.cos(lat) * (100.0 * density)) / (512.0 * 610.0)) / kotlin.math.ln(2.0)
@@ -922,7 +922,7 @@ fun NaviScreenInner() {
                         }
                     }
                 }
-                if (!mapBrowseMoving && mapBrowseMode && !showRouteOptions) {
+                if (!mapBrowseMoving && mapBrowseMode && !showRouteOptions && !showSearch && !showFacilityList) {
                     val center = mapBrowseCenter ?: mv?.mapboxMap?.cameraState?.center
                     val offsetMeters = if (center != null && me != null) dist(me!!, center).toInt() else 0
                     val offsetLabel = if (offsetMeters >= 1000) "%.1fkm".format(offsetMeters / 1000.0) else "${offsetMeters}m"
@@ -3078,7 +3078,7 @@ private fun AlpineSearchPanel(
                 }
             }
             if (busy) Text(message, color = Color(0xFF4FD8FF), modifier = Modifier.padding(8.dp))
-            else if (message.isNotBlank() && page !in setOf("menu","address_input","name","phone")) {
+            else if (message.isNotBlank() && page !in setOf("menu","address_input","name","phone","results","nearby_results")) {
                 Text(message, color = Color(0xFFFFD36A), modifier = Modifier.padding(8.dp))
             }
         }
