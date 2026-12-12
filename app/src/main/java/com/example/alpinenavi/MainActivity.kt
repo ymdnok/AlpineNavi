@@ -1031,7 +1031,9 @@ fun NaviScreenInner() {
                 })
                 // 目的地候補のピンは候補画面だけに表示し、ルート選択画面では全て消す。
                 if (!showRouteOptions) {
-                    nearbyPins.forEach { candidate -> MapPinFlag(mv, candidate.point, camTick, me) }
+                    // 検索リストの全件は維持し、地図上のピン描画だけ最大40件に制限する。
+                    // 大量の施設検索結果を一度にMapboxへ渡してUIが詰まるのを防ぐ。
+                    nearbyPins.take(40).forEach { candidate -> MapPinFlag(mv, candidate.point, camTick, me) }
                 } else if (route == null) {
                     // ルート選択画面では選択中の目的地ピンだけを残す。
                     selectedRoute?.pts?.lastOrNull()?.let {
