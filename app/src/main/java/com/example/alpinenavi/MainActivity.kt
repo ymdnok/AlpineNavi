@@ -1669,21 +1669,11 @@ private fun AlpineMainMenu(onClose: () -> Unit, onSettings: () -> Unit) {
 @Composable
 fun ScaleMapButton(label: String, direction: Int, scaleMeters: Int, onStep: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    LaunchedEffect(pressed) {
-        if (pressed) {
-            delay(500)
-            while (pressed) {
-                Sfx.play(Sfx.CLICK)
-                onStep()
-                delay(300)
-            }
-        }
-    }
     Box(Modifier.width(80.dp).background(Color(0xE018202B), RoundedCornerShape(5.dp))
         .border(1.dp, Blue, RoundedCornerShape(5.dp))
         .combinedClickable(interactionSource = interaction, indication = null,
-            onClick = { Sfx.play(Sfx.CLICK); onStep() }, onLongClick = {})
+            onClick = { Sfx.play(Sfx.CLICK); onStep() },
+            onLongClick = { Sfx.play(Sfx.LONGPRESS); onStep() })
         .padding(horizontal = 8.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
         Text(label, color = Color(0xFF4FD8FF), fontSize = 14.sp, fontWeight = FontWeight.Bold)
     }
@@ -2170,7 +2160,7 @@ private fun BrowseActionButton(label: String, color: Color, enabled: Boolean, on
         Modifier.width(76.dp).height(64.dp)
             .background(if (enabled) Color(0xE51C2B3D) else Color(0xAA555B63), RoundedCornerShape(6.dp))
             .border(2.dp, if (enabled) color else Color(0xFF777777), RoundedCornerShape(6.dp))
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(enabled = enabled, onClick = { Sfx.play(Sfx.CLICK); onClick() })
             .padding(5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
