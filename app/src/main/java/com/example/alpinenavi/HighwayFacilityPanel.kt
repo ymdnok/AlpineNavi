@@ -81,16 +81,23 @@ fun HighwayFacilityPanel(
                 )
             )
             .drawBehind {
-                // 風を切る流線を静止背景として下部に配置
-                val lineColor = Color(0xFF8DAFC7).copy(alpha = 0.12f)
-                for (i in 0..5) {
-                    val y = size.height * (0.72f + i * 0.045f)
-                    val path = Path().apply {
-                        moveTo(size.width * (0.30f - i * 0.025f), y)
-                        cubicTo(size.width * 0.52f, y - 18.dp.toPx(),
-                            size.width * 0.78f, y + 12.dp.toPx(), size.width * 1.04f, y - 8.dp.toPx())
+                // 風切りラインは縦方向。左右それぞれ3本、静止した背景として描画する。
+                val lineColor = Color(0xFF8DAFC7).copy(alpha = 0.16f)
+                for (side in 0..1) {
+                    for (i in 0..2) {
+                        val x = size.width * (if (side == 0) (0.10f + i * 0.075f) else (0.90f - i * 0.075f))
+                        val path = Path().apply {
+                            moveTo(x, -8.dp.toPx())
+                            cubicTo(
+                                x + if (side == 0) 5.dp.toPx() else -5.dp.toPx(),
+                                size.height * 0.30f,
+                                x + if (side == 0) -4.dp.toPx() else 4.dp.toPx(),
+                                size.height * 0.68f,
+                                x, size.height + 8.dp.toPx()
+                            )
+                        }
+                        drawPath(path, lineColor, style = Stroke(width = if (i == 1) 2.dp.toPx() else 1.2.dp.toPx()))
                     }
-                    drawPath(path, lineColor, style = Stroke(width = if (i % 2 == 0) 2.5.dp.toPx() else 1.dp.toPx()))
                 }
             }
             .padding(horizontal = 7.dp, vertical = 7.dp),
@@ -101,6 +108,8 @@ fun HighwayFacilityPanel(
         Box(
             modifier = Modifier
                 .size(width = 84.dp, height = 42.dp)
+                .background(Color(0xFF1B2233), RoundedCornerShape(5.dp))
+                .border(1.2.dp, HighwayWhite, RoundedCornerShape(5.dp))
                 .clickable(enabled = ordered.size > 3) {
                     val next = pageStart + 3
                     onSelectedIndexChange(if (next >= ordered.size) 0 else next)
@@ -168,24 +177,39 @@ fun HighwayFacilityPanel(
                             }
                         }
                     }
-                    // リスト最下部の現在地マーク。リングは使わず、塗りつぶしマークにする。
+                    // リスト最下部に地図の現在地パックと同じ赤い進行方向マークを表示。外周リングは描かない。
                     Row(
-                        modifier = Modifier.align(Alignment.BottomStart).padding(start = 53.dp, bottom = 0.dp),
+                        modifier = Modifier.align(Alignment.BottomStart).padding(start = 53.dp, bottom = 1.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        androidx.compose.foundation.Canvas(Modifier.size(17.dp)) {
-                            val c = Offset(size.width / 2, size.height / 2)
-                            drawCircle(Color(0xFF1E9BFF), radius = size.minDimension * 0.42f, center = c)
-                            val pointer = Path().apply {
-                                moveTo(c.x, 0f)
-                                lineTo(c.x - size.width * 0.25f, c.y)
-                                lineTo(c.x + size.width * 0.25f, c.y)
+                        androidx.compose.foundation.Canvas(Modifier.size(width = 18.dp, height = 25.dp)) {
+                            val left = Path().apply {
+                                moveTo(size.width * 0.5f, size.height * 0.16f)
+                                lineTo(size.width * 0.30f, size.height * 0.73f)
+                                lineTo(size.width * 0.5f, size.height * 0.62f)
                                 close()
                             }
-                            drawPath(pointer, Color(0xFF1E9BFF))
+                            val right = Path().apply {
+                                moveTo(size.width * 0.5f, size.height * 0.16f)
+                                lineTo(size.width * 0.70f, size.height * 0.73f)
+                                lineTo(size.width * 0.5f, size.height * 0.62f)
+                                close()
+                            }
+                            drawPath(left, Color(0xFFA8111A))
+                            drawPath(right, Color(0xFFE8262F))
+                            drawLine(Color(0xFFFFB3B6), Offset(size.width * 0.5f, size.height * 0.16f),
+                                Offset(size.width * 0.5f, size.height * 0.62f), strokeWidth = 1.dp.toPx())
                         }
-                        Spacer(Modifier.width(7.dp))
-                        Text("▼", color = HighwayWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    }
+                    // 下矢印は上矢印と同じ中心軸上の最下部へ。枠内は下部バーと同じ不透明色。
+                    Box(
+                        modifier = Modifier.align(Alignment.BottomCenter)
+                            .size(width = 84.dp, height = 42.dp)
+                            .background(Color(0xFF1B2233), RoundedCornerShape(5.dp))
+                            .border(1.2.dp, HighwayWhite, RoundedCornerShape(5.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("▼", color = HighwayWhite, fontSize = 34.sp, fontWeight = FontWeight.Black)
                     }
                 }
                 Column(
