@@ -2,31 +2,52 @@ package com.example.alpinenavi
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
-private val HighwayPanelText = Color(0xFFF4F6F4)
-private val HighwayMuted = Color(0xFFB8C4BC)
-private val HighwayPanelBg = Color(0xFF101820)
-private val HighwayCardBg = Color(0xFF202C35)
+private val HighwayWhite = Color(0xFFFFFFFF)
+private val HighwayNight = Color(0xFF080D14)
+private val HighwayGreen = Color(0xFF087A19)
+private val HighwayGreenName = Color(0xFF00A82A)
+private val HighwayRedName = Color(0xFFE01818)
+private val HighwayIcPurple = Color(0xFFB000E8)
+private val HighwayJctOrange = Color(0xFFFF8A00)
+private val HighwayRestCyan = Color(0xFF00DCEB)
+private val HighwayDistancePink = Color(0xFFFF00D8)
+private val HighwayTimeBlue = Color(0xFF164BFF)
 
-/** 次に通過するIC/JCT/SA/PAを最大3件、進行順に表示する簡潔なハイウェイパネル。 */
+/**
+ * 進行方向を画面下から上へ見せ、3施設ずつページ送りするハイウェイ表示。
+ * selectedIndex はページ先頭のインデックスとして扱う。
+ */
 @Composable
 fun HighwayFacilityPanel(
     facilities: List<HighwayFacility>,
@@ -41,20 +62,34 @@ fun HighwayFacilityPanel(
     val ordered = orderFacilitiesAlongRoute(facilities)
         .filter { it.type in setOf(HighwayFacilityType.IC, HighwayFacilityType.JCT, HighwayFacilityType.SA, HighwayFacilityType.PA) }
         .filter { currentProgressMeters == null || (it.routeProgressMeters ?: Double.MAX_VALUE) >= currentProgressMeters - 30.0 }
-        .take(3)
+    val pageStart = if (ordered.isEmpty()) 0 else selectedIndex.coerceIn(0, ((ordered.lastIndex) / 3) * 3)
+    val page = ordered.drop(pageStart).take(3)
+    var infoFacility by remember { mutableStateOf<HighwayFacility?>(null) }
 
     Column(
         modifier = modifier
-            .background(HighwayPanelBg, RoundedCornerShape(7.dp))
-            .border(1.dp, Color(0xFF35434D), RoundedCornerShape(7.dp))
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .background(HighwayNight, RoundedCornerShape(8.dp))
+            .border(1.dp, Color(0xFF263442), RoundedCornerShape(8.dp))
+            .padding(horizontal = 9.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(3.dp)
+        verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        // ハイウェイモードの進行方向表示。ページ数や施設説明は表示しない。
-        Text("↑", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black)
+        // 白枠の上向き矢印。押すたび次の3施設へ進み、最後のページから先頭へ戻る。
+        Box(
+            modifier = Modifier
+                .size(width = 104.dp, height = 52.dp)
+                .background(Color(0xFF26323E), RoundedCornerShape(5.dp))
+                .border(2.dp, Color.White, RoundedCornerShape(5.dp))
+                .clickable(enabled = ordered.size > 3) {
+                    val next = pageStart + 3
+                    onSelectedIndexChange(if (next >= ordered.size) 0 else next)
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Text("▲", color = HighwayWhite, fontSize = 29.sp, fontWeight = FontWeight.Black)
+        }
 
-        if (ordered.isEmpty()) {
+        if (page.isEmpty()) {
             val statusText = when {
                 loading -> "施設情報を取得しています…"
                 lookupStatus == FacilityLookupStatus.FAILED -> "施設情報を取得できませんでした"
@@ -62,81 +97,183 @@ fun HighwayFacilityPanel(
                 lookupStatus == FacilityLookupStatus.AVAILABLE -> "この先の施設情報はありません"
                 else -> "施設情報を取得しています…"
             }
-            Text(statusText, color = HighwayMuted, fontSize = 12.sp)
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Text(statusText, color = HighwayWhite, fontSize = 13.sp)
+            }
         } else {
-            ordered.forEachIndexed { index, facility ->
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(Color(0xFF202C35), RoundedCornerShape(5.dp))
-                            .border(1.dp, Color(0xFF43535E), RoundedCornerShape(5.dp))
-                            .padding(horizontal = 9.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            facility.type.label(),
-                            color = Color(0xFFBDE8C9),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            modifier = Modifier
-                                .background(Color(0xFF245B3B), RoundedCornerShape(3.dp))
-                                .padding(horizontal = 7.dp, vertical = 5.dp)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            facility.name,
-                            color = HighwayPanelText,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            modifier = Modifier.weight(1f)
-                        )
-                        val remaining = if (currentProgressMeters != null && facility.routeProgressMeters != null) {
-                            (facility.routeProgressMeters!! - currentProgressMeters).coerceAtLeast(0.0)
-                        } else null
-                        Text(
-                            remaining?.let { if (it >= 1000) "%.1fkm".format(it / 1000.0) else "${it.roundToInt()}m" } ?: "",
-                            color = Color(0xFFFFD27A),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-
-                    // 各施設で確認済みの設備だけを、リスト項目の間に横並びで表示。
-                    val amenities = facility.visibleAmenities()
-                    if (amenities.isNotEmpty()) {
+            Column(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                page.forEachIndexed { index, facility ->
+                    HighwayFacilityRow(
+                        facility = facility,
+                        currentProgressMeters = currentProgressMeters,
+                        onInfoClick = { infoFacility = facility }
+                    )
+                    if (index < page.lastIndex) {
+                        // 設備アイコン用の余白。情報が揃った施設だけ横並びで表示する。
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().height(22.dp),
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            amenities.forEach { amenity ->
+                            facility.visibleAmenities().forEach { amenity ->
                                 Text(
                                     amenity.icon(),
-                                    color = Color.White,
+                                    color = HighwayWhite,
                                     fontSize = 16.sp,
-                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 0.dp)
+                                    modifier = Modifier.padding(horizontal = 5.dp)
                                 )
                             }
                         }
                     }
                 }
+                Spacer(Modifier.weight(1f))
             }
+        }
+    }
+
+    infoFacility?.let { facility ->
+        val amenities = facility.visibleAmenities()
+        AlertDialog(
+            onDismissRequest = { infoFacility = null },
+            title = { Text(facility.name, color = HighwayWhite) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("施設情報", color = HighwayWhite, fontWeight = FontWeight.Bold)
+                    if (amenities.isEmpty()) {
+                        Text("確認済みの施設設備情報はありません。", color = HighwayWhite)
+                    } else {
+                        amenities.forEach { amenity ->
+                            Text(amenity.detailLabel(), color = HighwayWhite)
+                        }
+                    }
+                    Text("情報提供元: ${facility.sourceName}", color = Color.LightGray, fontSize = 12.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { infoFacility = null }) {
+                    Text("閉じる")
+                }
+            },
+            containerColor = Color(0xFF17232E)
+        )
+    }
+}
+
+@Composable
+private fun HighwayFacilityRow(
+    facility: HighwayFacility,
+    currentProgressMeters: Double?,
+    onInfoClick: () -> Unit
+) {
+    val isJct = facility.type == HighwayFacilityType.JCT
+    val isRest = facility.type == HighwayFacilityType.SA || facility.type == HighwayFacilityType.PA
+    val typeLabel = when (facility.type) {
+        HighwayFacilityType.IC -> "IC"
+        HighwayFacilityType.JCT -> "JCT"
+        HighwayFacilityType.SA -> "SA"
+        HighwayFacilityType.PA -> "PA"
+        HighwayFacilityType.REST_AREA -> ""
+    }
+    val nameBackground = if (isJct) HighwayGreenName else HighwayRedName
+    val typeBackground = when (facility.type) {
+        HighwayFacilityType.IC -> HighwayIcPurple
+        HighwayFacilityType.JCT -> HighwayJctOrange
+        HighwayFacilityType.SA, HighwayFacilityType.PA -> HighwayRestCyan
+        HighwayFacilityType.REST_AREA -> Color.Transparent
+    }
+    val remaining = if (currentProgressMeters != null && facility.routeProgressMeters != null) {
+        (facility.routeProgressMeters!! - currentProgressMeters).coerceAtLeast(0.0)
+    } else null
+    val distanceText = remaining?.let {
+        if (it >= 1000.0) "%.1f".format(it / 1000.0) + "km" else "${it.roundToInt()}m"
+    } ?: "—"
+    // 施設までの概算時間。高速道路の目安速度80km/hで距離から算出。
+    val etaText = remaining?.let { "${(it / 1000.0 / 80.0 * 60.0).roundToInt()}分" } ?: "—"
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(76.dp)
+            .background(HighwayGreen, RoundedCornerShape(7.dp))
+            .border(1.dp, Color(0xFF2D9B3A), RoundedCornerShape(7.dp))
+            .padding(horizontal = 6.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .width(48.dp)
+                .height(46.dp)
+                .background(typeBackground, RoundedCornerShape(5.dp))
+                .border(1.dp, Color(0xFFB6D9B8), RoundedCornerShape(5.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                typeLabel,
+                color = HighwayWhite,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Black,
+                maxLines = 1
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(48.dp)
+                .background(nameBackground, RoundedCornerShape(4.dp))
+                .padding(horizontal = 8.dp),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            Text(
+                facility.name,
+                color = HighwayWhite,
+                fontSize = 17.sp,
+                fontWeight = if (isJct || !isRest) FontWeight.Bold else FontWeight.Black,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (isRest) {
+            Spacer(Modifier.width(5.dp))
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .background(Color(0xFF536477), RoundedCornerShape(6.dp))
+                    .border(1.dp, Color(0xFF9AA8B8), RoundedCornerShape(6.dp))
+                    .clickable(onClick = onInfoClick),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("i", color = HighwayWhite, fontSize = 25.sp, fontWeight = FontWeight.Black)
+            }
+        } else {
+            Spacer(Modifier.width(43.dp))
+        }
+        Spacer(Modifier.width(6.dp))
+        Column(
+            modifier = Modifier.width(70.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(etaText, color = HighwayTimeBlue, fontSize = 15.sp, fontWeight = FontWeight.Normal, maxLines = 1)
+            Text(distanceText, color = HighwayDistancePink, fontSize = 15.sp, fontWeight = FontWeight.Normal, maxLines = 1)
         }
     }
 }
 
-private fun HighwayFacilityType.label(): String = when (this) {
-    HighwayFacilityType.IC -> "IC"
-    HighwayFacilityType.JCT -> "JCT"
-    HighwayFacilityType.SA -> "SA"
-    HighwayFacilityType.PA -> "PA"
-    HighwayFacilityType.REST_AREA -> "休憩施設"
+private fun HighwayAmenity.detailLabel(): String = when (this) {
+    HighwayAmenity.GAS_STATION -> "⛽ ガソリンスタンド"
+    HighwayAmenity.RESTAURANT -> "🍴 レストラン"
+    HighwayAmenity.SHOP -> "🛍 ショップ"
+    HighwayAmenity.CONVENIENCE_STORE -> "🏪 コンビニ"
+    HighwayAmenity.PARK_AND_REST -> "🌳 休憩スペース"
+    HighwayAmenity.RESTROOM -> "🚻 トイレ"
+    HighwayAmenity.SHOWER -> "🚿 シャワー"
+    HighwayAmenity.DRINKING_WATER -> "💧 給水"
+    HighwayAmenity.ATM -> "ATM"
+    HighwayAmenity.VENDING_MACHINE -> "🥤 自動販売機"
 }
 
 private fun HighwayAmenity.icon(): String = when (this) {
