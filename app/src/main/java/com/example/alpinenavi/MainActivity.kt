@@ -1514,7 +1514,7 @@ fun NaviScreenInner() {
             landmarkOptions = LM.map { it.first to it.second },
             navigationVolume = navigationVolume,
             effectsVolume = effectsVolume,
-            onClose = { Sfx.play(Sfx.CLICK); showSettings = false },
+            onClose = { showSettings = false },
             onDayModeChange = { mode ->
                 dayMode = mode
                 prefs.edit().putString("daynight", mode).apply()
@@ -1524,7 +1524,6 @@ fun NaviScreenInner() {
                 prefs.edit().putString("lm", if (lmSet.size == LM.size) "ALL" else lmSet.joinToString(",")).apply()
             },
             onHomeLauncher = {
-                Sfx.play(Sfx.CLICK)
                 runCatching { ctx.startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
                     .onFailure { Toast.makeText(ctx, "ホームアプリ設定を開けませんでした", Toast.LENGTH_SHORT).show() }
             },
