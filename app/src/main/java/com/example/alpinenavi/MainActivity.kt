@@ -2845,7 +2845,6 @@ private fun AlpineSearchPanel(
                             }
                         }
                     }
-                    if (message.isNotBlank()) Text(message, color = Color(0xFFFFD36A), modifier = Modifier.padding(8.dp))
                 }
                 "search_history" -> {
                     header("検索履歴")
@@ -3155,7 +3154,6 @@ private fun AlpineSearchPanel(
                             color = if (query.isBlank()) Color.LightGray else Color.White, fontSize = 20.sp)
                     }
                     keyboard(numbers = page == "phone", modifier = Modifier.weight(1f).fillMaxWidth())
-                    if (message.isNotBlank()) Text(message, color = Color(0xFFFFD36A), modifier = Modifier.padding(8.dp))
                 }
                 "nearby" -> {
                     header("周辺施設")
@@ -3219,9 +3217,45 @@ private fun AlpineSearchPanel(
                     }
                 }
             }
-            if (busy) Text(message, color = Color(0xFF4FD8FF), modifier = Modifier.padding(8.dp))
-            else if (message.isNotBlank() && page !in setOf("menu","address_input","name","phone","results","nearby_results")) {
-                Text(message, color = Color(0xFFFFD36A), modifier = Modifier.padding(8.dp))
+        }
+        // 検索・周辺検索・エラー・操作案内を、画面下ではなく中央のフローティングポップアップに統一する。
+        LaunchedEffect(message, busy) {
+            if (message.isNotBlank() && !busy) {
+                val shown = message
+                kotlinx.coroutines.delay(2600)
+                if (message == shown && !busy) message = ""
+            }
+        }
+        if (busy || message.isNotBlank()) {
+            Box(
+                Modifier.fillMaxSize().background(Color(0x66000000)).clickable {
+                    if (!busy) message = ""
+                },
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    Modifier.fillMaxWidth(0.78f)
+                        .background(Color(0xFF34434E), RoundedCornerShape(8.dp))
+                        .border(1.dp, Color(0xFF6C7C87), RoundedCornerShape(8.dp))
+                        .padding(horizontal = 22.dp, vertical = 18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        if (busy) "検索中です" else message,
+                        color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Medium,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                    if (busy) {
+                        Text("しばらくお待ちください", color = Color.White, fontSize = 19.sp,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(26.dp),
+                            color = Color(0xFFB8D9EA),
+                            strokeWidth = 2.5.dp
+                        )
+                    }
+                }
             }
         }
     }
