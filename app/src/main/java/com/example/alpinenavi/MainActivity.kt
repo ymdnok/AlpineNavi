@@ -614,11 +614,13 @@ fun NaviScreenInner() {
             val spanY = (bottom - top).coerceAtLeast(1e-7)
             val density = ctx.resources.displayMetrics.density.toDouble()
             val panelPx = (300.0 * density).coerceAtMost(m.width * 0.45)
-            val availableWidth = (m.width - panelPx - 48.0 * density).coerceAtLeast(160.0)
-            val availableHeight = (m.height - 80.0 * density).coerceAtLeast(160.0)
+            // 端末比率・パネル重なり・ルート線の太さを見込んで表示領域に余裕を持たせる。
+            // 従来は理論上の最大ズームを使っていたため、実画面では端点が見切れることがあった。
+            val availableWidth = (m.width - panelPx - 72.0 * density).coerceAtLeast(160.0) * 0.78
+            val availableHeight = (m.height - 112.0 * density).coerceAtLeast(160.0) * 0.82
             val zoomX = kotlin.math.ln(availableWidth / (512.0 * spanX)) / kotlin.math.ln(2.0)
             val zoomY = kotlin.math.ln(availableHeight / (512.0 * spanY)) / kotlin.math.ln(2.0)
-            val zoom = minOf(zoomX, zoomY).coerceIn(2.0, 17.0)
+            val zoom = (minOf(zoomX, zoomY) - 0.12).coerceIn(2.0, 17.0)
             val worldScale = 512.0 * Math.pow(2.0, zoom)
             // 右側パネルに隠れないよう、地図の表示中心を左側の可視領域へ寄せる。
             val centerX = (left + right) / 2.0 + panelPx / (2.0 * worldScale)
@@ -1394,17 +1396,23 @@ fun NaviScreenInner() {
             val r = route
             val nextStep = r?.steps?.getOrNull(stepIdx)
             val dNext = if (nextStep != null && me != null) dist(me!!, nextStep.loc).toInt() else Int.MAX_VALUE
+            // ルートに高速区間が含まれるだけでは高速モードにしない。
+            // 現在の走行進捗が高速道路区間の開始～終了の範囲に入った時だけ表示する。
+            val highwaySteps = r?.steps.orEmpty().filter { it.highway }
+            val highwayModeActive = if (highwaySteps.isNotEmpty()) {
+                val firstHighwayAlong = highwaySteps.first().along
+                val lastHighwayAlong = highwaySteps.last().along
+                myAlong >= firstHighwayAlong && myAlong <= lastHighwayAlong + 80.0
+            } else false
             if (!mapBrowseMoving && navPanelShow && r != null && nextStep != null) {
                 Column(Modifier.weight(1f).fillMaxHeight().background(Color(0xC012161F)).padding(bottom = 72.dp)) {
                     Box(Modifier.fillMaxWidth().padding(8.dp).background(Color(0xB8222733), RoundedCornerShape(4.dp)).padding(6.dp), Alignment.Center) {
                         Text(r.dest, color = Color.White, fontSize = 16.sp, maxLines = 1)
                     }
                     Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp), Alignment.Center) {
-                        if (nextStep.highway && dNext < 1000 && nextStep.type in setOf("fork", "off ramp", "on ramp", "merge")) {
+                        if (highwayModeActive && nextStep.highway && dNext < 1000 && nextStep.type in setOf("fork", "off ramp", "on ramp", "merge")) {
                             JunctionIllust(nextStep)
-                        } else if (r.steps.any {
-                                it.highway || it.type == "on ramp" || it.type == "off ramp"
-                            }) {
+                        } else if (highwayModeActive) {
                             HighwayFacilityPanel(
                                 facilities = highwayFacilityLookup?.facilities.orEmpty(),
                                 selectedIndex = selectedHighwayFacilityIndex,
