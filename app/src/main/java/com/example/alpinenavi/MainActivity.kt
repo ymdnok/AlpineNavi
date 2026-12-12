@@ -1092,10 +1092,7 @@ fun NaviScreenInner() {
                     // 大量の施設検索結果を一度にMapboxへ渡してUIが詰まるのを防ぐ。
                     nearbyPins.take(40).forEach { candidate -> MapPinFlag(mv, candidate.point, camTick, me) }
                 } else if (route == null) {
-                    // ルート選択画面では選択中の目的地ピンだけを残す。
-                    selectedRoute?.pts?.lastOrNull()?.let {
-                        MapFlag(mv, it, Color(0xFFE53935), null, camTick, me)
-                    }
+                    // ルート選択画面では目的地の旗マークを表示しない。
                 }
                 // 地図操作中は十字とズーム操作だけを残し、その他の地図UIを一時的に隠す。
                 if (!mapBrowseMoving) {
@@ -1477,14 +1474,13 @@ fun NaviScreenInner() {
                                 it.highway || it.type == "on ramp" || it.type == "off ramp"
                             }
                             Column(Modifier.weight(1f)) {
-                                Text("推奨",
+                                // オレンジ枠は「推奨」固定。青枠はルート内に高速区間があれば「高速道路」。
+                                Text(if (r2.kind == "推奨") "推奨" else if (usesHighway) "高速道路" else "一般道",
                                     color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                                 Text(formatRouteDuration(r2.sec), color = Color(0xFFFFD36A), fontSize = 13.sp)
                             }
                             Column(horizontalAlignment = Alignment.End) {
                                 Text("%.1fkm".format(r2.meters / 1000), color = Color.White, fontSize = 17.sp)
-                                Text(if (usesHighway) "高速利用" else "一般道利用",
-                                    color = Color.LightGray, fontSize = 11.sp)
                             }
                         }
                     }
