@@ -181,7 +181,20 @@ private suspend fun fetchRouteRaw(
         return null
     }
     val co = r.getJSONObject("geometry").getJSONArray("coordinates")
-    val pts = List(co.length()) { Point.fromLngLat(co.getJSONArray(it).getDouble(0), co.getJSONArray(it).getDouble(1)) }
+    // ルート選択画面へ渡す前に、空・不正なGeometryを除外する。
+    if (co.length() < 2) {
+        android.util.Log.e("RouteDebug", "Mapbox returned an incomplete route geometry")
+        return null
+    }
+    val pts = List(co.length()) {
+        val coordinate = co.getJSONArray(it)
+        val lon = coordinate.getDouble(0)
+        val lat = coordinate.getDouble(1)
+        require(lon.isFinite() && lat.isFinite() && lon in -180.0..180.0 && lat in -90.0..90.0) {
+            "Invalid route coordinate at index $it"
+        }
+        Point.fromLngLat(lon, lat)
+    }
     val legs = r.getJSONArray("legs")
     val stepObjs = ArrayList<Pair<Int, JSONObject>>()
     for (lg in 0 until legs.length()) {
