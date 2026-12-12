@@ -37,45 +37,12 @@ fun AlpineSettingsScreen(
     var fxVolume by remember(effectsVolume) { mutableFloatStateOf(effectsVolume) }
 
     if (showLandmarks) {
-        Column(Modifier.fillMaxSize().background(SettingsBg).padding(horizontal = 22.dp, vertical = 14.dp)) {
-            Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("ランドマーク表示設定", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = { onUiClick(); showLandmarks = false }) {
-                    Text("↩ 戻る", color = SettingsAccent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-            Text("地図上に表示する施設を個別に設定できます", color = Color(0xFF9EADBE), fontSize = 14.sp)
-            Spacer(Modifier.height(12.dp))
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                .background(SettingsCard, RoundedCornerShape(10.dp))
-                .border(1.dp, SettingsLine, RoundedCornerShape(10.dp)).padding(horizontal = 16.dp)) {
-                landmarkOptions.forEachIndexed { index, (key, label) ->
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 62.dp).padding(horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(label, color = Color.White, fontSize = 17.sp, modifier = Modifier.weight(1f))
-                        Text(if (key in landmarkSet) "ON" else "OFF",
-                            color = if (key in landmarkSet) SettingsAccent else Color(0xFF9EADBE),
-                            fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.width(12.dp))
-                        Switch(
-                            checked = key in landmarkSet,
-                            onCheckedChange = { enabled -> onUiClick(); onLandmarkChange(key, enabled) },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = SettingsAccent,
-                                checkedTrackColor = SettingsAccent.copy(alpha = .35f),
-                                uncheckedThumbColor = Color(0xFF9EADBE),
-                                uncheckedTrackColor = SettingsLine
-                            )
-                        )
-                    }
-                    if (index != landmarkOptions.lastIndex) HorizontalDivider(color = SettingsLine.copy(alpha = .65f))
-                }
-            }
-        }
+        AlpineLandmarkSettingsScreen(
+            landmarkSet = landmarkSet,
+            landmarkOptions = landmarkOptions,
+            onBack = { onUiClick(); showLandmarks = false },
+            onLandmarkChange = { key, enabled -> onUiClick(); onLandmarkChange(key, enabled) }
+        )
         return
     }
 
@@ -183,5 +150,67 @@ private fun SettingsVolumeRow(
         Slider(value = value, onValueChange = onValueChange, onValueChangeFinished = onValueChangeFinished, valueRange = 0f..1f,
             colors = SliderDefaults.colors(thumbColor = SettingsAccent, activeTrackColor = SettingsAccent,
                 inactiveTrackColor = SettingsLine))
+    }
+}
+
+
+@Composable
+private fun AlpineLandmarkSettingsScreen(
+    landmarkSet: Set<String>,
+    landmarkOptions: List<Pair<String, String>>,
+    onBack: () -> Unit,
+    onLandmarkChange: (String, Boolean) -> Unit
+) {
+    Column(
+        Modifier.fillMaxSize().background(SettingsBg)
+            .padding(horizontal = 22.dp, vertical = 14.dp)
+    ) {
+        Row(
+            Modifier.fillMaxWidth().height(52.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("ランドマーク表示設定", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onBack) {
+                Text("↩ 戻る", color = SettingsAccent, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Text("地図上に表示する施設を個別に設定できます", color = Color(0xFF9EADBE), fontSize = 14.sp)
+        Spacer(Modifier.height(12.dp))
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .background(SettingsCard, RoundedCornerShape(10.dp))
+                .border(1.dp, SettingsLine, RoundedCornerShape(10.dp))
+                .padding(horizontal = 16.dp)
+        ) {
+            landmarkOptions.forEachIndexed { index, (key, label) ->
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 66.dp).padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(label, color = Color.White, fontSize = 18.sp, modifier = Modifier.weight(1f))
+                    Text(
+                        if (key in landmarkSet) "ON" else "OFF",
+                        color = if (key in landmarkSet) SettingsAccent else Color(0xFF9EADBE),
+                        fontSize = 14.sp, fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Switch(
+                        checked = key in landmarkSet,
+                        onCheckedChange = { enabled -> onLandmarkChange(key, enabled) },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = SettingsAccent,
+                            checkedTrackColor = SettingsAccent.copy(alpha = .35f),
+                            uncheckedThumbColor = Color(0xFF9EADBE),
+                            uncheckedTrackColor = SettingsLine
+                        )
+                    )
+                }
+                if (index != landmarkOptions.lastIndex) {
+                    HorizontalDivider(color = SettingsLine.copy(alpha = .65f))
+                }
+            }
+        }
     }
 }
