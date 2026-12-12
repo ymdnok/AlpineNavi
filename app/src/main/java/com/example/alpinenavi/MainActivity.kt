@@ -331,6 +331,7 @@ fun NaviScreenInner() {
     var highwayFacilityLookup by remember { mutableStateOf<HighwayFacilityLookup?>(null) }
     var highwayFacilityLoading by remember { mutableStateOf(false) }
     var selectedHighwayFacilityIndex by remember { mutableIntStateOf(0) }
+    var navBarPattern by remember { mutableIntStateOf(0) }
     val landmarks = remember { mutableMapOf<Int, Pair<String, Point>>() }
     val lmAsked = remember { mutableSetOf<Int>() }
     var lmSet by remember { mutableStateOf(loadLm(prefs)) }
@@ -1412,9 +1413,12 @@ fun NaviScreenInner() {
                 myAlong >= firstHighwayAlong && myAlong <= lastHighwayAlong + 80.0
             } else false
             if (!mapBrowseMoving && !mapBrowseMode && navPanelShow && r != null && nextStep != null) {
-                Column(Modifier.weight(1f).fillMaxHeight().background(Color(0xC012161F)).padding(bottom = 72.dp)) {
-                    Box(Modifier.fillMaxWidth().padding(8.dp).background(Color(0xB8222733), RoundedCornerShape(4.dp)).padding(6.dp), Alignment.Center) {
-                        Text(r.dest, color = Color.White, fontSize = 16.sp, maxLines = 1)
+                Column(Modifier.weight(1f).fillMaxHeight().background(Color(0xC012161F))
+                    .padding(bottom = if (highwayModeActive) 0.dp else 72.dp)) {
+                    if (!highwayModeActive) {
+                        Box(Modifier.fillMaxWidth().padding(8.dp).background(Color(0xB8222733), RoundedCornerShape(4.dp)).padding(6.dp), Alignment.Center) {
+                            Text(r.dest, color = Color.White, fontSize = 16.sp, maxLines = 1)
+                        }
                     }
                     Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp), Alignment.Center) {
                         if (highwayModeActive) {
@@ -1433,27 +1437,29 @@ fun NaviScreenInner() {
                             Box(Modifier.size(30.dp).border(3.dp, Color(0xFFFFB020), CircleShape))
                         }
                     }
-                    val s = r.steps.getOrNull(stepIdx)
-                    val d = if (s != null && me != null) dist(me!!, s.loc).toInt() else 0
-                    Row(Modifier.fillMaxWidth().padding(8.dp).border(2.dp, Teal).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(s?.let { guideText(it) } ?: "", color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                        val isHw = s?.highway == true
-                        val stageList = intArrayOf(300, 200, 100, 50, 40, 30, 20)
-                        val shown = if (isHw) ((d + 5) / 10) * 10 else (stageList.firstOrNull { d >= it } ?: 0)
-                        if (d < 10) {
-                            Text("ここです", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
-                        } else {
-                            Text("約 ", color = Color.White, fontSize = 16.sp)
-                            if (d >= 1000) {
-                                Text("%.1f".format(d / 1000f), color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Bold)
-                                Text("km", color = Color.White, fontSize = 18.sp)
+                    if (!highwayModeActive) {
+                        val s = r.steps.getOrNull(stepIdx)
+                        val d = if (s != null && me != null) dist(me!!, s.loc).toInt() else 0
+                        Row(Modifier.fillMaxWidth().padding(8.dp).border(2.dp, Teal).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(s?.let { guideText(it) } ?: "", color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                            val isHw = s?.highway == true
+                            val stageList = intArrayOf(300, 200, 100, 50, 40, 30, 20)
+                            val shown = if (isHw) ((d + 5) / 10) * 10 else (stageList.firstOrNull { d >= it } ?: 0)
+                            if (d < 10) {
+                                Text("ここです", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
                             } else {
-                                Text("$shown", color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Bold)
-                                Text("m", color = Color.White, fontSize = 18.sp)
+                                Text("約 ", color = Color.White, fontSize = 16.sp)
+                                if (d >= 1000) {
+                                    Text("%.1f".format(d / 1000f), color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Bold)
+                                    Text("km", color = Color.White, fontSize = 18.sp)
+                                } else {
+                                    Text("$shown", color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Bold)
+                                    Text("m", color = Color.White, fontSize = 18.sp)
+                                }
                             }
                         }
+                        MapBtn("キャンセル", Modifier.padding(horizontal = 8.dp)) { dismissedIdx = stepIdx }
                     }
-                    MapBtn("キャンセル", Modifier.padding(horizontal = 8.dp)) { dismissedIdx = stepIdx }
                 }
             } else if (showRouteOptions) {
                 Column(Modifier.width(300.dp).fillMaxHeight().padding(bottom = if (showRouteOptions) 0.dp else 56.dp).background(Color(0xB8222935)).padding(10.dp)) {
@@ -1524,7 +1530,53 @@ fun NaviScreenInner() {
                 }
             }
         }
-        if (!mapBrowseMoving && !showRouteOptions && !mapBrowseMode && !showSearch) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(72.dp).background(Navy), verticalAlignment = Alignment.CenterVertically) {
+        if (!mapBrowseMoving && !showRouteOptions && !mapBrowseMode && !showSearch) Row(
+            Modifier.align(Alignment.BottomStart)
+                .fillMaxWidth(if (navPanelShow) 0.5f else 1f)
+                .height(72.dp).background(Navy),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (navPanelShow) {
+                BarBtn("切替 》", sound = Sfx.MENU) { navBarPattern = (navBarPattern + 1) % 3 }
+                when (navBarPattern) {
+                    0 -> run {
+                        val homeSrc = remember { MutableInteractionSource() }
+                        val homePressed by homeSrc.collectIsPressedAsState()
+                        val hasHome = prefs.getString("home_lat", null) != null
+                        Box(Modifier.width(80.dp).height(72.dp)
+                            .background(if (homePressed) Color(0xFFFFD700) else Color.Transparent)
+                            .combinedClickable(interactionSource = homeSrc, indication = null,
+                                onClick = {
+                                    val la = prefs.getString("home_lat", null)?.toDoubleOrNull()
+                                    val lo = prefs.getString("home_lng", null)?.toDoubleOrNull()
+                                    if (la == null || lo == null) Toast.makeText(ctx, "自宅を長押しで現在地を登録", Toast.LENGTH_SHORT).show()
+                                    else { Sfx.play(Sfx.MENU); startRouteWithOptions(Point.fromLngLat(lo, la), "自宅") }
+                                },
+                                onLongClick = {
+                                    Sfx.play(Sfx.MENU)
+                                    me?.let { prefs.edit().putString("home_lat", "${it.latitude()}").putString("home_lng", "${it.longitude()}").apply()
+                                        Toast.makeText(ctx, "自宅を登録しました", Toast.LENGTH_SHORT).show() }
+                                }), Alignment.Center) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                HomeIcon()
+                                Text("自宅", color = Color.White, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                    1 -> BarBtn("MENU", sound = Sfx.MENU) { showMenu = true }
+                    else -> run {
+                        Box(Modifier.width(80.dp).height(72.dp).clickable {
+                            Sfx.play(Sfx.MENU); showSearch = true
+                        }, Alignment.Center) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                NaviIcon()
+                                Text("NAVI", color = Color.White, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+            } else {
+                BarBtn("MENU", sound = Sfx.MENU) { showMenu = true }
             BarBtn("MENU", sound = Sfx.MENU) { showMenu = true }
             run {
                 val homeSrc = remember { MutableInteractionSource() }
@@ -1577,6 +1629,7 @@ fun NaviScreenInner() {
                         Text("NAVI", color = Color.White, fontSize = 12.sp)
                     }
                 }
+            }
             }
         }
         LaunchedEffect(floatingNotice) {
