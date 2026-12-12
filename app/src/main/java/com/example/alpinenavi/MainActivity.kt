@@ -1506,12 +1506,12 @@ fun NaviScreenInner() {
         }
         if (!mapBrowseMoving && !showRouteOptions && !mapBrowseMode && !showSearch) Row(
             Modifier.align(Alignment.BottomStart)
-                .fillMaxWidth(if (navPanelShow) 0.22f else 1f)
+                .fillMaxWidth(if (navPanelShow) 0.19f else 1f)
                 .height(72.dp).background(Navy),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (navPanelShow) {
-                BarBtn("切替 》", sound = Sfx.MENU) { navBarPattern = (navBarPattern + 1) % 3 }
+                BarBtn("切替 》", sound = Sfx.CLICK) { navBarPattern = (navBarPattern + 1) % 3 }
                 when (navBarPattern) {
                     0 -> run {
                         val homeSrc = remember { MutableInteractionSource() }
@@ -1524,10 +1524,10 @@ fun NaviScreenInner() {
                                     val la = prefs.getString("home_lat", null)?.toDoubleOrNull()
                                     val lo = prefs.getString("home_lng", null)?.toDoubleOrNull()
                                     if (la == null || lo == null) Toast.makeText(ctx, "自宅を長押しで現在地を登録", Toast.LENGTH_SHORT).show()
-                                    else { Sfx.play(Sfx.MENU); startRouteWithOptions(Point.fromLngLat(lo, la), "自宅") }
+                                    else { Sfx.play(Sfx.CLICK); startRouteWithOptions(Point.fromLngLat(lo, la), "自宅") }
                                 },
                                 onLongClick = {
-                                    Sfx.play(Sfx.MENU)
+                                    Sfx.play(Sfx.LONGPRESS)
                                     me?.let { prefs.edit().putString("home_lat", "${it.latitude()}").putString("home_lng", "${it.longitude()}").apply()
                                         Toast.makeText(ctx, "自宅を登録しました", Toast.LENGTH_SHORT).show() }
                                 }), Alignment.Center) {
@@ -1537,14 +1537,14 @@ fun NaviScreenInner() {
                             }
                         }
                     }
-                    1 -> BarBtn("MENU", sound = Sfx.MENU) { showMenu = true }
+                    1 -> BarBtn("MENU", sound = Sfx.CLICK) { showMenu = true }
                     else -> run {
                         val naviPatternSrc = remember { MutableInteractionSource() }
                         val naviPatternPressed by naviPatternSrc.collectIsPressedAsState()
                         Box(Modifier.width(80.dp).height(72.dp)
                             .background(if (naviPatternPressed) Color(0xFFFFD700) else Color.Transparent)
                             .clickable(interactionSource = naviPatternSrc, indication = null) {
-                                Sfx.play(Sfx.MENU); showSearch = true
+                                Sfx.play(Sfx.CLICK); showSearch = true
                             }, Alignment.Center) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 NaviIcon()
@@ -2189,35 +2189,16 @@ fun TurnMap(
                 .border(1.dp, Color.White, RoundedCornerShape(6.dp)).padding(8.dp),
             contentAlignment = Alignment.Center
         ) {
-            Text(step.label.ifBlank { step.text }, color = Color.White, fontSize = 20.sp,
+            Text("プレビュー　" + step.label.ifBlank { "交差点情報なし" },
+                color = Color.White, fontSize = 20.sp,
                 fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         // 曲がる地点だけを黄色い円で強調。信号情報はルートAPIが返した場合のみ表示。
-        Box(Modifier.align(Alignment.Center).size(76.dp).border(3.dp, Color(0xFFFFD21F), CircleShape))
-        // 地図上にも案内帯と同じカウントダウン・信号表示を重ねる。
-        if (step.turnSignal || countdown.isNotEmpty()) {
-            Column(
-                Modifier.align(Alignment.Center).offset(x = (-52).dp, y = (-52).dp)
-                    .background(Color(0xD9000000), RoundedCornerShape(5.dp))
-                    .border(1.dp, Color(0xFFFFD21F), RoundedCornerShape(5.dp))
-                    .padding(horizontal = 5.dp, vertical = 3.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                if (step.turnSignal) Text("🚥", fontSize = 20.sp)
-                if (countdown.isNotEmpty()) Text(countdown, color = Color(0xFF73D9F4),
-                    fontSize = 25.sp, fontWeight = FontWeight.Bold)
-            }
-        }
-        if (step.turnSignal || countdown.isNotEmpty()) {
-            Column(
-                Modifier.align(Alignment.CenterStart).padding(start = 10.dp)
-                    .background(Color(0xD9000000), RoundedCornerShape(6.dp))
-                    .border(1.dp, Color(0xFF20DCC0), RoundedCornerShape(6.dp)).padding(8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                if (step.turnSignal) Text("🚥", fontSize = 25.sp)
-                if (countdown.isNotEmpty()) Text(countdown, color = Color(0xFF73D9F4),
-                    fontSize = 34.sp, fontWeight = FontWeight.Bold)
+        androidx.compose.foundation.Canvas(Modifier.align(Alignment.Center).size(76.dp)) {
+            val ringStroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 5.dp.toPx())
+            for (i in 0 until 4) {
+                drawArc(color = Color(0xFFFFA000), startAngle = i * 90f + 12f,
+                    sweepAngle = 54f, useCenter = false, style = ringStroke)
             }
         }
         // 距離に応じて案内帯を3段階に切り替える。距離表示は実際の現在地から曲がる地点まで。
@@ -2246,23 +2227,20 @@ fun TurnMap(
                     .border(2.dp, guideColor, RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp)),
                 contentAlignment = Alignment.Center
             ) {
+                // 背景には太めの半透明方向矢印、手前にカウントダウンを重ねる。
+                Text(direction, color = guideColor.copy(alpha = 0.38f),
+                    fontSize = 104.sp, fontWeight = FontWeight.Black,
+                    modifier = Modifier.align(Alignment.Center))
                 if (step.turnSignal) {
                     Text("🚥", modifier = Modifier.align(Alignment.TopCenter).padding(top = 1.dp),
-                        fontSize = 17.sp)
+                        fontSize = 19.sp)
                 }
-                when (guideStage) {
-                    1 -> Text(direction, color = guideColor, fontSize = 62.sp,
+                if (guideStage == 2) {
+                    Text("次", color = guideColor, fontSize = 48.sp,
                         fontWeight = FontWeight.Black, modifier = Modifier.align(Alignment.Center))
-                    2 -> Row(
-                        Modifier.align(Alignment.Center).padding(top = if (step.turnSignal) 10.dp else 0.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Text("次", color = guideColor, fontSize = 46.sp, fontWeight = FontWeight.Black)
-                        Text(direction, color = guideColor, fontSize = 42.sp, fontWeight = FontWeight.Black)
-                    }
-                    else -> Text(direction, color = guideColor, fontSize = 68.sp,
-                        fontWeight = FontWeight.Black, modifier = Modifier.align(Alignment.Center))
+                } else if (countdown.isNotEmpty()) {
+                    Text(countdown, color = Color.White, fontSize = 58.sp,
+                        fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.Center))
                 }
             }
             // 右側: 300〜30mは距離、20m以下は「この信号/この角」。
