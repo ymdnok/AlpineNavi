@@ -253,6 +253,7 @@ fun NaviScreenInner() {
     var mapBrowseTick by remember { mutableIntStateOf(0) }
     var showBrowseSaveDialog by remember { mutableStateOf(false) }
     var browseSavePoint by remember { mutableStateOf<Point?>(null) }
+    var floatingNotice by remember { mutableStateOf("") }
     var showSearch by remember { mutableStateOf(false) }
     var showFacilityList by remember { mutableStateOf(false) }
     var searchCandidates by remember { mutableStateOf<List<DestinationCandidate>>(emptyList()) }
@@ -1310,6 +1311,28 @@ fun NaviScreenInner() {
                 }
             }
         }
+        LaunchedEffect(floatingNotice) {
+            if (floatingNotice.isNotBlank()) {
+                val shown = floatingNotice
+                delay(2600)
+                if (floatingNotice == shown) floatingNotice = ""
+            }
+        }
+        if (floatingNotice.isNotBlank()) {
+            BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                Column(
+                    Modifier.padding(top = maxHeight * 0.12f).fillMaxWidth(0.78f)
+                        .background(Color(0xFF34434E), RoundedCornerShape(8.dp))
+                        .border(1.dp, Color(0xFF6C7C87), RoundedCornerShape(8.dp))
+                        .padding(horizontal = 22.dp, vertical = 18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(floatingNotice, color = Color.White, fontSize = 21.sp,
+                        fontWeight = FontWeight.Medium,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                }
+            }
+        }
     }
 
     if (showMenu) {
@@ -1405,7 +1428,7 @@ fun NaviScreenInner() {
                         }
                         showBrowseSaveDialog = false
                         browseSavePoint = null
-                        Toast.makeText(ctx, "特別地点に登録しました", Toast.LENGTH_SHORT).show()
+                        floatingNotice = "特別地点に登録しました"
                     }, colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
                         modifier = Modifier.background(Color(0xFFB78A35), RoundedCornerShape(4.dp))) { Text("特別地点") }
                     TextButton(onClick = {
@@ -1432,7 +1455,7 @@ fun NaviScreenInner() {
                         }
                         showBrowseSaveDialog = false
                         browseSavePoint = null
-                        Toast.makeText(ctx, "その他に登録しました", Toast.LENGTH_SHORT).show()
+                        floatingNotice = "その他に登録しました"
                     }, colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
                         modifier = Modifier.background(Color(0xFF40566D), RoundedCornerShape(4.dp))) { Text("その他") }
                 }
