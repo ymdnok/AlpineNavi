@@ -731,10 +731,15 @@ fun NaviScreenInner() {
             }) {
             highwayFacilityLoading = true
             try {
-                highwayFacilityLookup = createHighwayFacilityProvider(ctx).findAlongRoute(selected)
+                // ネットワークとルート全体の照合を伴う施設検索はIO側で実行する。
+                highwayFacilityLookup = withContext(Dispatchers.IO) {
+                    createHighwayFacilityProvider(ctx).findAlongRoute(selected)
+                }
                 if (highwayFacilityLookup?.status == FacilityLookupStatus.FAILED) {
                     Log.w("HighwayOSM", highwayFacilityLookup?.message ?: "OpenStreetMap lookup failed")
                 }
+            } catch (error: Throwable) {
+                Log.e("HighwayOSM", "Facility lookup failed", error)
             } finally {
                 highwayFacilityLoading = false
             }
