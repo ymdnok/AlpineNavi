@@ -32,6 +32,8 @@ fun AlpineSettingsScreen(
     onEffectsVolumeChange: (Float) -> Unit
 ) {
     var showLandmarks by remember { mutableStateOf(false) }
+    var navVolume by remember(navigationVolume) { mutableFloatStateOf(navigationVolume) }
+    var fxVolume by remember(effectsVolume) { mutableFloatStateOf(effectsVolume) }
     Column(Modifier.fillMaxSize().background(SettingsBg).padding(horizontal = 22.dp, vertical = 14.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("設定", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
@@ -91,8 +93,9 @@ fun AlpineSettingsScreen(
                 SettingsVolumeRow(
                     title = "音声案内の音量",
                     description = "案内前の音と音声ガイダンス",
-                    value = navigationVolume,
-                    onValueChange = onNavigationVolumeChange
+                    value = navVolume,
+                    onValueChange = { navVolume = it },
+                    onValueChangeFinished = { onNavigationVolumeChange(navVolume) }
                 )
                 Spacer(Modifier.height(14.dp))
                 HorizontalDivider(color = SettingsLine)
@@ -100,8 +103,9 @@ fun AlpineSettingsScreen(
                 SettingsVolumeRow(
                     title = "効果音の音量",
                     description = "メニュー・パネル・長押し・案内前の音",
-                    value = effectsVolume,
-                    onValueChange = onEffectsVolumeChange
+                    value = fxVolume,
+                    onValueChange = { fxVolume = it },
+                    onValueChangeFinished = { onEffectsVolumeChange(fxVolume) }
                 )
                 Spacer(Modifier.weight(1f))
                 Text("音量は端末のメディア音量と連動します。", color = Color(0xFF9EADBE), fontSize = 12.sp)
@@ -135,7 +139,10 @@ private fun SettingsActionRow(title: String, detail: String, onClick: () -> Unit
 }
 
 @Composable
-private fun SettingsVolumeRow(title: String, description: String, value: Float, onValueChange: (Float) -> Unit) {
+private fun SettingsVolumeRow(
+    title: String, description: String, value: Float,
+    onValueChange: (Float) -> Unit, onValueChangeFinished: () -> Unit
+) {
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
@@ -143,7 +150,7 @@ private fun SettingsVolumeRow(title: String, description: String, value: Float, 
             Text("${(value * 100).toInt()}%", color = SettingsAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         }
         Text(description, color = Color(0xFF9EADBE), fontSize = 11.sp)
-        Slider(value = value, onValueChange = onValueChange, valueRange = 0f..1f,
+        Slider(value = value, onValueChange = onValueChange, onValueChangeFinished = onValueChangeFinished, valueRange = 0f..1f,
             colors = SliderDefaults.colors(thumbColor = SettingsAccent, activeTrackColor = SettingsAccent,
                 inactiveTrackColor = SettingsLine))
     }
