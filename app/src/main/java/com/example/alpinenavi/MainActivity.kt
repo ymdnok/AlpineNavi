@@ -206,7 +206,7 @@ private fun guideText(s: Step, remainingMeters: Double): String {
     val distanceText = if (meters >= 1000.0) {
         val km = meters / 1000.0
         if (km >= 10.0) "${km.toInt()}km" else "%.1fkm".format(km)
-    } else "${(meters / 10.0).toInt() * 10}m"
+    } else "${(meters / 50.0).roundToInt() * 50}m"
     return "${distanceText}先${dir}方向です"
 }
 
@@ -888,7 +888,7 @@ fun NaviScreenInner() {
                 for (stage in intArrayOf(3000, 1000, 700, 500, 300)) {
                     if (entranceMeters <= stage && entranceMeters > stage - 100.0 &&
                         spoken.add("$stepIdx-highway-entry-$stage")) {
-                        val roundedDistance = ((entranceMeters / 100.0).roundToInt() * 100).coerceAtLeast(100)
+                        val roundedDistance = ((entranceMeters / 50.0).roundToInt() * 50).coerceAtLeast(50)
                         say("およそ${roundedDistance}メートル先、${entranceDirection}方向、高速入口です。",
                             "highwayEntry$stepIdx-$stage")
                     }
@@ -2260,7 +2260,7 @@ fun TurnMap(
             distNow >= 30f -> 2
             else -> 3
         }
-        val roundedMeters = (distNow / 10f).roundToInt() * 10
+        val roundedMeters = (distNow / 50f).roundToInt() * 50
         val stageDistance = "約 ${roundedMeters}m"
         // 地図表示単体の右下に、従来と同じ dismissedIdx 更新動作のキャンセルを配置。
         Box(
@@ -2297,7 +2297,7 @@ fun TurnMap(
             ) {
                 // 背景には太めの半透明方向矢印、手前にカウントダウンを重ねる。
                 Text(direction, color = guideColor.copy(alpha = 0.38f),
-                    fontSize = 132.sp, fontWeight = FontWeight.Black,
+                    fontSize = 148.sp, fontWeight = FontWeight.Black,
                     modifier = Modifier.align(Alignment.Center)
                         .offset(y = (-29).dp)
                         .graphicsLayer(scaleX = 1.85f))
@@ -2312,7 +2312,7 @@ fun TurnMap(
                     else -> ""
                 }
                 if (countdownLabel.isNotEmpty()) {
-                    Text(countdownLabel, color = Color.White,
+                    Text(countdownLabel, color = Color.White.copy(alpha = 0.86f),
                         fontSize = if (countdownLabel == "次") 48.sp else 58.sp,
                         fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.Center))
                 }
