@@ -200,20 +200,12 @@ fun matchFacilitiesToRoute(
             }
         }
 
-        // Japanese expressway traffic keeps normal SA/PA access on the left.
-        // A clearly right-side rest area is usually the opposite carriageway.
-        // Keep near-centre/ambiguous polygons rather than guessing their side.
-        val isRestFacility = facility.type == HighwayFacilityType.SA ||
-            facility.type == HighwayFacilityType.PA ||
-            facility.type == HighwayFacilityType.REST_AREA
-        val clearlyOppositeSide = isRestFacility &&
-            bestSignedSideMeters < -MIN_CLEAR_SIDE_SEPARATION_METERS
-
-        if (clearlyOppositeSide || !bestDistance.isFinite() ||
+        // 日本のSA/PAは上下線で敷地ポリゴンを共有する場合がある。
+        // ポリゴン中心が走行車線の右側に出ても、反対車線専用とは限らないため
+        // 左右位置だけで除外せず、ルートからの距離で判定する。
+        if (!bestDistance.isFinite() ||
             bestDistance > maxDistanceMeters || bestProgress == null || !bestProgress.isFinite()
         ) null else facility.copy(routeProgressMeters = bestProgress)
     }.sortedBy { it.routeProgressMeters }
 }
-
-private const val MIN_CLEAR_SIDE_SEPARATION_METERS = 100.0
 
