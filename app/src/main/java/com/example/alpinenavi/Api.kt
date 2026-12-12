@@ -402,7 +402,8 @@ private fun loadVerifiedHighwayEntrances(context: android.content.Context): List
                 }
             }
         }.getOrDefault(emptyList())
-        cachedHighwayEntrances = loaded
+        // アセット読み込み失敗や一時的な空データを空キャッシュとして固定しない。
+        if (loaded.isNotEmpty()) cachedHighwayEntrances = loaded
         loaded
     }
 }
