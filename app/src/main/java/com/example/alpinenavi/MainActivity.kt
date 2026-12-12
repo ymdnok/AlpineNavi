@@ -888,7 +888,7 @@ fun NaviScreenInner() {
                 for (stage in intArrayOf(3000, 1000, 700, 500, 300)) {
                     if (entranceMeters <= stage && entranceMeters > stage - 100.0 &&
                         spoken.add("$stepIdx-highway-entry-$stage")) {
-                        val roundedDistance = ((entranceMeters / 50.0).roundToInt() * 50).coerceAtLeast(50)
+                        val roundedDistance = ((entranceMeters / 100.0).roundToInt() * 100).coerceAtLeast(100)
                         say("およそ${roundedDistance}メートル先、${entranceDirection}方向、高速入口です。",
                             "highwayEntry$stepIdx-$stage")
                     }
@@ -1018,6 +1018,7 @@ fun NaviScreenInner() {
                         mv = m
                         attachMapDebugLogging(m)
                         m.scalebar.enabled = false
+                        m.compass.enabled = false
                         // 地図とルート線を先に用意してから、現在地マーク(パック)を有効にする
                         // (順番が逆だと、現在地マークがルート線の下に隠れることがある)
                         applyStyle(m, isNight, route?.pts ?: emptyList(), if (lmSet.size == LM.size) null else lmSet) {
@@ -1094,9 +1095,6 @@ fun NaviScreenInner() {
                                 follow = false
                                 if (!showRouteOptions) mapBrowseMode = true
                                 mapBrowseMoving = true
-                                // 地図を操作している間だけMapbox標準コンパスを隠す。
-                                // 広域表示・詳細表示はCompose側で独立表示を維持する。
-                                m.compass.enabled = false
                             }
                             // 座標に設置したピンを地図のパン操作中も追従させる。
                             override fun onMove(d: MoveGestureDetector): Boolean {
@@ -2300,8 +2298,10 @@ fun TurnMap(
                 Text(direction, color = guideColor.copy(alpha = 0.38f),
                     fontSize = 148.sp, fontWeight = FontWeight.Black,
                     modifier = Modifier.align(Alignment.Center)
+                        .wrapContentWidth(unbounded = true)
                         .offset(y = (-29).dp)
-                        .graphicsLayer(scaleX = 1.0f))
+                        .graphicsLayer(scaleX = 1.0f),
+                    maxLines = 1, softWrap = false)
                 if (step.turnSignal) {
                     Text("🚥", modifier = Modifier.align(Alignment.TopCenter).padding(top = 1.dp),
                         fontSize = 19.sp)
