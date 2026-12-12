@@ -543,18 +543,37 @@ fun NaviScreenInner() {
     fun startRouteWithOptions(
         dest: Point, name: String,
         vias: List<Pair<Point, String>> = emptyList(),
-        fromBrowse: Boolean = false
+        fromBrowse: Boolean = false,
+        keepSearchUntilRouteOptions: Boolean = false
     ) {
-        val from = me ?: run { Toast.makeText(ctx, "現在地を取得中です", Toast.LENGTH_SHORT).show(); return }
+        val from = me ?: run { floatingNotice = "現在地を取得中です"; return }
         scope.launch {
             val opts = runCatching { fetchRouteOptions(from, dest, name, token, vias) }.getOrDefault(emptyList())
-            if (opts.isEmpty()) { Toast.makeText(ctx, "ルートが見つかりません", Toast.LENGTH_SHORT).show(); return@launch }
+            if (opts.isEmpty()) {
+                floatingNotice = "ルートが見つかりません"
+                return@launch
+            }
             drawRoute(null)
             routeOptions = opts
             selectedRoute = opts.firstOrNull { it.kind == "推奨" } ?: opts.firstOrNull()
             routeOptionsFromBrowse = fromBrowse
             if (fromBrowse) mapBrowseMode = false
+
+            // 目的地直前のルート区間から道路種別と道路名を表示する。
+            val finalStep = selectedRoute?.steps?.lastOrNull { it.type != "arrive" }
+            val isHighwayDestination = finalStep?.highway == true
+            val roadClass = if (isHighwayDestination) "高速道路" else "一般道"
+            val oppositeClass = if (isHighwayDestination) "一般道" else "高速道路"
+            val roadName = finalStep?.text?.takeIf { it.isNotBlank() } ?: "近くの道路"
+            val direction = if (isHighwayDestination) {
+                Regex("上り|下り").find(finalStep?.text.orEmpty())?.value ?: "上下線未確認"
+            } else ""
+            val facilityLabel = if (direction.isNotBlank()) name + "（" + direction + "）" else name
+            floatingNotice = roadClass + "上に目的地をセットしました。\n" +
+                facilityLabel + "は、" + roadName + "付近です。\n" +
+                oppositeClass + "上に目的地をセットする場合は、条件変更を行ってください。"
             showRouteOptions = true
+            if (keepSearchUntilRouteOptions) showSearch = false
         }
     }
     fun addVia(vp: Point, vname: String) {
@@ -1487,7 +1506,7 @@ fun NaviScreenInner() {
                 showSearch = false
                 searchStartsNearby = false
             },
-            { c -> clearFacilityMapBrowseState(); showSearch = false; startRouteWithOptions(c.point, c.name) },
+            { c -> startRouteWithOptions(c.point, c.name, keepSearchUntilRouteOptions = true) },
             { c -> clearFacilityMapBrowseState(); addVia(c.point, c.name); showSearch = false },
             {
                 val lat = prefs.getString("home_lat", null)?.toDoubleOrNull()
