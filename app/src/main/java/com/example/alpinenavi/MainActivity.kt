@@ -1370,8 +1370,10 @@ fun NaviScreenInner() {
                                     drawLine(Color.White, Offset(2.dp.toPx(), y), Offset(size.width - 2.dp.toPx(), y), 2.dp.toPx())
                                     drawLine(Color.White, Offset(2.dp.toPx(), 0f), Offset(2.dp.toPx(), size.height), 2.dp.toPx())
                                     drawLine(Color.White, Offset(size.width - 2.dp.toPx(), 0f), Offset(size.width - 2.dp.toPx(), size.height), 2.dp.toPx())
+                                    }
                                 }
                             }
+                        }
                         }
                         Spacer(Modifier.height(3.dp))
                         ScaleMapButton("詳細表示", 1, scaleMeters) {
@@ -1387,7 +1389,6 @@ fun NaviScreenInner() {
                                 m.setCamera(CameraOptions.Builder().zoom(zoom.coerceIn(1.0, 22.0)).build())
                                 camTick++
                             }
-                        }
                         }
                     }
                 }            }
