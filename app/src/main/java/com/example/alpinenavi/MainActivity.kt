@@ -421,7 +421,7 @@ fun NaviScreenInner() {
                 putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, navigationVolume.coerceIn(0f, 1f))
             }, id)
         } else {
-            mp.setVolume((navigationVolume * effectsVolume).coerceIn(0f, 1f), (navigationVolume * effectsVolume).coerceIn(0f, 1f))
+            mp.setVolume(navigationVolume.coerceIn(0f, 1f), navigationVolume.coerceIn(0f, 1f))
             mp.setOnCompletionListener { it.release(); tts.speak(speech, TextToSpeech.QUEUE_FLUSH, Bundle().apply {
                 putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, navigationVolume.coerceIn(0f, 1f))
             }, id) }
@@ -1561,8 +1561,8 @@ fun NaviScreenInner() {
                         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
                     player.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
                     afd.close()
-                    player.setVolume((navigationVolume * effectsVolume).coerceIn(0f, 1f),
-                        (navigationVolume * effectsVolume).coerceIn(0f, 1f))
+                    player.setVolume(navigationVolume.coerceIn(0f, 1f),
+                        navigationVolume.coerceIn(0f, 1f))
                     player.setOnCompletionListener { mp ->
                         mp.release()
                         val params = Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, navigationVolume) }
