@@ -498,12 +498,28 @@ fun NaviScreenInner() {
         val st = m.mapboxMap.style ?: return@LaunchedEffect
         val recR = routeOptions.firstOrNull { it.kind == "推奨" }
         val genR = routeOptions.firstOrNull { it.kind == "一般道" } ?: recR
-        fun put(id: String, r: Route?) {
-            st.getSourceAs<GeoJsonSource>(id)?.geometry(
-                if (showRouteOptions && r != null) LineString.fromLngLats(r.pts) else LineString.fromLngLats(emptyList()))
+        // ルート選択画面は表示専用の間引き座標を使う。
+        // 長距離ルートの全座標を複数のGeoJSONソースへ複製すると、
+        // Mapboxのネイティブ側メモリ・描画負荷が急増してクラッシュするため。
+        fun previewLine(r: Route?): LineString {
+            if (!showRouteOptions || r == null || r.pts.isEmpty()) {
+                return LineString.fromLngLats(emptyList())
+            }
+            val source = r.pts
+            val stride = kotlin.math.ceil(source.size / 1200.0).toInt().coerceAtLeast(1)
+            val reduced = if (stride == 1) source else buildList {
+                add(source.first())
+                for (i in stride until source.lastIndex step stride) add(source[i])
+                if (last() != source.last()) add(source.last())
+            }
+            return LineString.fromLngLats(reduced)
         }
-        put("preview-rec", recR); put("preview-toll", recR)
-        put("preview-gen", genR); put("preview-arterial", genR)
+        val recLine = previewLine(recR)
+        val genLine = previewLine(genR)
+        st.getSourceAs<GeoJsonSource>("preview-rec")?.geometry(recLine)
+        st.getSourceAs<GeoJsonSource>("preview-toll")?.geometry(recLine)
+        st.getSourceAs<GeoJsonSource>("preview-gen")?.geometry(genLine)
+        st.getSourceAs<GeoJsonSource>("preview-arterial")?.geometry(genLine)
         // ルート選択への遷移時はネイティブ側のカメラ範囲計算を行わず、現在の表示位置を維持する。
     }
 
