@@ -1264,7 +1264,7 @@ fun NaviScreenInner() {
 
                 }
                 }
-                if (!showRouteOptions && !mapBrowseMode && !showSearch && !showFacilityList) {
+                if (!showRouteOptions && !mapBrowseMode && !showSearch) {
                     Box(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp)
                         .background(Color(0xD91A2029), RoundedCornerShape(4.dp))
                         .border(1.dp, Color(0xFF8B9AA8), RoundedCornerShape(4.dp))
@@ -1638,6 +1638,7 @@ fun NaviScreenInner() {
                             }
                         }
                     }
+                    3 -> BarBtn("MENU", sound = Sfx.CLICK) { showMenu = true }
                 }
             } else {
                 BarBtn("MENU", sound = Sfx.MENU) { showMenu = true }
