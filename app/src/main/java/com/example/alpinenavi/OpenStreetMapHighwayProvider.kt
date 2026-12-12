@@ -212,6 +212,15 @@ class OpenStreetMapHighwayProvider(
         facilities: List<HighwayFacility>
     ): List<HighwayFacility> {
         if (facilities.isEmpty()) return facilities
+        // Nearby amenities belong to SA/PA/rest areas, never to an IC or JCT.
+        val serviceAreaIndices = facilities.indices.filter { index ->
+            facilities[index].type in setOf(
+                HighwayFacilityType.SA,
+                HighwayFacilityType.PA,
+                HighwayFacilityType.REST_AREA
+            )
+        }
+        if (serviceAreaIndices.isEmpty()) return facilities
 
         data class PoiAmenity(
             val id: String,
@@ -221,10 +230,11 @@ class OpenStreetMapHighwayProvider(
         )
 
         val pois = LinkedHashMap<String, PoiAmenity>()
-        for (batch in facilities.chunked(12)) {
+        for (batch in serviceAreaIndices.chunked(12)) {
             val query = buildString {
                 append("[out:json][timeout:25];(")
-                for (facility in batch) {
+                for (index in batch) {
+                    val facility = facilities[index]
                     val lat = facility.latitude ?: continue
                     val lon = facility.longitude ?: continue
                     append("nwr(around:300,$lat,$lon)[amenity~\"^(fuel|restaurant|fast_food|toilets|atm|vending_machine|drinking_water|shower)$\"];")
@@ -277,7 +287,7 @@ class OpenStreetMapHighwayProvider(
 
         val additions = Array(facilities.size) { mutableListOf<HighwayAmenityInfo>() }
         for (poi in pois.values) {
-            val ranked = facilities.indices.mapNotNull { index ->
+            val ranked = serviceAreaIndices.mapNotNull { index ->
                 val facility = facilities[index]
                 val lat = facility.latitude ?: return@mapNotNull null
                 val lon = facility.longitude ?: return@mapNotNull null
