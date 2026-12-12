@@ -560,8 +560,7 @@ fun NaviScreenInner() {
             if (fromBrowse) mapBrowseMode = false
 
             // 目的地をセットしたことだけを簡潔に通知する。
-            val destinationLabel = name.ifBlank { selectedStep?.label.orEmpty() }
-            floatingNotice = destinationLabel + "に目的地をセットしました"
+            floatingNotice = name + "に目的地をセットしました"
             showRouteOptions = true
             if (keepSearchUntilRouteOptions) showSearch = false
         }
