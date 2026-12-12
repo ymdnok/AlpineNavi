@@ -59,6 +59,9 @@ class OpenStreetMapHighwayProvider(
                             append("nwr(around:$SEARCH_RADIUS_METERS,$lat,$lon)[highway=rest_area];")
                             append("nwr(around:$SEARCH_RADIUS_METERS,$lat,$lon)[amenity=rest_area];")
                             append("nwr(around:$SEARCH_RADIUS_METERS,$lat,$lon)[amenity=parking][parking=services];")
+                            // Some Japanese SA/PA objects are mapped as named POIs
+                            // without highway=services / amenity=rest_area tags.
+                            append("nwr(around:$SEARCH_RADIUS_METERS,$lat,$lon)[name~\"サービスエリア|パーキングエリア|ＳＡ|ＰＡ|\\\\bSA\\\\b|\\\\bPA\\\\b\",i];")
                         }
                         append(");out center tags;")
                     }
@@ -87,7 +90,8 @@ class OpenStreetMapHighwayProvider(
                         ) HighwayFacilityType.JCT else HighwayFacilityType.IC
                         highwayTag == "services" || highwayTag == "rest_area" ||
                             amenityTag == "rest_area" ||
-                            (amenityTag == "parking" && parkingTag == "services") ->
+                            (amenityTag == "parking" && parkingTag == "services") ||
+                            isJapaneseRestAreaName(taggedName.orEmpty()) ->
                             classifyRestAreaType(taggedName.orEmpty())
                         else -> return@mapNotNull null
                     }
@@ -388,12 +392,18 @@ class OpenStreetMapHighwayProvider(
  * directions. Classify SA vs PA only when the feature name says so; otherwise
  * keep the generic type instead of assuming every services polygon is an SA.
  */
+private fun isJapaneseRestAreaName(name: String): Boolean {
+    val normalized = name.replace(" ", "").replace("　", "")
+    return Regex("サービスエリア|パーキングエリア|ＳＡ|ＰＡ|(?:^|[^A-Za-z])SA(?:$|[^A-Za-z])|(?:^|[^A-Za-z])PA(?:$|[^A-Za-z])",
+        RegexOption.IGNORE_CASE).containsMatchIn(normalized)
+}
+
 private fun classifyRestAreaType(name: String): HighwayFacilityType {
     val normalized = name.replace(" ", "").replace("　", "")
     return when {
-        Regex("(?:^|[^A-Za-z])PA(?:$|[^A-Za-z])|パーキングエリア", RegexOption.IGNORE_CASE)
+        Regex("(?:^|[^A-Za-z])PA(?:$|[^A-Za-z])|パーキングエリア|ＰＡ", RegexOption.IGNORE_CASE)
             .containsMatchIn(normalized) -> HighwayFacilityType.PA
-        Regex("(?:^|[^A-Za-z])SA(?:$|[^A-Za-z])|サービスエリア", RegexOption.IGNORE_CASE)
+        Regex("(?:^|[^A-Za-z])SA(?:$|[^A-Za-z])|サービスエリア|ＳＡ", RegexOption.IGNORE_CASE)
             .containsMatchIn(normalized) -> HighwayFacilityType.SA
         else -> HighwayFacilityType.REST_AREA
     }
