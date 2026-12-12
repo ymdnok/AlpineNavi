@@ -1080,6 +1080,11 @@ fun NaviScreenInner() {
                 } else if (route == null) {
                     // ルート選択画面では目的地の旗マークを表示しない。
                 }
+                // 目的地ピンは地図操作中も地理座標に追従させる。
+                // camTickをキーにカメラ移動のたびに画面座標を再計算する。
+                route?.let { rt ->
+                    MapFlag(mv, rt.pts.last(), Color(0xFFE53935), null, camTick, me)
+                }
                 // 地図操作中は十字とズーム操作だけを残し、その他の地図UIを一時的に隠す。
                 if (!mapBrowseMoving) {
                 // MapView上には診断表示を置かず、親Boxの最前面に表示する
@@ -1115,7 +1120,6 @@ fun NaviScreenInner() {
                             )
                         }
                     }
-                    MapFlag(mv, rt.pts.last(), Color(0xFFE53935), null, t1, t2)
                     for ((i, v) in rt.vias.withIndex()) {
                         if (i < arrivedVia) continue
                         val num = if (rt.vias.size >= 2) (i + 2).toString() else null
@@ -2642,7 +2646,10 @@ private fun MapHighwayFacilityMarker(
 @Composable
 fun MapFlag(mv: MapView?, p: Point, color: Color, number: String?, tick1: Int, tick2: Point?) {
     val m = mv ?: return
-    val sc = runCatching { m.mapboxMap.pixelForCoordinate(p) }.getOrNull() ?: return
+    // カメラ移動(camTick)・GPS更新のたびに地図座標から画面座標を取り直す。
+    val sc = remember(m, p, tick1, tick2) {
+        runCatching { m.mapboxMap.pixelForCoordinate(p) }.getOrNull()
+    } ?: return
     val w = with(LocalDensity.current) { 28.dp.roundToPx() }
     Box(Modifier.offset { IntOffset(sc.x.toInt() - w / 4, sc.y.toInt() - w) }) { FlagIcon(color, 28.dp, number) }
 }
