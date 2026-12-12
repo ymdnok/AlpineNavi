@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -34,7 +35,8 @@ import kotlin.math.roundToInt
 
 private val HighwayWhite = Color(0xFFFFFFFF)
 private val HighwayNight = Color(0xFF080D14)
-private val HighwayCharcoal = Color(0xFF30343A)
+private val HighwayCharcoal = Color(0xFF171C22)
+private val HighwayDeepGreen = Color(0xFF06451B)
 private val HighwayGreen = Color(0xFF087A19)
 private val HighwayGreenName = Color(0xFF00A82A)
 private val HighwayRedName = Color(0xFFE01818)
@@ -68,8 +70,8 @@ fun HighwayFacilityPanel(
 
     Column(
         modifier = modifier
-            .background(HighwayCharcoal)
-            .padding(horizontal = 9.dp, vertical = 8.dp),
+            .background(Color(0xFF11161C))
+            .padding(horizontal = 7.dp, vertical = 7.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
@@ -100,36 +102,49 @@ fun HighwayFacilityPanel(
                 Text(statusText, color = HighwayWhite, fontSize = 13.sp)
             }
         } else {
-            Column(
+            Row(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.Top
             ) {
-                // 進行方向は画面下から上。最も近い施設を一番下に配置する。
-                page.asReversed().forEachIndexed { index, facility ->
-                    HighwayFacilityRow(
-                        facility = facility,
-                        currentProgressMeters = currentProgressMeters,
-                        onInfoClick = { infoFacility = facility }
-                    )
-                    if (index < page.lastIndex) {
-                        // 設備アイコン用の余白。情報が揃った施設だけ横並びで表示する。
-                        Row(
-                            modifier = Modifier.fillMaxWidth().height(22.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            facility.visibleAmenities().forEach { amenity ->
-                                Text(
-                                    amenity.icon(),
-                                    color = HighwayWhite,
-                                    fontSize = 16.sp,
-                                    modifier = Modifier.padding(horizontal = 5.dp)
-                                )
+                // 施設名リストと距離・所要時間を分離。右列は各施設の行に対応する。
+                Column(
+                    modifier = Modifier.weight(0.78f),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    page.asReversed().forEachIndexed { index, facility ->
+                        HighwayFacilityRow(
+                            facility = facility,
+                            currentProgressMeters = currentProgressMeters,
+                            onInfoClick = { infoFacility = facility }
+                        )
+                        if (index < page.lastIndex) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().height(22.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                facility.visibleAmenities().forEach { amenity ->
+                                    Text(
+                                        amenity.icon(),
+                                        color = HighwayWhite,
+                                        fontSize = 16.sp,
+                                        modifier = Modifier.padding(horizontal = 5.dp)
+                                    )
+                                }
                             }
                         }
                     }
                 }
-                Spacer(Modifier.weight(1f))
+                Column(
+                    modifier = Modifier.weight(0.22f),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    page.asReversed().forEach { facility ->
+                        HighwayFacilityMetrics(facility, currentProgressMeters)
+                        Spacer(Modifier.height(22.dp))
+                    }
+                }
             }
         }
     }
@@ -178,28 +193,22 @@ private fun HighwayFacilityRow(
         HighwayFacilityType.REST_AREA -> ""
     }
     // 種別・名称は色付きの帯を敷かず、施設リストの緑背景に白文字で直接表示する。
-    val remaining = if (currentProgressMeters != null && facility.routeProgressMeters != null) {
-        (facility.routeProgressMeters!! - currentProgressMeters).coerceAtLeast(0.0)
-    } else null
-    val distanceText = remaining?.let {
-        if (it >= 1000.0) "%.1f".format(it / 1000.0) + "km" else "${it.roundToInt()}m"
-    } ?: "—"
-    // 施設までの概算時間。高速道路の目安速度80km/hで距離から算出。
-    val etaText = remaining?.let { "${(it / 1000.0 / 80.0 * 60.0).roundToInt()}分" } ?: "—"
-
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(92.dp)
-            .background(HighwayGreen, RoundedCornerShape(7.dp))
+            .height(70.dp)
+            .background(
+                Brush.verticalGradient(listOf(HighwayDeepGreen, HighwayGreen)),
+                RoundedCornerShape(7.dp)
+            )
             .border(2.dp, Color.White, RoundedCornerShape(7.dp))
-            .padding(horizontal = 7.dp, vertical = 7.dp),
+            .padding(horizontal = 5.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .width(56.dp)
-                .height(58.dp)
+                .width(43.dp)
+                .height(54.dp)
                 .background(Color.Transparent),
             contentAlignment = Alignment.Center
         ) {
@@ -211,25 +220,25 @@ private fun HighwayFacilityRow(
                 maxLines = 1
             )
         }
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(4.dp))
         Box(
             modifier = Modifier
                 .weight(1f)
-                .height(60.dp)
-                .padding(horizontal = 10.dp),
+                .height(54.dp)
+                .padding(horizontal = 4.dp),
             contentAlignment = Alignment.CenterStart
         ) {
             Text(
                 facility.name,
                 color = HighwayWhite,
-                fontSize = 21.sp,
+                fontSize = 18.sp,
                 fontWeight = if (isJct || !isRest) FontWeight.Bold else FontWeight.Black,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
         if (isRest) {
-            Spacer(Modifier.width(5.dp))
+            Spacer(Modifier.width(3.dp))
             Box(
                 modifier = Modifier
                     .size(46.dp)
@@ -241,20 +250,30 @@ private fun HighwayFacilityRow(
                 Text("i", color = HighwayWhite, fontSize = 30.sp, fontWeight = FontWeight.Black)
             }
         } else {
-            Spacer(Modifier.width(43.dp))
+            Spacer(Modifier.width(3.dp))
         }
-        Spacer(Modifier.width(6.dp))
-        Column(
-            modifier = Modifier.width(82.dp)
-                .background(HighwayCharcoal, RoundedCornerShape(5.dp))
-                .border(2.dp, Color.White, RoundedCornerShape(5.dp))
-                .padding(vertical = 4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(etaText, color = HighwayWhite, fontSize = 18.sp, fontWeight = FontWeight.Normal, maxLines = 1)
-            Text(distanceText, color = HighwayWhite, fontSize = 15.sp, fontWeight = FontWeight.Normal, maxLines = 1)
-        }
+    }
+}
+
+@Composable
+private fun HighwayFacilityMetrics(facility: HighwayFacility, currentProgressMeters: Double?) {
+    val remaining = if (currentProgressMeters != null && facility.routeProgressMeters != null) {
+        (facility.routeProgressMeters!! - currentProgressMeters).coerceAtLeast(0.0)
+    } else null
+    val distanceText = remaining?.let {
+        if (it >= 1000.0) "%.1f".format(it / 1000.0) + "km" else "${it.roundToInt()}m"
+    } ?: "—"
+    val etaText = remaining?.let { "${(it / 1000.0 / 80.0 * 60.0).roundToInt()}分" } ?: "—"
+    Column(
+        modifier = Modifier.fillMaxWidth().height(70.dp)
+            .background(HighwayCharcoal, RoundedCornerShape(5.dp))
+            .border(1.dp, Color.White, RoundedCornerShape(5.dp))
+            .padding(horizontal = 2.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(etaText, color = HighwayWhite, fontSize = 13.sp, maxLines = 1)
+        Text(distanceText, color = HighwayWhite, fontSize = 12.sp, maxLines = 1)
     }
 }
 
