@@ -548,7 +548,7 @@ fun NaviScreenInner() {
                 return LineString.fromLngLats(emptyList())
             }
             val source = r.pts
-            val stride = kotlin.math.ceil(source.size / 1200.0).toInt().coerceAtLeast(1)
+            val stride = kotlin.math.ceil(source.size / 600.0).toInt().coerceAtLeast(1)
             val reduced = if (stride == 1) source else buildList {
                 add(source.first())
                 for (i in stride until source.lastIndex step stride) add(source[i])
@@ -558,10 +558,7 @@ fun NaviScreenInner() {
         }
         val recLine = previewLine(recR)
         val genLine = previewLine(genR)
-        st.getSourceAs<GeoJsonSource>("preview-rec")?.geometry(recLine)
-        st.getSourceAs<GeoJsonSource>("preview-toll")?.geometry(recLine)
-        st.getSourceAs<GeoJsonSource>("preview-gen")?.geometry(genLine)
-        st.getSourceAs<GeoJsonSource>("preview-arterial")?.geometry(genLine)
+        // ルート候補ごとに1つのGeoJSONソースだけを更新する。
         // ルート選択への遷移時はネイティブ側のカメラ範囲計算を行わず、現在の表示位置を維持する。
     }
 
@@ -1985,9 +1982,8 @@ private fun applyStyle(m: MapView, night: Boolean, pts: List<Point>, lm: Set<Str
         st.addLayer(circleLayer("lm-c", "lm") { circleColor("#FFC107"); circleRadius(7.0); circleStrokeColor("#222222"); circleStrokeWidth(1.5) })
         st.addSource(geoJsonSource("nearby-poi") {})
         // 検索結果の地点マークは Compose 側で住所メニューと同じ 📍 アイコンを表示する。
-        // ルート選択画面では推奨系の線をすべてオレンジ、一般道系の線をすべて青に統一する。
-        // preview-toll / preview-arterial は旧互換レイヤーで、同じ経路を重ね描きするため色も統一する。
-        for ((id, color) in listOf("preview-rec" to "#FF8A1E", "preview-gen" to "#1E6BFF", "preview-toll" to "#FF8A1E", "preview-arterial" to "#1E6BFF")) {
+        // ルート選択画面の候補線は推奨1本・一般道1本だけを描画し、重複ソースを作らない。
+        for ((id, color) in listOf("preview-rec" to "#FF8A1E", "preview-gen" to "#1E6BFF")) {
             st.addSource(geoJsonSource(id) {})
             // 候補線の縁取りと本線を同じ色系で描き、ルート選択カードの色と視認性を統一する。
             st.addLayer(lineLayer("$id-casing", id) { lineColor("#17212D"); lineWidth(11.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND) })
