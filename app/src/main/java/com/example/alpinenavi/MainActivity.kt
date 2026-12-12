@@ -3251,9 +3251,8 @@ private fun AlpineSearchPanel(
                                     }
                                 }.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Box(
-                                    Modifier.width(46.dp).height(34.dp)
-                                        .background(Color(0xFF172633), RoundedCornerShape(5.dp))
-                                        .border(1.dp, Color(0xFF4FD8FF), RoundedCornerShape(5.dp)),
+                                    Modifier.width(46.dp).height(30.dp)
+                                        .background(Color(0xFF172633), RoundedCornerShape(5.dp)),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(compass, color = Color(0xFF4FD8FF), fontSize = 23.sp)
