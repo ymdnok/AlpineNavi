@@ -226,7 +226,7 @@ private fun countdownGuideText(s: Step, remaining: Int): String {
         "slight right" -> "斜め右です"
         "sharp left" -> "大きく左です"
         "sharp right" -> "大きく右です"
-        "uturn" -> "後方です"
+        "uturn" -> "Uターンです。"
         else -> "${dirWord(s.modifier)}方向です"
     }
     return "${target}を${direction}"
