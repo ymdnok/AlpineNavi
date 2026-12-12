@@ -62,6 +62,9 @@ class OpenStreetMapHighwayProvider(
                             // Some Japanese SA/PA objects are mapped as named POIs
                             // without highway=services / amenity=rest_area tags.
                             append("nwr(around:$SEARCH_RADIUS_METERS,$lat,$lon)[name~\"サービスエリア|パーキングエリア|ＳＡ|ＰＡ|\\bSA\\b|\\bPA\\b\",i];")
+                            append("nwr(around:$SEARCH_RADIUS_METERS,$lat,$lon)[name:ja~\"サービスエリア|パーキングエリア|ＳＡ|ＰＡ|\\bSA\\b|\\bPA\\b\",i];")
+                            append("nwr(around:$SEARCH_RADIUS_METERS,$lat,$lon)[official_name~\"サービスエリア|パーキングエリア|ＳＡ|ＰＡ|\\bSA\\b|\\bPA\\b\",i];")
+                            append("nwr(around:$SEARCH_RADIUS_METERS,$lat,$lon)[short_name~\"サービスエリア|パーキングエリア|ＳＡ|ＰＡ|\\bSA\\b|\\bPA\\b\",i];")
                         }
                         append(");out center tags;")
                     }
@@ -75,6 +78,7 @@ class OpenStreetMapHighwayProvider(
                     }
                 }
 
+                val candidateElementCount = elements.size
                 val facilities = elements.mapNotNull { (osmId, element) ->
                     val tags = element.optJSONObject("tags") ?: return@mapNotNull null
                     val highwayTag = tags.optString("highway")
@@ -210,7 +214,7 @@ class OpenStreetMapHighwayProvider(
                 HighwayFacilityLookup(
                     status = FacilityLookupStatus.AVAILABLE,
                     facilities = matched,
-                    message = "© OpenStreetMap contributors"
+                    message = "OSM候補 ${candidateElementCount}件 / 施設判定 ${facilities.size}件 / ルート照合 ${matched.size}件 / © OpenStreetMap contributors"
                 )
             } catch (error: Exception) {
                 HighwayFacilityLookup(
@@ -383,7 +387,7 @@ class OpenStreetMapHighwayProvider(
         const val SEARCH_RADIUS_METERS = 3500
         const val MAX_SAMPLES_PER_REQUEST = 16
         const val MAX_JOINT_DISTANCE_METERS = 250.0
-        const val MAX_REST_AREA_DISTANCE_METERS = 2000.0
+        const val MAX_REST_AREA_DISTANCE_METERS = 5000.0
     }
 }
 
