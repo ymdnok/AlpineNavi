@@ -214,7 +214,8 @@ fun HighwayFacilityPanel(
                 }
             }
         }
-        // 2ページ目以降だけ下矢印を表示し、直前の3施設へ戻す。
+        // 下矢印の有無でリスト領域の高さを変えない。1ページ目も同じ高さを確保しておく。
+        // そのため2ページ目以降に下矢印が現れても、現在地マークとルート線は移動しない。
         if (pageStart > 0) {
             Box(
                 modifier = Modifier.align(Alignment.CenterHorizontally)
@@ -228,6 +229,8 @@ fun HighwayFacilityPanel(
             ) {
                 Text("▼", color = HighwayWhite, fontSize = 34.sp, fontWeight = FontWeight.Black)
             }
+        } else {
+            Spacer(Modifier.size(width = 84.dp, height = 42.dp))
         }
     }
 
