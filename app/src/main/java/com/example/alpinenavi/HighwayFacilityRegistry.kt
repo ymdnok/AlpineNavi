@@ -62,7 +62,8 @@ class HighwayFacilityRegistry(
         val message = buildList {
             add("取得元: ${successes.joinToString(", ")}")
             if (failures.isNotEmpty()) add("一部取得失敗: ${failures.joinToString(" / ")}")
-            if (successes.any { it == "OpenStreetMapHighwayProvider" }) add("© OpenStreetMap contributors")\n            if (successes.any { it == "MlItHighwayJointProvider" }) add("国土交通省 国土数値情報 N06")
+            if (successes.any { it == "OpenStreetMapHighwayProvider" }) add("© OpenStreetMap contributors")
+            if (successes.any { it == "MlItHighwayJointProvider" }) add("国土交通省 国土数値情報 N06")
         }.joinToString(" / ")
 
         return HighwayFacilityLookup(
