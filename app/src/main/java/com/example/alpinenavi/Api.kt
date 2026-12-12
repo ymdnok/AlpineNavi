@@ -154,7 +154,7 @@ suspend fun searchNearbyDestinations(categoryId: String, near: Point, token: Str
         }
     }
 
-private class Ix(val loc: Point, val signal: Boolean, val tunnel: Boolean, val lanes: Int = 0, val motorway: Boolean = false)
+private class Ix(val loc: Point, val signal: Boolean, val tunnel: Boolean, val lanes: Int = 0, val motorway: Boolean = false, val hasCrossRoad: Boolean = false)
 
 private class RoutePointIndex(private val pts: List<Point>) {
     private val cellSize = 0.002
@@ -286,8 +286,16 @@ private suspend fun fetchRouteRaw(
                 if (cl.getString(c) == "tunnel") tun = true
                 if (cl.getString(c) == "motorway") mot = true
             }
+            // 「角」として数えるのは、進入・退出方向以外に進入可能な枝道がある交差点だけ。
+            // access制限で進入不可の枝道(entry=false)はカウントしない。
+            val entry = o.optJSONArray("entry")
+            val inIndex = o.optInt("in", -1)
+            val outIndex = o.optInt("out", -1)
+            val hasCrossRoad = entry != null && (0 until entry.length()).any { roadIndex ->
+                entry.optBoolean(roadIndex, false) && roadIndex != inIndex && roadIndex != outIndex
+            }
             Ix(Point.fromLngLat(l.getDouble(0), l.getDouble(1)), o.optBoolean("traffic_signal", false), tun,
-                o.optJSONArray("lanes")?.length() ?: 0, mot)
+                o.optJSONArray("lanes")?.length() ?: 0, mot, hasCrossRoad)
         }
     }
 
@@ -296,11 +304,18 @@ private suspend fun fetchRouteRaw(
     cum.add(0.0)
     for (k in 1 until pts.size) { acc += dm(pts[k - 1], pts[k]); cum.add(acc) }
 
+    // 自動車用ルートに通行不能と返されたステップが混在する場合は案内に使わない。
+    if (stepObjs.any { it.second.optString("mode") == "unaccessible" }) {
+        android.util.Log.e("RouteDebug", "Rejected route containing an unaccessible driving step")
+        return@withContext null
+    }
+
     val steps = List(stepObjs.size) { i ->
         val so = stepObjs[i].second
         val m = so.getJSONObject("maneuver")
         val l = m.getJSONArray("location")
-        val prev = if (i > 0) ixs[i - 1].drop(1) else emptyList()
+        val prevAll = if (i > 0) ixs[i - 1].drop(1) else emptyList()
+        val prevCorners = prevAll.filter { it.hasCrossRoad }
         val turnSig = ixs[i].firstOrNull()?.signal == true
         val leg = stepObjs[i].first
         val viaName = vias.getOrNull(leg)?.second ?: ""
@@ -308,7 +323,7 @@ private suspend fun fetchRouteRaw(
             if (leg < vias.size && m.optString("type") == "arrive") "${viaName}に到着しました".let { if (viaName.isEmpty()) "経由地に到着しました" else it } else m.getString("instruction"),
             Point.fromLngLat(l.getDouble(0), l.getDouble(1)),
             m.optString("type"), m.optString("modifier"),
-            prev.count { it.signal } + (if (turnSig) 1 else 0), prev.size + 1, turnSig,
+            prevAll.count { it.signal } + (if (turnSig) 1 else 0), prevCorners.size + 1, turnSig,
             ixs[i].firstOrNull()?.lanes ?: 0,
             // 高速道路クラスは当該ステップの交差点属性を優先し、境界で前後ステップも確認する。
             ixs[i].any { it.motorway } || (i > 0 && ixs[i - 1].any { it.motorway }),
@@ -316,9 +331,9 @@ private suspend fun fetchRouteRaw(
             label = so.optString("destinations").ifEmpty { so.optString("name") },
             exits = so.optString("exits"),
             along = cum[pointIndex.nearest(Point.fromLngLat(l.getDouble(0), l.getDouble(1)))],
-            interAlongs = prev.map { cum[pointIndex.nearest(it.loc)] },
-            signalAlongs = prev.filter { it.signal }.map { cum[pointIndex.nearest(it.loc)] },
-            cornerAlongs = prev.map { cum[pointIndex.nearest(it.loc)] }
+            interAlongs = prevCorners.map { cum[pointIndex.nearest(it.loc)] },
+            signalAlongs = prevAll.filter { it.signal }.map { cum[pointIndex.nearest(it.loc)] },
+            cornerAlongs = prevCorners.map { cum[pointIndex.nearest(it.loc)] }
         )
     }
 
