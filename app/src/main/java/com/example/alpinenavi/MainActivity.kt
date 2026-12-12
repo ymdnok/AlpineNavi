@@ -2146,10 +2146,12 @@ fun TurnMap(
     val z = (18.8 - (distNow.coerceIn(15f, 260f) / 260f) * 3.0).toDouble()
     val bearing = if (heading >= 0) heading else 0.0
     val direction = when (step.modifier) {
-        "left", "sharp left" -> "↰"
-        "right", "sharp right" -> "↱"
+        "left" -> "↰"
+        "right" -> "↱"
         "slight left" -> "↖"
         "slight right" -> "↗"
+        "sharp left" -> "↙"
+        "sharp right" -> "↘"
         "uturn" -> "↶"
         else -> "↑"
     }
@@ -2209,18 +2211,84 @@ fun TurnMap(
                     fontSize = 34.sp, fontWeight = FontWeight.Bold)
             }
         }
+        // 距離に応じて案内帯を3段階に切り替える。距離表示は実際の現在地から曲がる地点まで。
+        val guideColor = when {
+            distNow > 100f -> Color(0xFF20DCC0) // 300〜110m帯
+            distNow > 20f -> Color(0xFFE6ED28)  // 100〜30m帯
+            else -> Color(0xFFFFA000)           // 20〜0m帯
+        }
+        val guideStage = when {
+            distNow > 100f -> 1
+            distNow > 20f -> 2
+            else -> 3
+        }
+        val roundedMeters = (distNow / 10f).roundToInt() * 10
+        val stageDistance = "約 ${roundedMeters}m"
         Row(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(58.dp)
-                .background(Color(0xE91C2735))
-                .border(2.dp, Color(0xFF20DCC0), RoundedCornerShape(4.dp))
-                .padding(horizontal = 12.dp),
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(92.dp)
+                .background(Color(0xE9161B20))
+                .border(3.dp, guideColor, RoundedCornerShape(5.dp)),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(direction, color = Color(0xFF20DCC0), fontSize = 38.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.width(12.dp))
-            Text(distanceText, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f))
-            MapBtn("キャンセル", onClick = onCancel)
+            // 左側: 曲がる方向と信号の有無。信号アイコンは案内地点に信号がある場合だけ表示。
+            Box(
+                Modifier.fillMaxHeight().weight(0.36f)
+                    .background(Color(0xFF10171D))
+                    .border(2.dp, guideColor, RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                if (step.turnSignal) {
+                    Text("🚥", modifier = Modifier.align(Alignment.TopCenter).padding(top = 1.dp),
+                        fontSize = 17.sp)
+                }
+                when (guideStage) {
+                    1 -> Text(direction, color = guideColor, fontSize = 62.sp,
+                        fontWeight = FontWeight.Black, modifier = Modifier.align(Alignment.Center))
+                    2 -> Row(
+                        Modifier.align(Alignment.Center).padding(top = if (step.turnSignal) 10.dp else 0.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Text("次", color = guideColor, fontSize = 46.sp, fontWeight = FontWeight.Black)
+                        Text(direction, color = guideColor, fontSize = 42.sp, fontWeight = FontWeight.Black)
+                    }
+                    else -> Text(direction, color = guideColor, fontSize = 68.sp,
+                        fontWeight = FontWeight.Black, modifier = Modifier.align(Alignment.Center))
+                }
+            }
+            // 右側: 300〜30mは距離、20m以下は「この信号/この角」。
+            Row(
+                Modifier.weight(0.64f).fillMaxHeight().padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                if (guideStage == 3) {
+                    Text(if (step.turnSignal) "この信号" else "この角",
+                        color = guideColor, fontSize = 36.sp, fontWeight = FontWeight.Bold,
+                        maxLines = 1)
+                } else {
+                    androidx.compose.foundation.Canvas(
+                        Modifier.size(36.dp)
+                    ) {
+                        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 5.dp.toPx())
+                        for (i in 0 until 4) {
+                            drawArc(
+                                color = Color(0xFFFFA000),
+                                startAngle = i * 90f + 12f,
+                                sweepAngle = 54f,
+                                useCenter = false,
+                                style = stroke
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Text("約", color = Color.White, fontSize = 22.sp)
+                    Spacer(Modifier.width(8.dp))
+                    Text("$roundedMeters", color = Color.White, fontSize = 54.sp,
+                        fontWeight = FontWeight.Normal, maxLines = 1)
+                    Text("m", color = Color.White, fontSize = 25.sp)
+                }
+            }
         }
     }
 }
