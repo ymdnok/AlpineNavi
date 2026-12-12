@@ -360,11 +360,11 @@ class OpenStreetMapHighwayProvider(
     }
 
     private companion object {
-        const val SAMPLE_SPACING_METERS = 10000.0
-        const val SEARCH_RADIUS_METERS = 5500
+        const val SAMPLE_SPACING_METERS = 3000.0
+        const val SEARCH_RADIUS_METERS = 3500
         const val MAX_SAMPLES_PER_REQUEST = 16
         const val MAX_JOINT_DISTANCE_METERS = 250.0
-        const val MAX_REST_AREA_DISTANCE_METERS = 1200.0
+        const val MAX_REST_AREA_DISTANCE_METERS = 2000.0
     }
 }
 
