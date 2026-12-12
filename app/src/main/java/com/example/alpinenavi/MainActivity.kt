@@ -3249,7 +3249,14 @@ private fun AlpineSearchPanel(
                                         message = ""
                                     }
                                 }.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(compass, color = Color(0xFF4FD8FF), fontSize = 24.sp)
+                                Box(
+                                    Modifier.width(46.dp).height(34.dp)
+                                        .background(Color(0xFF172633), RoundedCornerShape(5.dp))
+                                        .border(1.dp, Color(0xFF4FD8FF), RoundedCornerShape(5.dp)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(compass, color = Color(0xFF4FD8FF), fontSize = 23.sp)
+                                }
                                 Text("📍", color = Color.White, fontSize = 18.sp, modifier = Modifier.padding(horizontal = 6.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(candidate.name, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
