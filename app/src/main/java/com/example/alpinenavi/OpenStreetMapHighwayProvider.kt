@@ -149,7 +149,31 @@ class OpenStreetMapHighwayProvider(
                     )
                 }.distinctBy { it.facilityId }
 
-                val matched = matchFacilitiesToRoute(facilities, route, MAX_ROUTE_DISTANCE_METERS)
+                // OSM service/rest areas are often mapped as building/site
+                // polygons. "out center" returns their centroid, which can sit
+                // farther from the carriageway than an IC/JCT point. Give only
+                // these facilities a modestly wider tolerance; the shared matcher
+                // still rejects clearly opposite-side facilities on Japanese roads.
+                val routeJoints = matchFacilitiesToRoute(
+                    facilities.filter {
+                        it.type == HighwayFacilityType.IC || it.type == HighwayFacilityType.JCT
+                    },
+                    route,
+                    MAX_JOINT_DISTANCE_METERS
+                )
+                val routeRestAreas = matchFacilitiesToRoute(
+                    facilities.filter {
+                        it.type == HighwayFacilityType.SA ||
+                            it.type == HighwayFacilityType.PA ||
+                            it.type == HighwayFacilityType.REST_AREA
+                    },
+                    route,
+                    MAX_REST_AREA_DISTANCE_METERS
+                )
+                val matched = (routeJoints + routeRestAreas)
+                    .distinctBy { it.sourceName to it.facilityId }
+                    .sortedBy { it.routeProgressMeters }
+
                 HighwayFacilityLookup(
                     status = FacilityLookupStatus.AVAILABLE,
                     facilities = matched,
@@ -191,6 +215,7 @@ class OpenStreetMapHighwayProvider(
         const val SAMPLE_SPACING_METERS = 10000.0
         const val SEARCH_RADIUS_METERS = 5500
         const val MAX_SAMPLES_PER_REQUEST = 16
-        const val MAX_ROUTE_DISTANCE_METERS = 250.0
+        const val MAX_JOINT_DISTANCE_METERS = 250.0
+        const val MAX_REST_AREA_DISTANCE_METERS = 400.0
     }
 }
