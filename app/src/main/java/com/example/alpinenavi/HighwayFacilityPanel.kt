@@ -2,7 +2,6 @@ package com.example.alpinenavi
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -76,7 +75,6 @@ fun HighwayFacilityPanel(
                             .fillMaxWidth()
                             .background(Color(0xFF202C35), RoundedCornerShape(5.dp))
                             .border(1.dp, Color(0xFF43535E), RoundedCornerShape(5.dp))
-                            .clickable { onSelectedIndexChange(index) }
                             .padding(horizontal = 9.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
