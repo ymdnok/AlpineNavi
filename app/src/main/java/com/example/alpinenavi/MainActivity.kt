@@ -1105,7 +1105,7 @@ fun NaviScreenInner() {
                             Text("情報なし", color = Color.LightGray, fontSize = 11.sp)
                         }
                         // 横長の長方形ベゼルと楕円形ダイヤルを採用した方位コンパス
-                        Box(Modifier.width(80.dp).height(54.dp)
+                        Box(Modifier.width(80.dp).height(30.dp)
                             .background(Color(0xE018202B), RoundedCornerShape(3.dp))
                             .border(1.dp, Blue, RoundedCornerShape(3.dp))
                             .clickable {
@@ -1114,7 +1114,7 @@ fun NaviScreenInner() {
                                 camTick++
                             },
                             contentAlignment = Alignment.Center) {
-                            androidx.compose.foundation.Canvas(Modifier.width(66.dp).height(36.dp)) {
+                            androidx.compose.foundation.Canvas(Modifier.width(66.dp).height(22.dp)) {
                                 val cx = size.width / 2f
                                 val cy = size.height / 2f
                                 val rx = size.width * 0.43f
