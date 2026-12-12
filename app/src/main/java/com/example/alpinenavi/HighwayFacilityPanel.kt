@@ -236,6 +236,7 @@ private fun HighwayFacilityRow(
 ) {
     val isJct = facility.type == HighwayFacilityType.JCT
     val isRest = facility.type == HighwayFacilityType.SA || facility.type == HighwayFacilityType.PA
+    val displayName = facility.name.replace(Regex("(?i)\\bJC\\b"), "JCT")
     val typeLabel = when (facility.type) {
         HighwayFacilityType.IC -> "IC"
         HighwayFacilityType.JCT -> "JCT"
@@ -280,7 +281,7 @@ private fun HighwayFacilityRow(
             contentAlignment = Alignment.CenterStart
         ) {
             Text(
-                facility.name,
+                displayName,
                 color = HighwayWhite,
                 fontSize = 20.sp,
                 fontWeight = if (isJct || !isRest) FontWeight.Bold else FontWeight.Black,
