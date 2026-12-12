@@ -573,9 +573,10 @@ fun NaviScreenInner() {
             val roadName = selectedStep?.label?.takeIf { it.isNotBlank() }
                 ?: "都道府県道名未確認"
             val direction = if (selectedIsHighway) {
-                Regex("上り|下り").find(selectedStep?.label.orEmpty())?.value ?: "上下線未確認"
+                Regex("上り|下り").find(selectedStep?.label.orEmpty())?.value.orEmpty()
             } else ""
-            val facilityLabel = if (selectedIsHighway) name + "（" + direction + "）" else name
+            // 上下線が特定できない場合は、施設名に上下線の注記を付けない。
+            val facilityLabel = if (direction.isNotBlank()) name + "（" + direction + "）" else name
             floatingNotice = buildString {
                 append(roadClass + "上に目的地をセットしました")
                 append("\n" + facilityLabel + "は " + roadName + "付近です")
