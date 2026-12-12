@@ -67,8 +67,8 @@ fun HighwayFacilityPanel(
 
     Column(
         modifier = modifier
-            .background(HighwayNight, RoundedCornerShape(8.dp))
-            .border(1.dp, Color(0xFF263442), RoundedCornerShape(8.dp))
+            .background(HighwayGreen, RoundedCornerShape(8.dp))
+            .border(2.dp, Color.White, RoundedCornerShape(8.dp))
             .padding(horizontal = 9.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp)
@@ -195,24 +195,24 @@ private fun HighwayFacilityRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(76.dp)
+            .height(92.dp)
             .background(HighwayGreen, RoundedCornerShape(7.dp))
-            .border(1.dp, Color(0xFF2D9B3A), RoundedCornerShape(7.dp))
-            .padding(horizontal = 6.dp, vertical = 6.dp),
+            .border(2.dp, Color.White, RoundedCornerShape(7.dp))
+            .padding(horizontal = 7.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .width(48.dp)
-                .height(46.dp)
+                .width(56.dp)
+                .height(58.dp)
                 .background(typeBackground, RoundedCornerShape(5.dp))
-                .border(1.dp, Color(0xFFB6D9B8), RoundedCornerShape(5.dp)),
+                .border(2.dp, Color.White, RoundedCornerShape(5.dp)),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 typeLabel,
                 color = HighwayWhite,
-                fontSize = 15.sp,
+                fontSize = 20.sp,
                 fontWeight = FontWeight.Black,
                 maxLines = 1
             )
@@ -221,15 +221,16 @@ private fun HighwayFacilityRow(
         Box(
             modifier = Modifier
                 .weight(1f)
-                .height(48.dp)
+                .height(60.dp)
                 .background(nameBackground, RoundedCornerShape(4.dp))
-                .padding(horizontal = 8.dp),
+                .border(2.dp, Color.White, RoundedCornerShape(4.dp))
+                .padding(horizontal = 10.dp),
             contentAlignment = Alignment.CenterStart
         ) {
             Text(
                 facility.name,
                 color = HighwayWhite,
-                fontSize = 17.sp,
+                fontSize = 21.sp,
                 fontWeight = if (isJct || !isRest) FontWeight.Bold else FontWeight.Black,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -239,24 +240,26 @@ private fun HighwayFacilityRow(
             Spacer(Modifier.width(5.dp))
             Box(
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(46.dp)
                     .background(Color(0xFF536477), RoundedCornerShape(6.dp))
-                    .border(1.dp, Color(0xFF9AA8B8), RoundedCornerShape(6.dp))
+                    .border(2.dp, Color.White, RoundedCornerShape(6.dp))
                     .clickable(onClick = onInfoClick),
                 contentAlignment = Alignment.Center
             ) {
-                Text("i", color = HighwayWhite, fontSize = 25.sp, fontWeight = FontWeight.Black)
+                Text("i", color = HighwayWhite, fontSize = 30.sp, fontWeight = FontWeight.Black)
             }
         } else {
             Spacer(Modifier.width(43.dp))
         }
         Spacer(Modifier.width(6.dp))
         Column(
-            modifier = Modifier.width(70.dp),
+            modifier = Modifier.width(82.dp)
+                .border(2.dp, Color.White, RoundedCornerShape(5.dp))
+                .padding(vertical = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Text(etaText, color = HighwayTimeBlue, fontSize = 15.sp, fontWeight = FontWeight.Normal, maxLines = 1)
+            Text(etaText, color = HighwayTimeBlue, fontSize = 18.sp, fontWeight = FontWeight.Normal, maxLines = 1)
             Text(distanceText, color = HighwayDistancePink, fontSize = 15.sp, fontWeight = FontWeight.Normal, maxLines = 1)
         }
     }
