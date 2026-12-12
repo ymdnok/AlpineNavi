@@ -2098,6 +2098,7 @@ private fun applyStyle(m: MapView, night: Boolean, pts: List<Point>, lm: Set<Str
 // 右パネルの曲がる位置の地図: 進行方向を上にして、現在地との距離に応じて自動でズームする。操作は効かない
 @Composable
 fun TurnMap(center: Point, me: Point?, pts: List<Point>, night: Boolean, heading: Double, landmark: Point?) {
+    val ctx = LocalContext.current
     val distNow = if (me != null) dist(me, center) else 80f
     val z = (18.8 - (distNow.coerceIn(15f, 260f) / 260f) * 3.0).toDouble()
     // 曲がる地点を常に中心に置き、現在地は外側から近づくように見せる(前は中間地点にしていて分かりにくかった)
