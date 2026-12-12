@@ -289,6 +289,7 @@ fun NaviScreenInner() {
     var selectedRoute by remember { mutableStateOf<Route?>(null) }
     var routeOptionsFromBrowse by remember { mutableStateOf(false) }
     var voiceOn by remember { mutableStateOf(prefs.getBoolean("voice", true)) }
+    var startAnnouncementPending by remember { mutableStateOf(false) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var lastReroute by remember { mutableLongStateOf(0L) }
     var demoMode by remember { mutableStateOf(false) }
@@ -309,13 +310,19 @@ fun NaviScreenInner() {
             t.setAudioAttributes(attrs)
             t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(id: String?) {}
-                override fun onDone(id: String?) { am.abandonAudioFocusRequest(focus) }
-                override fun onError(id: String?) { am.abandonAudioFocusRequest(focus) }
+                override fun onDone(id: String?) {
+                    am.abandonAudioFocusRequest(focus)
+                    if (id == "route_start") startAnnouncementPending = false
+                }
+                override fun onError(id: String?) {
+                    am.abandonAudioFocusRequest(focus)
+                    if (id == "route_start") startAnnouncementPending = false
+                }
             })
         }
     }
     fun say(text: String, id: String) {
-        if (!voiceOn) return
+        if (!voiceOn || (startAnnouncementPending && id != "route_start")) return
         am.requestAudioFocus(focus)
         val speech = text.replace("角", "かど")
         val mp = runCatching {
@@ -333,6 +340,14 @@ fun NaviScreenInner() {
             mp.setOnCompletionListener { it.release(); tts.speak(speech, TextToSpeech.QUEUE_FLUSH, null, id) }
             mp.start()
         }
+    }
+
+    fun announceRouteStart(r: Route) {
+        if (!voiceOn) { startAnnouncementPending = false; return }
+        val arrival = SimpleDateFormat("a h時mm分", Locale.JAPAN)
+            .format(Date(System.currentTimeMillis() + (r.sec * 1000.0).toLong()))
+        startAnnouncementPending = true
+        say("ルート案内を開始します。目的地への到着予想時刻は${arrival}です。", "route_start")
     }
 
     // 時計・到着予定時刻・住所キャッシュ判定は10秒単位で十分。毎秒の画面全体再描画を避ける。
@@ -496,6 +511,7 @@ fun NaviScreenInner() {
             resetRouteState()
             pendingVias = emptyList()
             drawRoute(r)
+            announceRouteStart(r)
         }
     }
     fun chooseRoute(r: Route, demo: Boolean = false) {
@@ -504,6 +520,7 @@ fun NaviScreenInner() {
         routeOptionsFromBrowse = false
         route = r
         resetRouteState()
+        announceRouteStart(r)
         showRouteOptions = false
         demoMode = demo
         if (demo) {
@@ -707,7 +724,8 @@ fun NaviScreenInner() {
     }
     // 通常のナビ画面ではGPSが途絶えても現在地を推測で進めない。
     // 推測移動は明示的なデモ走行モードだけに限定する。
-    LaunchedEffect(stepIdx, route) {
+    LaunchedEffect(stepIdx, route, startAnnouncementPending) {
+        if (startAnnouncementPending) return@LaunchedEffect
         route?.steps?.getOrNull(stepIdx)?.let { st ->
             if (st.highway) return@let
             val dd = me?.let { dist(it, st.loc) } ?: Float.MAX_VALUE
