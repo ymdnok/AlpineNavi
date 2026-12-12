@@ -625,7 +625,9 @@ fun NaviScreenInner() {
         highwayFacilityLookup = null
         highwayFacilityLoading = false
         selectedHighwayFacilityIndex = 0
-        if (selected != null && selected.steps.any { it.highway || it.type == "on ramp" }) {
+        if (selected != null && selected.steps.any {
+                it.highway || it.type == "on ramp" || it.type == "off ramp"
+            }) {
             highwayFacilityLoading = true
             try {
                 highwayFacilityLookup = createHighwayFacilityProvider(ctx).findAlongRoute(selected)
@@ -1229,7 +1231,9 @@ fun NaviScreenInner() {
                     Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp), Alignment.Center) {
                         if (nextStep.highway && dNext < 1000 && nextStep.type in setOf("fork", "off ramp", "on ramp", "merge")) {
                             JunctionIllust(nextStep)
-                        } else if (nextStep.highway) {
+                        } else if (r.steps.any {
+                                it.highway || it.type == "on ramp" || it.type == "off ramp"
+                            }) {
                             HighwayFacilityPanel(
                                 facilities = highwayFacilityLookup?.facilities.orEmpty(),
                                 selectedIndex = selectedHighwayFacilityIndex,
