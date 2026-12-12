@@ -953,7 +953,15 @@ fun NaviScreenInner() {
                                 selected = facility.facilityId == highwayFacilityLookup?.facilities
                                     ?.getOrNull(selectedHighwayFacilityIndex)?.facilityId,
                                 tick = t1,
-                                gpsPoint = t2
+                                gpsPoint = t2,
+                                onClick = {
+                                    val index = highwayFacilityLookup?.facilities
+                                        ?.indexOfFirst { it.facilityId == facility.facilityId } ?: -1
+                                    if (index >= 0) {
+                                        Sfx.play(Sfx.CLICK)
+                                        selectedHighwayFacilityIndex = index
+                                    }
+                                }
                             )
                         }
                     }
@@ -2424,7 +2432,8 @@ private fun MapHighwayFacilityMarker(
     facility: HighwayFacility,
     selected: Boolean,
     tick: Int,
-    gpsPoint: Point?
+    gpsPoint: Point?,
+    onClick: () -> Unit
 ) {
     val mapView = mv ?: return
     val lat = facility.latitude ?: return
@@ -2448,6 +2457,7 @@ private fun MapHighwayFacilityMarker(
     Column(
         Modifier.offset { IntOffset(screen.x.toInt() - width / 2, screen.y.toInt() - width) }
             .widthIn(max = 112.dp)
+            .clickable(onClick = onClick)
             .background(if (selected) Color(0xFFFFC928) else Color(0xE91A2635), RoundedCornerShape(5.dp))
             .border(1.dp, if (selected) Color.White else color, RoundedCornerShape(5.dp))
             .padding(horizontal = 5.dp, vertical = 3.dp),
