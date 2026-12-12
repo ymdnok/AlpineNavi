@@ -120,6 +120,15 @@ private val Navy = Color(0xE61B2233)
 private val Teal = Color(0xFF19D3B5)
 private val Blue = Color(0xFF1E9BFF)
 
+// 外部投影(大画面)では現在地マークだけを拡大する。スマートフォンは従来サイズを維持。
+private fun alpineLocationPuck(ctx: Context): LocationPuck2D {
+    val projectedDisplay = ctx.resources.configuration.screenWidthDp >= 1000
+    return LocationPuck2D(
+        bearingImage = ImageHolder.from(R.drawable.alpine_puck),
+        scaleExpression = if (projectedDisplay) Value.valueOf(1.6) else null
+    )
+}
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -758,7 +767,7 @@ fun NaviScreenInner() {
                 enabled = true
                 puckBearingEnabled = true
                 puckBearing = PuckBearing.COURSE
-                locationPuck = LocationPuck2D(bearingImage = ImageHolder.from(R.drawable.alpine_puck))
+                locationPuck = alpineLocationPuck(ctx)
             }
         }
         drawRoute(null)
@@ -916,7 +925,7 @@ fun NaviScreenInner() {
             enabled = !estimating
             puckBearingEnabled = true
             puckBearing = PuckBearing.COURSE
-            locationPuck = LocationPuck2D(bearingImage = ImageHolder.from(R.drawable.alpine_puck))
+            locationPuck = alpineLocationPuck(ctx)
         }
     }
     LaunchedEffect(demoMode, route) {
@@ -969,13 +978,20 @@ fun NaviScreenInner() {
                         // 地図とルート線を先に用意してから、現在地マーク(パック)を有効にする
                         // (順番が逆だと、現在地マークがルート線の下に隠れることがある)
                         applyStyle(m, isNight, route?.pts ?: emptyList(), if (lmSet.size == LM.size) null else lmSet) {
-                            m.mapboxMap.setCamera(CameraOptions.Builder().zoom(16.0).build())
+                            // 画面サイズや表示先のDPIに左右されず、スマホと同じ100dp=約200mを基準にする。
+                            val initialLat = Math.toRadians(35.68)
+                            val mapDensity = c.resources.displayMetrics.density.toDouble()
+                            val initialZoom = kotlin.math.ln(
+                                (40075016.686 * kotlin.math.cos(initialLat) * (100.0 * mapDensity)) /
+                                    (512.0 * 200.0)
+                            ) / kotlin.math.ln(2.0)
+                            m.mapboxMap.setCamera(CameraOptions.Builder().zoom(initialZoom.coerceIn(1.0, 22.0)).build())
                             m.location.setLocationProvider(FilteredLocationProvider(c))
                             m.location.updateSettings {
                                 enabled = true
                                 puckBearingEnabled = true
                                 puckBearing = PuckBearing.COURSE
-                                locationPuck = LocationPuck2D(bearingImage = ImageHolder.from(R.drawable.alpine_puck))
+                                locationPuck = alpineLocationPuck(ctx)
                             }
                             mapStyleTick++
                         }
@@ -1983,13 +1999,14 @@ private fun AlpineMainMenu(onClose: () -> Unit, onSettings: () -> Unit) {
 @Composable
 fun ScaleMapButton(label: String, direction: Int, scaleMeters: Int, onStep: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
-    Box(Modifier.width(80.dp).background(Color(0xE018202B), RoundedCornerShape(5.dp))
+    Box(Modifier.width(112.dp).background(Color(0xE018202B), RoundedCornerShape(5.dp))
         .border(1.dp, Blue, RoundedCornerShape(5.dp))
         .combinedClickable(interactionSource = interaction, indication = null,
             onClick = { Sfx.play(Sfx.CLICK); onStep() },
             onLongClick = { Sfx.play(Sfx.LONGPRESS); onStep() })
         .padding(horizontal = 8.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
-        Text(label, color = Color(0xFF4FD8FF), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = Color(0xFF4FD8FF), fontSize = 14.sp, fontWeight = FontWeight.Bold,
+            maxLines = 1, softWrap = false)
     }
 }
 
@@ -2099,7 +2116,7 @@ fun TurnMap(center: Point, me: Point?, pts: List<Point>, night: Boolean, heading
                     enabled = true
                     puckBearingEnabled = true
                     puckBearing = PuckBearing.COURSE
-                    locationPuck = LocationPuck2D(bearingImage = ImageHolder.from(R.drawable.alpine_puck))
+                    locationPuck = alpineLocationPuck(ctx)
                 }
                 m.mapboxMap.setCamera(CameraOptions.Builder().center(camCenter).zoom(z).bearing(bearing).build())
             }
