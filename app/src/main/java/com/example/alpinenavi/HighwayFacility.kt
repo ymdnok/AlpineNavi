@@ -208,7 +208,7 @@ fun matchFacilitiesToRoute(
             bestDistance > maxDistanceMeters || bestProgress == null || !bestProgress.isFinite()
         ) null else facility.copy(routeProgressMeters = bestProgress)
     }.sortedBy { it.routeProgressMeters }
-    
-private const val MIN_CLEAR_SIDE_SEPARATION_METERS = 18.0
 }
+
+private const val MIN_CLEAR_SIDE_SEPARATION_METERS = 18.0
 
