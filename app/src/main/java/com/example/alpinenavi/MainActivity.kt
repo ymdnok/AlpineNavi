@@ -213,18 +213,23 @@ private fun guideText(s: Step, remainingMeters: Double): String {
 private fun countdownGuideText(s: Step, remaining: Int): String {
     val side = sideOnly(s.modifier)
     val named = s.label.trim().takeIf { it.isNotBlank() }
-    val place = if (s.turnSignal) "信号" else "交差点"
-    val head = if (remaining <= 1) "まもなく" else "まもなく${remaining}つ目の"
-    return when (s.modifier) {
-        "slight left", "slight right" ->
-            "${head}「${named ?: place}」を斜め${if (side == "左") "左" else "右"}方向です"
-        "uturn" ->
-            "${head}「${named ?: place}」を${side}斜め後方です"
-        else -> {
-            val dir = dirWord(s.modifier)
-            "${head}${if (remaining <= 1) place else "「${named ?: place}」"}を${dir}方向です"
-        }
+    val place = if (s.turnSignal) "信号" else "角"
+    val target = if (remaining <= 1) {
+        "この$place"
+    } else {
+        "${remaining}つ目の「${named ?: place}」"
     }
+    val direction = when (s.modifier) {
+        "left" -> "左です"
+        "right" -> "右です"
+        "slight left" -> "斜め左です"
+        "slight right" -> "斜め右です"
+        "sharp left" -> "大きく左です"
+        "sharp right" -> "大きく右です"
+        "uturn" -> "後方です"
+        else -> "${dirWord(s.modifier)}方向です"
+    }
+    return "${target}を${direction}"
 }
 
 private fun dirWord(m: String) = when (m) {
