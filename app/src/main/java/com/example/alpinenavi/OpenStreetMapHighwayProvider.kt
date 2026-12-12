@@ -118,6 +118,20 @@ class OpenStreetMapHighwayProvider(
                         if (tags.optString("picnic_table") == "yes") {
                             present(HighwayAmenity.PARK_AND_REST)
                         }
+                        // Missing OSM tags are not proof that an amenity is absent.
+                        // Preserve UNKNOWN for every category not explicitly tagged.
+                        HighwayAmenity.entries
+                            .filter { amenity -> none { it.amenity == amenity } }
+                            .forEach { amenity ->
+                                add(
+                                    HighwayAmenityInfo(
+                                        amenity = amenity,
+                                        presence = FacilityPresence.UNKNOWN,
+                                        sourceName = "OpenStreetMap",
+                                        sourceUrl = "https://www.openstreetmap.org/$osmId"
+                                    )
+                                )
+                            }
                     }
 
                     HighwayFacility(
