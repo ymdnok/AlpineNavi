@@ -619,7 +619,7 @@ fun NaviScreenInner() {
             // ルート線・端点マーカーが安全領域の境界に触れないよう少し余裕を取る。
             val zoomX = kotlin.math.ln((availableWidth * 0.90) / (512.0 * spanX)) / kotlin.math.ln(2.0)
             val zoomY = kotlin.math.ln((availableHeight * 0.90) / (512.0 * spanY)) / kotlin.math.ln(2.0)
-            val zoom = (minOf(zoomX, zoomY) - 0.08).coerceIn(2.0, 17.0)
+            val zoom = (minOf(zoomX, zoomY) - 0.08).coerceIn(0.0, 17.0)
             val worldScale = 512.0 * Math.pow(2.0, zoom)
             // 安全領域の中心を地図左半分の中心へ投影する。右側UIの領域は計算に含めない。
             val safeCenterX = (safeLeft + visibleMapWidth - safeRight) / 2.0
