@@ -3198,7 +3198,7 @@ private fun AlpineSearchPanel(
                                     } else {
                                         focusedResultKey = candidateKey
                                         onFocusCandidate(candidate)
-                                        message = "地図中央に表示しました。もう一度タップするとルート選択へ進みます"
+                                        message = ""
                                     }
                                 }.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(compass, color = Color(0xFF4FD8FF), fontSize = 24.sp)
@@ -3228,10 +3228,10 @@ private fun AlpineSearchPanel(
         }
         if (busy || message.isNotBlank()) {
             Box(
-                Modifier.fillMaxSize().background(Color(0x66000000)).clickable {
+                Modifier.fillMaxSize().clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) {
                     if (!busy) message = ""
-                },
-                contentAlignment = Alignment.Center
+                }.padding(top = maxHeight * 0.12f),
+                contentAlignment = Alignment.TopCenter
             ) {
                 Column(
                     Modifier.fillMaxWidth(0.78f)
