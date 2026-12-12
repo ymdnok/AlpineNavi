@@ -81,12 +81,19 @@ def main():
             coords = geom.get("coordinates") or []
             if not name or len(coords) < 2:
                 continue
-            # Only interchange names, not junction-only records, are candidates
-            # for the route's first entrance. Never derive a name from nearby text.
-            if re.search(r"(JCT|ジャンクション)", name, re.IGNORECASE):
-                continue
-            if not (re.search(r"IC$", name, re.IGNORECASE) or "インターチェンジ" in name):
-                continue
+            # N06_019 identifies the connection type: 1=一般IC, 2=スマートIC,
+            # 3=JCT, 4=その他. Use the official type code rather than requiring
+            # the display name to end in "IC" (e.g. "与野" is a valid IC name).
+            kind = str(props.get("N06_019") or "").strip()
+            if kind:
+                if kind not in ("1", "2"):
+                    continue
+            else:
+                # Compatibility fallback for source exports without the type field.
+                if re.search(r"(JCT|ジャンクション)", name, re.IGNORECASE):
+                    continue
+                if not (re.search(r"IC$", name, re.IGNORECASE) or "インターチェンジ" in name):
+                    continue
             lon, lat = float(coords[0]), float(coords[1])
             if not (-180 <= lon <= 180 and -90 <= lat <= 90):
                 continue
