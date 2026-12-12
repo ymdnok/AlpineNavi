@@ -49,10 +49,10 @@ fun HighwayFacilityPanel(
             .border(1.dp, Color(0xFF35434D), RoundedCornerShape(7.dp))
             .padding(horizontal = 10.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(7.dp)
+        verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         // ハイウェイモードの進行方向表示。ページ数や施設説明は表示しない。
-        Text("↑", color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Black)
+        Text("↑", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black)
 
         if (ordered.isEmpty()) {
             val statusText = when {
@@ -68,14 +68,14 @@ fun HighwayFacilityPanel(
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(Color(0xFF202C35), RoundedCornerShape(5.dp))
                             .border(1.dp, Color(0xFF43535E), RoundedCornerShape(5.dp))
-                            .padding(horizontal = 9.dp, vertical = 9.dp),
+                            .padding(horizontal = 9.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
@@ -119,8 +119,8 @@ fun HighwayFacilityPanel(
                                 Text(
                                     amenity.icon(),
                                     color = Color.White,
-                                    fontSize = 19.sp,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp)
+                                    fontSize = 16.sp,
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 0.dp)
                                 )
                             }
                         }
