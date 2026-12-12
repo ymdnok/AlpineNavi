@@ -107,7 +107,8 @@ def main():
             raise RuntimeError("No named IC point records found in N06 Joint layer; refusing to create an empty asset")
         result = sorted(entries.values(), key=lambda item: (item["name"], item["lon"], item["lat"]))
         OUT.write_text(json.dumps({"source": "MLIT National Land Numerical Information N06 2025", "license": "CC BY 4.0", "count": len(result), "entries": result}, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
-        counts = {kind: sum(1 for item in result if item["type"] == kind) for kind in ("IC", "SMART_IC", "JCT")}\n        print("Generated", OUT, "with", len(result), "highway joints:", counts)
+        counts = {kind: sum(1 for item in result if item["type"] == kind) for kind in ("IC", "SMART_IC", "JCT")}
+        print("Generated", OUT, "with", len(result), "highway joints:", counts)
 
 if __name__ == "__main__":
     main()
