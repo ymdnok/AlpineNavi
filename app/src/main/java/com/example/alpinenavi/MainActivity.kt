@@ -1544,9 +1544,13 @@ fun NaviScreenInner() {
                     }
                     1 -> BarBtn("MENU", sound = Sfx.MENU) { showMenu = true }
                     else -> run {
-                        Box(Modifier.width(80.dp).height(72.dp).clickable {
-                            Sfx.play(Sfx.MENU); showSearch = true
-                        }, Alignment.Center) {
+                        val naviPatternSrc = remember { MutableInteractionSource() }
+                        val naviPatternPressed by naviPatternSrc.collectIsPressedAsState()
+                        Box(Modifier.width(80.dp).height(72.dp)
+                            .background(if (naviPatternPressed) Color(0xFFFFD700) else Color.Transparent)
+                            .clickable(interactionSource = naviPatternSrc, indication = null) {
+                                Sfx.play(Sfx.MENU); showSearch = true
+                            }, Alignment.Center) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 NaviIcon()
                                 Text("NAVI", color = Color.White, fontSize = 12.sp)
