@@ -310,6 +310,9 @@ fun NaviScreenInner() {
     var selectedRoute by remember { mutableStateOf<Route?>(null) }
     var routeOptionsFromBrowse by remember { mutableStateOf(false) }
     var voiceOn by remember { mutableStateOf(prefs.getBoolean("voice", true)) }
+    var navigationVolume by remember { mutableFloatStateOf(prefs.getFloat("navigation_volume", 0.85f)) }
+    var effectsVolume by remember { mutableFloatStateOf(prefs.getFloat("effects_volume", 0.75f)) }
+    SideEffect { Sfx.setVolume(effectsVolume) }
     var startAnnouncementPending by remember { mutableStateOf(false) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var lastReroute by remember { mutableLongStateOf(0L) }
@@ -318,7 +321,7 @@ fun NaviScreenInner() {
 
     val attrs = remember {
         AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+            .setUsage(AudioAttributes.USAGE_MEDIA)
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
     }
     val am = remember { ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
@@ -356,9 +359,14 @@ fun NaviScreenInner() {
             }
         }.getOrNull()
         if (mp == null) {
-            tts.speak(speech, TextToSpeech.QUEUE_FLUSH, null, id)
+            tts.speak(speech, TextToSpeech.QUEUE_FLUSH, Bundle().apply {
+                putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, navigationVolume.coerceIn(0f, 1f))
+            }, id)
         } else {
-            mp.setOnCompletionListener { it.release(); tts.speak(speech, TextToSpeech.QUEUE_FLUSH, null, id) }
+            mp.setVolume((navigationVolume * effectsVolume).coerceIn(0f, 1f), (navigationVolume * effectsVolume).coerceIn(0f, 1f))
+            mp.setOnCompletionListener { it.release(); tts.speak(speech, TextToSpeech.QUEUE_FLUSH, Bundle().apply {
+                putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, navigationVolume.coerceIn(0f, 1f))
+            }, id) }
             mp.start()
         }
     }
@@ -1386,38 +1394,54 @@ fun NaviScreenInner() {
     }
 
     if (showSettings) {
-        AlertDialog(onDismissRequest = { showSettings = false },
-            title = { Text("設定") },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("音声案内", modifier = Modifier.weight(1f))
-                        Switch(checked = voiceOn, onCheckedChange = {
-                            voiceOn = it
-                            prefs.edit().putBoolean("voice", it).apply()
-                        })
+        AlpineSettingsScreen(
+            dayMode = dayMode,
+            landmarkSet = lmSet,
+            landmarkOptions = LM.map { it.first to it.second },
+            navigationVolume = navigationVolume,
+            effectsVolume = effectsVolume,
+            onClose = { Sfx.play(Sfx.CLICK); showSettings = false },
+            onDayModeChange = { mode ->
+                dayMode = mode
+                prefs.edit().putString("daynight", mode).apply()
+            },
+            onLandmarkChange = { key, enabled ->
+                lmSet = if (enabled) lmSet + key else lmSet - key
+                prefs.edit().putString("lm", if (lmSet.size == LM.size) "ALL" else lmSet.joinToString(",")).apply()
+            },
+            onHomeLauncher = {
+                Sfx.play(Sfx.CLICK)
+                runCatching { ctx.startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
+                    .onFailure { Toast.makeText(ctx, "ホームアプリ設定を開けませんでした", Toast.LENGTH_SHORT).show() }
+            },
+            onNavigationVolumeChange = { value ->
+                navigationVolume = value.coerceIn(0f, 1f)
+                prefs.edit().putFloat("navigation_volume", navigationVolume).apply()
+                runCatching {
+                    val player = MediaPlayer()
+                    val afd = ctx.resources.openRawResourceFd(R.raw.snd_guide)
+                    player.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                    player.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                    afd.close()
+                    player.setVolume((navigationVolume * effectsVolume).coerceIn(0f, 1f),
+                        (navigationVolume * effectsVolume).coerceIn(0f, 1f))
+                    player.setOnCompletionListener { mp ->
+                        mp.release()
+                        val params = Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, navigationVolume) }
+                        tts.speak("この音量で案内します。", TextToSpeech.QUEUE_FLUSH, params, "settings_volume_preview")
                     }
-                    TextButton(onClick = { Sfx.play(Sfx.CLICK); showSettings = false; showLm = true }) { Text("ランドマークの設定") }
-                    TextButton(onClick = { Sfx.play(Sfx.CLICK); runCatching { ctx.startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) } }) {
-                        Text("ホームアプリに設定する")
-                    }
-                    TextButton(onClick = { Sfx.play(Sfx.CLICK); ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }) {
-                        Text("曲名表示: 通知へのアクセスを許可する")
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Text("昼夜モード", fontSize = 14.sp)
-                    Row {
-                        for ((k, label) in listOf("auto" to "自動", "day" to "昼", "night" to "夜")) {
-                            TextButton(onClick = { Sfx.play(Sfx.CLICK); dayMode = k; prefs.edit().putString("daynight", k).apply() }) {
-                                Text(if (dayMode == k) "●$label" else label)
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Text("オーディオは準備中です", fontSize = 13.sp)
+                    player.prepare()
+                    player.start()
                 }
             },
-            confirmButton = { TextButton(onClick = { Sfx.play(Sfx.CLICK); showSettings = false }) { Text("閉じる") } })
+            onEffectsVolumeChange = { value ->
+                effectsVolume = value.coerceIn(0f, 1f)
+                prefs.edit().putFloat("effects_volume", effectsVolume).apply()
+                Sfx.setVolume(effectsVolume)
+                Sfx.play(Sfx.MENU)
+            }
+        )
     }
 
     if (showLm) {
@@ -2415,12 +2439,15 @@ object Sfx {
     const val LONGPRESS = 4
     private var pool: SoundPool? = null
     private val ids = IntArray(5)
+    @Volatile private var volume = 0.75f
+
+    fun setVolume(value: Float) { volume = value.coerceIn(0f, 1f) }
 
     fun init(ctx: Context) {
         if (pool != null) return
         val p = SoundPool.Builder().setMaxStreams(4)
             .setAudioAttributes(AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                .setUsage(AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
             .build()
         ids[PANEL] = p.load(ctx, R.raw.snd_panel, 1)
@@ -2432,7 +2459,8 @@ object Sfx {
 
     fun play(i: Int) {
         val id = ids[i]
-        if (id != 0) pool?.play(id, 1f, 1f, 1, 0, 1f)
+        val v = if (i == CLICK) 1f else volume
+        if (id != 0) pool?.play(id, v, v, 1, 0, 1f)
     }
 }
 
