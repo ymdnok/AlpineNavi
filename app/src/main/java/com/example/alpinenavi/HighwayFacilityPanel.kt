@@ -27,6 +27,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -70,7 +74,24 @@ fun HighwayFacilityPanel(
 
     Column(
         modifier = modifier
-            .background(Color(0xFF11161C))
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFF080D14), Color(0xFF101B27), Color(0xFF05080D))
+                )
+            )
+            .drawBehind {
+                // 風を切る流線を静止背景として下部に配置
+                val lineColor = Color(0xFF8DAFC7).copy(alpha = 0.12f)
+                for (i in 0..5) {
+                    val y = size.height * (0.72f + i * 0.045f)
+                    val path = Path().apply {
+                        moveTo(size.width * (0.30f - i * 0.025f), y)
+                        cubicTo(size.width * 0.52f, y - 18.dp.toPx(),
+                            size.width * 0.78f, y + 12.dp.toPx(), size.width * 1.04f, y - 8.dp.toPx())
+                    }
+                    drawPath(path, lineColor, style = Stroke(width = if (i % 2 == 0) 2.5.dp.toPx() else 1.dp.toPx()))
+                }
+            }
             .padding(horizontal = 7.dp, vertical = 7.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp)
@@ -78,16 +99,14 @@ fun HighwayFacilityPanel(
         // 白枠の上向き矢印。押すたび次の3施設へ進み、最後のページから先頭へ戻る。
         Box(
             modifier = Modifier
-                .size(width = 104.dp, height = 52.dp)
-                .background(Color(0xFF26323E), RoundedCornerShape(5.dp))
-                .border(2.dp, Color.White, RoundedCornerShape(5.dp))
+                .size(width = 84.dp, height = 42.dp)
                 .clickable(enabled = ordered.size > 3) {
                     val next = pageStart + 3
                     onSelectedIndexChange(if (next >= ordered.size) 0 else next)
                 },
             contentAlignment = Alignment.Center
         ) {
-            Text("▲", color = HighwayWhite, fontSize = 29.sp, fontWeight = FontWeight.Black)
+            Text("▲", color = HighwayWhite, fontSize = 34.sp, fontWeight = FontWeight.Black)
         }
 
         if (page.isEmpty()) {
@@ -108,32 +127,64 @@ fun HighwayFacilityPanel(
                 verticalAlignment = Alignment.Top
             ) {
                 // 施設名リストと距離・所要時間を分離。右列は各施設の行に対応する。
-                Column(
-                    modifier = Modifier.weight(0.78f),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    page.asReversed().forEachIndexed { index, facility ->
-                        HighwayFacilityRow(
-                            facility = facility,
-                            currentProgressMeters = currentProgressMeters,
-                            onInfoClick = { infoFacility = facility }
+                Box(modifier = Modifier.weight(0.78f).fillMaxHeight()) {
+                    // 施設カードの裏側を縦に通すルート線。種別と名称の間に見せる。
+                    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                        val x = 61.dp.toPx()
+                        drawLine(
+                            color = Color(0xFF1688FF),
+                            start = Offset(x, 8.dp.toPx()),
+                            end = Offset(x, size.height - 19.dp.toPx()),
+                            strokeWidth = 4.dp.toPx(),
+                            cap = androidx.compose.ui.graphics.StrokeCap.Round
                         )
-                        if (index < page.lastIndex) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().height(22.dp),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                facility.visibleAmenities().forEach { amenity ->
-                                    Text(
-                                        amenity.icon(),
-                                        color = HighwayWhite,
-                                        fontSize = 16.sp,
-                                        modifier = Modifier.padding(horizontal = 5.dp)
-                                    )
+                    }
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(bottom = 22.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        page.asReversed().forEachIndexed { index, facility ->
+                            HighwayFacilityRow(
+                                facility = facility,
+                                currentProgressMeters = currentProgressMeters,
+                                onInfoClick = { infoFacility = facility }
+                            )
+                            if (index < page.lastIndex) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().height(22.dp),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    facility.visibleAmenities().forEach { amenity ->
+                                        Text(
+                                            amenity.icon(),
+                                            color = HighwayWhite,
+                                            fontSize = 16.sp,
+                                            modifier = Modifier.padding(horizontal = 5.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
+                    }
+                    // リスト最下部の現在地マーク。リングは使わず、塗りつぶしマークにする。
+                    Row(
+                        modifier = Modifier.align(Alignment.BottomStart).padding(start = 53.dp, bottom = 0.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        androidx.compose.foundation.Canvas(Modifier.size(17.dp)) {
+                            val c = Offset(size.width / 2, size.height / 2)
+                            drawCircle(Color(0xFF1E9BFF), radius = size.minDimension * 0.42f, center = c)
+                            val pointer = Path().apply {
+                                moveTo(c.x, 0f)
+                                lineTo(c.x - size.width * 0.25f, c.y)
+                                lineTo(c.x + size.width * 0.25f, c.y)
+                                close()
+                            }
+                            drawPath(pointer, Color(0xFF1E9BFF))
+                        }
+                        Spacer(Modifier.width(7.dp))
+                        Text("▼", color = HighwayWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                     }
                 }
                 Column(
@@ -201,26 +252,26 @@ private fun HighwayFacilityRow(
                 Brush.verticalGradient(listOf(HighwayDeepGreen, HighwayGreen)),
                 RoundedCornerShape(7.dp)
             )
-            .border(2.dp, Color.White, RoundedCornerShape(7.dp))
             .padding(horizontal = 5.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .width(43.dp)
-                .height(54.dp)
-                .background(Color.Transparent),
+                .width(54.dp)
+                .height(48.dp)
+                .background(Color(0xFF0B5B2A), RoundedCornerShape(4.dp))
+                .border(0.8.dp, Color.White, RoundedCornerShape(4.dp)),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 typeLabel,
                 color = HighwayWhite,
-                fontSize = 27.sp,
+                fontSize = 24.sp,
                 fontWeight = FontWeight.Black,
                 maxLines = 1
             )
         }
-        Spacer(Modifier.width(4.dp))
+        Spacer(Modifier.width(16.dp))
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -231,7 +282,7 @@ private fun HighwayFacilityRow(
             Text(
                 facility.name,
                 color = HighwayWhite,
-                fontSize = 18.sp,
+                fontSize = 20.sp,
                 fontWeight = if (isJct || !isRest) FontWeight.Bold else FontWeight.Black,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -243,7 +294,6 @@ private fun HighwayFacilityRow(
                 modifier = Modifier
                     .size(46.dp)
                     .background(Color(0xFF536477), RoundedCornerShape(6.dp))
-                    .border(2.dp, Color.White, RoundedCornerShape(6.dp))
                     .clickable(onClick = onInfoClick),
                 contentAlignment = Alignment.Center
             ) {
@@ -261,19 +311,19 @@ private fun HighwayFacilityMetrics(facility: HighwayFacility, currentProgressMet
         (facility.routeProgressMeters!! - currentProgressMeters).coerceAtLeast(0.0)
     } else null
     val distanceText = remaining?.let {
-        if (it >= 1000.0) "%.1f".format(it / 1000.0) + "km" else "${it.roundToInt()}m"
+        if (it >= 1000.0) "%.1f".format(it / 1000.0) + "km" else "${(it / 50.0).roundToInt() * 50}m"
     } ?: "—"
     val etaText = remaining?.let { "${(it / 1000.0 / 80.0 * 60.0).roundToInt()}分" } ?: "—"
     Column(
         modifier = Modifier.fillMaxWidth().height(70.dp)
             .background(HighwayCharcoal, RoundedCornerShape(5.dp))
-            .border(1.dp, Color.White, RoundedCornerShape(5.dp))
+            .border(0.8.dp, Color.White, RoundedCornerShape(5.dp))
             .padding(horizontal = 2.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text(etaText, color = HighwayWhite, fontSize = 13.sp, maxLines = 1)
-        Text(distanceText, color = HighwayWhite, fontSize = 12.sp, maxLines = 1)
+        Text(etaText, color = HighwayWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(distanceText, color = HighwayWhite, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
