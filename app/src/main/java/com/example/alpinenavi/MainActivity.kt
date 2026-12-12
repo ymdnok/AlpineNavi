@@ -1635,6 +1635,7 @@ fun NaviScreenInner() {
 
     if (showMenu) {
         AlpineMainMenu(
+            animateEntrance = !navPanelShow,
             onClose = { showMenu = false },
             onSettings = { showMenu = false; showSettings = true }
         )
@@ -1817,7 +1818,7 @@ fun NaviScreenInner() {
             if (searchStartsNearby) "nearby" else "menu",
             if (mapBrowseMode) "地図中央" else "現在地",
             { clearFacilityMapBrowseState(); showSearch = false; showSettings = true },
-            animateEntrance = !searchStartsNearby,
+            animateEntrance = !navPanelShow && !searchStartsNearby,
             nearbyCenter = if (mapBrowseMode) (mapBrowseCenter ?: mv?.mapboxMap?.cameraState?.center) else me,
             nearbySearchTick = mapBrowseTick,
             onResultsVisibility = { visible ->
@@ -1884,7 +1885,7 @@ fun NaviScreenInner() {
     }}
 
 @Composable
-private fun AlpineMainMenu(onClose: () -> Unit, onSettings: () -> Unit) {
+private fun AlpineMainMenu(onClose: () -> Unit, onSettings: () -> Unit, animateEntrance: Boolean = true) {
     val ctx = LocalContext.current
     val pm = ctx.packageManager
     var category by remember { mutableStateOf("ソース") }
@@ -1911,19 +1912,24 @@ private fun AlpineMainMenu(onClose: () -> Unit, onSettings: () -> Unit) {
         else launcherApps
     }
 
-    LaunchedEffect(Unit) {
-        overlayVisible = true
-        kotlinx.coroutines.delay(375)
-        entranceStage = 1
-        kotlinx.coroutines.delay(375)
-        entranceStage = 2
+    LaunchedEffect(animateEntrance) {
+        if (animateEntrance) {
+            overlayVisible = true
+            kotlinx.coroutines.delay(375)
+            entranceStage = 1
+            kotlinx.coroutines.delay(375)
+            entranceStage = 2
+        } else {
+            overlayVisible = true
+            entranceStage = 2
+        }
     }
 
     BoxWithConstraints(
         Modifier.fillMaxSize().background(
-            Color.Black.copy(alpha = animateFloatAsState(
+            Color.Black.copy(alpha = if (animateEntrance) animateFloatAsState(
                 if (overlayVisible) 0xB8 / 255f else 0f, tween(750), label = "mainMenuOverlayAlpha"
-            ).value)
+            ).value else if (overlayVisible) 0xB8 / 255f else 0f)
         ),
         contentAlignment = Alignment.Center
     ) {
@@ -1931,9 +1937,9 @@ private fun AlpineMainMenu(onClose: () -> Unit, onSettings: () -> Unit) {
         // 目的地メニューの出現アニメーションを左右反転
         val startX = with(density) { -maxWidth.toPx() * 0.42f }
         val startY = with(density) { maxHeight.toPx() * 0.40f }
-        val panelX by animateFloatAsState(if (entranceStage >= 2) 0f else startX, tween(375), label = "mainMenuPanelX")
-        val panelY by animateFloatAsState(if (entranceStage >= 1) 0f else startY, tween(375), label = "mainMenuPanelY")
-        val panelScale by animateFloatAsState(if (entranceStage >= 2) 1f else 0.10f, tween(375), label = "mainMenuPanelScale")
+        val panelX = if (animateEntrance) animateFloatAsState(if (entranceStage >= 2) 0f else startX, tween(375), label = "mainMenuPanelX").value else 0f
+        val panelY = if (animateEntrance) animateFloatAsState(if (entranceStage >= 1) 0f else startY, tween(375), label = "mainMenuPanelY").value else 0f
+        val panelScale = if (animateEntrance) animateFloatAsState(if (entranceStage >= 2) 1f else 0.10f, tween(375), label = "mainMenuPanelScale").value else 1f
 
         Column(
             Modifier.fillMaxWidth(0.96f).fillMaxHeight(0.94f)
