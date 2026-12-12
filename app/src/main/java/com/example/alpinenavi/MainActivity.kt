@@ -358,16 +358,30 @@ fun NaviScreenInner() {
     var navigationVolume by remember { mutableFloatStateOf(prefs.getFloat("navigation_volume", 0.85f)) }
     var effectsVolume by remember { mutableFloatStateOf(prefs.getFloat("effects_volume", 0.75f)) }
     SideEffect { Sfx.setVolume(effectsVolume) }
-    LaunchedEffect(showRouteOptions, routeOptions, selectedRoute) {
-        val target = routeOptions.firstOrNull { it.kind == selectedRoute?.kind }
-            ?: routeOptions.firstOrNull { it.kind == "推奨" }
-            ?: routeOptions.firstOrNull()
-        verifiedEntranceIcName = null
-        if (showRouteOptions && target != null &&
-            target.steps.any { it.highway || it.type == "on ramp" || it.type == "off ramp" }
+    val entranceIcTarget = routeOptions.firstOrNull { it.kind == selectedRoute?.kind }
+        ?: routeOptions.firstOrNull { it.kind == "推奨" }
+        ?: routeOptions.firstOrNull()
+    LaunchedEffect(
+        showRouteOptions,
+        entranceIcTarget?.kind,
+        entranceIcTarget?.pts?.size,
+        entranceIcTarget?.pts?.firstOrNull(),
+        entranceIcTarget?.pts?.lastOrNull()
+    ) {
+        if (!showRouteOptions || entranceIcTarget == null ||
+            !entranceIcTarget.steps.any { it.highway || it.type == "on ramp" || it.type == "off ramp" }
         ) {
-            verifiedEntranceIcName = withContext(Dispatchers.Default) {
-                findVerifiedEntranceIc(ctx, target)
+            verifiedEntranceIcName = null
+        } else {
+            val resolvedName = withContext(Dispatchers.Default) {
+                findVerifiedEntranceIc(ctx, entranceIcTarget)
+            }
+            // 計算中に選択ルートが切り替わっていない場合だけ反映する。
+            val stillSelected = routeOptions.firstOrNull { it.kind == selectedRoute?.kind }
+                ?: routeOptions.firstOrNull { it.kind == "推奨" }
+                ?: routeOptions.firstOrNull()
+            if (showRouteOptions && stillSelected === entranceIcTarget) {
+                verifiedEntranceIcName = resolvedName
             }
         }
     }
@@ -1097,15 +1111,15 @@ fun NaviScreenInner() {
                 val entranceIcName = if (showEntranceIcPanel) verifiedEntranceIcName else null
                 if (showEntranceIcPanel) {
                     Column(Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 8.dp)
-                        .widthIn(max = 290.dp).background(Color(0xFF078C32), RoundedCornerShape(5.dp))
-                        .border(2.dp, Color.White, RoundedCornerShape(5.dp)).padding(horizontal = 14.dp, vertical = 7.dp)) {
-                        Text("高速道路 入口IC", color = Color.White, fontSize = 12.sp)
-                        Text(entranceIcName ?: "IC名を確認できません", color = Color.White, fontSize = 18.sp,
+                        .widthIn(min = 220.dp, max = 340.dp).background(Color(0xFF078C32), RoundedCornerShape(5.dp))
+                        .border(2.dp, Color.White, RoundedCornerShape(5.dp)).padding(horizontal = 18.dp, vertical = 11.dp)) {
+                        Text("高速道路 入口IC", color = Color.White, fontSize = 15.sp)
+                        Text(entranceIcName ?: "IC名を確認できません", color = Color.White, fontSize = 23.sp,
                             fontWeight = FontWeight.Bold, maxLines = 2)
                     }
                 }
                 Column(Modifier.align(Alignment.TopStart)
-                    .padding(start = 8.dp, top = if (showEntranceIcPanel) 82.dp else 8.dp),
+                    .padding(start = 8.dp, top = if (showEntranceIcPanel) 112.dp else 8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (!showRouteOptions && !mapBrowseMode && !showSearch) {
                         Box(Modifier.background(Navy, RoundedCornerShape(7.dp)).padding(horizontal = 14.dp, vertical = 8.dp)) {
