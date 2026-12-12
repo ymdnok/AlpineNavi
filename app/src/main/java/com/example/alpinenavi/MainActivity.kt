@@ -165,7 +165,17 @@ private fun guideText(s: Step): String {
     val n = if (s.turnSignal) s.signals else s.corners
     if (dir == "" || s.type == "arrive" || n < 1 || n > 8) return s.text
     val place = if (s.turnSignal) "信号" else "角"
-    val head = if (n == 1) "次の$place" else "${n}つ目の$place"
+    val head = if (n == 1) "この$place" else "${n}つ目の$place"
+    return "${head}を${dir}方向です"
+}
+
+private fun countdownGuideText(s: Step, remaining: Int): String {
+    val dir = dirWord(s.modifier)
+    val place = if (s.turnSignal) "信号" else "角"
+    val head = when {
+        remaining <= 1 -> "この$place"
+        else -> "${remaining}つ目の$place"
+    }
     return "${head}を${dir}方向です"
 }
 
@@ -656,20 +666,35 @@ fun NaviScreenInner() {
                     say("間もなく${dir}方向です。$lane$lmk", "near$stepIdx")
                 }
             } else {
-                // 一般道: 300m→200m→100mで段階的に予告し、30m付近で「この信号/角」を案内する
-                for (stage in intArrayOf(300, 200, 100)) {
-                    if (dir != "" && dd <= stage && spoken.add("$stepIdx-$stage")) {
-                        val extra = if (stage == 100) {
-                            val lane = if (side != "" && cur.lanes >= 3) "${side}の車線にお進みください。" else ""
-                            val lmk = landmarks[stepIdx]?.let { "${it.first}が目印です。" } ?: ""
-                            "$lane$lmk"
-                        } else ""
-                        say("間もなく${stage}m先${dir}方向です。$extra", "near$stepIdx-$stage")
+                // 一般道: 3km→1km→500m。500m以降は3つ目の信号/角が近づくなら
+                // カウントダウン、そうでなければ300m案内の後にカウントダウンへ移行する。
+                val remainingMeters = (cur.along - myAlong).coerceAtLeast(0.0)
+                val intersectionAlongs = if (cur.turnSignal) cur.signalAlongs else cur.cornerAlongs
+                val remainingIntersections = intersectionAlongs.count { it > myAlong + 5.0 } + 1
+                if (remainingMeters > 3000.0 && spoken.add("$stepIdx-straight")) {
+                    say("この先、しばらく道なりです。次の案内ポイントに近づいたら案内します。", "straight$stepIdx")
+                }
+                for (stage in intArrayOf(3000, 1000, 500)) {
+                    if (dir != "" && remainingMeters <= stage && remainingMeters > stage - 100.0 &&
+                        spoken.add("$stepIdx-$stage")) {
+                        say("およそ${if (stage == 3000) "3キロ" else if (stage == 1000) "1キロ" else "500メートル"}先、${dir}方向です。",
+                            "near$stepIdx-$stage")
                     }
                 }
-                val place = if (cur.turnSignal) "信号" else "角"
-                if (dir != "" && dd <= 30f && spoken.add("$stepIdx-near")) {
-                    say("この${place}を${dir}方向です", "here$stepIdx")
+                val countdownStartsAt = if (remainingIntersections >= 3) 500.0 else 300.0
+                if (dir != "" && remainingMeters <= countdownStartsAt) {
+                    if (remainingIntersections < 3 && remainingMeters <= 300.0 &&
+                        spoken.add("$stepIdx-300")) {
+                        say("およそ300メートル先、${dir}方向です。", "near$stepIdx-300")
+                    }
+                    if (spoken.add("$stepIdx-count-$remainingIntersections")) {
+                        say(countdownGuideText(cur, remainingIntersections), "count$stepIdx-$remainingIntersections")
+                    }
+                }
+                if (dir != "" && remainingMeters <= 100.0 && spoken.add("$stepIdx-final")) {
+                    val lane = if (side != "" && cur.lanes >= 3) "${side}の車線にお進みください。" else ""
+                    val lmk = landmarks[stepIdx]?.let { "${it.first}が目印です。" } ?: ""
+                    if (lane.isNotBlank() || lmk.isNotBlank()) say("$lane$lmk", "extra$stepIdx")
                 }
             }
         }
@@ -682,7 +707,7 @@ fun NaviScreenInner() {
         if (offSince != 0L && now2 - offSince > 1500 && now2 - lastReroute > 8000) {
             lastReroute = now2
             offSince = 0L
-            say("ルートを再検索します", "reroute")
+            say("ルートを外れました。新しいルートを探索します。", "reroute")
             val hd = if (heading >= 0) heading else null
             val goal = r.pts.last()
             val gname = r.dest
