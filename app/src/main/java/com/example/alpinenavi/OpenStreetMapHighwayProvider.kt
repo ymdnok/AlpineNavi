@@ -57,6 +57,8 @@ class OpenStreetMapHighwayProvider(
                             append("nwr(around:$SEARCH_RADIUS_METERS,$lat,$lon)[highway=motorway_junction];")
                             append("nwr(around:$SEARCH_RADIUS_METERS,$lat,$lon)[highway=services];")
                             append("nwr(around:$SEARCH_RADIUS_METERS,$lat,$lon)[highway=rest_area];")
+                            append("nwr(around:$SEARCH_RADIUS_METERS,$lat,$lon)[amenity=rest_area];")
+                            append("nwr(around:$SEARCH_RADIUS_METERS,$lat,$lon)[amenity=parking][parking=services];")
                         }
                         append(");out center tags;")
                     }
@@ -72,16 +74,29 @@ class OpenStreetMapHighwayProvider(
 
                 val facilities = elements.mapNotNull { (osmId, element) ->
                     val tags = element.optJSONObject("tags") ?: return@mapNotNull null
-                    val name = sequenceOf("name", "name:ja", "official_name", "short_name", "alt_name", "ref")
+                    val highwayTag = tags.optString("highway")
+                    val amenityTag = tags.optString("amenity")
+                    val parkingTag = tags.optString("parking")
+                    val taggedName = sequenceOf("name:ja", "name", "official_name", "short_name", "alt_name", "ref")
                         .map { tags.optString(it).trim() }
                         .firstOrNull { it.isNotBlank() }
-                        ?: return@mapNotNull null
-                    val highwayTag = tags.optString("highway")
-                    val facilityType = when (highwayTag) {
-                        "motorway_junction" -> if (
-                            Regex("(JCT|ジャンクション)", RegexOption.IGNORE_CASE).containsMatchIn(name)
+                    val facilityType = when {
+                        highwayTag == "motorway_junction" -> if (
+                            Regex("(JCT|ジャンクション)", RegexOption.IGNORE_CASE)
+                                .containsMatchIn(taggedName.orEmpty())
                         ) HighwayFacilityType.JCT else HighwayFacilityType.IC
-                        "services", "rest_area" -> classifyRestAreaType(name)
+                        highwayTag == "services" || highwayTag == "rest_area" ||
+                            amenityTag == "rest_area" ||
+                            (amenityTag == "parking" && parkingTag == "services") ->
+                            classifyRestAreaType(taggedName.orEmpty())
+                        else -> return@mapNotNull null
+                    }
+                    // OSMの休憩施設ポリゴンには名称が付いていない場合がある。
+                    // 名前がないことだけを理由に施設レコードを捨てない。
+                    val name = taggedName ?: when (facilityType) {
+                        HighwayFacilityType.SA -> "SA（名称未登録）"
+                        HighwayFacilityType.PA -> "PA（名称未登録）"
+                        HighwayFacilityType.REST_AREA -> "休憩施設（名称未登録）"
                         else -> return@mapNotNull null
                     }
                     val center = element.optJSONObject("center")
