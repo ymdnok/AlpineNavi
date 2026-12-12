@@ -349,6 +349,9 @@ fun NaviScreenInner() {
     var highwayFacilityLoading by remember { mutableStateOf(false) }
     var selectedHighwayFacilityIndex by remember { mutableIntStateOf(0) }
     var navBarPattern by remember { mutableIntStateOf(0) }
+    var mapDisplayMode by remember { mutableStateOf("map") }
+    var showDisplayPicker by remember { mutableStateOf(false) }
+    var northMv by remember { mutableStateOf<MapView?>(null) }
     val landmarks = remember { mutableMapOf<Int, Pair<String, Point>>() }
     val lmAsked = remember { mutableSetOf<Int>() }
     var lmSet by remember { mutableStateOf(loadLm(prefs)) }
@@ -1261,6 +1264,15 @@ fun NaviScreenInner() {
 
                 }
                 }
+                if (!showRouteOptions && !mapBrowseMode && !showSearch && !showFacilityList) {
+                    Box(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp)
+                        .background(Color(0xD91A2029), RoundedCornerShape(4.dp))
+                        .border(1.dp, Color(0xFF8B9AA8), RoundedCornerShape(4.dp))
+                        .clickable { mapDisplayMode = if (mapDisplayMode == "split") "map" else "split"; follow = true }
+                        .padding(horizontal = 10.dp, vertical = 6.dp)) {
+                        Text(if (mapDisplayMode == "split") "1画面表示" else "2画面表示", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    }
+                }
                 if ((showFacilityList || (mapBrowseMode && !showSearch)) && !showRouteOptions) {
                     // 施設リスト中は左半分の地図領域の中央、それ以外は全画面中央に表示。
                     // 施設リストが右半分を覆うため、見えている左半分の中央に十字を置く。
@@ -1442,6 +1454,40 @@ fun NaviScreenInner() {
                         }
                     }
                 }            }
+            if (mapDisplayMode == "split") {
+                Box(Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
+                    AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
+                        MapView(c).also { m ->
+                            northMv = m
+                            attachMapDebugLogging(m)
+                            m.scalebar.enabled = false
+                            m.compass.enabled = false
+                            m.gestures.updateSettings {
+                                rotateEnabled = false; pitchEnabled = false
+                            }
+                            applyStyle(m, isNight, route?.pts ?: emptyList(), if (lmSet.size == LM.size) null else lmSet) {
+                                m.location.setLocationProvider(FilteredLocationProvider(c))
+                                m.location.updateSettings {
+                                    enabled = true
+                                    puckBearingEnabled = false
+                                    locationPuck = alpineLocationPuck(ctx)
+                                }
+                                val primary = mv?.mapboxMap?.cameraState
+                                val center = primary?.center ?: me ?: Point.fromLngLat(139.767, 35.681)
+                                val zoom = primary?.zoom ?: 14.0
+                                m.mapboxMap.setCamera(CameraOptions.Builder().center(center).zoom(zoom).bearing(0.0).build())
+                            }
+                        }
+                    }, update = { m ->
+                        val primary = mv?.mapboxMap?.cameraState
+                        val center = primary?.center ?: me ?: Point.fromLngLat(139.767, 35.681)
+                        val zoom = primary?.zoom ?: 14.0
+                        m.mapboxMap.setCamera(CameraOptions.Builder().center(center).zoom(zoom).bearing(0.0).build())
+                    })
+                }
+            } else {
+                northMv = null
+            }
             val r = route
             val nextStep = r?.steps?.getOrNull(stepIdx)
             val dNext = if (nextStep != null && me != null) dist(me!!, nextStep.loc).toInt() else Int.MAX_VALUE
@@ -1453,7 +1499,7 @@ fun NaviScreenInner() {
                 val lastHighwayAlong = highwaySteps.last().along
                 myAlong >= firstHighwayAlong && myAlong <= lastHighwayAlong + 80.0
             } else false
-            if (!mapBrowseMoving && !mapBrowseMode && navPanelShow && r != null && nextStep != null) {
+            if (mapDisplayMode != "split" && !mapBrowseMoving && !mapBrowseMode && navPanelShow && r != null && nextStep != null) {
                 Column(Modifier.weight(1f).fillMaxHeight().background(Color(0xE0080C11))
                     .padding(bottom = 0.dp)) {
                     Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp), Alignment.Center) {
@@ -1551,7 +1597,7 @@ fun NaviScreenInner() {
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (navPanelShow) {
-                BarBtn("切替 》", sound = Sfx.CLICK) { navBarPattern = (navBarPattern + 1) % 3 }
+                BarBtn("切替 》", sound = Sfx.CLICK) { navBarPattern = (navBarPattern + 1) % 4 }
                 when (navBarPattern) {
                     0 -> run {
                         val homeSrc = remember { MutableInteractionSource() }
@@ -1577,8 +1623,8 @@ fun NaviScreenInner() {
                             }
                         }
                     }
-                    1 -> BarBtn("MENU", sound = Sfx.CLICK) { showMenu = true }
-                    else -> run {
+                    1 -> BarBtn("画面", sound = Sfx.CLICK) { showDisplayPicker = true }
+                    2 -> run {
                         val naviPatternSrc = remember { MutableInteractionSource() }
                         val naviPatternPressed by naviPatternSrc.collectIsPressedAsState()
                         Box(Modifier.width(80.dp).height(72.dp)
@@ -1654,6 +1700,43 @@ fun NaviScreenInner() {
                 val shown = floatingNotice
                 delay(3000)
                 if (floatingNotice == shown) floatingNotice = ""
+            }
+        }
+        if (showDisplayPicker) {
+            Box(Modifier.fillMaxSize().background(Color(0x99000000)), contentAlignment = Alignment.Center) {
+                Column(Modifier.fillMaxWidth(0.90f).background(Color(0xE91A2634), RoundedCornerShape(12.dp))
+                    .border(1.5.dp, Color(0xFF8EA4B8), RoundedCornerShape(12.dp)).padding(14.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("画面表示", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.weight(1f))
+                        Text("閉じる", color = Color(0xFFB8DFFF), fontSize = 14.sp,
+                            modifier = Modifier.clickable { showDisplayPicker = false }.padding(6.dp))
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        listOf(Triple("map", "地図表示", "通常の地図"), Triple("split", "2画面表示", "進行方向＋北向き"), Triple("highway", "ハイウェイモード", "高速道路専用")).forEach { item ->
+                            Column(Modifier.weight(1f).background(Color(0xCC0B1420), RoundedCornerShape(8.dp))
+                                .border(1.dp, if (mapDisplayMode == item.first) Color(0xFF4FD8FF) else Color(0xFF526477), RoundedCornerShape(8.dp))
+                                .clickable {
+                                    when (item.first) {
+                                        "map" -> { mapDisplayMode = "map"; showDisplayPicker = false }
+                                        "split" -> { mapDisplayMode = "split"; showDisplayPicker = false; follow = true }
+                                        else -> {
+                                            val highwaySteps = route?.steps.orEmpty().filter { it.highway }
+                                            val active = highwaySteps.isNotEmpty() && myAlong >= highwaySteps.first().along && myAlong <= highwaySteps.last().along + 80.0
+                                            if (active) { mapDisplayMode = "highway"; showDisplayPicker = false }
+                                            else Toast.makeText(ctx, "一般道では利用できません\n高速道路で作動します", Toast.LENGTH_LONG).show()
+                                        }
+                                    }
+                                }.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                DisplayModePreview(item.first)
+                                Spacer(Modifier.height(8.dp))
+                                Text(item.second, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                                Text(item.third, color = Color(0xFFB7C5D3), fontSize = 10.sp, textAlign = TextAlign.Center)
+                            }
+                        }
+                    }
+                }
             }
         }
         if (floatingNotice.isNotBlank()) {
@@ -3852,6 +3935,35 @@ private fun AlpineSearchPanel(
                     }
                 }
             }
+        }
+    }
+}
+
+
+@Composable
+private fun DisplayModePreview(mode: String) {
+    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(76.dp).clip(RoundedCornerShape(5.dp))) {
+        val w = size.width; val h = size.height
+        drawRect(Color(0xFF10283A))
+        for (i in 1..5) {
+            val x = w * i / 6f
+            drawLine(Color(0xFF36566B), Offset(x, 0f), Offset(x + w * 0.08f, h), 2.dp.toPx())
+            val y = h * i / 6f
+            drawLine(Color(0xFF36566B), Offset(0f, y), Offset(w, y - h * 0.05f), 2.dp.toPx())
+        }
+        val road = Path().apply {
+            moveTo(w * 0.12f, h * 0.95f); cubicTo(w * 0.28f, h * 0.65f, w * 0.58f, h * 0.5f, w * 0.88f, h * 0.04f)
+        }
+        drawPath(road, Color(0xFF167FE8), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 5.dp.toPx()))
+        if (mode == "split") {
+            drawLine(Color.White.copy(alpha = 0.85f), Offset(w / 2f, 0f), Offset(w / 2f, h), 2.dp.toPx())
+            drawCircle(Color(0xFF29A9FF), 5.dp.toPx(), Offset(w * 0.25f, h * 0.7f))
+            drawCircle(Color(0xFF29A9FF), 5.dp.toPx(), Offset(w * 0.75f, h * 0.7f))
+        } else if (mode == "highway") {
+            drawRect(Color(0xCC087D3C), topLeft = Offset(w * 0.53f, h * 0.05f), size = androidx.compose.ui.geometry.Size(w * 0.43f, h * 0.35f))
+            for (i in 0..2) drawLine(Color.White, Offset(w * (0.62f + i * 0.12f), h * 0.25f), Offset(w * (0.62f + i * 0.12f), h * 0.1f), 2.dp.toPx())
+        } else {
+            drawCircle(Color(0xFF29A9FF), 6.dp.toPx(), Offset(w * 0.5f, h * 0.72f))
         }
     }
 }
