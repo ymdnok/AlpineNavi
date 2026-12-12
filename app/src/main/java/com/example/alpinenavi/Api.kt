@@ -156,14 +156,73 @@ suspend fun searchNearbyDestinations(categoryId: String, near: Point, token: Str
 
 private class Ix(val loc: Point, val signal: Boolean, val tunnel: Boolean, val lanes: Int = 0, val motorway: Boolean = false)
 
-private fun nearestIdx(pts: List<Point>, p: Point): Int {
-    var best = 0; var bd = Double.MAX_VALUE
-    for (i in pts.indices) {
-        val dx = pts[i].longitude() - p.longitude(); val dy = pts[i].latitude() - p.latitude()
-        val d = dx * dx + dy * dy
-        if (d < bd) { bd = d; best = i }
+private class RoutePointIndex(private val pts: List<Point>) {
+    private val cellSize = 0.002
+    private val buckets = HashMap<Long, MutableList<Int>>()
+    private fun cellX(lon: Double) = kotlin.math.floor((lon + 180.0) / cellSize).toInt()
+    private fun cellY(lat: Double) = kotlin.math.floor((lat + 90.0) / cellSize).toInt()
+    private fun key(x: Int, y: Int) = (x.toLong() shl 32) xor (y.toLong() and 0xffffffffL)
+
+    init {
+        pts.forEachIndexed { i, point ->
+            buckets.getOrPut(key(cellX(point.longitude()), cellY(point.latitude()))) { ArrayList() }.add(i)
+        }
     }
-    return best
+
+    // 近傍セルだけを探索し、探索範囲の外側が現在の最短距離より遠くなった時点で終了する。
+    // 長距離ルートでも、案内地点ごとに全ルート座標を走査しない。
+    fun nearest(p: Point): Int {
+        if (pts.isEmpty()) return 0
+        val qx = p.longitude()
+        val qy = p.latitude()
+        val cx = cellX(qx)
+        val cy = cellY(qy)
+        val cosLat = kotlin.math.cos(Math.toRadians(qy)).coerceAtLeast(0.01)
+        var best = 0
+        var bestD2 = Double.POSITIVE_INFINITY
+        val maxRing = maxOf(
+            kotlin.math.abs(cellX(pts.minOf { it.longitude() }) - cx),
+            kotlin.math.abs(cellX(pts.maxOf { it.longitude() }) - cx),
+            kotlin.math.abs(cellY(pts.minOf { it.latitude() }) - cy),
+            kotlin.math.abs(cellY(pts.maxOf { it.latitude() }) - cy)
+        )
+        for (ring in 0..maxRing) {
+            fun inspect(x: Int, y: Int) {
+                buckets[key(x, y)]?.forEach { i ->
+                    val point = pts[i]
+                    val dx = (point.longitude() - qx) * 111320.0 * cosLat
+                    val dy = (point.latitude() - qy) * 110540.0
+                    val d2 = dx * dx + dy * dy
+                    if (d2 < bestD2) { bestD2 = d2; best = i }
+                }
+            }
+            if (ring == 0) {
+                inspect(cx, cy)
+            } else {
+                val left = cx - ring
+                val right = cx + ring
+                val bottom = cy - ring
+                val top = cy + ring
+                for (x in left..right) {
+                    inspect(x, bottom)
+                    inspect(x, top)
+                }
+                for (y in (bottom + 1) until top) {
+                    inspect(left, y)
+                    inspect(right, y)
+                }
+            }
+            if (bestD2.isFinite()) {
+                val leftGap = (qx - ((cx - ring) * cellSize - 180.0)).coerceAtLeast(0.0) * 111320.0 * cosLat
+                val rightGap = (((cx + ring + 1) * cellSize - 180.0) - qx).coerceAtLeast(0.0) * 111320.0 * cosLat
+                val bottomGap = (qy - ((cy - ring) * cellSize - 90.0)).coerceAtLeast(0.0) * 110540.0
+                val topGap = (((cy + ring + 1) * cellSize - 90.0) - qy).coerceAtLeast(0.0) * 110540.0
+                val outsideD2 = minOf(leftGap * leftGap, rightGap * rightGap, bottomGap * bottomGap, topGap * topGap)
+                if (bestD2 <= outsideD2) return best
+            }
+        }
+        return best
+    }
 }
 
 private suspend fun fetchRouteRaw(
@@ -198,6 +257,7 @@ private suspend fun fetchRouteRaw(
         }
         Point.fromLngLat(lon, lat)
     }
+    val pointIndex = RoutePointIndex(pts)
     val legs = r.getJSONArray("legs")
     val stepObjs = ArrayList<Pair<Int, JSONObject>>()
     for (lg in 0 until legs.length()) {
@@ -247,8 +307,8 @@ private suspend fun fetchRouteRaw(
             leg = leg,
             label = so.optString("destinations").ifEmpty { so.optString("name") },
             exits = so.optString("exits"),
-            along = cum[nearestIdx(pts, Point.fromLngLat(l.getDouble(0), l.getDouble(1)))],
-            interAlongs = prev.map { cum[nearestIdx(pts, it.loc)] },
+            along = cum[pointIndex.nearest(Point.fromLngLat(l.getDouble(0), l.getDouble(1)))],
+            interAlongs = prev.map { cum[pointIndex.nearest(it.loc)] },
             signalAlongs = prev.filter { it.signal }.map { cum[nearestIdx(pts, it.loc)] },
             cornerAlongs = prev.map { cum[nearestIdx(pts, it.loc)] }
         )
@@ -258,7 +318,7 @@ private suspend fun fetchRouteRaw(
     val tunnels = ArrayList<IntRange>()
     var start = -1
     for (list in ixs) for (x in list) {
-        val idx = nearestIdx(pts, x.loc)
+        val idx = pointIndex.nearest(x.loc)
         if (x.tunnel && start < 0) start = idx
         else if (!x.tunnel && start >= 0) { if (idx > start) tunnels.add(start..idx); start = -1 }
     }
