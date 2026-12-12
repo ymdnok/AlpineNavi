@@ -25,6 +25,7 @@ class HighwayFacilityRegistry(
         val collected = ArrayList<HighwayFacility>()
         val successes = ArrayList<String>()
         val failures = ArrayList<String>()
+        val providerMessages = ArrayList<String>()
 
         // Keep providers isolated: a failure in one source must not discard
         // valid results already returned by another source.
@@ -39,6 +40,7 @@ class HighwayFacilityRegistry(
                 FacilityLookupStatus.AVAILABLE -> {
                     successes += provider.javaClass.simpleName
                     collected += result.facilities
+                    result.message?.takeIf { it.isNotBlank() }?.let { providerMessages += it }
                 }
                 FacilityLookupStatus.FAILED ->
                     failures += "${provider.javaClass.simpleName}: ${result.message ?: "取得失敗"}"
@@ -64,6 +66,7 @@ class HighwayFacilityRegistry(
             if (failures.isNotEmpty()) add("一部取得失敗: ${failures.joinToString(" / ")}")
             if (successes.any { it == "OpenStreetMapHighwayProvider" }) add("© OpenStreetMap contributors")
             if (successes.any { it == "MlItHighwayJointProvider" }) add("国土交通省 国土数値情報 N06")
+            providerMessages.forEach { add(it) }
         }.joinToString(" / ")
 
         return HighwayFacilityLookup(
