@@ -1,0 +1,150 @@
+package com.example.alpinenavi
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private val SettingsBg = Color(0xFF101A28)
+private val SettingsCard = Color(0xFF1C2A3C)
+private val SettingsLine = Color(0xFF34475E)
+private val SettingsAccent = Color(0xFF55C7E8)
+
+@Composable
+fun AlpineSettingsScreen(
+    dayMode: String,
+    landmarkSet: Set<String>,
+    landmarkOptions: List<Pair<String, String>>,
+    navigationVolume: Float,
+    effectsVolume: Float,
+    onClose: () -> Unit,
+    onDayModeChange: (String) -> Unit,
+    onLandmarkChange: (String, Boolean) -> Unit,
+    onHomeLauncher: () -> Unit,
+    onNavigationVolumeChange: (Float) -> Unit,
+    onEffectsVolumeChange: (Float) -> Unit
+) {
+    var showLandmarks by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().background(SettingsBg).padding(horizontal = 22.dp, vertical = 14.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("設定", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onClose) {
+                Text("閉じる  ✕", color = SettingsAccent, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SettingsCardBlock("ナビ機能", Modifier.weight(1.1f)) {
+                    SettingsActionRow("ランドマークの表示設定", if (showLandmarks) "設定を閉じる" else "表示項目を選択") {
+                        showLandmarks = !showLandmarks
+                    }
+                    if (showLandmarks) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            TextButton(onClick = { landmarkOptions.forEach { onLandmarkChange(it.first, true) } }) {
+                                Text("すべて表示", color = SettingsAccent)
+                            }
+                            TextButton(onClick = { landmarkOptions.forEach { onLandmarkChange(it.first, false) } }) {
+                                Text("すべて非表示", color = SettingsAccent)
+                            }
+                        }
+                        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                            landmarkOptions.forEach { (key, label) ->
+                                Row(Modifier.fillMaxWidth().heightIn(min = 34.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Checkbox(checked = key in landmarkSet, onCheckedChange = { onLandmarkChange(key, it) },
+                                        colors = CheckboxDefaults.colors(checkedColor = SettingsAccent))
+                                    Text(label, color = Color.White, fontSize = 14.sp)
+                                }
+                            }
+                        }
+                    }
+                    HorizontalDivider(color = SettingsLine)
+                    Text("昼・夜モード", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("auto" to "自動", "day" to "昼", "night" to "夜").forEach { (key, label) ->
+                            val selected = dayMode == key
+                            Surface(onClick = { onDayModeChange(key) },
+                                color = if (selected) SettingsAccent.copy(alpha = .22f) else SettingsBg,
+                                shape = RoundedCornerShape(7.dp), border = BorderStroke(1.dp, if (selected) SettingsAccent else SettingsLine),
+                                modifier = Modifier.weight(1f)) {
+                                Box(Modifier.padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
+                                    Text(label, color = if (selected) SettingsAccent else Color.LightGray,
+                                        fontSize = 15.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+                                }
+                            }
+                        }
+                    }
+                }
+                SettingsCardBlock("システム設定", Modifier.weight(.8f)) {
+                    SettingsActionRow("ホームランチャーとして設定", "ホームアプリの選択画面を開く", onHomeLauncher)
+                }
+            }
+            SettingsCardBlock("サウンド設定", Modifier.weight(1f).fillMaxHeight()) {
+                SettingsVolumeRow(
+                    title = "音声案内の音量",
+                    description = "案内前の音と音声ガイダンス",
+                    value = navigationVolume,
+                    onValueChange = onNavigationVolumeChange
+                )
+                Spacer(Modifier.height(14.dp))
+                HorizontalDivider(color = SettingsLine)
+                Spacer(Modifier.height(14.dp))
+                SettingsVolumeRow(
+                    title = "効果音の音量",
+                    description = "メニュー・パネル・長押し・案内前の音",
+                    value = effectsVolume,
+                    onValueChange = onEffectsVolumeChange
+                )
+                Spacer(Modifier.weight(1f))
+                Text("音量は端末のメディア音量と連動します。", color = Color(0xFF9EADBE), fontSize = 12.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsCardBlock(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.fillMaxWidth().background(SettingsCard, RoundedCornerShape(10.dp))
+        .border(1.dp, SettingsLine, RoundedCornerShape(10.dp)).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Text(title, color = SettingsAccent, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        content()
+    }
+}
+
+@Composable
+private fun SettingsActionRow(title: String, detail: String, onClick: () -> Unit) {
+    Surface(onClick = onClick, color = SettingsBg, shape = RoundedCornerShape(7.dp),
+        border = BorderStroke(1.dp, SettingsLine), modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Text(detail, color = Color(0xFF9EADBE), fontSize = 11.sp)
+            }
+            Text("›", color = SettingsAccent, fontSize = 25.sp)
+        }
+    }
+}
+
+@Composable
+private fun SettingsVolumeRow(title: String, description: String, value: Float, onValueChange: (Float) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.weight(1f))
+            Text("${(value * 100).toInt()}%", color = SettingsAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        }
+        Text(description, color = Color(0xFF9EADBE), fontSize = 11.sp)
+        Slider(value = value, onValueChange = onValueChange, valueRange = 0f..1f,
+            colors = SliderDefaults.colors(thumbColor = SettingsAccent, activeTrackColor = SettingsAccent,
+                inactiveTrackColor = SettingsLine))
+    }
+}
