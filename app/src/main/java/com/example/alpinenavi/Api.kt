@@ -14,7 +14,9 @@ data class Step(
     val signals: Int = 0, val corners: Int = 0, val turnSignal: Boolean = false,
     val lanes: Int = 0, val highway: Boolean = false,
     val label: String = "", val exits: String = "", val along: Double = 0.0, val leg: Int = 0,
-    val interAlongs: List<Double> = emptyList()
+    val interAlongs: List<Double> = emptyList(),
+    val signalAlongs: List<Double> = emptyList(),
+    val cornerAlongs: List<Double> = emptyList()
 )
 
 data class Route(
@@ -228,7 +230,9 @@ private suspend fun fetchRouteRaw(
             label = so.optString("destinations").ifEmpty { so.optString("name") },
             exits = so.optString("exits"),
             along = cum[nearestIdx(pts, Point.fromLngLat(l.getDouble(0), l.getDouble(1)))],
-            interAlongs = prev.map { cum[nearestIdx(pts, it.loc)] }
+            interAlongs = prev.map { cum[nearestIdx(pts, it.loc)] },
+            signalAlongs = prev.filter { it.signal }.map { cum[nearestIdx(pts, it.loc)] },
+            cornerAlongs = prev.map { cum[nearestIdx(pts, it.loc)] }
         )
     }
 
