@@ -182,7 +182,7 @@ fun HighwayFacilityPanel(
                         modifier = Modifier.align(Alignment.BottomStart).padding(start = 53.dp, bottom = 1.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        androidx.compose.foundation.Canvas(Modifier.size(width = 18.dp, height = 25.dp)) {
+                        androidx.compose.foundation.Canvas(Modifier.size(width = 26.dp, height = 36.dp)) {
                             val left = Path().apply {
                                 moveTo(size.width * 0.5f, size.height * 0.16f)
                                 lineTo(size.width * 0.30f, size.height * 0.73f)
@@ -201,16 +201,7 @@ fun HighwayFacilityPanel(
                                 Offset(size.width * 0.5f, size.height * 0.62f), strokeWidth = 1.dp.toPx())
                         }
                     }
-                    // 下矢印は上矢印と同じ中心軸上の最下部へ。枠内は下部バーと同じ不透明色。
-                    Box(
-                        modifier = Modifier.align(Alignment.BottomCenter)
-                            .size(width = 84.dp, height = 42.dp)
-                            .background(Color(0xFF1B2233), RoundedCornerShape(5.dp))
-                            .border(1.2.dp, HighwayWhite, RoundedCornerShape(5.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("▼", color = HighwayWhite, fontSize = 34.sp, fontWeight = FontWeight.Black)
-                    }
+
                 }
                 Column(
                     modifier = Modifier.weight(0.22f),
@@ -224,6 +215,20 @@ fun HighwayFacilityPanel(
             }
         }
     }
+
+        // 下矢印は上矢印と同じパネル中央軸に配置し、直前の3施設へ戻す。
+        Box(
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+                .size(width = 84.dp, height = 42.dp)
+                .background(Color(0xFF1B2233), RoundedCornerShape(5.dp))
+                .border(1.2.dp, HighwayWhite, RoundedCornerShape(5.dp))
+                .clickable(enabled = pageStart > 0) {
+                    onSelectedIndexChange((pageStart - 3).coerceAtLeast(0))
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Text("▼", color = HighwayWhite, fontSize = 34.sp, fontWeight = FontWeight.Black)
+        }
 
     infoFacility?.let { facility ->
         val amenities = facility.visibleAmenities()
