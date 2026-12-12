@@ -871,10 +871,13 @@ fun NaviScreenInner() {
             val side = sideOnly(cur.modifier)
             val entranceStep = r.steps.drop(stepIdx).firstOrNull { it.type == "on ramp" }
             val entranceMeters = entranceStep?.let { (it.along - myAlong).coerceAtLeast(0.0) }
-            val guidingToHighwayEntrance = entranceStep != null && entranceMeters != null &&
+            val isHighwayEntranceApproach = entranceStep != null &&
+                (entranceStep == cur || r.steps.getOrNull(stepIdx + 1) == entranceStep)
+            val guidingToHighwayEntrance = isHighwayEntranceApproach && entranceMeters != null &&
                 entranceMeters <= 3000.0 && entranceMeters > 0.0
             if (guidingToHighwayEntrance && entranceStep != null && entranceMeters != null) {
-                val entranceDirection = when (entranceStep.modifier) {
+                val approachModifier = if (entranceStep == cur) entranceStep.modifier else cur.modifier
+                val entranceDirection = when (approachModifier) {
                     "slight left", "sharp left" -> "斜め左"
                     "slight right", "sharp right" -> "斜め右"
                     "left" -> "左"
@@ -1453,7 +1456,7 @@ fun NaviScreenInner() {
                 myAlong >= firstHighwayAlong && myAlong <= lastHighwayAlong + 80.0
             } else false
             if (!mapBrowseMoving && !mapBrowseMode && navPanelShow && r != null && nextStep != null) {
-                Column(Modifier.weight(1f).fillMaxHeight().background(Color(0xC012161F))
+                Column(Modifier.weight(1f).fillMaxHeight().background(Color(0xE0080C11))
                     .padding(bottom = 0.dp)) {
                     Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp), Alignment.Center) {
                         if (highwayModeActive) {
