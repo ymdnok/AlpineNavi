@@ -321,7 +321,9 @@ fun findVerifiedEntranceIc(context: android.content.Context, route: Route): Stri
     }.getOrDefault(emptyList())
     if (entrances.isEmpty()) return null
 
-    val firstMotorwayStep = route.steps.firstOrNull { it.highway } ?: return null
+    val firstMotorwayStep = route.steps.firstOrNull {
+        it.highway || it.type == "on ramp" || it.type == "off ramp"
+    } ?: return null
     val motorwayStart = firstMotorwayStep.along
     val candidates = entrances.mapNotNull { entrance ->
         var bestDistance = Double.POSITIVE_INFINITY
@@ -349,11 +351,16 @@ fun findVerifiedEntranceIc(context: android.content.Context, route: Route): Stri
         val gap = motorwayStart - bestProgress
         // N06の接合部座標はIC入口ランプの道路線形そのものとは限らないため、
         // 本線への接続位置のずれを考慮しつつ、進入直前の範囲に限定する。
-        if (bestDistance <= 350.0 && gap in -500.0..8000.0) {
+        // N06の接合部点と実際の入口ランプは数百m以上ずれることがある。
+        // ルート上の進入地点に近い候補を、距離と進行位置の両方で評価する。
+        if (bestDistance <= 1500.0 && gap in -2000.0..12000.0) {
             Triple(entrance.name, bestDistance, gap)
         } else null
     }
-    return candidates.minWithOrNull(compareBy<Triple<String, Double, Double>> { it.third }.thenBy { it.second })?.first
+    return candidates.minWithOrNull(
+        compareBy<Triple<String, Double, Double>> { kotlin.math.abs(it.third) }
+            .thenBy { it.second }
+    )?.first
 }
 
 /** 曲がる地点の近くにある目印(ガソリンスタンド・コンビニなど)の名前と位置 */
