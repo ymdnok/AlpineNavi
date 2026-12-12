@@ -869,7 +869,28 @@ fun NaviScreenInner() {
             }
             val dir = dirWord(cur.modifier)
             val side = sideOnly(cur.modifier)
-            if (cur.highway) {
+            val entranceStep = r.steps.drop(stepIdx).firstOrNull { it.type == "on ramp" }
+            val entranceMeters = entranceStep?.let { (it.along - myAlong).coerceAtLeast(0.0) }
+            val guidingToHighwayEntrance = entranceStep != null && entranceMeters != null &&
+                entranceMeters <= 3000.0 && entranceMeters > 0.0
+            if (guidingToHighwayEntrance && entranceStep != null && entranceMeters != null) {
+                val entranceDirection = when (entranceStep.modifier) {
+                    "slight left", "sharp left" -> "斜め左"
+                    "slight right", "sharp right" -> "斜め右"
+                    "left" -> "左"
+                    "right" -> "右"
+                    "uturn" -> "Uターン"
+                    else -> "直進"
+                }
+                for (stage in intArrayOf(3000, 1000, 700, 500, 300)) {
+                    if (entranceMeters <= stage && entranceMeters > stage - 100.0 &&
+                        spoken.add("$stepIdx-highway-entry-$stage")) {
+                        val roundedDistance = ((entranceMeters / 100.0).roundToInt() * 100).coerceAtLeast(100)
+                        say("およそ${roundedDistance}メートル先、${entranceDirection}方向、高速入口です。",
+                            "highwayEntry$stepIdx-$stage")
+                    }
+                }
+            } else if (cur.highway) {
                 if (dir != "" && dd <= 700f && spoken.add("$stepIdx-700")) {
                     val lane = if (side != "") "${side}側の車線にお進みください" else ""
                     val lmk = landmarks[stepIdx]?.let { "${it.first}が目印です。" } ?: ""
@@ -2275,7 +2296,7 @@ fun TurnMap(
                 Text(direction, color = guideColor.copy(alpha = 0.38f),
                     fontSize = 132.sp, fontWeight = FontWeight.Black,
                     modifier = Modifier.align(Alignment.Center)
-                        .offset(y = (-17).dp)
+                        .offset(y = (-29).dp)
                         .graphicsLayer(scaleX = 1.85f))
                 if (step.turnSignal) {
                     Text("🚥", modifier = Modifier.align(Alignment.TopCenter).padding(top = 1.dp),
