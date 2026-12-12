@@ -159,11 +159,21 @@ private class Ix(val loc: Point, val signal: Boolean, val tunnel: Boolean, val l
 private class RoutePointIndex(private val pts: List<Point>) {
     private val cellSize = 0.002
     private val buckets = HashMap<Long, MutableList<Int>>()
+    private var minX = 0
+    private var maxX = 0
+    private var minY = 0
+    private var maxY = 0
     private fun cellX(lon: Double) = kotlin.math.floor((lon + 180.0) / cellSize).toInt()
     private fun cellY(lat: Double) = kotlin.math.floor((lat + 90.0) / cellSize).toInt()
     private fun key(x: Int, y: Int) = (x.toLong() shl 32) xor (y.toLong() and 0xffffffffL)
 
     init {
+        if (pts.isNotEmpty()) {
+            minX = pts.minOf { cellX(it.longitude()) }
+            maxX = pts.maxOf { cellX(it.longitude()) }
+            minY = pts.minOf { cellY(it.latitude()) }
+            maxY = pts.maxOf { cellY(it.latitude()) }
+        }
         pts.forEachIndexed { i, point ->
             buckets.getOrPut(key(cellX(point.longitude()), cellY(point.latitude()))) { ArrayList() }.add(i)
         }
@@ -181,10 +191,8 @@ private class RoutePointIndex(private val pts: List<Point>) {
         var best = 0
         var bestD2 = Double.POSITIVE_INFINITY
         val maxRing = maxOf(
-            kotlin.math.abs(cellX(pts.minOf { it.longitude() }) - cx),
-            kotlin.math.abs(cellX(pts.maxOf { it.longitude() }) - cx),
-            kotlin.math.abs(cellY(pts.minOf { it.latitude() }) - cy),
-            kotlin.math.abs(cellY(pts.maxOf { it.latitude() }) - cy)
+            kotlin.math.abs(minX - cx), kotlin.math.abs(maxX - cx),
+            kotlin.math.abs(minY - cy), kotlin.math.abs(maxY - cy)
         )
         for (ring in 0..maxRing) {
             fun inspect(x: Int, y: Int) {
