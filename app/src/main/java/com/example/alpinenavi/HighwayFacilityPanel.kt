@@ -57,6 +57,23 @@ fun HighwayFacilityPanel(
                 color = HighwayMuted,
                 fontSize = 12.sp
             )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                "‹",
+                color = if (selected > 0) Color.White else HighwayMuted.copy(alpha = 0.35f),
+                fontSize = 24.sp,
+                modifier = Modifier
+                    .clickable(enabled = selected > 0) { onSelectedIndexChange(selected - 1) }
+                    .padding(horizontal = 5.dp)
+            )
+            Text(
+                "›",
+                color = if (selected < ordered.lastIndex) Color.White else HighwayMuted.copy(alpha = 0.35f),
+                fontSize = 24.sp,
+                modifier = Modifier
+                    .clickable(enabled = selected < ordered.lastIndex) { onSelectedIndexChange(selected + 1) }
+                    .padding(horizontal = 5.dp)
+            )
         }
 
         if (ordered.isEmpty()) {
