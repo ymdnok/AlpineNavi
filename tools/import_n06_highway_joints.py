@@ -86,23 +86,28 @@ def main():
             # the display name to end in "IC" (e.g. "与野" is a valid IC name).
             kind = str(props.get("N06_019") or "").strip()
             if kind:
-                if kind not in ("1", "2"):
+                if kind not in ("1", "2", "3"):
                     continue
+                facility_type = {"1": "IC", "2": "SMART_IC", "3": "JCT"}[kind]
             else:
                 # Compatibility fallback for source exports without the type field.
                 if re.search(r"(JCT|ジャンクション)", name, re.IGNORECASE):
-                    continue
-                if not (re.search(r"IC$", name, re.IGNORECASE) or "インターチェンジ" in name):
+                    facility_type = "JCT"
+                elif re.search(r"(IC|インターチェンジ)$", name, re.IGNORECASE):
+                    facility_type = "IC"
+                else:
                     continue
             lon, lat = float(coords[0]), float(coords[1])
             if not (-180 <= lon <= 180 and -90 <= lat <= 90):
                 continue
-            entries[(name, round(lon, 7), round(lat, 7))] = {"name": name, "lon": lon, "lat": lat}
+            entries[(facility_type, name, round(lon, 7), round(lat, 7))] = {
+                "name": name, "type": facility_type, "lon": lon, "lat": lat
+            }
         if not entries:
             raise RuntimeError("No named IC point records found in N06 Joint layer; refusing to create an empty asset")
         result = sorted(entries.values(), key=lambda item: (item["name"], item["lon"], item["lat"]))
         OUT.write_text(json.dumps({"source": "MLIT National Land Numerical Information N06 2025", "license": "CC BY 4.0", "count": len(result), "entries": result}, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
-        print("Generated", OUT, "with", len(result), "named IC points")
+        counts = {kind: sum(1 for item in result if item["type"] == kind) for kind in ("IC", "SMART_IC", "JCT")}\n        print("Generated", OUT, "with", len(result), "highway joints:", counts)
 
 if __name__ == "__main__":
     main()
