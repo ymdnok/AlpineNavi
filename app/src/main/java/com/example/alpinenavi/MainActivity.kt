@@ -1421,17 +1421,18 @@ fun NaviScreenInner() {
                         ) {
                             Box(Modifier.width(8.dp).height(48.dp).background(color, RoundedCornerShape(4.dp)))
                             Spacer(Modifier.width(9.dp))
+                            val usesHighway = r2.steps.any {
+                                it.highway || it.type == "on ramp" || it.type == "off ramp"
+                            }
                             Column(Modifier.weight(1f)) {
-                                Text(r2.kind, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                Text(if (usesHighway) "高速道路" else "一般道",
+                                    color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                                 Text(formatRouteDuration(r2.sec), color = Color(0xFFFFD36A), fontSize = 13.sp)
                             }
                             Column(horizontalAlignment = Alignment.End) {
                                 Text("%.1fkm".format(r2.meters / 1000), color = Color.White, fontSize = 17.sp)
-                                if (r2.steps.any { it.highway || it.type == "on ramp" }) {
-                                    Text("高速利用", color = Color.LightGray, fontSize = 11.sp)
-                                } else {
-                                    Text("一般道", color = Color.LightGray, fontSize = 11.sp)
-                                }
+                                Text(if (usesHighway) "高速利用" else "一般道利用",
+                                    color = Color.LightGray, fontSize = 11.sp)
                             }
                         }
                     }
