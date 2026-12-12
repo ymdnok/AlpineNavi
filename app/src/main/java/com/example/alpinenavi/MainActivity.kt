@@ -402,24 +402,22 @@ fun NaviScreenInner() {
         if (auxiliaryScreenOpen) {
             wasAuxiliaryScreenOpen = true
         } else if (wasAuxiliaryScreenOpen) {
-            wasAuxiliaryScreenOpen = false
             val view = mv
             val position = me
+            follow = true
             if (view != null && position != null) {
+                wasAuxiliaryScreenOpen = false
                 val map = view.mapboxMap
                 val lat = Math.toRadians(position.latitude())
                 val density = ctx.resources.displayMetrics.density.toDouble()
                 val zoom = kotlin.math.ln((40075016.686 * kotlin.math.cos(lat) * (100.0 * density)) /
                     (512.0 * 210.0)) / kotlin.math.ln(2.0)
-                follow = true
                 mapBrowseMode = false
                 mapBrowseMoving = false
                 mapBrowseCenter = null
                 map.setCamera(CameraOptions.Builder().center(position).zoom(zoom.coerceIn(1.0, 22.0))
                     .padding(EdgeInsets(0.0, 0.0, 0.0, 0.0)).build())
                 camTick++
-            } else {
-                follow = true
             }
         }
     }
