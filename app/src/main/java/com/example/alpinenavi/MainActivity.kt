@@ -211,6 +211,15 @@ private fun angDiff(a: Double, b: Double): Double {
 }
 
 // 住所の文字列から「日本」と郵便番号(〒や3桁-4桁の数字)を取り除く
+private fun formatRouteDuration(seconds: Double): String {
+    val totalMinutes = (seconds / 60.0).roundToInt().coerceAtLeast(0)
+    return if (totalMinutes >= 60) {
+        "${totalMinutes / 60}時間${totalMinutes % 60}分"
+    } else {
+        "${totalMinutes}分"
+    }
+}
+
 private fun cleanAddress(raw: String): String {
     var s = raw
     s = s.replace(Regex("〒?\\s*\\d{3}-?\\d{4}"), "")
@@ -1235,7 +1244,7 @@ fun NaviScreenInner() {
                             Spacer(Modifier.width(9.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(r2.kind, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                                Text("${(r2.sec / 60).roundToInt()}分", color = Color(0xFFFFD36A), fontSize = 13.sp)
+                                Text(formatRouteDuration(r2.sec), color = Color(0xFFFFD36A), fontSize = 13.sp)
                             }
                             Column(horizontalAlignment = Alignment.End) {
                                 Text("%.1fkm".format(r2.meters / 1000), color = Color.White, fontSize = 17.sp)
@@ -1694,17 +1703,9 @@ private fun AlpineMainMenu(onClose: () -> Unit, onSettings: () -> Unit) {
                     }
                 }
                 Column(Modifier.weight(1f).fillMaxHeight().padding(6.dp)) {
-                    Text(
-                        if (category == "ソース") "メディアアプリ" else "インストール済みアプリ",
-                        color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.fillMaxWidth().padding(start = 6.dp, bottom = 4.dp)
-                    )
                     if (visibleApps.isEmpty()) {
                         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            Text(
-                                if (category == "ソース") "メディアアプリが見つかりません" else "アプリが見つかりません",
-                                color = Color.LightGray, fontSize = 16.sp
-                            )
+                            Text("アプリが見つかりません", color = Color.LightGray, fontSize = 16.sp)
                         }
                     } else {
                         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
