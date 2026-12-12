@@ -1374,7 +1374,6 @@ fun NaviScreenInner() {
                                 }
                             }
                         }
-                        }
                         Spacer(Modifier.height(3.dp))
                         ScaleMapButton("詳細表示", 1, scaleMeters) {
                             val m = mv?.mapboxMap
