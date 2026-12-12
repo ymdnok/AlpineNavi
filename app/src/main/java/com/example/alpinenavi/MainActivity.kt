@@ -1554,7 +1554,7 @@ fun NaviScreenInner() {
                     }
                 }
             } else {
-                BarBtn("MENU", sound = Sfx.CLICK) { showMenu = true }
+                BarBtn("MENU", sound = Sfx.MENU) { showMenu = true }
             run {
                 val homeSrc = remember { MutableInteractionSource() }
                 val homePressed by homeSrc.collectIsPressedAsState()
@@ -1599,7 +1599,7 @@ fun NaviScreenInner() {
                 val naviPressed by naviSrc.collectIsPressedAsState()
                 val naviBg = if (naviPressed) Color(0xFFFFD700) else Color.Transparent
                 Box(Modifier.width(80.dp).height(72.dp).background(naviBg).clickable(interactionSource = naviSrc, indication = null) {
-                    Sfx.play(Sfx.CLICK); showSearch = true
+                    Sfx.play(Sfx.MENU); showSearch = true
                 }, Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         NaviIcon()
@@ -2156,7 +2156,7 @@ fun TurnMap(
         "uturn" -> "↶"
         else -> "↑"
     }
-    val remainingIntersections = step.interAlongs.count { it > currentProgressMeters } + 1
+    val remainingIntersections = step.interAlongs.count { it > currentProgressMeters + 5.0 } + 1
     val countdown = when {
         remainingIntersections >= 3 -> "3"
         remainingIntersections == 2 -> "2"
@@ -2220,6 +2220,16 @@ fun TurnMap(
         }
         val roundedMeters = (distNow / 10f).roundToInt() * 10
         val stageDistance = "約 ${roundedMeters}m"
+        // 地図表示単体の右下に、従来と同じ dismissedIdx 更新動作のキャンセルを配置。
+        Box(
+            Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 104.dp)
+                .background(Color(0xE9161B20), RoundedCornerShape(8.dp))
+                .border(1.5.dp, Color(0xFF16A8FF), RoundedCornerShape(8.dp))
+                .clickable { Sfx.play(Sfx.CLICK); onCancel() }
+                .padding(horizontal = 16.dp, vertical = 10.dp)
+        ) {
+            Text("キャンセル", color = Color(0xFF4FD8FF), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        }
         Row(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(92.dp)
                 .background(Color(0xE9161B20))
@@ -2235,17 +2245,21 @@ fun TurnMap(
             ) {
                 // 背景には太めの半透明方向矢印、手前にカウントダウンを重ねる。
                 Text(direction, color = guideColor.copy(alpha = 0.38f),
-                    fontSize = 104.sp, fontWeight = FontWeight.Black,
+                    fontSize = 132.sp, fontWeight = FontWeight.Black,
                     modifier = Modifier.align(Alignment.Center))
                 if (step.turnSignal) {
                     Text("🚥", modifier = Modifier.align(Alignment.TopCenter).padding(top = 1.dp),
                         fontSize = 19.sp)
                 }
-                if (guideStage == 2) {
-                    Text("次", color = guideColor, fontSize = 48.sp,
-                        fontWeight = FontWeight.Black, modifier = Modifier.align(Alignment.Center))
-                } else if (countdown.isNotEmpty()) {
-                    Text(countdown, color = Color.White, fontSize = 58.sp,
+                val countdownLabel = when {
+                    remainingIntersections >= 3 -> "3"
+                    remainingIntersections == 2 -> "2"
+                    guideStage == 2 -> "次"
+                    else -> ""
+                }
+                if (countdownLabel.isNotEmpty()) {
+                    Text(countdownLabel, color = if (countdownLabel == "次") guideColor else Color.White,
+                        fontSize = if (countdownLabel == "次") 48.sp else 58.sp,
                         fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.Center))
                 }
             }
