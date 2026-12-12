@@ -3251,7 +3251,7 @@ private fun AlpineSearchPanel(
                                     }
                                 }.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Box(
-                                    Modifier.width(46.dp).height(30.dp)
+                                    Modifier.width(46.dp).height(26.dp)
                                         .background(Color(0xFF172633), RoundedCornerShape(5.dp)),
                                     contentAlignment = Alignment.Center
                                 ) {
