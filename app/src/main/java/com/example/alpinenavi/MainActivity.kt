@@ -2252,16 +2252,16 @@ fun TurnMap(
         // 距離に応じて案内帯を3段階に切り替える。距離表示は実際の現在地から曲がる地点まで。
         val guideColor = when {
             distNow >= 110f -> Color(0xFF20DCC0) // 300〜110m
-            distNow >= 20f -> Color(0xFFE6ED28)  // 100m未満〜20m以上
-            else -> Color(0xFFFFA000)             // 20m以下
+            distNow >= 30f -> Color(0xFFE6ED28)  // 100m未満〜30m以上
+            else -> Color(0xFFFFA000)             // 30m未満
         }
         val guideStage = when {
             distNow >= 110f -> 1
-            distNow >= 20f -> 2
+            distNow >= 30f -> 2
             else -> 3
         }
-        val roundedMeters = (distNow / 50f).roundToInt() * 50
-        val countdownMeters = ((distNow / 10f).toInt() * 10).coerceIn(20, 90)
+        val roundedMeters = (distNow / 100f).roundToInt() * 100
+        val countdownMeters = ((distNow / 10f).toInt() * 10).coerceIn(30, 90)
         val stageDistance = "約 ${roundedMeters}m"
         // 地図表示単体の右下に、従来と同じ dismissedIdx 更新動作のキャンセルを配置。
         Box(
@@ -2344,17 +2344,22 @@ fun TurnMap(
                         }
                     }
                     Spacer(Modifier.width(12.dp))
-                    if (distNow < 100f) {
+                    if (distNow < 30f) {
+                        Text("ここです", color = Color.White, fontSize = 42.sp,
+                            fontWeight = FontWeight.Bold, maxLines = 1)
+                    } else if (distNow < 100f) {
+                        Text("約", color = Color.White, fontSize = 22.sp)
+                        Spacer(Modifier.width(8.dp))
                         Text("$countdownMeters", color = Color.White, fontSize = 54.sp,
                             fontWeight = FontWeight.Normal, maxLines = 1)
+                        Text("m", color = Color.White, fontSize = 25.sp)
                     } else {
                         Text("約", color = Color.White, fontSize = 22.sp)
                         Spacer(Modifier.width(8.dp))
                         Text("$roundedMeters", color = Color.White, fontSize = 54.sp,
                             fontWeight = FontWeight.Normal, maxLines = 1)
                         Text("m", color = Color.White, fontSize = 25.sp)
-                    }
-                }
+                    }                }
             }
         }
     }
