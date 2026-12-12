@@ -50,21 +50,31 @@ fun AlpineSettingsScreen(
                         showLandmarks = !showLandmarks
                     }
                     if (showLandmarks) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            TextButton(onClick = { landmarkOptions.forEach { onLandmarkChange(it.first, true) } }) {
-                                Text("すべて表示", color = SettingsAccent)
-                            }
-                            TextButton(onClick = { landmarkOptions.forEach { onLandmarkChange(it.first, false) } }) {
-                                Text("すべて非表示", color = SettingsAccent)
-                            }
-                        }
                         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                             landmarkOptions.forEach { (key, label) ->
-                                Row(Modifier.fillMaxWidth().heightIn(min = 34.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Checkbox(checked = key in landmarkSet, onCheckedChange = { onLandmarkChange(key, it) },
-                                        colors = CheckboxDefaults.colors(checkedColor = SettingsAccent))
-                                    Text(label, color = Color.White, fontSize = 14.sp)
+                                Row(
+                                    Modifier.fillMaxWidth().heightIn(min = 46.dp)
+                                        .padding(horizontal = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(label, color = Color.White, fontSize = 14.sp,
+                                        modifier = Modifier.weight(1f))
+                                    Text(if (key in landmarkSet) "ON" else "OFF",
+                                        color = if (key in landmarkSet) SettingsAccent else Color(0xFF9EADBE),
+                                        fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Spacer(Modifier.width(8.dp))
+                                    Switch(
+                                        checked = key in landmarkSet,
+                                        onCheckedChange = { onLandmarkChange(key, it) },
+                                        colors = SwitchDefaults.colors(
+                                            checkedThumbColor = SettingsAccent,
+                                            checkedTrackColor = SettingsAccent.copy(alpha = .35f),
+                                            uncheckedThumbColor = Color(0xFF9EADBE),
+                                            uncheckedTrackColor = SettingsLine
+                                        )
+                                    )
                                 }
+                                HorizontalDivider(color = SettingsLine.copy(alpha = .65f))
                             }
                         }
                     }
