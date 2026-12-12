@@ -429,15 +429,12 @@ fun NaviScreenInner() {
         val view = mv ?: return@LaunchedEffect
         val map = view.mapboxMap
         if (showFacilityList) {
-            // MapViewは全幅で、右半分に施設リストが重なる。
-            // 右側50%をカメラ余白にして、現在地を左側地図の中央へ投影する。
+            // MapView自体が左側ペインのサイズ。610m表示はズームだけで設定し、
+            // 左側ペイン内にさらに余白を追加しない。
             val lat = Math.toRadians(map.cameraState.center.latitude())
             val density = ctx.resources.displayMetrics.density.toDouble()
             val zoom = kotlin.math.ln((40075016.686 * kotlin.math.cos(lat) * (100.0 * density)) / (512.0 * 610.0)) / kotlin.math.ln(2.0)
-            // MapViewは全幅のまま右半分に施設リストが重なるため、右側50%を余白にして
-            // 地図の有効表示領域(左半分)の中央へカメラと現在地マークを合わせる。
-            val rightInset = view.width.toDouble() * 0.5
-            map.setCamera(CameraOptions.Builder().padding(EdgeInsets(0.0, rightInset, 0.0, 0.0))
+            map.setCamera(CameraOptions.Builder().padding(EdgeInsets(0.0, 0.0, 0.0, 0.0))
                 .zoom(zoom.coerceIn(1.0, 22.0)).build())
         } else {
             map.setCamera(CameraOptions.Builder().padding(EdgeInsets(0.0, 0.0, 0.0, 0.0)).build())
@@ -773,9 +770,10 @@ fun NaviScreenInner() {
                                 estimating = false
                                 me = p
                                 if (follow) {
-                                    val rightInset = if (facilityListVisible.value) m.width.toDouble() * 0.5 else 0.0
+                                    // MapViewはすでに左側ペインの幅で配置されている。
+                                    // 追加paddingを入れると現在地がさらに左へずれる。
                                     m.mapboxMap.setCamera(CameraOptions.Builder().center(p)
-                                        .padding(EdgeInsets(0.0, rightInset, 0.0, 0.0)).build())
+                                        .padding(EdgeInsets(0.0, 0.0, 0.0, 0.0)).build())
                                 }
                             }
                         }
@@ -911,11 +909,8 @@ fun NaviScreenInner() {
                 }
                 if ((showFacilityList || (mapBrowseMode && !showSearch)) && !showRouteOptions) {
                     // 施設リスト中は左半分の地図領域の中央、それ以外は全画面中央に表示。
-                    val crosshairModifier = if (showFacilityList) {
-                        Modifier.align(Alignment.CenterStart).fillMaxWidth(0.5f)
-                    } else {
-                        Modifier.align(Alignment.Center).fillMaxWidth()
-                    }
+                    // このBox(MapView)自体が左側ペイン。ペイン内の中央に十字を置く。
+                    val crosshairModifier = Modifier.align(Alignment.Center).fillMaxWidth()
                     Box(crosshairModifier, contentAlignment = Alignment.Center) {
                         Box(Modifier.size(38.dp).background(Color(0xAA182536), CircleShape)
                             .border(2.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
@@ -1449,9 +1444,9 @@ fun NaviScreenInner() {
                 mapBrowseCenter = candidate.point
                 // 検索結果全件のピンは維持し、選択地点だけを地図中央へ移動する。
                 val view = mv
-                val rightInset = if (showFacilityList && view != null) view.width.toDouble() * 0.5 else 0.0
+                // MapViewは左側ペインの実サイズ。追加の半幅paddingは不要。
                 view?.mapboxMap?.setCamera(CameraOptions.Builder().center(candidate.point)
-                    .padding(EdgeInsets(0.0, rightInset, 0.0, 0.0)).build())
+                    .padding(EdgeInsets(0.0, 0.0, 0.0, 0.0)).build())
                 mapBrowseTick++
                 camTick++
             }
