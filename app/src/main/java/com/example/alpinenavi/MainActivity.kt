@@ -2486,11 +2486,15 @@ private fun AlpineSearchPanel(
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var nearbyCategory by remember { mutableStateOf("") }
-    val kana = listOf("わ","ら","や","ま","は","な","た","さ","か","あ","を","り","ゆ","み","ひ","に","ち","し","き","い",
-        "ん","る","よ","む","ふ","ぬ","つ","す","く","う","ー","れ","め","へ","ね","て","せ","け","え",
-        "ろ","も","ほ","の","と","そ","こ","お")
-    // かなキーは常に5行×10列。末尾の空き3枠もセルとして確保する。
-    val kanaGrid = kana + listOf("", "", "")
+    val kana = listOf(
+        "わ","ら","や","ま","は","な","た","さ","か","あ",
+        "を","り","ゆ","み","ひ","に","ち","し","き","い",
+        "ん","る","よ","む","ふ","ぬ","つ","す","く","う",
+        "ー","れ","、","め","へ","ね","て","せ","け","え",
+        "小","ろ","゜","゛","も","ほ","の","と","そ","お"
+    )
+    // 参考画像と同じ5行×10列。濁点・半濁点・小文字キーも配列内に配置。 
+    val kanaGrid = kana
     // 登録地点のかな入力用・端末内予測変換辞書。入力途中は読みの前方一致で候補を絞る。
     val savedConversionDictionary = listOf(
         "とうきょう" to "東京", "さいたま" to "埼玉", "かわごえ" to "川越", "しんじゅく" to "新宿",
@@ -2635,73 +2639,11 @@ private fun AlpineSearchPanel(
         if (numbers) {
             // 電話番号用テンキー：残りの高さを4行に均等配分
             val keys = listOf("1","2","3","4","5","6","7","8","9","クリア","0","⌫")
-            Column(modifier.fillMaxWidth()) {
-                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                    val keyHeight = maxHeight / 4
-                    LazyVerticalGrid(columns = GridCells.Fixed(3), modifier = Modifier.fillMaxSize()) {
-                        items(keys) { key ->
-                            TextButton(onClick = {
-                                Sfx.play(Sfx.CLICK)
-                                query = when (key) {
-                                    "⌫" -> query.dropLast(1)
-                                    "クリア" -> ""
-                                    else -> query + key
-                                }
-                            }, modifier = Modifier.padding(3.dp).height(keyHeight).fillMaxWidth().background(Color(0xA8263342))) {
-                                Text(key, color = Color.White, fontSize = if (key == "クリア") 15.sp else 22.sp)
-                            }
-                        }
-                    }
-                }
-                Row(Modifier.fillMaxWidth().height(56.dp)) {
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { Sfx.play(Sfx.CLICK); search(query) },
-                        modifier = Modifier.weight(1f).background(Color(0xCC805800))) {
-                        Text("完了", color = Color.White)
-                    }
-                }
-            }
-            return
-        }
-        Column(modifier.fillMaxWidth()) {
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
                 val keyHeight = maxHeight / 5
                 LazyVerticalGrid(columns = GridCells.Fixed(10), modifier = Modifier.fillMaxSize()) {
                     items(kanaGrid) { key ->
-                        TextButton(onClick = {
-                            Sfx.play(Sfx.CLICK)
-                            when (key) {
-                                "小" -> query = query.dropLast(1) + when (query.lastOrNull()) {
-                                    'や' -> "ゃ"; 'ゆ' -> "ゅ"; 'よ' -> "ょ"; 'つ' -> "っ"; else -> "小"
-                                }
-                                "゛" -> query = query.dropLast(1) + when (query.lastOrNull()) {
-                                    'か' -> "が"; 'き' -> "ぎ"; 'く' -> "ぐ"; 'け' -> "げ"; 'こ' -> "ご"
-                                    'さ' -> "ざ"; 'し' -> "じ"; 'す' -> "ず"; 'せ' -> "ぜ"; 'そ' -> "ぞ"
-                                    'た' -> "だ"; 'ち' -> "ぢ"; 'つ' -> "づ"; 'て' -> "で"; 'と' -> "ど"; else -> "゛"
-                                }
-                                "゜" -> query = when (query.lastOrNull()) {
-                                    'は' -> query.dropLast(1) + "ぱ"
-                                    'ひ' -> query.dropLast(1) + "ぴ"
-                                    'ふ' -> query.dropLast(1) + "ぷ"
-                                    'へ' -> query.dropLast(1) + "ぺ"
-                                    'ほ' -> query.dropLast(1) + "ぽ"
-                                    else -> query
-                                }
-                                "" -> Unit
-                                else -> query += key
-                            }
-                        }, modifier = Modifier.padding(1.dp).height(keyHeight).fillMaxWidth().background(Color(0xA81B2735))) {
-                            Text(key, color = Color.White, fontSize = 15.sp)
-                        }
-                    }
-                }
-            }
-            Row(Modifier.fillMaxWidth().height(56.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                TextButton(onClick = { Sfx.play(Sfx.CLICK); query = query.dropLast(1) }, modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xA8303B49))) {
-                    Text("一文字削除", color = Color.White)
-                }
-                Row(Modifier.weight(1f).fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    listOf("゜", "゛", "小").forEach { key ->
                         TextButton(onClick = {
                             Sfx.play(Sfx.CLICK)
                             when (key) {
@@ -2719,14 +2661,24 @@ private fun AlpineSearchPanel(
                                     'ふ' -> query.dropLast(1) + "ぷ"; 'へ' -> query.dropLast(1) + "ぺ"
                                     'ほ' -> query.dropLast(1) + "ぽ"; else -> query
                                 }
+                                else -> query += key
                             }
-                        }, modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xA8303B49))) {
-                            Text(key, color = Color.White, fontSize = 18.sp)
+                        }, modifier = Modifier.padding(1.dp).height(keyHeight).fillMaxWidth().background(Color(0xA81B2735))) {
+                            Text(key, color = Color.White, fontSize = 15.sp)
                         }
                     }
                 }
+            }
+            Column(Modifier.width(104.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = { Sfx.play(Sfx.CLICK); query = query.dropLast(1) },
+                    modifier = Modifier.weight(2f).fillMaxWidth().background(Color(0xA8303B49))) {
+                    Text("⌫\n削除", color = Color.White, fontSize = 17.sp)
+                }
+                Spacer(Modifier.weight(2f))
                 TextButton(onClick = { Sfx.play(Sfx.CLICK); search(if (page == "address_input") prefecture + query else query) },
-                    modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xCC805800))) { Text("完了", color = Color.White) }
+                    modifier = Modifier.weight(1f).fillMaxWidth().background(Color(0xCC805800))) {
+                    Text("完了", color = Color.White, fontSize = 18.sp)
+                }
             }
         }
     }
