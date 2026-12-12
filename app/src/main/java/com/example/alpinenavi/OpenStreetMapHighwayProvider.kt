@@ -75,13 +75,12 @@ class OpenStreetMapHighwayProvider(
                     val name = tags.optString("name").takeIf { it.isNotBlank() }
                         ?: tags.optString("ref").takeIf { it.isNotBlank() }
                         ?: return@mapNotNull null
-                    val facilityType = when (tags.optString("highway")) {
+                    val highwayTag = tags.optString("highway")
+                    val facilityType = when (highwayTag) {
                         "motorway_junction" -> if (
                             Regex("(JCT|ジャンクション)", RegexOption.IGNORE_CASE).containsMatchIn(name)
                         ) HighwayFacilityType.JCT else HighwayFacilityType.IC
-                        // 日本のOSMタグ付け指針: services=SA、rest_area=PA
-                        "services" -> HighwayFacilityType.SA
-                        "rest_area" -> HighwayFacilityType.PA
+                        "services", "rest_area" -> classifyRestAreaType(name)
                         else -> return@mapNotNull null
                     }
                     val center = element.optJSONObject("center")
@@ -140,7 +139,8 @@ class OpenStreetMapHighwayProvider(
                         name = name,
                         roadName = tags.optString("ref").takeIf { it.isNotBlank() },
                         direction = tags.optString("direction:ja").takeIf { it.isNotBlank() }
-                            ?: tags.optString("direction").takeIf { it.isNotBlank() },
+                            ?: tags.optString("direction").takeIf { it.isNotBlank() }
+                            ?: directionFromName(name),
                         type = facilityType,
                         latitude = lat,
                         longitude = lon,
@@ -218,4 +218,27 @@ class OpenStreetMapHighwayProvider(
         const val MAX_JOINT_DISTANCE_METERS = 250.0
         const val MAX_REST_AREA_DISTANCE_METERS = 400.0
     }
+}
+
+/**
+ * Japanese OSM SA/PA mapping may use one shared services polygon for both
+ * directions. Classify SA vs PA only when the feature name says so; otherwise
+ * keep the generic type instead of assuming every services polygon is an SA.
+ */
+private fun classifyRestAreaType(name: String): HighwayFacilityType {
+    val normalized = name.replace(" ", "").replace("　", "")
+    return when {
+        Regex("(PA|パーキングエリア)(?:[（(]|$)", RegexOption.IGNORE_CASE).containsMatchIn(normalized) ->
+            HighwayFacilityType.PA
+        Regex("(SA|サービスエリア)(?:[（(]|$)", RegexOption.IGNORE_CASE).containsMatchIn(normalized) ->
+            HighwayFacilityType.SA
+        else -> HighwayFacilityType.REST_AREA
+    }
+}
+
+/** Use only an explicit up/down marker present in the OSM feature name. */
+private fun directionFromName(name: String): String? = when {
+    Regex("[（(]下り(?:線)?[）)]|下り線?$").containsMatchIn(name) -> "下り"
+    Regex("[（(]上り(?:線)?[）)]|上り線?$").containsMatchIn(name) -> "上り"
+    else -> null
 }
