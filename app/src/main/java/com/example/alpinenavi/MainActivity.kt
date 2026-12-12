@@ -2252,12 +2252,12 @@ fun TurnMap(
         // 距離に応じて案内帯を3段階に切り替える。距離表示は実際の現在地から曲がる地点まで。
         val guideColor = when {
             distNow >= 110f -> Color(0xFF20DCC0) // 300〜110m
-            distNow > 20f -> Color(0xFFE6ED28)   // 100m未満〜20m超
+            distNow >= 20f -> Color(0xFFE6ED28)  // 100m未満〜20m以上
             else -> Color(0xFFFFA000)             // 20m以下
         }
         val guideStage = when {
             distNow >= 110f -> 1
-            distNow > 20f -> 2
+            distNow >= 20f -> 2
             else -> 3
         }
         val roundedMeters = (distNow / 50f).roundToInt() * 50
