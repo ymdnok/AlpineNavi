@@ -142,7 +142,6 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-    }
 
     private fun installRouteCrashDiagnostics() {
         val prefs = getSharedPreferences("navi", Context.MODE_PRIVATE)
