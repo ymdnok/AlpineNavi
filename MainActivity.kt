@@ -710,7 +710,8 @@ fun NaviScreenInner() {
                     Row(Modifier.fillMaxWidth().padding(8.dp).border(2.dp, Teal).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(s?.let { guideText(it) } ?: "", color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
                         val isHw = s?.highway == true
-                        val shown = ((d + 25) / 50) * 50
+                        val stageList = intArrayOf(300, 200, 100, 50, 40, 30, 20)
+                        val shown = if (isHw) ((d + 5) / 10) * 10 else (stageList.firstOrNull { d >= it } ?: 0)
                         if (d < 10) {
                             Text("ここです", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
                         } else {
@@ -719,7 +720,7 @@ fun NaviScreenInner() {
                                 Text("%.1f".format(d / 1000f), color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Bold)
                                 Text("km", color = Color.White, fontSize = 18.sp)
                             } else {
-                                Text("$shown", color = Color.White.copy(alpha = 0.86f), fontSize = 40.sp, fontWeight = FontWeight.Bold)
+                                Text("$shown", color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Bold)
                                 Text("m", color = Color.White, fontSize = 18.sp)
                             }
                         }
@@ -1107,150 +1108,102 @@ private fun advanceAlong(pts: List<Point>, i0: Int, start: Point, meters: Float)
     return Triple(pos, r[1], idx)
 }
 
-// 高速モード: ALPINE風の縦型施設リスト
+// 高速モード: 参考画像に合わせた縦型の高速道路案内パネル
 @Composable
 fun HighwayList(r: Route, idx: Int, myAlong: Double, page: Int, onPage: (Int) -> Unit) {
     val all = r.steps.drop(idx).filter {
-        it.type in setOf("off ramp", "fork", "on ramp", "merge") ||
-            it.exits.isNotEmpty() ||
-            Regex("(?i)\\b(IC|JCT|SA|PA)\\b|サービスエリア|パーキングエリア|インター").containsMatchIn(it.label + " " + it.text)
+        it.type in setOf("off ramp", "fork", "on ramp", "merge") || it.exits.isNotEmpty()
     }
     val pages = maxOf(1, (all.size + 2) / 3)
     val p = page.coerceIn(0, pages - 1)
     val items = all.drop(p * 3).take(3)
     val avg = if (r.sec > 0) r.meters / r.sec else 20.0
 
-    Box(Modifier.fillMaxSize().background(Color(0xFF080D13))) {
-        // 静止した風切りライン。リストや矢印の背面にのみ敷く
-        Canvas(Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            val c1 = Color(0xFF28445D).copy(alpha = 0.22f)
-            val c2 = Color(0xFF6A879B).copy(alpha = 0.13f)
-            for (i in 0..5) {
-                val y = h * (0.68f + i * 0.055f)
-                val path = Path().apply {
-                    moveTo(w * (0.38f - i * 0.035f), y)
-                    cubicTo(w * 0.55f, y - 22f, w * 0.78f, y + 14f, w * 1.08f, y - 10f)
-                }
-                drawPath(path, if (i % 2 == 0) c1 else c2,
-                    style = Stroke(width = if (i % 2 == 0) 3f else 1.5f, cap = StrokeCap.Round))
+    Column(
+        Modifier.fillMaxSize().background(Color(0xFF080B10)).padding(horizontal = 10.dp, vertical = 8.dp)
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("高速道路", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f))
+            if (pages > 1) {
+                Text("▲", color = Color(0xFFB8C6D8), fontSize = 22.sp,
+                    modifier = Modifier.clickable { Sfx.play(Sfx.CLICK); onPage((p + 1) % pages) }
+                        .padding(horizontal = 10.dp, vertical = 2.dp))
             }
-            drawLine(Color(0xFF3D566C).copy(alpha = 0.10f),
-                Offset(0f, h * 0.88f), Offset(w, h * 0.72f), strokeWidth = 18f)
         }
-
-        Column(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 7.dp)) {
-            Row(
-                Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("高速道路", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f))
-                if (pages > 1) {
-                    Text("▲", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.clickable { Sfx.play(Sfx.CLICK); onPage((p + 1) % pages) }
-                            .padding(horizontal = 9.dp, vertical = 1.dp))
-                }
+        if (items.isEmpty()) {
+            Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
+                Text("この先の高速道路施設情報はありません", color = Color.LightGray, fontSize = 15.sp)
             }
-            if (items.isEmpty()) {
-                Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
-                    Text("この先の高速道路施設情報はありません", color = Color.LightGray, fontSize = 15.sp)
-                }
-            } else {
-                // ルート線は施設カードの裏側を通し、種類ラベルと施設名の間に配置
-                Box(Modifier.weight(1f).fillMaxWidth()) {
-                    Canvas(Modifier.fillMaxSize()) {
-                        val x = 55.dp.toPx()
-                        val top = 20.dp.toPx()
-                        val bottom = size.height - 24.dp.toPx()
-                        if (bottom > top) {
-                            drawLine(Color(0xFF1688FF), Offset(x, top), Offset(x, bottom),
-                                strokeWidth = 5.dp.toPx(), cap = StrokeCap.Round)
-                        }
+        } else {
+            Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                items.forEachIndexed { i, st ->
+                    val d = (st.along - myAlong).coerceAtLeast(0.0)
+                    val min = (d / avg / 60).roundToInt()
+                    val name = st.label.ifEmpty { st.text }.ifBlank { "施設名未取得" }
+                    val kind = when (st.type) {
+                        "fork", "merge" -> "JCT"
+                        "on ramp", "off ramp" -> "IC"
+                        else -> if (st.exits.isNotBlank()) "IC" else "道路"
                     }
-                    Column(
-                        Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(11.dp)
-                    ) {
-                        items.forEach { st ->
-                            val d = (st.along - myAlong).coerceAtLeast(0.0)
-                            val min = (d / avg / 60).roundToInt()
-                            val rawName = st.label.ifEmpty { st.text }.ifBlank { "施設名未取得" }
-                            val name = rawName.replace(Regex("(?i)\\bJC\\b"), "JCT")
-                            val facilityText = rawName + " " + st.text + " " + st.exits
-                            val kind = when {
-                                st.type in setOf("fork", "merge") ||
-                                    Regex("(?i)\\bJCT\\b|ジャンクション").containsMatchIn(facilityText) -> "JCT"
-                                Regex("(?i)\\bSA\\b|サービスエリア").containsMatchIn(facilityText) -> "SA"
-                                Regex("(?i)\\bPA\\b|パーキングエリア").containsMatchIn(facilityText) -> "PA"
-                                st.type in setOf("on ramp", "off ramp") ||
-                                    st.exits.isNotBlank() ||
-                                    Regex("(?i)\\bIC\\b|インター").containsMatchIn(facilityText) -> "IC"
-                                else -> "IC"
-                            }
-                            Row(
-                                Modifier.fillMaxWidth().height(72.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(
-                                    Modifier.width(47.dp).height(42.dp)
-                                        .background(Color(0xFF147D37), RoundedCornerShape(4.dp))
-                                        .border(0.8.dp, Color.White, RoundedCornerShape(4.dp)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(kind, color = Color.White, fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold, maxLines = 1)
-                                }
-                                Spacer(Modifier.width(18.dp))
-                                Text(name, color = Color.White, fontSize = 21.sp,
-                                    fontWeight = FontWeight.Bold, maxLines = 2,
-                                    modifier = Modifier.weight(1f).padding(end = 5.dp))
-                                Column(
-                                    Modifier.width(83.dp).height(72.dp)
-                                        .background(Color(0xFF151B22).copy(alpha = 0.96f), RoundedCornerShape(5.dp))
-                                        .border(0.8.dp, Color.White, RoundedCornerShape(5.dp))
-                                        .padding(horizontal = 3.dp, vertical = 5.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center
-                                ) {
-                                    Text("${min}分", color = Color.White, fontSize = 18.sp,
-                                        fontWeight = FontWeight.Bold, maxLines = 1)
-                                    Spacer(Modifier.height(3.dp))
-                                    Text(if (d >= 1000) "${"%.1f".format(d / 1000)}km"
-                                        else "${d.toInt()}m",
-                                        color = Color.White, fontSize = 16.sp, maxLines = 1)
-                                }
-                            }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        // 進行方向を示す縦のルート線と現在の案内位置
+                        Column(
+                            Modifier.width(38.dp).height(88.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Box(Modifier.width(5.dp).weight(1f).background(Color(0xFF1688FF)))
+                            Text("▲", color = Color(0xFFFF3B45), fontSize = 22.sp,
+                                modifier = Modifier.padding(vertical = 1.dp))
+                            Box(Modifier.width(5.dp).weight(1f).background(Color(0xFF1688FF)))
                         }
-                    }
-                    // ルート線の終端に現在地マーク。外周リングは付けない
-                    if (items.isNotEmpty()) {
                         Row(
-                            Modifier.align(Alignment.BottomStart).padding(start = 45.dp, bottom = 0.dp),
+                            Modifier.weight(1f).heightIn(min = 76.dp)
+                                .background(Color(0xFF087D2D), RoundedCornerShape(7.dp))
+                                .border(1.dp, Color(0xFF22A447), RoundedCornerShape(7.dp))
+                                .padding(horizontal = 9.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Canvas(Modifier.size(18.dp)) {
-                                val center = Offset(size.width / 2, size.height / 2)
-                                drawCircle(Color(0xFFFF4545), radius = size.minDimension * 0.38f, center = center)
-                                val pointer = Path().apply {
-                                    moveTo(center.x, 0f)
-                                    lineTo(center.x - size.width * 0.28f, center.y)
-                                    lineTo(center.x + size.width * 0.28f, center.y)
-                                    close()
-                                }
-                                drawPath(pointer, Color(0xFFFF4545))
+                            Box(
+                                Modifier.background(Color(0xFF159B42), RoundedCornerShape(4.dp))
+                                    .border(1.dp, Color(0xFFB7F3C7), RoundedCornerShape(4.dp))
+                                    .padding(horizontal = 7.dp, vertical = 5.dp)
+                            ) {
+                                Text(kind, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                             }
-                            Spacer(Modifier.width(8.dp))
-                            Text("▼", color = Color(0xFFB9D7F2), fontSize = 19.sp,
-                                fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.width(10.dp))
+                            Text(name, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold,
+                                maxLines = 2, modifier = Modifier.weight(1f))
+                        }
+                        Spacer(Modifier.width(7.dp))
+                        Column(
+                            Modifier.width(66.dp).heightIn(min = 76.dp)
+                                .background(Color(0xFF15191F), RoundedCornerShape(6.dp))
+                                .border(1.dp, Color(0xFF303743), RoundedCornerShape(6.dp))
+                                .padding(horizontal = 4.dp, vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text("${min}分", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(5.dp))
+                            Text(if (d >= 1000) "${"%.1f".format(d / 1000)}km" else "${d.toInt()}m",
+                                color = Color(0xFFE3E8EF), fontSize = 14.sp)
                         }
                     }
                 }
+            }
+            if (pages > 1) {
+                Text("施設一覧  ${p + 1} / $pages", color = Color(0xFF9AA8B8), fontSize = 11.sp,
+                    modifier = Modifier.align(Alignment.End).padding(top = 5.dp))
             }
         }
     }
 }
+
 private fun previewColor(kind: String) = when (kind) {
     "推奨" -> Color(0xFFFF8A1E)
     "一般道" -> Color(0xFF1E6BFF)
@@ -1378,7 +1331,7 @@ fun TurnChip(st: Step, meters: Double, big: Boolean, onClick: () -> Unit) {
     val txt = if (d >= 1000) "%.1fkm".format(d / 1000) else "${((d + 5) / 10).toInt() * 10}m"
     Row(Modifier.background(Navy, RoundedCornerShape(6.dp)).clickable { onClick() }
         .padding(horizontal = 8.dp, vertical = if (big) 6.dp else 3.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(arrow, color = Teal, fontSize = if (big) 36.sp else 22.sp, fontWeight = FontWeight.Bold)
+        Text(arrow, color = Teal, fontSize = if (big) 28.sp else 18.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.width(6.dp))
         Text(txt, color = Color.White, fontSize = if (big) 22.sp else 14.sp, fontWeight = FontWeight.Bold)
     }
