@@ -1241,7 +1241,8 @@ fun NaviScreenInner() {
                                 modifier = Modifier.fillMaxSize(),
                                 loading = highwayFacilityLoading,
                                 lookupStatus = highwayFacilityLookup?.status,
-                                currentProgressMeters = myAlong
+                                currentProgressMeters = myAlong,
+                                lookupMessage = highwayFacilityLookup?.message
                             )
                         } else {
                             TurnMap(nextStep.loc, me, r.pts, isNight, heading, landmarks[stepIdx]?.second)
