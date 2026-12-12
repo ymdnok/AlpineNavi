@@ -214,8 +214,6 @@ fun HighwayFacilityPanel(
                 }
             }
         }
-    }
-
         // 下矢印は上矢印と同じパネル中央軸に配置し、直前の3施設へ戻す。
         Box(
             modifier = Modifier.align(Alignment.CenterHorizontally)
@@ -229,6 +227,9 @@ fun HighwayFacilityPanel(
         ) {
             Text("▼", color = HighwayWhite, fontSize = 34.sp, fontWeight = FontWeight.Black)
         }
+    }
+
+
 
     infoFacility?.let { facility ->
         val amenities = facility.visibleAmenities()
