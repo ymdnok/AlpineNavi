@@ -504,30 +504,7 @@ fun NaviScreenInner() {
         }
         put("preview-rec", recR); put("preview-toll", recR)
         put("preview-gen", genR); put("preview-arterial", genR)
-        if (showRouteOptions && recR != null) {
-            runCatching {
-                // 右半分のルート選択パネルに地図が隠れないよう、左半分の表示領域で
-                // 推奨ルート全体が収まるカメラ余白を確保する。
-                // ルート選択パネルはMapViewの外側に配置されるため、
-                // MapView全体を使って全候補ルートを収める。
-                val previewPoints = routeOptions.flatMap { it.pts }
-                    .filter { p ->
-                        p.longitude().isFinite() && p.latitude().isFinite() &&
-                            p.longitude() in -180.0..180.0 && p.latitude() in -90.0..90.0
-                    }
-                    .distinct()
-                // cameraForCoordinatesには有効な座標が2点以上必要。
-                if (previewPoints.size >= 2) {
-                    val cam = m.mapboxMap.cameraForCoordinates(
-                        previewPoints,
-                        EdgeInsets(56.0, 40.0, 56.0, 40.0),
-                        null,
-                        null
-                    )
-                    m.mapboxMap.setCamera(cam)
-                }
-            }
-        }
+        // ルート選択への遷移時はネイティブ側のカメラ範囲計算を行わず、現在の表示位置を維持する。
     }
 
     fun drawRoute(r: Route?) {
@@ -595,7 +572,11 @@ fun NaviScreenInner() {
                 routeOptions = opts
                 selectedRoute = opts.firstOrNull { it.kind == "推奨" } ?: opts.firstOrNull()
                 routeOptionsFromBrowse = fromBrowse
-                if (fromBrowse) mapBrowseMode = false
+                // 1回目の候補タップで行った地図閲覧フォーカスを解除してから画面を切り替える。
+                mapBrowseMode = false
+                mapBrowseMoving = false
+                mapBrowseCenter = null
+                follow = true
                 drawRoute(null)
 
                 // 目的地をセットしたことだけを簡潔に通知する。
