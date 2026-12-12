@@ -306,6 +306,7 @@ fun NaviScreenInner() {
     var showSettings by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     var showRouteOptions by remember { mutableStateOf(false) }
+    var routeOptionsLoading by remember { mutableStateOf(false) }
     var routeOptions by remember { mutableStateOf<List<Route>>(emptyList()) }
     var selectedRoute by remember { mutableStateOf<Route?>(null) }
     var routeOptionsFromBrowse by remember { mutableStateOf(false) }
@@ -509,14 +510,22 @@ fun NaviScreenInner() {
                 // 推奨ルート全体が収まるカメラ余白を確保する。
                 // ルート選択パネルはMapViewの外側に配置されるため、
                 // MapView全体を使って全候補ルートを収める。
-                val previewPoints = routeOptions.flatMap { it.pts }.distinct()
-                val cam = m.mapboxMap.cameraForCoordinates(
-                    previewPoints,
-                    EdgeInsets(56.0, 40.0, 56.0, 40.0),
-                    null,
-                    null
-                )
-                m.mapboxMap.setCamera(cam)
+                val previewPoints = routeOptions.flatMap { it.pts }
+                    .filter { p ->
+                        p.longitude().isFinite() && p.latitude().isFinite() &&
+                            p.longitude() in -180.0..180.0 && p.latitude() in -90.0..90.0
+                    }
+                    .distinct()
+                // cameraForCoordinatesには有効な座標が2点以上必要。
+                if (previewPoints.size >= 2) {
+                    val cam = m.mapboxMap.cameraForCoordinates(
+                        previewPoints,
+                        EdgeInsets(56.0, 40.0, 56.0, 40.0),
+                        null,
+                        null
+                    )
+                    m.mapboxMap.setCamera(cam)
+                }
             }
         }
     }
@@ -565,22 +574,37 @@ fun NaviScreenInner() {
         keepSearchUntilRouteOptions: Boolean = false
     ) {
         val from = me ?: run { floatingNotice = "現在地を取得中です"; return }
+        // 候補決定の連続タップで複数の画面遷移・ルート取得が走らないようにする。
+        if (routeOptionsLoading) return
+        routeOptionsLoading = true
         scope.launch {
-            val opts = runCatching { fetchRouteOptions(from, dest, name, token, vias) }.getOrDefault(emptyList())
-            if (opts.isEmpty()) {
-                floatingNotice = "ルートが見つかりません"
-                return@launch
-            }
-            drawRoute(null)
-            routeOptions = opts
-            selectedRoute = opts.firstOrNull { it.kind == "推奨" } ?: opts.firstOrNull()
-            routeOptionsFromBrowse = fromBrowse
-            if (fromBrowse) mapBrowseMode = false
+            try {
+                val opts = runCatching { fetchRouteOptions(from, dest, name, token, vias) }
+                    .getOrDefault(emptyList())
+                    .filter { candidate ->
+                        candidate.pts.size >= 2 &&
+                            candidate.pts.all { p ->
+                                p.longitude().isFinite() && p.latitude().isFinite() &&
+                                    p.longitude() in -180.0..180.0 && p.latitude() in -90.0..90.0
+                            }
+                    }
+                if (opts.isEmpty()) {
+                    floatingNotice = "ルートが見つかりません"
+                    return@launch
+                }
+                routeOptions = opts
+                selectedRoute = opts.firstOrNull { it.kind == "推奨" } ?: opts.firstOrNull()
+                routeOptionsFromBrowse = fromBrowse
+                if (fromBrowse) mapBrowseMode = false
+                drawRoute(null)
 
-            // 目的地をセットしたことだけを簡潔に通知する。
-            floatingNotice = name + "に目的地をセットしました"
-            showRouteOptions = true
-            if (keepSearchUntilRouteOptions) showSearch = false
+                // 目的地をセットしたことだけを簡潔に通知する。
+                floatingNotice = name + "に目的地をセットしました"
+                showRouteOptions = true
+                if (keepSearchUntilRouteOptions) showSearch = false
+            } finally {
+                routeOptionsLoading = false
+            }
         }
     }
     fun addVia(vp: Point, vname: String) {
