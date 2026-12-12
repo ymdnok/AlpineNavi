@@ -179,10 +179,10 @@ fun HighwayFacilityPanel(
                     }
                     // リスト最下部に地図の現在地パックと同じ赤い進行方向マークを表示。外周リングは描かない。
                     Row(
-                        modifier = Modifier.align(Alignment.BottomStart).padding(start = 53.dp, bottom = 1.dp),
+                        modifier = Modifier.align(Alignment.BottomStart).padding(start = 48.dp, bottom = 1.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        androidx.compose.foundation.Canvas(Modifier.size(width = 26.dp, height = 36.dp)) {
+                        androidx.compose.foundation.Canvas(Modifier.size(width = 36.dp, height = 50.dp)) {
                             val left = Path().apply {
                                 moveTo(size.width * 0.5f, size.height * 0.16f)
                                 lineTo(size.width * 0.30f, size.height * 0.73f)
