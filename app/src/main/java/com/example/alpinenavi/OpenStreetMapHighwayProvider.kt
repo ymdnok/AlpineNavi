@@ -91,46 +91,57 @@ class OpenStreetMapHighwayProvider(
                     if (!lat.isFinite() || !lon.isFinite()) return@mapNotNull null
 
                     val amenities = buildList {
-                        fun present(amenity: HighwayAmenity) {
+                        val sourceUrl = "https://www.openstreetmap.org/$osmId"
+                        fun record(amenity: HighwayAmenity, presence: FacilityPresence) {
                             add(
                                 HighwayAmenityInfo(
                                     amenity = amenity,
-                                    presence = FacilityPresence.PRESENT,
+                                    presence = presence,
                                     sourceName = "OpenStreetMap",
-                                    sourceUrl = "https://www.openstreetmap.org/$osmId"
+                                    sourceUrl = sourceUrl
                                 )
                             )
                         }
+                        fun yesNoTag(amenity: HighwayAmenity, key: String) {
+                            when (tags.optString(key).lowercase()) {
+                                "yes" -> record(amenity, FacilityPresence.PRESENT)
+                                "no" -> record(amenity, FacilityPresence.ABSENT)
+                            }
+                        }
+
                         val amenityTag = tags.optString("amenity")
                         val shopTag = tags.optString("shop")
-                        if (tags.optString("fuel") == "yes" || amenityTag == "fuel") {
-                            present(HighwayAmenity.GAS_STATION)
+                        if (amenityTag == "fuel") {
+                            record(HighwayAmenity.GAS_STATION, FacilityPresence.PRESENT)
+                        } else yesNoTag(HighwayAmenity.GAS_STATION, "fuel")
+
+                        if (amenityTag == "restaurant" || amenityTag == "fast_food") {
+                            record(HighwayAmenity.RESTAURANT, FacilityPresence.PRESENT)
+                        } else yesNoTag(HighwayAmenity.RESTAURANT, "restaurant")
+
+                        when {
+                            shopTag == "convenience" ->
+                                record(HighwayAmenity.CONVENIENCE_STORE, FacilityPresence.PRESENT)
+                            shopTag.isNotBlank() && shopTag != "no" ->
+                                record(HighwayAmenity.SHOP, FacilityPresence.PRESENT)
+                            shopTag == "no" ->
+                                record(HighwayAmenity.SHOP, FacilityPresence.ABSENT)
                         }
-                        if (tags.optString("restaurant") == "yes" ||
-                            amenityTag == "restaurant" || amenityTag == "fast_food"
-                        ) present(HighwayAmenity.RESTAURANT)
-                        if (shopTag == "convenience") {
-                            present(HighwayAmenity.CONVENIENCE_STORE)
-                        } else if (shopTag.isNotBlank() && shopTag != "no") {
-                            present(HighwayAmenity.SHOP)
-                        }
-                        if (tags.optString("picnic_table") == "yes") {
-                            present(HighwayAmenity.PARK_AND_REST)
-                        }
-                        // Missing OSM tags are not proof that an amenity is absent.
-                        // Preserve UNKNOWN for every category not explicitly tagged.
+                        yesNoTag(HighwayAmenity.PARK_AND_REST, "picnic_table")
+                        yesNoTag(HighwayAmenity.RESTROOM, "toilets")
+                        yesNoTag(HighwayAmenity.SHOWER, "shower")
+                        yesNoTag(HighwayAmenity.DRINKING_WATER, "drinking_water")
+                        if (amenityTag == "atm") {
+                            record(HighwayAmenity.ATM, FacilityPresence.PRESENT)
+                        } else yesNoTag(HighwayAmenity.ATM, "atm")
+                        if (amenityTag == "vending_machine") {
+                            record(HighwayAmenity.VENDING_MACHINE, FacilityPresence.PRESENT)
+                        } else yesNoTag(HighwayAmenity.VENDING_MACHINE, "vending_machine")
+
+                        // Explicit yes/no tags are authoritative; untagged items stay UNKNOWN.
                         HighwayAmenity.entries
                             .filter { amenity -> none { it.amenity == amenity } }
-                            .forEach { amenity ->
-                                add(
-                                    HighwayAmenityInfo(
-                                        amenity = amenity,
-                                        presence = FacilityPresence.UNKNOWN,
-                                        sourceName = "OpenStreetMap",
-                                        sourceUrl = "https://www.openstreetmap.org/$osmId"
-                                    )
-                                )
-                            }
+                            .forEach { amenity -> record(amenity, FacilityPresence.UNKNOWN) }
                     }
 
                     HighwayFacility(

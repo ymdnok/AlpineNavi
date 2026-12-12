@@ -182,4 +182,9 @@ private fun HighwayAmenity.label(): String = when (this) {
     HighwayAmenity.SHOP -> "売店"
     HighwayAmenity.CONVENIENCE_STORE -> "コンビニ"
     HighwayAmenity.PARK_AND_REST -> "休憩・公園"
+    HighwayAmenity.RESTROOM -> "トイレ"
+    HighwayAmenity.SHOWER -> "シャワー"
+    HighwayAmenity.DRINKING_WATER -> "飲料水"
+    HighwayAmenity.ATM -> "ATM"
+    HighwayAmenity.VENDING_MACHINE -> "自販機"
 }

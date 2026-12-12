@@ -21,7 +21,12 @@ enum class HighwayAmenity {
     RESTAURANT,
     SHOP,
     CONVENIENCE_STORE,
-    PARK_AND_REST
+    PARK_AND_REST,
+    RESTROOM,
+    SHOWER,
+    DRINKING_WATER,
+    ATM,
+    VENDING_MACHINE
 }
 
 /**
