@@ -409,7 +409,9 @@ fun NaviScreenInner() {
             val view = mv
             val position = me
             follow = true
-            // 補助画面から戻る際は地図閲覧状態を必ず解除し、十字を残さない。
+            // 補助画面から地図へ戻る際は施設リスト・検索ピン・地図閲覧状態をまとめて解除し、十字を残さない。
+            showFacilityList = false
+            nearbyPins = emptyList()
             mapBrowseMode = false
             mapBrowseMoving = false
             mapBrowseCenter = null
@@ -966,6 +968,9 @@ fun NaviScreenInner() {
                             .border(1.dp, Color(0xFF91A9C0), RoundedCornerShape(7.dp))
                             .clickable {
                                 Sfx.play(Sfx.CLICK)
+                                // ↩ボタンでも施設リスト由来の十字を含め、地図閲覧状態を完全に解除する。
+                                showFacilityList = false
+                                nearbyPins = emptyList()
                                 mapBrowseMode = false
                                 mapBrowseMoving = false
                                 mapBrowseCenter = null
