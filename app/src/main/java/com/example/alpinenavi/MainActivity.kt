@@ -559,31 +559,9 @@ fun NaviScreenInner() {
             routeOptionsFromBrowse = fromBrowse
             if (fromBrowse) mapBrowseMode = false
 
-            // 目的地直前の区間が高速道路となる候補と一般道となる候補の両方にある場合だけ
-            // 高速道路/一般道の重複地点として条件変更の案内を出す。
-            fun destinationStep(r: Route?) = r?.steps?.lastOrNull { it.type != "arrive" }
-            val selectedStep = destinationStep(selectedRoute)
-            val selectedIsHighway = selectedStep?.highway == true
-            val hasHighwayAccess = opts.any { destinationStep(it)?.highway == true }
-            val hasGeneralRoadAccess = opts.any { destinationStep(it)?.highway == false }
-            val overlapsHighwayAndGeneral = hasHighwayAccess && hasGeneralRoadAccess
-            val roadClass = if (selectedIsHighway) "高速道路" else "一般道"
-            val oppositeClass = if (selectedIsHighway) "一般道" else "高速道路"
-            // instruction（左方向です等）は道路名として使わず、Directionsの道路名を優先。
-            val roadName = selectedStep?.label?.takeIf { it.isNotBlank() }
-                ?: "都道府県道名未確認"
-            val direction = if (selectedIsHighway) {
-                Regex("上り|下り").find(selectedStep?.label.orEmpty())?.value.orEmpty()
-            } else ""
-            // 上下線が特定できない場合は、施設名に上下線の注記を付けない。
-            val facilityLabel = if (direction.isNotBlank()) name + "（" + direction + "）" else name
-            floatingNotice = buildString {
-                append(roadClass + "上に目的地をセットしました")
-                append("\n" + facilityLabel + "は " + roadName + "付近です")
-                if (overlapsHighwayAndGeneral) {
-                    append("\n" + oppositeClass + "上に目的地をセットする場合は 条件変更を行ってください")
-                }
-            }
+            // 目的地をセットしたことだけを簡潔に通知する。
+            val destinationLabel = name.ifBlank { selectedStep?.label.orEmpty() }
+            floatingNotice = destinationLabel + "に目的地をセットしました"
             showRouteOptions = true
             if (keepSearchUntilRouteOptions) showSearch = false
         }
