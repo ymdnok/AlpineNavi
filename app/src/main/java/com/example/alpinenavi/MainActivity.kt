@@ -938,6 +938,25 @@ fun NaviScreenInner() {
                 route?.let { rt ->
                     val t1 = camTick
                     val t2 = me
+                    // 進行方向の高速道路施設を地図上にも表示する。位置が確認できる施設だけを対象にする。
+                    if (rt.steps.any { it.highway || it.type == "on ramp" || it.type == "off ramp" }) {
+                        val upcomingFacilities = highwayFacilityLookup?.facilities.orEmpty()
+                            .filter { it.latitude != null && it.longitude != null &&
+                                (it.routeProgressMeters ?: Double.MAX_VALUE) >= myAlong - 500.0 &&
+                                (it.routeProgressMeters ?: Double.MAX_VALUE) <= myAlong + 30000.0 }
+                            .sortedBy { it.routeProgressMeters }
+                            .take(8)
+                        upcomingFacilities.forEach { facility ->
+                            MapHighwayFacilityMarker(
+                                mv = mv,
+                                facility = facility,
+                                selected = facility.facilityId == highwayFacilityLookup?.facilities
+                                    ?.getOrNull(selectedHighwayFacilityIndex)?.facilityId,
+                                tick = t1,
+                                gpsPoint = t2
+                            )
+                        }
+                    }
                     MapFlag(mv, rt.pts.last(), Color(0xFFE53935), null, t1, t2)
                     for ((i, v) in rt.vias.withIndex()) {
                         if (i < arrivedVia) continue
@@ -2395,6 +2414,49 @@ fun MapPinFlag(mv: MapView?, p: Point, tick1: Int, tick2: Point?) {
     val w = with(LocalDensity.current) { 30.dp.roundToPx() }
     Box(Modifier.offset { IntOffset(sc.x.toInt() - w / 2, sc.y.toInt() - w) }) {
         Text("📍", fontSize = 27.sp)
+    }
+}
+
+// 高速道路施設マーカー。位置情報が確認できた施設だけ地図上に描画する。
+@Composable
+private fun MapHighwayFacilityMarker(
+    mv: MapView?,
+    facility: HighwayFacility,
+    selected: Boolean,
+    tick: Int,
+    gpsPoint: Point?
+) {
+    val mapView = mv ?: return
+    val lat = facility.latitude ?: return
+    val lon = facility.longitude ?: return
+    val point = remember(facility.facilityId, lat, lon) { Point.fromLngLat(lon, lat) }
+    val screen = remember(mapView, point, tick, gpsPoint) {
+        runCatching { mapView.mapboxMap.pixelForCoordinate(point) }.getOrNull()
+    } ?: return
+    val label = when (facility.type) {
+        HighwayFacilityType.IC -> "IC"
+        HighwayFacilityType.JCT -> "JCT"
+        HighwayFacilityType.SA -> "SA"
+        HighwayFacilityType.PA -> "PA"
+        HighwayFacilityType.REST_AREA -> "休"
+    }
+    val color = when (facility.type) {
+        HighwayFacilityType.IC, HighwayFacilityType.JCT -> Color(0xFF245B9B)
+        HighwayFacilityType.SA, HighwayFacilityType.PA, HighwayFacilityType.REST_AREA -> Color(0xFF16834A)
+    }
+    val width = with(LocalDensity.current) { 42.dp.roundToPx() }
+    Column(
+        Modifier.offset { IntOffset(screen.x.toInt() - width / 2, screen.y.toInt() - width) }
+            .widthIn(max = 112.dp)
+            .background(if (selected) Color(0xFFFFC928) else Color(0xE91A2635), RoundedCornerShape(5.dp))
+            .border(1.dp, if (selected) Color.White else color, RoundedCornerShape(5.dp))
+            .padding(horizontal = 5.dp, vertical = 3.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(label, color = if (selected) Color(0xFF17202B) else Color.White,
+            fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+        Text(facility.name, color = if (selected) Color(0xFF17202B) else Color.White,
+            fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
