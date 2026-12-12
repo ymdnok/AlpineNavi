@@ -396,25 +396,28 @@ fun NaviScreenInner() {
     LaunchedEffect(nearbyPins) { mv?.mapboxMap?.style?.getSourceAs<GeoJsonSource>("nearby-poi")?.featureCollection(FeatureCollection.fromFeatures(nearbyPins.map { Feature.fromGeometry(it.point) })) }
     // 施設リスト表示中は左側地図の100dpが地上610mになる縮尺に固定する。
     var wasAuxiliaryScreenOpen by remember { mutableStateOf(false) }
+    // AndroidViewの位置更新リスナーは生成時の値を捕捉するため、最新の表示状態を参照する。
+    val facilityListVisible = rememberUpdatedState(showFacilityList)
     val auxiliaryScreenOpen = showSearch || showMenu || showSettings || showLm ||
         showRouteOptions || showDest
     LaunchedEffect(auxiliaryScreenOpen, me, mv) {
         if (auxiliaryScreenOpen) {
             wasAuxiliaryScreenOpen = true
         } else if (wasAuxiliaryScreenOpen) {
+            wasAuxiliaryScreenOpen = false
             val view = mv
             val position = me
             follow = true
+            // 補助画面から戻る際は地図閲覧状態を必ず解除し、十字を残さない。
+            mapBrowseMode = false
+            mapBrowseMoving = false
+            mapBrowseCenter = null
             if (view != null && position != null) {
-                wasAuxiliaryScreenOpen = false
                 val map = view.mapboxMap
                 val lat = Math.toRadians(position.latitude())
                 val density = ctx.resources.displayMetrics.density.toDouble()
                 val zoom = kotlin.math.ln((40075016.686 * kotlin.math.cos(lat) * (100.0 * density)) /
                     (512.0 * 210.0)) / kotlin.math.ln(2.0)
-                mapBrowseMode = false
-                mapBrowseMoving = false
-                mapBrowseCenter = null
                 map.setCamera(CameraOptions.Builder().center(position).zoom(zoom.coerceIn(1.0, 22.0))
                     .padding(EdgeInsets(0.0, 0.0, 0.0, 0.0)).build())
                 camTick++
@@ -457,9 +460,12 @@ fun NaviScreenInner() {
                 // 推奨ルート全体が収まるカメラ余白を確保する。
                 val mapWidthPx = m.width.toDouble().coerceAtLeast(1.0)
                 val sidePanelInsetPx = mapWidthPx * 0.5 + 48.0
+                // 右側に候補パネルがあるため、右余白を確保する(左余白に入れると
+                // ルート線がパネル側へ押し出され、表示領域で途切れて見える)。
+                val previewPoints = routeOptions.flatMap { it.pts }.distinct()
                 val cam = m.mapboxMap.cameraForCoordinates(
-                    recR.pts,
-                    EdgeInsets(56.0, 40.0, 56.0, sidePanelInsetPx),
+                    previewPoints,
+                    EdgeInsets(56.0, sidePanelInsetPx, 56.0, 40.0),
                     null,
                     null
                 )
@@ -766,7 +772,7 @@ fun NaviScreenInner() {
                                 estimating = false
                                 me = p
                                 if (follow) {
-                                    val rightInset = if (showFacilityList) m.width.toDouble() * 0.5 else 0.0
+                                    val rightInset = if (facilityListVisible.value) m.width.toDouble() * 0.5 else 0.0
                                     m.mapboxMap.setCamera(CameraOptions.Builder().center(p)
                                         .padding(EdgeInsets(0.0, rightInset, 0.0, 0.0)).build())
                                 }
@@ -1386,6 +1392,11 @@ fun NaviScreenInner() {
                 showSearch = false
                 searchStartsNearby = false
                 nearbyPins = emptyList()
+                showFacilityList = false
+                mapBrowseMode = false
+                mapBrowseMoving = false
+                mapBrowseCenter = null
+                follow = true
                 cancel()
                 routeOptions = emptyList()
                 selectedRoute = null
@@ -1408,7 +1419,29 @@ fun NaviScreenInner() {
             animateEntrance = !searchStartsNearby,
             nearbyCenter = if (mapBrowseMode) (mapBrowseCenter ?: mv?.mapboxMap?.cameraState?.center) else me,
             nearbySearchTick = mapBrowseTick,
-            onResultsVisibility = { visible -> showFacilityList = visible },
+            onResultsVisibility = { visible ->
+                val wasVisible = showFacilityList
+                showFacilityList = visible
+                if (wasVisible && !visible) {
+                    // 施設リストを閉じたら地図閲覧モードも解除。＋マークを残さない。
+                    mapBrowseMode = false
+                    mapBrowseMoving = false
+                    mapBrowseCenter = null
+                    follow = true
+                    val position = me
+                    val view = mv
+                    if (position != null && view != null) {
+                        val lat = Math.toRadians(position.latitude())
+                        val density = ctx.resources.displayMetrics.density.toDouble()
+                        val zoom = kotlin.math.ln((40075016.686 * kotlin.math.cos(lat) * (100.0 * density)) /
+                            (512.0 * 210.0)) / kotlin.math.ln(2.0)
+                        view.mapboxMap.setCamera(CameraOptions.Builder().center(position)
+                            .zoom(zoom.coerceIn(1.0, 22.0))
+                            .padding(EdgeInsets(0.0, 0.0, 0.0, 0.0)).build())
+                        camTick++
+                    }
+                }
+            },
             onFocusCandidate = { candidate ->
                 follow = false
                 mapBrowseMode = true
@@ -2195,7 +2228,8 @@ fun FlagIcon(color: Color, dp: Dp = 22.dp, number: String? = null) {
 fun MapPinFlag(mv: MapView?, p: Point, tick1: Int, tick2: Point?) {
     val m = mv ?: return
     // tick1をキーにカメラ移動中もピン座標を取り直す。
-    val sc = remember(m, p, tick1) { runCatching { m.mapboxMap.pixelForCoordinate(p) }.getOrNull() } ?: return
+    // カメラ移動(camTick)とGPS更新(tick2)の両方で座標を再計算し、ピンの置き去りを防ぐ。
+    val sc = remember(m, p, tick1, tick2) { runCatching { m.mapboxMap.pixelForCoordinate(p) }.getOrNull() } ?: return
     val w = with(LocalDensity.current) { 30.dp.roundToPx() }
     Box(Modifier.offset { IntOffset(sc.x.toInt() - w / 2, sc.y.toInt() - w) }) {
         Text("📍", fontSize = 27.sp)
