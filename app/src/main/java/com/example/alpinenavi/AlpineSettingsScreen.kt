@@ -12,10 +12,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val SettingsBg = Color(0xFF101A28)
-private val SettingsCard = Color(0xFF1C2A3C)
-private val SettingsLine = Color(0xFF34475E)
-private val SettingsAccent = Color(0xFF55C7E8)
+private val SettingsBg = Color(0xFF0B1424)
+private val SettingsCard = Color(0xFF15243A)
+private val SettingsLine = Color(0xFF30415A)
+private val SettingsAccent = Color(0xFFF1F4F8)
 
 @Composable
 fun AlpineSettingsScreen(
