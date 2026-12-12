@@ -2489,6 +2489,8 @@ private fun AlpineSearchPanel(
     val kana = listOf("わ","ら","や","ま","は","な","た","さ","か","あ","を","り","ゆ","み","ひ","に","ち","し","き","い",
         "ん","る","よ","む","ふ","ぬ","つ","す","く","う","ー","れ","め","へ","ね","て","せ","け","え",
         "ろ","も","ほ","の","と","そ","こ","お")
+    // かなキーは常に5行×10列。末尾の空き3枠もセルとして確保する。
+    val kanaGrid = kana + listOf("", "", "")
     // 登録地点のかな入力用・端末内予測変換辞書。入力途中は読みの前方一致で候補を絞る。
     val savedConversionDictionary = listOf(
         "とうきょう" to "東京", "さいたま" to "埼玉", "かわごえ" to "川越", "しんじゅく" to "新宿",
@@ -2665,7 +2667,7 @@ private fun AlpineSearchPanel(
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val keyHeight = maxHeight / 5
                 LazyVerticalGrid(columns = GridCells.Fixed(10), modifier = Modifier.fillMaxSize()) {
-                    items(kana) { key ->
+                    items(kanaGrid) { key ->
                         TextButton(onClick = {
                             Sfx.play(Sfx.CLICK)
                             when (key) {
@@ -2967,7 +2969,7 @@ private fun AlpineSearchPanel(
                             }
                         } else {
                             LazyVerticalGrid(columns = GridCells.Fixed(10), modifier = Modifier.weight(1f).fillMaxWidth()) {
-                                items(kana) { key ->
+                                items(kanaGrid) { key ->
                                     TextButton(onClick = { Sfx.play(Sfx.CLICK); if (key.isNotEmpty()) appendSavedKana(key) },
                                         modifier = Modifier.padding(2.dp).fillMaxWidth().height(42.dp).background(Color(0xFF253447), RoundedCornerShape(5.dp))) {
                                         Text(key, color = Color.White, fontSize = 18.sp)
