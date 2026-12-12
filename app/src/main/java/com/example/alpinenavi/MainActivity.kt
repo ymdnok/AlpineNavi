@@ -1554,7 +1554,7 @@ fun NaviScreenInner() {
                     }
                 }
             } else {
-                BarBtn("MENU", sound = Sfx.MENU) { showMenu = true }
+                BarBtn("MENU", sound = Sfx.CLICK) { showMenu = true }
             run {
                 val homeSrc = remember { MutableInteractionSource() }
                 val homePressed by homeSrc.collectIsPressedAsState()
@@ -1599,7 +1599,7 @@ fun NaviScreenInner() {
                 val naviPressed by naviSrc.collectIsPressedAsState()
                 val naviBg = if (naviPressed) Color(0xFFFFD700) else Color.Transparent
                 Box(Modifier.width(80.dp).height(72.dp).background(naviBg).clickable(interactionSource = naviSrc, indication = null) {
-                    Sfx.play(Sfx.MENU); showSearch = true
+                    Sfx.play(Sfx.CLICK); showSearch = true
                 }, Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         NaviIcon()
