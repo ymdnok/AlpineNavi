@@ -2406,6 +2406,10 @@ private fun AlpineSearchPanel(
                 'は' -> "ば"; 'ひ' -> "び"; 'ふ' -> "ぶ"; 'へ' -> "べ"; 'ほ' -> "ぼ"
                 else -> "゛"
             }
+            "゜" -> current.dropLast(1) + when (current.lastOrNull()) {
+                'は' -> "ぱ"; 'ひ' -> "ぴ"; 'ふ' -> "ぷ"; 'へ' -> "ぺ"; 'ほ' -> "ぽ"
+                else -> "゜"
+            }
             else -> current + key
         }
         updateSavedText(next)
@@ -2439,7 +2443,7 @@ private fun AlpineSearchPanel(
     var nearbyCategory by remember { mutableStateOf("") }
     val kana = listOf("わ","ら","や","ま","は","な","た","さ","か","あ","を","り","ゆ","み","ひ","に","ち","し","き","い",
         "ん","る","よ","む","ふ","ぬ","つ","す","く","う","ー","れ","小","め","へ","ね","て","せ","け","え",
-        "ぱ","ろ","゛","も","ほ","の","と","そ","こ","お")
+        "゜","ろ","゛","も","ほ","の","と","そ","こ","お")
     // 登録地点のかな入力用・端末内予測変換辞書。入力途中は読みの前方一致で候補を絞る。
     val savedConversionDictionary = listOf(
         "とうきょう" to "東京", "さいたま" to "埼玉", "かわごえ" to "川越", "しんじゅく" to "新宿",
