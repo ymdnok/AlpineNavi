@@ -194,26 +194,37 @@ private fun attachMapDebugLogging(m: MapView, onMessage: (String) -> Unit = {}) 
     }
 }
 
-private fun guideText(s: Step): String {
+private fun guideText(s: Step, remainingMeters: Double): String {
+    if (s.type == "arrive") return s.text
     val dir = when (s.modifier) {
-        "left" -> "左"; "right" -> "右"; "slight left" -> "やや左"; "slight right" -> "やや右"
-        "sharp left" -> "大きく左"; "sharp right" -> "大きく右"; else -> ""
+        "left" -> "左"; "right" -> "右"; "slight left" -> "斜め左"; "slight right" -> "斜め右"
+        "sharp left" -> "大きく左"; "sharp right" -> "大きく右"; "uturn" -> "${sideOnly(s.modifier)}斜め後方"
+        else -> ""
     }
-    val n = if (s.turnSignal) s.signals else s.corners
-    if (dir == "" || s.type == "arrive" || n < 1 || n > 8) return s.text
-    val place = if (s.turnSignal) "信号" else "角"
-    val head = if (n == 1) "この$place" else "${n}つ目の$place"
-    return "${head}を${dir}方向です"
+    if (dir.isBlank()) return s.text
+    val meters = remainingMeters.coerceAtLeast(0.0)
+    val distanceText = if (meters >= 1000.0) {
+        val km = meters / 1000.0
+        if (km >= 10.0) "${km.toInt()}km" else "%.1fkm".format(km)
+    } else "${(meters / 10.0).toInt() * 10}m"
+    return "${distanceText}先${dir}方向です"
 }
 
 private fun countdownGuideText(s: Step, remaining: Int): String {
-    val dir = dirWord(s.modifier)
-    val place = if (s.turnSignal) "信号" else "角"
-    val head = when {
-        remaining <= 1 -> "この$place"
-        else -> "${remaining}つ目の$place"
+    val side = sideOnly(s.modifier)
+    val named = s.label.trim().takeIf { it.isNotBlank() }
+    val place = if (s.turnSignal) "信号" else "交差点"
+    val head = if (remaining <= 1) "まもなく" else "まもなく${remaining}つ目の"
+    return when (s.modifier) {
+        "slight left", "slight right" ->
+            "${head}「${named ?: place}」を斜め${if (side == "左") "左" else "右"}方向です"
+        "uturn" ->
+            "${head}「${named ?: place}」を${side}斜め後方です"
+        else -> {
+            val dir = dirWord(s.modifier)
+            "${head}${if (remaining <= 1) place else "「${named ?: place}」"}を${dir}方向です"
+        }
     }
-    return "${head}を${dir}方向です"
 }
 
 private fun dirWord(m: String) = when (m) {
@@ -956,7 +967,7 @@ fun NaviScreenInner() {
         route?.steps?.getOrNull(stepIdx)?.let { st ->
             if (st.highway) return@let
             val dd = me?.let { dist(it, st.loc) } ?: Float.MAX_VALUE
-            if (dd > 150f) say(guideText(st), "s$stepIdx")
+            if (dd > 150f) say(guideText(st, (st.along - myAlong).coerceAtLeast(0.0)), "s$stepIdx")
         }
     }
 
@@ -2259,8 +2270,8 @@ fun TurnMap(
                 Text(direction, color = guideColor.copy(alpha = 0.38f),
                     fontSize = 132.sp, fontWeight = FontWeight.Black,
                     modifier = Modifier.align(Alignment.Center)
-                        .offset(y = (-9).dp)
-                        .graphicsLayer(scaleX = 1.35f))
+                        .offset(y = (-17).dp)
+                        .graphicsLayer(scaleX = 1.85f))
                 if (step.turnSignal) {
                     Text("🚥", modifier = Modifier.align(Alignment.TopCenter).padding(top = 1.dp),
                         fontSize = 19.sp)
