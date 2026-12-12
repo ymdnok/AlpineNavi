@@ -1112,10 +1112,13 @@ fun NaviScreenInner() {
                 if (showEntranceIcPanel) {
                     Column(Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 8.dp)
                         .widthIn(min = 220.dp, max = 340.dp).background(Color(0xFF078C32), RoundedCornerShape(5.dp))
-                        .border(2.dp, Color.White, RoundedCornerShape(5.dp)).padding(horizontal = 18.dp, vertical = 11.dp)) {
-                        Text("高速道路 入口IC", color = Color.White, fontSize = 15.sp)
+                        .border(2.dp, Color.White, RoundedCornerShape(5.dp)).padding(horizontal = 18.dp, vertical = 11.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.background(Color.White).padding(horizontal = 18.dp, vertical = 1.dp)) {
+                            Text("入口", color = Color(0xFF075B25), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        }
                         Text(entranceIcName ?: "IC名を確認できません", color = Color.White, fontSize = 23.sp,
-                            fontWeight = FontWeight.Bold, maxLines = 2)
+                            fontWeight = FontWeight.Normal, maxLines = 2, textAlign = TextAlign.Center)
                     }
                 }
                 Column(Modifier.align(Alignment.TopStart)
