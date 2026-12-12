@@ -175,7 +175,7 @@ class OpenStreetMapHighwayProvider(
                     MAX_JOINT_DISTANCE_METERS
                 )
                 val routeRestAreas = matchFacilitiesToRoute(
-                    facilities.filter {
+                    facilitiesWithNearbyAmenities.filter {
                         it.type == HighwayFacilityType.SA ||
                             it.type == HighwayFacilityType.PA ||
                             it.type == HighwayFacilityType.REST_AREA
