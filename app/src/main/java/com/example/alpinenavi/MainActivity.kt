@@ -1426,8 +1426,13 @@ fun NaviScreenInner() {
                 if (!wasVisible && visible) {
                     // 施設リストを開いた瞬間、現在地に最も近い検索結果ピンへ地図だけを移動。
                     // GPS座標(me)や現在地マーク自体は変更しない。
-                    val nearest = nearbyPins.minByOrNull { candidate ->
-                        me?.let { dist(it, candidate.point) } ?: Double.MAX_VALUE
+                    val currentPosition: Point? = me
+                    val nearest: DestinationCandidate? = if (currentPosition != null) {
+                        nearbyPins.minByOrNull { candidate: DestinationCandidate ->
+                            dm(currentPosition, candidate.point)
+                        }
+                    } else {
+                        nearbyPins.firstOrNull()
                     }
                     if (nearest != null) {
                         follow = false
