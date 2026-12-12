@@ -2195,7 +2195,7 @@ fun TurnMap(
                 .border(1.dp, Color.White, RoundedCornerShape(6.dp)).padding(8.dp),
             contentAlignment = Alignment.Center
         ) {
-            Text("プレビュー　" + step.label.ifBlank { "交差点情報なし" },
+            Text(step.label.ifBlank { "交差点情報なし" },
                 color = Color.White, fontSize = 20.sp,
                 fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
