@@ -151,27 +151,8 @@ class MainActivity : ComponentActivity() {
 
     private fun installRouteCrashDiagnostics() {
         val prefs = getSharedPreferences("navi", Context.MODE_PRIVATE)
-        val previous = prefs.getString("route_crash_report", null)
-        if (!previous.isNullOrBlank()) {
-            window.decorView.post {
-                android.app.AlertDialog.Builder(this)
-                    .setTitle("前回のクラッシュ情報")
-                    .setMessage("原因調査用のエラー情報があります。共有ボタンから送信してください。")
-                    .setPositiveButton("共有") { _, _ ->
-                        val send = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_SUBJECT, "ALPINAV クラッシュ情報")
-                            putExtra(Intent.EXTRA_TEXT, previous)
-                        }
-                        startActivity(Intent.createChooser(send, "クラッシュ情報を共有"))
-                    }
-                    .setNegativeButton("閉じる", null)
-                    .setNeutralButton("削除") { _, _ ->
-                        prefs.edit().remove("route_crash_report").apply()
-                    }
-                    .show()
-            }
-        }
+        // 起動時のクラッシュ通知・共有ダイアログは表示しない。
+        // クラッシュ発生時の内部ログ記録は下の UncaughtExceptionHandler で継続する。
         val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             val trace = java.io.StringWriter().also { writer ->
