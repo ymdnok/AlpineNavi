@@ -853,6 +853,8 @@ fun NaviScreenInner() {
                                 if (follow && route != null) m.mapboxMap.setCamera(CameraOptions.Builder().bearing(b).build())
                             }
                         }
+                        // 地図ドラッグ中のCompose再描画を間引き、操作レスポンスを確保する。
+                        var lastMapOverlayUpdateMs = 0L
                         m.gestures.addOnMoveListener(object : OnMoveListener {
                             override fun onMoveBegin(d: MoveGestureDetector) {
                                 follow = false
@@ -864,7 +866,11 @@ fun NaviScreenInner() {
                             }
                             // 座標に設置したピンを地図のパン操作中も追従させる。
                             override fun onMove(d: MoveGestureDetector): Boolean {
-                                camTick++
+                                val nowMs = System.currentTimeMillis()
+                                if (nowMs - lastMapOverlayUpdateMs >= 40L) {
+                                    lastMapOverlayUpdateMs = nowMs
+                                    camTick++
+                                }
                                 return false
                             }
                             override fun onMoveEnd(d: MoveGestureDetector) {
