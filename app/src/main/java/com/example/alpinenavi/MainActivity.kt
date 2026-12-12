@@ -1475,7 +1475,7 @@ fun NaviScreenInner() {
                                 it.highway || it.type == "on ramp" || it.type == "off ramp"
                             }
                             Column(Modifier.weight(1f)) {
-                                Text(if (usesHighway) "高速道路" else "一般道",
+                                Text("推奨",
                                     color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                                 Text(formatRouteDuration(r2.sec), color = Color(0xFFFFD36A), fontSize = 13.sp)
                             }
