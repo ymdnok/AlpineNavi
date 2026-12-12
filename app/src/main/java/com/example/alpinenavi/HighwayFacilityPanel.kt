@@ -136,11 +136,9 @@ fun HighwayFacilityPanel(
                         }
                         val details = listOfNotNull(
                             facility.roadName?.takeIf { it.isNotBlank() },
-                            facility.direction?.takeIf { it.isNotBlank() }
+                            facility.direction?.takeIf { it.isNotBlank() } ?: "上下線未確認"
                         ).joinToString(" ・ ")
-                        if (details.isNotBlank()) {
-                            Text(details, color = Color(0xFFD5E2D9), fontSize = 10.sp)
-                        }
+                        Text(details, color = Color(0xFFD5E2D9), fontSize = 10.sp)
                         val visible = facility.visibleAmenities()
                         if (visible.isNotEmpty()) {
                             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -155,6 +153,13 @@ fun HighwayFacilityPanel(
                                     )
                                 }
                             }
+                        }
+                        if (facility.amenities.any { it.presence == FacilityPresence.UNKNOWN }) {
+                            Text(
+                                "表示のない設備は未確認です",
+                                color = HighwayMuted,
+                                fontSize = 10.sp
+                            )
                         }
                     }
                 }
