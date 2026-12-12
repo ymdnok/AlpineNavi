@@ -1187,7 +1187,7 @@ fun NaviScreenInner() {
                                 clearFacilityMapBrowseState()
                             },
                         contentAlignment = Alignment.Center
-                    ) { Text("↩", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold) }
+                    ) { Text("↩", modifier = Modifier.offset(y = (-2).dp), color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Bold) }
                 }
                 if (mapBrowseMode || !mapBrowseMoving) {
                     val density = LocalDensity.current.density
@@ -1554,7 +1554,8 @@ fun NaviScreenInner() {
                 prefs.edit().putFloat("effects_volume", effectsVolume).apply()
                 Sfx.setVolume(effectsVolume)
                 Sfx.play(Sfx.MENU)
-            }
+            },
+            onUiClick = { Sfx.play(Sfx.CLICK) }
         )
     }
 
