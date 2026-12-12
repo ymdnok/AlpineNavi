@@ -1423,8 +1423,27 @@ fun NaviScreenInner() {
             onResultsVisibility = { visible ->
                 val wasVisible = showFacilityList
                 showFacilityList = visible
+                if (!wasVisible && visible) {
+                    // 施設リストを開いた瞬間、現在地に最も近い検索結果ピンへ地図だけを移動。
+                    // GPS座標(me)や現在地マーク自体は変更しない。
+                    val nearest = nearbyPins.minByOrNull { candidate ->
+                        me?.let { dist(it, candidate.point) } ?: Double.MAX_VALUE
+                    }
+                    if (nearest != null) {
+                        follow = false
+                        mapBrowseMode = true
+                        mapBrowseMoving = false
+                        mapBrowseCenter = nearest.point
+                        val view = mv
+                        val rightInset = view?.width?.toDouble()?.times(0.5) ?: 0.0
+                        view?.mapboxMap?.setCamera(CameraOptions.Builder().center(nearest.point)
+                            .padding(EdgeInsets(0.0, 0.0, 0.0, rightInset)).build())
+                        mapBrowseTick++
+                        camTick++
+                    }
+                }
                 if (wasVisible && !visible) {
-                    // 施設リストを閉じたら地図閲覧モードも解除。＋マークを残さない。
+                    // 施設リストを閉じたら十字UIと地図閲覧状態を必ず解除する。
                     mapBrowseMode = false
                     mapBrowseMoving = false
                     mapBrowseCenter = null
