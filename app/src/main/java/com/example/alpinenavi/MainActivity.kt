@@ -117,6 +117,7 @@ private val Blue = Color(0xFF1E9BFF)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        installRouteCrashDiagnostics()
         // フルスクリーン表示: ステータスバー(と、あれば下のナビゲーションバー)を隠す
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).let { controller ->
@@ -139,6 +140,45 @@ class MainActivity : ComponentActivity() {
             if (ok) NaviScreen() else Box(Modifier.fillMaxSize().background(Color.Black), Alignment.Center) {
                 Text("位置情報を許可してください", color = Color.White)
             }
+        }
+    }
+    }
+
+    private fun installRouteCrashDiagnostics() {
+        val prefs = getSharedPreferences("navi", Context.MODE_PRIVATE)
+        val previous = prefs.getString("route_crash_report", null)
+        if (!previous.isNullOrBlank()) {
+            window.decorView.post {
+                android.app.AlertDialog.Builder(this)
+                    .setTitle("前回のクラッシュ情報")
+                    .setMessage("原因調査用のエラー情報があります。共有ボタンから送信してください。")
+                    .setPositiveButton("共有") { _, _ ->
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, "ALPINAV クラッシュ情報")
+                            putExtra(Intent.EXTRA_TEXT, previous)
+                        }
+                        startActivity(Intent.createChooser(send, "クラッシュ情報を共有"))
+                    }
+                    .setNegativeButton("閉じる", null)
+                    .setNeutralButton("削除") { _, _ ->
+                        prefs.edit().remove("route_crash_report").apply()
+                    }
+                    .show()
+            }
+        }
+        val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            val trace = java.io.StringWriter().also { writer ->
+                error.printStackTrace(java.io.PrintWriter(writer))
+            }.toString()
+            val stage = prefs.getString("route_debug_stage", "不明") ?: "不明"
+            val destination = prefs.getString("route_debug_destination", "不明") ?: "不明"
+            prefs.edit().putString(
+                "route_crash_report",
+                "ALPINAV crash report\\n目的地: $destination\\n処理段階: $stage\\nThread: ${thread.name}\\n\\n$trace"
+            ).commit()
+            previousHandler?.uncaughtException(thread, error)
         }
     }
 }
@@ -498,6 +538,9 @@ fun NaviScreenInner() {
         val st = m.mapboxMap.style ?: return@LaunchedEffect
         val recR = routeOptions.firstOrNull { it.kind == "推奨" }
         val genR = routeOptions.firstOrNull { it.kind == "一般道" } ?: recR
+        if (showRouteOptions) {
+            prefs.edit().putString("route_debug_stage", "地図プレビュー描画中").commit()
+        }
         // ルート選択画面は表示専用の間引き座標を使う。
         // 長距離ルートの全座標を複数のGeoJSONソースへ複製すると、
         // Mapboxのネイティブ側メモリ・描画負荷が急増してクラッシュするため。
@@ -580,11 +623,21 @@ fun NaviScreenInner() {
             mapBrowseCenter = null
             follow = true
         }
+        prefs.edit()
+            .putString("route_debug_destination", name)
+            .putString("route_debug_stage", "施設選択後・ルート取得開始")
+            .commit()
         scope.launch {
             try {
-                val opts = runCatching { fetchRouteOptions(from, dest, name, token, vias) }
+                prefs.edit().putString("route_debug_stage", "推奨ルート・一般道ルート取得中").commit()
+                val rawOptions = runCatching { fetchRouteOptions(from, dest, name, token, vias) }
+                    .onFailure { error ->
+                        Log.e("RouteDebug", "Route options failed for $name", error)
+                        prefs.edit().putString("route_debug_stage", "ルート取得例外: ${error.javaClass.simpleName}: ${error.message}").commit()
+                    }
                     .getOrDefault(emptyList())
-                    .filter { candidate ->
+                prefs.edit().putString("route_debug_stage", "ルート取得完了・候補検証中").commit()
+                val opts = rawOptions.filter { candidate ->
                         candidate.pts.size >= 2 &&
                             candidate.pts.all { p ->
                                 p.longitude().isFinite() && p.latitude().isFinite() &&
@@ -595,6 +648,7 @@ fun NaviScreenInner() {
                     floatingNotice = "ルートが見つかりません"
                     return@launch
                 }
+                prefs.edit().putString("route_debug_stage", "ルート候補を画面へ反映中").commit()
                 routeOptions = opts
                 selectedRoute = opts.firstOrNull { it.kind == "推奨" } ?: opts.firstOrNull()
                 routeOptionsFromBrowse = fromBrowse
