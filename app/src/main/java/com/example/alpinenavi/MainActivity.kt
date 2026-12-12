@@ -125,7 +125,7 @@ private fun alpineLocationPuck(ctx: Context): LocationPuck2D {
     val projectedDisplay = ctx.resources.configuration.screenWidthDp >= 1000
     return LocationPuck2D(
         bearingImage = ImageHolder.from(R.drawable.alpine_puck),
-        scaleExpression = if (projectedDisplay) Value.valueOf(1.6) else null
+        scaleExpression = if (projectedDisplay) "1.6" else null
     )
 }
 
