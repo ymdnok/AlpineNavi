@@ -430,7 +430,10 @@ fun NaviScreenInner() {
             val lat = Math.toRadians(map.cameraState.center.latitude())
             val density = ctx.resources.displayMetrics.density.toDouble()
             val zoom = kotlin.math.ln((40075016.686 * kotlin.math.cos(lat) * (100.0 * density)) / (512.0 * 610.0)) / kotlin.math.ln(2.0)
-            map.setCamera(CameraOptions.Builder().padding(EdgeInsets(0.0, 0.0, 0.0, 0.0))
+            // MapViewは全幅のまま右半分に施設リストが重なるため、右側50%を余白にして
+            // 地図の有効表示領域(左半分)の中央へカメラと現在地マークを合わせる。
+            val rightInset = view.width.toDouble() * 0.5
+            map.setCamera(CameraOptions.Builder().padding(EdgeInsets(0.0, rightInset, 0.0, 0.0))
                 .zoom(zoom.coerceIn(1.0, 22.0)).build())
         } else {
             map.setCamera(CameraOptions.Builder().padding(EdgeInsets(0.0, 0.0, 0.0, 0.0)).build())
@@ -763,8 +766,9 @@ fun NaviScreenInner() {
                                 estimating = false
                                 me = p
                                 if (follow) {
+                                    val rightInset = if (showFacilityList) m.width.toDouble() * 0.5 else 0.0
                                     m.mapboxMap.setCamera(CameraOptions.Builder().center(p)
-                                        .padding(EdgeInsets(0.0, 0.0, 0.0, 0.0)).build())
+                                        .padding(EdgeInsets(0.0, rightInset, 0.0, 0.0)).build())
                                 }
                             }
                         }
@@ -899,8 +903,12 @@ fun NaviScreenInner() {
                 }
                 }
                 if ((showFacilityList || (mapBrowseMode && !showSearch)) && !showRouteOptions) {
-                    // 施設リスト中は左側地図の中央、それ以外の全画面地図操作中は画面中央に表示。
-                    val crosshairModifier = Modifier.align(Alignment.Center).fillMaxWidth()
+                    // 施設リスト中は左半分の地図領域の中央、それ以外は全画面中央に表示。
+                    val crosshairModifier = if (showFacilityList) {
+                        Modifier.align(Alignment.CenterStart).fillMaxWidth(0.5f)
+                    } else {
+                        Modifier.align(Alignment.Center).fillMaxWidth()
+                    }
                     Box(crosshairModifier, contentAlignment = Alignment.Center) {
                         Box(Modifier.size(38.dp).background(Color(0xAA182536), CircleShape)
                             .border(2.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
@@ -982,7 +990,7 @@ fun NaviScreenInner() {
                         // 渋滞情報はAPI接続前のUI。通常時・案内時とも同じ位置に表示。
                         Column(Modifier.width(80.dp).background(Color(0xE018202B), RoundedCornerShape(5.dp))
                             .border(1.dp, Blue, RoundedCornerShape(5.dp)).padding(horizontal = 8.dp, vertical = 5.dp)) {
-                            Text("渋滞情報", color = Color(0xFF8EDFFF), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text("渋滞情報", color = Color(0xFF4FD8FF), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                             Text("情報なし", color = Color.LightGray, fontSize = 11.sp)
                         }
                         // 横長の長方形ベゼルと楕円形ダイヤルを採用した方位コンパス
@@ -1405,8 +1413,11 @@ fun NaviScreenInner() {
                 follow = false
                 mapBrowseMode = true
                 mapBrowseCenter = candidate.point
-                nearbyPins = listOf(candidate)
-                mv?.mapboxMap?.setCamera(CameraOptions.Builder().center(candidate.point).build())
+                // 検索結果全件のピンは維持し、選択地点だけを地図中央へ移動する。
+                val view = mv
+                val rightInset = if (showFacilityList && view != null) view.width.toDouble() * 0.5 else 0.0
+                view?.mapboxMap?.setCamera(CameraOptions.Builder().center(candidate.point)
+                    .padding(EdgeInsets(0.0, rightInset, 0.0, 0.0)).build())
                 mapBrowseTick++
                 camTick++
             }
@@ -1585,7 +1596,7 @@ fun ScaleMapButton(label: String, direction: Int, scaleMeters: Int, onStep: () -
         .combinedClickable(interactionSource = interaction, indication = null,
             onClick = { Sfx.play(Sfx.CLICK); onStep() }, onLongClick = {})
         .padding(horizontal = 8.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
-        Text(label, color = Color(0xFF8EDFFF), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = Color(0xFF4FD8FF), fontSize = 14.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -2075,7 +2086,7 @@ private fun BrowseActionButton(label: String, color: Color, enabled: Boolean, on
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text(label, color = if (enabled) Color.White else Color(0xFFAAAAAA), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = if (enabled) Color(0xFF4FD8FF) else Color(0xFFAAAAAA), fontSize = 14.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -2383,6 +2394,8 @@ private fun AlpineSearchPanel(
             results = runCatching { searchDestinations(text, me, token) }
                 .onFailure { android.util.Log.e("DestinationSearch", "Search failed", it) }
                 .getOrDefault(emptyList()).sortedBy { c -> me?.let { dm(it, c.point) } ?: 0.0 }
+            // 名称・住所・電話番号など、検索方法に関係なく全結果を地図へピン表示する。
+            onNearby(results)
             busy = false
             message = if (results.isEmpty()) "候補が見つかりませんでした" else ""
             page = "results"
