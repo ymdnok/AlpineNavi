@@ -1577,7 +1577,6 @@ fun NaviScreenInner() {
                 }
             } else {
                 BarBtn("MENU", sound = Sfx.MENU) { showMenu = true }
-            BarBtn("MENU", sound = Sfx.MENU) { showMenu = true }
             run {
                 val homeSrc = remember { MutableInteractionSource() }
                 val homePressed by homeSrc.collectIsPressedAsState()
