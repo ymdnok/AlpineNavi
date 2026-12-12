@@ -2698,27 +2698,29 @@ private fun AlpineSearchPanel(
                 TextButton(onClick = { Sfx.play(Sfx.CLICK); query = query.dropLast(1) }, modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xA8303B49))) {
                     Text("一文字削除", color = Color.White)
                 }
-                listOf("゜", "゛", "小").forEach { key ->
-                    TextButton(onClick = {
-                        Sfx.play(Sfx.CLICK)
-                        when (key) {
-                            "小" -> query = query.dropLast(1) + when (query.lastOrNull()) {
-                                'や' -> "ゃ"; 'ゆ' -> "ゅ"; 'よ' -> "ょ"; 'つ' -> "っ"; else -> "小"
+                Row(Modifier.weight(1f).fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    listOf("゜", "゛", "小").forEach { key ->
+                        TextButton(onClick = {
+                            Sfx.play(Sfx.CLICK)
+                            when (key) {
+                                "小" -> query = query.dropLast(1) + when (query.lastOrNull()) {
+                                    'や' -> "ゃ"; 'ゆ' -> "ゅ"; 'よ' -> "ょ"; 'つ' -> "っ"; else -> "小"
+                                }
+                                "゛" -> query = query.dropLast(1) + when (query.lastOrNull()) {
+                                    'か' -> "が"; 'き' -> "ぎ"; 'く' -> "ぐ"; 'け' -> "げ"; 'こ' -> "ご"
+                                    'さ' -> "ざ"; 'し' -> "じ"; 'す' -> "ず"; 'せ' -> "ぜ"; 'そ' -> "ぞ"
+                                    'た' -> "だ"; 'ち' -> "ぢ"; 'つ' -> "づ"; 'て' -> "で"; 'と' -> "ど"
+                                    'は' -> "ば"; 'ひ' -> "び"; 'ふ' -> "ぶ"; 'へ' -> "べ"; 'ほ' -> "ぼ"; else -> "゛"
+                                }
+                                "゜" -> query = when (query.lastOrNull()) {
+                                    'は' -> query.dropLast(1) + "ぱ"; 'ひ' -> query.dropLast(1) + "ぴ"
+                                    'ふ' -> query.dropLast(1) + "ぷ"; 'へ' -> query.dropLast(1) + "ぺ"
+                                    'ほ' -> query.dropLast(1) + "ぽ"; else -> query
+                                }
                             }
-                            "゛" -> query = query.dropLast(1) + when (query.lastOrNull()) {
-                                'か' -> "が"; 'き' -> "ぎ"; 'く' -> "ぐ"; 'け' -> "げ"; 'こ' -> "ご"
-                                'さ' -> "ざ"; 'し' -> "じ"; 'す' -> "ず"; 'せ' -> "ぜ"; 'そ' -> "ぞ"
-                                'た' -> "だ"; 'ち' -> "ぢ"; 'つ' -> "づ"; 'て' -> "で"; 'と' -> "ど"
-                                'は' -> "ば"; 'ひ' -> "び"; 'ふ' -> "ぶ"; 'へ' -> "べ"; 'ほ' -> "ぼ"; else -> "゛"
-                            }
-                            "゜" -> query = when (query.lastOrNull()) {
-                                'は' -> query.dropLast(1) + "ぱ"; 'ひ' -> query.dropLast(1) + "ぴ"
-                                'ふ' -> query.dropLast(1) + "ぷ"; 'へ' -> query.dropLast(1) + "ぺ"
-                                'ほ' -> query.dropLast(1) + "ぽ"; else -> query
-                            }
+                        }, modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xA8303B49))) {
+                            Text(key, color = Color.White, fontSize = 18.sp)
                         }
-                    }, modifier = Modifier.weight(0.75f).fillMaxHeight().background(Color(0xA8303B49))) {
-                        Text(key, color = Color.White, fontSize = 18.sp)
                     }
                 }
                 TextButton(onClick = { Sfx.play(Sfx.CLICK); search(if (page == "address_input") prefecture + query else query) },
@@ -3006,10 +3008,12 @@ private fun AlpineSearchPanel(
                                 TextButton(onClick = { Sfx.play(Sfx.CLICK); page = "saved_detail" },
                                     modifier = Modifier.weight(1f).height(54.dp).background(Color(0xFF805800), RoundedCornerShape(5.dp))) { Text("完了", color = Color.White, fontSize = 16.sp) }
                             } else {
-                                listOf("゜", "゛", "小").forEach { key ->
-                                    TextButton(onClick = { Sfx.play(Sfx.CLICK); appendSavedKana(key) },
-                                        modifier = Modifier.weight(0.65f).height(54.dp).background(Color(0xFF3A4655), RoundedCornerShape(5.dp))) {
-                                        Text(key, color = Color.White, fontSize = 18.sp)
+                                Row(Modifier.weight(1f).height(54.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    listOf("゜", "゛", "小").forEach { key ->
+                                        TextButton(onClick = { Sfx.play(Sfx.CLICK); appendSavedKana(key) },
+                                            modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xFF3A4655), RoundedCornerShape(5.dp))) {
+                                            Text(key, color = Color.White, fontSize = 18.sp)
+                                        }
                                     }
                                 }
                                 TextButton(onClick = { Sfx.play(Sfx.CLICK); page = "saved_detail" },
