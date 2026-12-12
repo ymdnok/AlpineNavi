@@ -1415,12 +1415,7 @@ fun NaviScreenInner() {
             } else false
             if (!mapBrowseMoving && !mapBrowseMode && navPanelShow && r != null && nextStep != null) {
                 Column(Modifier.weight(1f).fillMaxHeight().background(Color(0xC012161F))
-                    .padding(bottom = if (highwayModeActive) 0.dp else 72.dp)) {
-                    if (!highwayModeActive) {
-                        Box(Modifier.fillMaxWidth().padding(8.dp).background(Color(0xB8222733), RoundedCornerShape(4.dp)).padding(6.dp), Alignment.Center) {
-                            Text(r.dest, color = Color.White, fontSize = 16.sp, maxLines = 1)
-                        }
-                    }
+                    .padding(bottom = 0.dp)) {
                     Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp), Alignment.Center) {
                         if (highwayModeActive) {
                             HighwayFacilityPanel(
@@ -1511,7 +1506,7 @@ fun NaviScreenInner() {
         }
         if (!mapBrowseMoving && !showRouteOptions && !mapBrowseMode && !showSearch) Row(
             Modifier.align(Alignment.BottomStart)
-                .fillMaxWidth(if (navPanelShow) 0.5f else 1f)
+                .fillMaxWidth(if (navPanelShow) 0.22f else 1f)
                 .height(72.dp).background(Navy),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -2199,6 +2194,20 @@ fun TurnMap(
         }
         // 曲がる地点だけを黄色い円で強調。信号情報はルートAPIが返した場合のみ表示。
         Box(Modifier.align(Alignment.Center).size(76.dp).border(3.dp, Color(0xFFFFD21F), CircleShape))
+        // 地図上にも案内帯と同じカウントダウン・信号表示を重ねる。
+        if (step.turnSignal || countdown.isNotEmpty()) {
+            Column(
+                Modifier.align(Alignment.Center).offset(x = (-52).dp, y = (-52).dp)
+                    .background(Color(0xD9000000), RoundedCornerShape(5.dp))
+                    .border(1.dp, Color(0xFFFFD21F), RoundedCornerShape(5.dp))
+                    .padding(horizontal = 5.dp, vertical = 3.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                if (step.turnSignal) Text("🚥", fontSize = 20.sp)
+                if (countdown.isNotEmpty()) Text(countdown, color = Color(0xFF73D9F4),
+                    fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            }
+        }
         if (step.turnSignal || countdown.isNotEmpty()) {
             Column(
                 Modifier.align(Alignment.CenterStart).padding(start = 10.dp)
@@ -2213,13 +2222,13 @@ fun TurnMap(
         }
         // 距離に応じて案内帯を3段階に切り替える。距離表示は実際の現在地から曲がる地点まで。
         val guideColor = when {
-            distNow > 100f -> Color(0xFF20DCC0) // 300〜110m帯
-            distNow > 20f -> Color(0xFFE6ED28)  // 100〜30m帯
-            else -> Color(0xFFFFA000)           // 20〜0m帯
+            distNow >= 110f -> Color(0xFF20DCC0) // 300〜110m
+            distNow >= 30f -> Color(0xFFE6ED28)  // 100〜30m
+            else -> Color(0xFFFFA000)            // 20〜0m
         }
         val guideStage = when {
-            distNow > 100f -> 1
-            distNow > 20f -> 2
+            distNow >= 110f -> 1
+            distNow >= 30f -> 2
             else -> 3
         }
         val roundedMeters = (distNow / 10f).roundToInt() * 10
