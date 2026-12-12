@@ -62,7 +62,7 @@ class HighwayFacilityRegistry(
         val message = buildList {
             add("取得元: ${successes.joinToString(", ")}")
             if (failures.isNotEmpty()) add("一部取得失敗: ${failures.joinToString(" / ")}")
-            add("© OpenStreetMap contributors")
+            if (successes.any { it == "OpenStreetMapHighwayProvider" }) add("© OpenStreetMap contributors")\n            if (successes.any { it == "MlItHighwayJointProvider" }) add("国土交通省 国土数値情報 N06")
         }.joinToString(" / ")
 
         return HighwayFacilityLookup(
@@ -80,9 +80,10 @@ class HighwayFacilityRegistry(
  * must be added as separate HighwayFacilityProvider implementations after their
  * API availability and reuse permissions have been verified.
  */
-fun createHighwayFacilityProvider(): HighwayFacilityProvider =
+fun createHighwayFacilityProvider(context: android.content.Context): HighwayFacilityProvider =
     HighwayFacilityRegistry(
         providers = listOf(
+            MlItHighwayJointProvider(context),
             OpenStreetMapHighwayProvider()
         )
     )
