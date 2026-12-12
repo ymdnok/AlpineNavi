@@ -2491,7 +2491,12 @@ private fun AlpineSearchPanel(
         Row(Modifier.fillMaxWidth().background(Color(0xB8202A38)).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (back) TextButton(onClick = {
                 Sfx.play(Sfx.CLICK)
-                if (page in setOf("results", "nearby_results")) { onNearby(emptyList()); nearbyActive = false }
+                if (page in setOf("results", "nearby_results")) {
+                    onNearby(emptyList())
+                    nearbyActive = false
+                    // LaunchedEffect(page)の反映を待たず、戻る操作と同時に施設リスト表示状態を解除する。
+                    onResultsVisibility(false)
+                }
                 page = if (page == "address_input") "address_pref" else "menu"
                 message = ""
             }) {
