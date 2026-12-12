@@ -165,6 +165,7 @@ fun matchFacilitiesToRoute(
         val lon = facility.longitude ?: return@mapNotNull null
         var bestDistance = Double.POSITIVE_INFINITY
         var bestProgress: Double? = null
+        var bestSignedSideMeters = 0.0
 
         for (i in 0 until route.pts.lastIndex) {
             val a = route.pts[i]
@@ -179,8 +180,9 @@ fun matchFacilitiesToRoute(
             val px = (lon - a.longitude()) * metersPerLon
             val py = (lat - a.latitude()) * metersPerLat
             val lengthSquared = bx * bx + by * by
-            val t = if (lengthSquared == 0.0) 0.0
-                else ((px * bx + py * by) / lengthSquared).coerceIn(0.0, 1.0)
+            val segmentLength = kotlin.math.sqrt(lengthSquared)
+            if (segmentLength < 0.01) continue
+            val t = ((px * bx + py * by) / lengthSquared).coerceIn(0.0, 1.0)
             val dx = px - t * bx
             val dy = py - t * by
             val distance = kotlin.math.sqrt(dx * dx + dy * dy)
@@ -188,12 +190,25 @@ fun matchFacilitiesToRoute(
             if (distance < bestDistance) {
                 bestDistance = distance
                 bestProgress = cumulative[i] + (cumulative[i + 1] - cumulative[i]) * t
+                // Positive is left of the route direction; negative is right.
+                bestSignedSideMeters = (bx * py - by * px) / segmentLength
             }
         }
 
-        if (!bestDistance.isFinite() || bestDistance > maxDistanceMeters ||
-            bestProgress == null || !bestProgress.isFinite()
+        // Japanese expressway traffic keeps normal SA/PA access on the left.
+        // A clearly right-side rest area is usually the opposite carriageway.
+        // Keep near-centre/ambiguous polygons rather than guessing their side.
+        val isRestFacility = facility.type == HighwayFacilityType.SA ||
+            facility.type == HighwayFacilityType.PA ||
+            facility.type == HighwayFacilityType.REST_AREA
+        val clearlyOppositeSide = isRestFacility &&
+            bestSignedSideMeters < -MIN_CLEAR_SIDE_SEPARATION_METERS
+
+        if (clearlyOppositeSide || !bestDistance.isFinite() ||
+            bestDistance > maxDistanceMeters || bestProgress == null || !bestProgress.isFinite()
         ) null else facility.copy(routeProgressMeters = bestProgress)
     }.sortedBy { it.routeProgressMeters }
+    
+private const val MIN_CLEAR_SIDE_SEPARATION_METERS = 18.0
 }
 
