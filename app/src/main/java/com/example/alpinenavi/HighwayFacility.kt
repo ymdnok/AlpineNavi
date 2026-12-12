@@ -215,5 +215,5 @@ fun matchFacilitiesToRoute(
     }.sortedBy { it.routeProgressMeters }
 }
 
-private const val MIN_CLEAR_SIDE_SEPARATION_METERS = 18.0
+private const val MIN_CLEAR_SIDE_SEPARATION_METERS = 100.0
 
