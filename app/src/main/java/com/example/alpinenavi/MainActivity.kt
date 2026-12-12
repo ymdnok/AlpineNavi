@@ -963,8 +963,10 @@ fun NaviScreenInner() {
     val pNext = route?.steps?.getOrNull(stepIdx)
     val pD = if (pNext != null && me != null) dist(me!!, pNext.loc) else Float.MAX_VALUE
     val pRemain = pNext?.interAlongs?.count { it > myAlong }?.plus(1) ?: Int.MAX_VALUE
+    // 一般道の右パネルは曲がる地点まで300m以内になった時だけ表示する。
+    // 残り交差点数による早出しは行わない。
     val navPanelShow = route != null && pNext != null &&
-        (pNext.highway || (isTurn(pNext) && (pD < 305f || pRemain <= 3))) && dismissedIdx != stepIdx
+        (pNext.highway || (isTurn(pNext) && pD <= 300f)) && dismissedIdx != stepIdx
     LaunchedEffect(navPanelShow) { if (navPanelShow) Sfx.play(Sfx.PANEL) }
     LaunchedEffect(navPanelShow, route) { if (navPanelShow) hwPage = 0 }
 
@@ -2195,7 +2197,7 @@ fun TurnMap(
                 .border(1.dp, Color.White, RoundedCornerShape(6.dp)).padding(8.dp),
             contentAlignment = Alignment.Center
         ) {
-            Text(step.label.ifBlank { "交差点情報なし" },
+            Text(step.label.ifBlank { "交差点" },
                 color = Color.White, fontSize = 20.sp,
                 fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -2232,14 +2234,24 @@ fun TurnMap(
         }
         Row(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(92.dp)
-                .background(Color(0xE9161B20))
+                .background(
+                    androidx.compose.ui.graphics.Brush.horizontalGradient(
+                        listOf(guideColor.copy(alpha = 0.72f), Color(0xFF10171D), Color(0xFF05080C))
+                    ),
+                    RoundedCornerShape(5.dp)
+                )
                 .border(3.dp, guideColor, RoundedCornerShape(5.dp)),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // 左側: 曲がる方向と信号の有無。信号アイコンは案内地点に信号がある場合だけ表示。
             Box(
                 Modifier.fillMaxHeight().weight(0.36f)
-                    .background(Color(0xFF10171D))
+                    .background(
+                        androidx.compose.ui.graphics.Brush.horizontalGradient(
+                            listOf(guideColor.copy(alpha = 0.78f), Color(0xFF10171D))
+                        ),
+                        RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp)
+                    )
                     .border(2.dp, guideColor, RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp)),
                 contentAlignment = Alignment.Center
             ) {
