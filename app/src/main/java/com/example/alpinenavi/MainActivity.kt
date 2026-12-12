@@ -206,7 +206,7 @@ private fun guideText(s: Step, remainingMeters: Double): String {
     val distanceText = if (meters >= 1000.0) {
         val km = meters / 1000.0
         if (km >= 10.0) "${km.toInt()}km" else "%.1fkm".format(km)
-    } else "${(meters / 50.0).roundToInt() * 50}m"
+    } else "${((meters / 100.0).roundToInt() * 100).coerceAtLeast(100)}m"
     return "${distanceText}先${dir}方向です"
 }
 
@@ -2301,7 +2301,7 @@ fun TurnMap(
                     fontSize = 148.sp, fontWeight = FontWeight.Black,
                     modifier = Modifier.align(Alignment.Center)
                         .offset(y = (-29).dp)
-                        .graphicsLayer(scaleX = 1.85f))
+                        .graphicsLayer(scaleX = 1.0f))
                 if (step.turnSignal) {
                     Text("🚥", modifier = Modifier.align(Alignment.TopCenter).padding(top = 1.dp),
                         fontSize = 19.sp)
