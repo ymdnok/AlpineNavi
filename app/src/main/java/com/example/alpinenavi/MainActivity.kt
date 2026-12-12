@@ -267,6 +267,7 @@ fun NaviScreenInner() {
     var showDest by remember { mutableStateOf(false) }
     var pendingVias by remember { mutableStateOf<List<Pair<Point, String>>>(emptyList()) }
     var camTick by remember { mutableIntStateOf(0) }
+    var mapStyleTick by remember { mutableIntStateOf(0) }
     var hwPage by remember { mutableIntStateOf(0) }
     var highwayFacilityLookup by remember { mutableStateOf<HighwayFacilityLookup?>(null) }
     var selectedHighwayFacilityIndex by remember { mutableIntStateOf(0) }
@@ -443,7 +444,8 @@ fun NaviScreenInner() {
         }
         camTick++
     }
-    LaunchedEffect(showRouteOptions, routeOptions) {
+    // MapboxのStyle読み込みが検索APIより遅れた場合も、読み込み完了後に候補線を必ず反映する。
+    LaunchedEffect(showRouteOptions, routeOptions, mapStyleTick) {
         val m = mv ?: return@LaunchedEffect
         val st = m.mapboxMap.style ?: return@LaunchedEffect
         val recR = routeOptions.firstOrNull { it.kind == "推奨" }
@@ -739,6 +741,7 @@ fun NaviScreenInner() {
                                 puckBearing = PuckBearing.COURSE
                                 locationPuck = LocationPuck2D(bearingImage = ImageHolder.from(R.drawable.alpine_puck))
                             }
+                            mapStyleTick++
                         }
                         m.location.addOnIndicatorPositionChangedListener { p ->
                             val t = System.currentTimeMillis()
