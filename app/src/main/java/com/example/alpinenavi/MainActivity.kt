@@ -1289,7 +1289,7 @@ fun NaviScreenInner() {
                         if (scaleMeters % 1000 == 0) "${scaleMeters / 1000}km" else "%.1fkm".format(scaleMeters / 1000.0)
                     } else "${scaleMeters}m"
                     Column(
-                        Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 78.dp),
+                        Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 94.dp),
                         horizontalAlignment = Alignment.Start,
                         verticalArrangement = Arrangement.spacedBy(0.dp)
                     ) {
@@ -1299,7 +1299,7 @@ fun NaviScreenInner() {
                             Text("渋滞情報", color = Color(0xFF4FD8FF), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                             Text("情報なし", color = Color.LightGray, fontSize = 11.sp)
                         }
-                        Spacer(Modifier.height(5.dp))
+                        Spacer(Modifier.height(18.dp))
                         // 横長の長方形ベゼルと楕円形ダイヤルを採用した方位コンパス
                         Box(Modifier.width(80.dp).height(30.dp)
                             .background(Color(0xE018202B), RoundedCornerShape(3.dp))
@@ -1343,7 +1343,7 @@ fun NaviScreenInner() {
                             Text("N", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold,
                                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 1.dp))
                         }
-                        Spacer(Modifier.height(5.dp))
+                        Spacer(Modifier.height(18.dp))
                         ScaleMapButton("広域表示", -1, scaleMeters) {
                             val m = mv?.mapboxMap
                             if (m != null) {
@@ -1358,12 +1358,14 @@ fun NaviScreenInner() {
                                 camTick++
                             }
                         }
-                        Box(Modifier.width(80.dp).background(Color(0xD91A2029), RoundedCornerShape(4.dp))
-                            .border(1.dp, Color(0xFF8B9AA8), RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 5.dp),
-                            contentAlignment = Alignment.Center) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(scaleText, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium)
-                                androidx.compose.foundation.Canvas(Modifier.width(64.dp).height(8.dp)) {
+                        Spacer(Modifier.height(3.dp))
+                        Box(Modifier.width(80.dp), contentAlignment = Alignment.Center) {
+                            Box(Modifier.width(58.dp).background(Color(0xD91A2029), RoundedCornerShape(4.dp))
+                                .border(1.dp, Color(0xFF8B9AA8), RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 3.dp),
+                                contentAlignment = Alignment.Center) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(scaleText, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                    androidx.compose.foundation.Canvas(Modifier.width(46.dp).height(6.dp)) {
                                     val y = size.height / 2f
                                     drawLine(Color.White, Offset(2.dp.toPx(), y), Offset(size.width - 2.dp.toPx(), y), 2.dp.toPx())
                                     drawLine(Color.White, Offset(2.dp.toPx(), 0f), Offset(2.dp.toPx(), size.height), 2.dp.toPx())
@@ -1371,6 +1373,7 @@ fun NaviScreenInner() {
                                 }
                             }
                         }
+                        Spacer(Modifier.height(3.dp))
                         ScaleMapButton("詳細表示", 1, scaleMeters) {
                             val m = mv?.mapboxMap
                             if (m != null) {
@@ -1384,6 +1387,7 @@ fun NaviScreenInner() {
                                 m.setCamera(CameraOptions.Builder().zoom(zoom.coerceIn(1.0, 22.0)).build())
                                 camTick++
                             }
+                        }
                         }
                     }
                 }            }
