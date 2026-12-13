@@ -1196,7 +1196,8 @@ fun NaviScreenInner() {
                                     (512.0 * 200.0)
                             ) / kotlin.math.ln(2.0)
                             m.mapboxMap.setCamera(CameraOptions.Builder().zoom(initialZoom.coerceIn(1.0, 22.0)).build())
-                            m.location.setLocationProvider(FilteredLocationProvider(c, acceptEveryUpdate = true))
+                            m.location.setLocationProvider(if (demoMode) demoLocationProvider else FilteredLocationProvider(c, acceptEveryUpdate = true))
+                    activeDemoProvider = demoMode
                             m.location.updateSettings {
                                 enabled = true
                                 puckBearingEnabled = true
@@ -1721,7 +1722,7 @@ fun NaviScreenInner() {
                                 lookupMessage = highwayFacilityLookup?.message
                             )
                         } else {
-                            TurnMap(nextStep, me, r.pts, isNight, heading, landmarks[stepIdx]?.second, myAlong) { dismissedIdx = stepIdx }
+                            TurnMap(nextStep, me, r.pts, isNight, heading, landmarks[stepIdx]?.second, myAlong, demoMode) { dismissedIdx = stepIdx }
                         }
                     }
 
@@ -2689,9 +2690,14 @@ private fun TurnPointMarker(modifier: Modifier = Modifier) {
 @Composable
 fun TurnMap(
     step: Step, me: Point?, pts: List<Point>, night: Boolean, heading: Double,
-    landmark: Point?, currentProgressMeters: Double, onCancel: () -> Unit
+    landmark: Point?, currentProgressMeters: Double, demoMode: Boolean, onCancel: () -> Unit
 ) {
     val ctx = LocalContext.current
+    val demoLocationProvider = remember { DemoLocationProvider() }
+    var activeDemoProvider by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(me, heading, demoMode) {
+        if (demoMode) demoLocationProvider.update(me, heading)
+    }
     // 右パネルは1秒ごとに座標投影を更新する。地図カメラは固定状態を保ち、GPSマークだけを追従させる。
     var refreshTick by remember(step.loc) { mutableIntStateOf(0) }
     LaunchedEffect(step.loc) {
@@ -2770,10 +2776,24 @@ fun TurnMap(
                 }
             }
         }, update = { m ->
+            if (activeDemoProvider != demoMode) {
+                m.location.setLocationProvider(
+                    if (demoMode) demoLocationProvider else FilteredLocationProvider(ctx, acceptEveryUpdate = true)
+                )
+                activeDemoProvider = demoMode
+                m.location.updateSettings {
+                    enabled = true
+                    puckBearingEnabled = true
+                    puckBearing = PuckBearing.COURSE
+                    locationPuck = alpineLocationPuck(ctx)
+                }
+            }
+            if (demoMode) demoLocationProvider.update(me, heading)
             if (m.tag != night) {
                 applyStyle(m, night, pts, hideTextLabels = true) {
                     m.tag = night
-                    m.location.setLocationProvider(FilteredLocationProvider(ctx, acceptEveryUpdate = true))
+                    m.location.setLocationProvider(if (demoMode) demoLocationProvider else FilteredLocationProvider(ctx, acceptEveryUpdate = true))
+                    activeDemoProvider = demoMode
                     m.location.updateSettings {
                         enabled = true
                         puckBearingEnabled = true
