@@ -1712,7 +1712,6 @@ fun NaviScreenInner() {
                             )
                         } else {
                             TurnMap(nextStep, me, r.pts, isNight, heading, landmarks[stepIdx]?.second, myAlong) { dismissedIdx = stepIdx }
-                            TurnPointMarker(Modifier.size(44.dp))
                         }
                     }
 
@@ -2679,20 +2678,18 @@ fun TurnMap(
     val ctx = LocalContext.current
     val center = step.loc
     val distNow = if (me != null) dist(me, center) else 80f
-    // 地図ビューの実際の高さ(下部帯76dpを除外)から、曲がる地点中央〜現在地マークまでの
-    // ピクセル距離を算出し、現在地が画面下中央に一致するよう縮尺を逆算する。
+    // 左側・全画面地図と同じく、現在地を地理座標に結び付いたMapbox純正パックで表示する。
+    // カメラだけをGPSに追従させ、パック自体は画面上の同じ位置に固定する。
     val density = LocalDensity.current
     val screenHeightDp = LocalConfiguration.current.screenHeightDp.dp
     val visibleMapHeightPx = with(density) { (screenHeightDp - 76.dp).coerceAtLeast(80.dp).toPx() }
-    val markerOffsetPx = with(density) { 23.dp.toPx() }
-    val centerToCurrentPx = (visibleMapHeightPx / 2f - markerOffsetPx).coerceAtLeast(20f)
+    val centerToTurnPx = (visibleMapHeightPx * 0.35f).coerceAtLeast(20f)
     val metersPerPixelAtZoom0 = cos(Math.toRadians(center.latitude())) * 2.0 * Math.PI * 6378137.0 / 512.0
-    val z = log2(metersPerPixelAtZoom0 * centerToCurrentPx / distNow.coerceAtLeast(1f)).coerceIn(3.0, 20.5)
-    // 曲がる地点を画面中央、現在地を画面下中央に置くため、
-    // カウントダウン地図では現在地から曲がる地点への方位を上向きにする。
-    // 現在地が取得できない場合だけ通常の進行方位を使う。
+    val z = log2(metersPerPixelAtZoom0 * centerToTurnPx / distNow.coerceAtLeast(1f)).coerceIn(3.0, 20.5)
     val bearing = if (me != null && distNow > 1f) bearingDeg(me, center)
         else if (heading >= 0) heading else 0.0
+    var turnMapView by remember { mutableStateOf<MapView?>(null) }
+    val cameraCenter = me ?: center
     // ルート線は従来どおりルート全体を表示する。
     val countdownRoute = pts
     val direction = when (step.modifier) {
@@ -2716,6 +2713,7 @@ fun TurnMap(
     Box(Modifier.fillMaxSize().background(Color(0xFF111923))) {
         AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
             MapView(c).also { m ->
+                turnMapView = m
                 attachMapDebugLogging(m)
                 m.scalebar.enabled = false
                 m.gestures.updateSettings {
@@ -2724,21 +2722,40 @@ fun TurnMap(
                 }
                 applyStyle(m, night, countdownRoute) {
                     m.tag = night
-                    // 右パネルでは現在地マークを地図領域の下中央に固定表示する。
-                    m.location.updateSettings { enabled = false }
-                    m.mapboxMap.setCamera(CameraOptions.Builder().center(center).zoom(z).bearing(bearing).build())
+                    m.location.setLocationProvider(FilteredLocationProvider(c))
+                    m.location.updateSettings {
+                        enabled = true
+                        puckBearingEnabled = true
+                        puckBearing = PuckBearing.COURSE
+                        locationPuck = alpineLocationPuck(ctx)
+                    }
+                    m.mapboxMap.setCamera(
+                        CameraOptions.Builder().center(cameraCenter).zoom(z).bearing(bearing)
+                            .padding(EdgeInsets(m.height * 0.30, 0.0, 0.0, 0.0)).build()
+                    )
                 }
             }
         }, update = { m ->
             if (m.tag != night) {
                 applyStyle(m, night, pts) {
                     m.tag = night
-                    // 右パネルでは現在地マークを地図領域の下中央に固定表示する。
-                    m.location.updateSettings { enabled = false }
-                    m.mapboxMap.setCamera(CameraOptions.Builder().center(center).zoom(z).bearing(bearing).build())
+                    m.location.setLocationProvider(FilteredLocationProvider(ctx))
+                    m.location.updateSettings {
+                        enabled = true
+                        puckBearingEnabled = true
+                        puckBearing = PuckBearing.COURSE
+                        locationPuck = alpineLocationPuck(ctx)
+                    }
+                    m.mapboxMap.setCamera(
+                        CameraOptions.Builder().center(cameraCenter).zoom(z).bearing(bearing)
+                            .padding(EdgeInsets(m.height * 0.30, 0.0, 0.0, 0.0)).build()
+                    )
                 }
             }
-            m.mapboxMap.setCamera(CameraOptions.Builder().center(center).zoom(z).bearing(bearing).build())
+            m.mapboxMap.setCamera(
+                CameraOptions.Builder().center(cameraCenter).zoom(z).bearing(bearing)
+                    .padding(EdgeInsets(m.height * 0.30, 0.0, 0.0, 0.0)).build()
+            )
             val lmSrc = m.mapboxMap.style?.getSourceAs<GeoJsonSource>("lm")
             if (landmark != null) lmSrc?.geometry(landmark) else lmSrc?.geometry(LineString.fromLngLats(emptyList()))
         })
@@ -2753,17 +2770,8 @@ fun TurnMap(
                 color = Color.White, fontSize = 20.sp,
                 fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        // 曲がる地点だけを黄色い円で強調。信号情報はルートAPIが返した場合のみ表示。
-        TurnPointMarker(Modifier.align(Alignment.Center).offset(y = (-38).dp).size(76.dp))
-        // 現在地マークは曲がる地点からの方位に沿った地図の下中央へ固定表示。
-        if (me != null) {
-            Image(
-                painter = painterResource(R.drawable.alpine_puck),
-                contentDescription = "現在地",
-                modifier = Modifier.align(Alignment.BottomCenter)
-                    .padding(bottom = 80.dp).size(38.dp)
-            )
-        }
+        // 左側・全画面地図と同じ曲がる地点マークを、地図上の実座標に同じ22dpで表示。
+        MapTurnPointMarker(turnMapView, step.loc, currentProgressMeters.toInt(), me)
         // 距離に応じて案内帯を3段階に切り替える。距離表示は実際の現在地から曲がる地点まで。
         val guideColor = when {
             distNow >= 110f -> Color(0xFF20DCC0) // 300〜110m
