@@ -1489,10 +1489,11 @@ fun NaviScreenInner() {
                             m.mapboxMap.setCamera(CameraOptions.Builder().center(center).zoom(zoom).bearing(0.0).build())
                         }
                     })
+                    val rightDensity = LocalDensity.current.density
                     val rightCamera = northMv?.mapboxMap?.cameraState
                     val rightLat = Math.toRadians(rightCamera?.center?.latitude() ?: 0.0)
                     val rightScaleMeters = if (rightCamera != null) {
-                        (40075016.686 * kotlin.math.cos(rightLat) * (100.0 * LocalDensity.current.density) /
+                        (40075016.686 * kotlin.math.cos(rightLat) * (100.0 * rightDensity) /
                             (512.0 * Math.pow(2.0, rightCamera.zoom))).roundToInt().coerceAtLeast(1)
                     } else 100
                     val rightScaleText = if (rightScaleMeters >= 1000) {
@@ -1506,10 +1507,10 @@ fun NaviScreenInner() {
                                 northMapIndependent = true
                                 val cs = map.cameraState
                                 val lat = Math.toRadians(cs.center.latitude())
-                                val current = 40075016.686 * kotlin.math.cos(lat) * (100.0 * LocalDensity.current.density) /
+                                val current = 40075016.686 * kotlin.math.cos(lat) * (100.0 * rightDensity) /
                                     (512.0 * Math.pow(2.0, cs.zoom))
                                 val target = current + 200.0
-                                val zoom = kotlin.math.ln((40075016.686 * kotlin.math.cos(lat) * (100.0 * LocalDensity.current.density)) /
+                                val zoom = kotlin.math.ln((40075016.686 * kotlin.math.cos(lat) * (100.0 * rightDensity)) /
                                     (512.0 * target)) / kotlin.math.ln(2.0)
                                 map.setCamera(CameraOptions.Builder().zoom(zoom.coerceIn(1.0, 22.0)).build())
                                 camTick++
@@ -1534,10 +1535,10 @@ fun NaviScreenInner() {
                                 northMapIndependent = true
                                 val cs = map.cameraState
                                 val lat = Math.toRadians(cs.center.latitude())
-                                val current = 40075016.686 * kotlin.math.cos(lat) * (100.0 * LocalDensity.current.density) /
+                                val current = 40075016.686 * kotlin.math.cos(lat) * (100.0 * rightDensity) /
                                     (512.0 * Math.pow(2.0, cs.zoom))
                                 val target = (current - 200.0).coerceAtLeast(10.0)
-                                val zoom = kotlin.math.ln((40075016.686 * kotlin.math.cos(lat) * (100.0 * LocalDensity.current.density)) /
+                                val zoom = kotlin.math.ln((40075016.686 * kotlin.math.cos(lat) * (100.0 * rightDensity)) /
                                     (512.0 * target)) / kotlin.math.ln(2.0)
                                 map.setCamera(CameraOptions.Builder().zoom(zoom.coerceIn(1.0, 22.0)).build())
                                 camTick++
