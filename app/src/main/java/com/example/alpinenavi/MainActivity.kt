@@ -3722,7 +3722,7 @@ private fun AlpineSearchPanel(
                 Modifier.fillMaxWidth(0.50f).fillMaxHeight().align(Alignment.CenterEnd).clipToBounds()
             } else if (page == "saved_keyboard") {
                 Modifier.fillMaxSize()
-            } else if (page in setOf("search_history", "saved_places")) {
+            } else if (page in setOf("menu", "search_history", "saved_places")) {
                 Modifier.width(maxWidth - 126.dp).fillMaxHeight(0.94f).align(Alignment.CenterEnd)
             } else {
                 Modifier.fillMaxWidth(0.96f).fillMaxHeight(if (page in setOf("address_input", "name", "phone")) 0.99f else 0.94f)
@@ -3741,8 +3741,7 @@ private fun AlpineSearchPanel(
             when (page) {
                 "menu" -> {
                     header("目的地検索")
-                    Row(Modifier.weight(1f)) {
-                        Column(Modifier.width(120.dp).fillMaxHeight().background(Color(0xB8303B49))) {
+                    Column(Modifier.weight(1f).fillMaxWidth().padding(6.dp)) {
                             val navItems = listOf("検索", "履歴", "登録地点")
                             navItems.forEachIndexed { index, label ->
                                 val selected = (label == "検索" && page == "menu") ||
@@ -3786,8 +3785,7 @@ private fun AlpineSearchPanel(
                                     Text("設定", color = Color.White, fontSize = 13.sp)
                                 }
                             }
-                        }
-                        Column(Modifier.weight(1f).fillMaxHeight().padding(6.dp)) {
+                        Column(Modifier.weight(1f).fillMaxHeight().padding(0.dp)) {
                             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                                 val tileSize = minOf(maxWidth / 3f, maxHeight / 2f)
                                 LazyVerticalGrid(
@@ -4220,7 +4218,7 @@ private fun AlpineSearchPanel(
                 }
             }
         }
-        if (page in setOf("search_history", "saved_places")) {
+        if (page in setOf("menu", "search_history", "saved_places")) {
             Column(Modifier.align(Alignment.CenterStart).width(120.dp).fillMaxHeight(0.94f)
                 .background(Color(0xA0182433), RoundedCornerShape(10.dp))
                 .border(2.dp, Color(0xFF667D91), RoundedCornerShape(10.dp)).padding(6.dp)) {
