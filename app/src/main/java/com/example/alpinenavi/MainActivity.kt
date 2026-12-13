@@ -351,9 +351,7 @@ fun NaviScreenInner() {
     var navBarPattern by remember { mutableIntStateOf(0) }
     var mapDisplayMode by remember { mutableStateOf("map") }
     var showDisplayPicker by remember { mutableStateOf(false) }
-    var northMv by remember { mutableStateOf<MapView?>(null) }
-    var northMapIndependent by remember { mutableStateOf(false) }
-    val landmarks = remember { mutableMapOf<Int, Pair<String, Point>>() }
+        val landmarks = remember { mutableMapOf<Int, Pair<String, Point>>() }
     val lmAsked = remember { mutableSetOf<Int>() }
     var lmSet by remember { mutableStateOf(loadLm(prefs)) }
     var nowPlaying by remember { mutableStateOf("") }
@@ -1089,7 +1087,7 @@ fun NaviScreenInner() {
                             // 止まっている・ごく低速のときは、向きがぐるぐる回って見えるのを防ぐため更新しない
                             if (speedMps > 1.2f) {
                                 heading = b
-                                if (follow && (route != null || mapDisplayMode == "split")) m.mapboxMap.setCamera(CameraOptions.Builder().bearing(b).build())
+                                if (follow && route != null m.mapboxMap.setCamera(CameraOptions.Builder().bearing(b).build())
                             }
                         }
                         // 地図ドラッグ中のCompose再描画を間引き、操作レスポンスを確保する。
@@ -1264,16 +1262,6 @@ fun NaviScreenInner() {
                     }
 
                 }
-                }
-                if (!showRouteOptions && !mapBrowseMode && !showSearch) {
-                    Box(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp)
-                        .width(112.dp).height(52.dp)
-                        .background(Color(0xE018202B), RoundedCornerShape(5.dp))
-                        .border(1.dp, Blue, RoundedCornerShape(5.dp))
-                        .clickable { mapDisplayMode = "split"; northMapIndependent = false; follow = true },
-                        contentAlignment = Alignment.Center) {
-                        Text("2画面表示", color = Color(0xFF4FD8FF), fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    }
                 }
                 if ((showFacilityList || (mapBrowseMode && !showSearch)) && !showRouteOptions) {
                     // 施設リスト中は左半分の地図領域の中央、それ以外は全画面中央に表示。
@@ -1456,99 +1444,6 @@ fun NaviScreenInner() {
                         }
                     }
                 }            }
-            if (mapDisplayMode == "split") {
-                Box(Modifier.width(2.dp).fillMaxHeight().background(Color.Black))
-                Box(Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
-                    AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
-                        MapView(c).also { m ->
-                            northMv = m
-                            attachMapDebugLogging(m)
-                            m.scalebar.enabled = false
-                            m.compass.enabled = false
-                            m.gestures.updateSettings {
-                                rotateEnabled = false; pitchEnabled = false
-                            }
-                            applyStyle(m, isNight, route?.pts ?: emptyList(), if (lmSet.size == LM.size) null else lmSet) {
-                                m.location.setLocationProvider(FilteredLocationProvider(c))
-                                m.location.updateSettings {
-                                    enabled = true
-                                    puckBearingEnabled = false
-                                    locationPuck = alpineLocationPuck(ctx)
-                                }
-                                val primary = mv?.mapboxMap?.cameraState
-                                val center = primary?.center ?: me ?: Point.fromLngLat(139.767, 35.681)
-                                val zoom = primary?.zoom ?: 14.0
-                                m.mapboxMap.setCamera(CameraOptions.Builder().center(center).zoom(zoom).bearing(0.0).build())
-                            }
-                        }
-                    }, update = { m ->
-                        if (!northMapIndependent) {
-                            val primary = mv?.mapboxMap?.cameraState
-                            val center = primary?.center ?: me ?: Point.fromLngLat(139.767, 35.681)
-                            val zoom = primary?.zoom ?: 14.0
-                            m.mapboxMap.setCamera(CameraOptions.Builder().center(center).zoom(zoom).bearing(0.0).build())
-                        }
-                    })
-                    val rightDensity = LocalDensity.current.density
-                    val rightCamera = northMv?.mapboxMap?.cameraState
-                    val rightLat = Math.toRadians(rightCamera?.center?.latitude() ?: 0.0)
-                    val rightScaleMeters = if (rightCamera != null) {
-                        (40075016.686 * kotlin.math.cos(rightLat) * (100.0 * rightDensity) /
-                            (512.0 * Math.pow(2.0, rightCamera.zoom))).roundToInt().coerceAtLeast(1)
-                    } else 100
-                    val rightScaleText = if (rightScaleMeters >= 1000) {
-                        if (rightScaleMeters % 1000 == 0) "${rightScaleMeters / 1000}km" else "%.1fkm".format(rightScaleMeters / 1000.0)
-                    } else "${rightScaleMeters}m"
-                    Column(Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 86.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        ScaleMapButton("広域表示", -1, rightScaleMeters) {
-                            val map = northMv?.mapboxMap
-                            if (map != null) {
-                                northMapIndependent = true
-                                val cs = map.cameraState
-                                val lat = Math.toRadians(cs.center.latitude())
-                                val current = 40075016.686 * kotlin.math.cos(lat) * (100.0 * rightDensity) /
-                                    (512.0 * Math.pow(2.0, cs.zoom))
-                                val target = current + 200.0
-                                val zoom = kotlin.math.ln((40075016.686 * kotlin.math.cos(lat) * (100.0 * rightDensity)) /
-                                    (512.0 * target)) / kotlin.math.ln(2.0)
-                                map.setCamera(CameraOptions.Builder().zoom(zoom.coerceIn(1.0, 22.0)).build())
-                                camTick++
-                            }
-                        }
-                        Box(Modifier.width(80.dp).background(Color(0xD91A2029), RoundedCornerShape(4.dp))
-                            .border(1.dp, Color(0xFF8B9AA8), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 4.dp),
-                            contentAlignment = Alignment.Center) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(rightScaleText, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                                androidx.compose.foundation.Canvas(Modifier.width(54.dp).height(7.dp)) {
-                                    val y = size.height / 2f
-                                    drawLine(Color.White, Offset(2.dp.toPx(), y), Offset(size.width - 2.dp.toPx(), y), 2.dp.toPx())
-                                    drawLine(Color.White, Offset(2.dp.toPx(), 0f), Offset(2.dp.toPx(), size.height), 2.dp.toPx())
-                                    drawLine(Color.White, Offset(size.width - 2.dp.toPx(), 0f), Offset(size.width - 2.dp.toPx(), size.height), 2.dp.toPx())
-                                }
-                            }
-                        }
-                        ScaleMapButton("詳細表示", 1, rightScaleMeters) {
-                            val map = northMv?.mapboxMap
-                            if (map != null) {
-                                northMapIndependent = true
-                                val cs = map.cameraState
-                                val lat = Math.toRadians(cs.center.latitude())
-                                val current = 40075016.686 * kotlin.math.cos(lat) * (100.0 * rightDensity) /
-                                    (512.0 * Math.pow(2.0, cs.zoom))
-                                val target = (current - 200.0).coerceAtLeast(10.0)
-                                val zoom = kotlin.math.ln((40075016.686 * kotlin.math.cos(lat) * (100.0 * rightDensity)) /
-                                    (512.0 * target)) / kotlin.math.ln(2.0)
-                                map.setCamera(CameraOptions.Builder().zoom(zoom.coerceIn(1.0, 22.0)).build())
-                                camTick++
-                            }
-                        }
-                    }
-                }
-            } else {
-                northMv = null
-            }
             val r = route
             val nextStep = r?.steps?.getOrNull(stepIdx)
             val dNext = if (nextStep != null && me != null) dist(me!!, nextStep.loc).toInt() else Int.MAX_VALUE
@@ -1560,7 +1455,7 @@ fun NaviScreenInner() {
                 val lastHighwayAlong = highwaySteps.last().along
                 myAlong >= firstHighwayAlong && myAlong <= lastHighwayAlong + 80.0
             } else false
-            if (mapDisplayMode != "split" && !mapBrowseMoving && !mapBrowseMode && navPanelShow && r != null && nextStep != null) {
+            if (!mapBrowseMoving && !mapBrowseMode && navPanelShow && r != null && nextStep != null) {
                 Column(Modifier.weight(1f).fillMaxHeight().background(Color(0xE0080C11))
                     .padding(bottom = 0.dp)) {
                     Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp), Alignment.Center) {
@@ -1618,23 +1513,13 @@ fun NaviScreenInner() {
                         }
                     }
                     Spacer(Modifier.weight(1f))
-                    Text("タップで選択・案内開始を長押しでデモ走行", color = Color.LightGray, fontSize = 10.sp)
-                    val startInteraction = remember { MutableInteractionSource() }
-                    Box(
+                                        Box(
                         Modifier.fillMaxWidth().padding(top = 6.dp)
                             .background(Color(0xCC8A5B00), RoundedCornerShape(6.dp))
-                            .combinedClickable(
-                                interactionSource = startInteraction,
-                                indication = null,
-                                onClick = {
-                                    Sfx.play(Sfx.CLICK)
-                                    chosen?.let { chooseRoute(it) }
-                                },
-                                onLongClick = {
-                                    Sfx.play(Sfx.LONGPRESS)
-                                    chosen?.let { chooseRoute(it, demo = true) }
-                                }
-                            ).padding(vertical = 14.dp),
+                            .clickable {
+                                Sfx.play(Sfx.CLICK)
+                                chosen?.let { chooseRoute(it) }
+                            }.padding(vertical = 14.dp),
                         Alignment.Center
                     ) {
                         Text("案内開始", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
@@ -1776,13 +1661,12 @@ fun NaviScreenInner() {
                     }
                     Spacer(Modifier.height(12.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        listOf(Triple("map", "地図表示", "通常の地図"), Triple("split", "2画面表示", "進行方向＋北向き"), Triple("highway", "ハイウェイモード", "高速道路専用")).forEach { item ->
+                        listOf(Triple("map", "地図表示", "通常の地図"), Triple("highway", "ハイウェイモード", "高速道路専用")).forEach { item ->
                             Column(Modifier.weight(1f).background(Color(0xCC0B1420), RoundedCornerShape(8.dp))
                                 .border(1.dp, if (mapDisplayMode == item.first) Color(0xFF4FD8FF) else Color(0xFF526477), RoundedCornerShape(8.dp))
                                 .clickable {
                                     when (item.first) {
                                         "map" -> { mapDisplayMode = "map"; showDisplayPicker = false }
-                                        "split" -> { mapDisplayMode = "split"; showDisplayPicker = false; follow = true }
                                         else -> {
                                             val highwaySteps = route?.steps.orEmpty().filter { it.highway }
                                             val active = highwaySteps.isNotEmpty() && myAlong >= highwaySteps.first().along && myAlong <= highwaySteps.last().along + 80.0
