@@ -9,6 +9,7 @@ package com.example.alpinenavi
  */
 enum class HighwayFacilityType {
     IC,
+    SMART_IC,
     JCT,
     SA,
     PA,
