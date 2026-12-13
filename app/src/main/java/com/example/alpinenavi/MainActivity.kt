@@ -274,6 +274,31 @@ private fun formatRouteDuration(seconds: Double): String {
     }
 }
 
+// かなキーボードの小書き・濁点・半濁点。変換できない場合は入力内容を変えない。
+private fun applyKanaModifier(current: String, key: String): String {
+    val last = current.lastOrNull() ?: return current
+    val converted = when (key) {
+        "小" -> when (last) {
+            'あ' -> "ぁ"; 'い' -> "ぃ"; 'う' -> "ぅ"; 'え' -> "ぇ"; 'お' -> "ぉ"
+            'や' -> "ゃ"; 'ゆ' -> "ゅ"; 'よ' -> "ょ"; 'つ' -> "っ"
+            else -> null
+        }
+        "゛" -> when (last) {
+            'か' -> "が"; 'き' -> "ぎ"; 'く' -> "ぐ"; 'け' -> "げ"; 'こ' -> "ご"
+            'さ' -> "ざ"; 'し' -> "じ"; 'す' -> "ず"; 'せ' -> "ぜ"; 'そ' -> "ぞ"
+            'た' -> "だ"; 'ち' -> "ぢ"; 'つ' -> "づ"; 'て' -> "で"; 'と' -> "ど"
+            'は' -> "ば"; 'ひ' -> "び"; 'ふ' -> "ぶ"; 'へ' -> "べ"; 'ほ' -> "ぼ"
+            else -> null
+        }
+        "゜" -> when (last) {
+            'は' -> "ぱ"; 'ひ' -> "ぴ"; 'ふ' -> "ぷ"; 'へ' -> "ぺ"; 'ほ' -> "ぽ"
+            else -> null
+        }
+        else -> null
+    } ?: return current
+    return current.dropLast(1) + converted
+}
+
 private fun cleanAddress(raw: String): String {
     var s = raw
     s = s.replace(Regex("〒?\\s*\\d{3}-?\\d{4}"), "")
@@ -3251,24 +3276,7 @@ private fun AlpineSearchPanel(
         val current = currentSavedKeyboardText()
         val next = when (key) {
             "⌫" -> current.dropLast(1)
-            "小" -> current.dropLast(1) + when (current.lastOrNull()) {
-                'や' -> "ゃ"; 'ゆ' -> "ゅ"; 'よ' -> "ょ"; 'つ' -> "っ"; else -> "小"
-            }
-            "゛" -> current.dropLast(1) + when (current.lastOrNull()) {
-                'か' -> "が"; 'き' -> "ぎ"; 'く' -> "ぐ"; 'け' -> "げ"; 'こ' -> "ご"
-                'さ' -> "ざ"; 'し' -> "じ"; 'す' -> "ず"; 'せ' -> "ぜ"; 'そ' -> "ぞ"
-                'た' -> "だ"; 'ち' -> "ぢ"; 'つ' -> "づ"; 'て' -> "で"; 'と' -> "ど"
-                'は' -> "ば"; 'ひ' -> "び"; 'ふ' -> "ぶ"; 'へ' -> "べ"; 'ほ' -> "ぼ"
-                else -> "゛"
-            }
-            "゜" -> when (current.lastOrNull()) {
-                'は' -> current.dropLast(1) + "ぱ"
-                'ひ' -> current.dropLast(1) + "ぴ"
-                'ふ' -> current.dropLast(1) + "ぷ"
-                'へ' -> current.dropLast(1) + "ぺ"
-                'ほ' -> current.dropLast(1) + "ぽ"
-                else -> current
-            }
+            "小", "゛", "゜" -> applyKanaModifier(current, key)
             else -> current + key
         }
         updateSavedText(next)
@@ -3476,20 +3484,9 @@ private fun AlpineSearchPanel(
                                     }
                                 } else {
                                     when (key) {
-                                        "小" -> query = query.dropLast(1) + when (query.lastOrNull()) {
-                                            'や' -> "ゃ"; 'ゆ' -> "ゅ"; 'よ' -> "ょ"; 'つ' -> "っ"; else -> "小"
-                                        }
-                                        "゛" -> query = query.dropLast(1) + when (query.lastOrNull()) {
-                                            'か' -> "が"; 'き' -> "ぎ"; 'く' -> "ぐ"; 'け' -> "げ"; 'こ' -> "ご"
-                                            'さ' -> "ざ"; 'し' -> "じ"; 'す' -> "ず"; 'せ' -> "ぜ"; 'そ' -> "ぞ"
-                                            'た' -> "だ"; 'ち' -> "ぢ"; 'つ' -> "づ"; 'て' -> "で"; 'と' -> "ど"
-                                            'は' -> "ば"; 'ひ' -> "び"; 'ふ' -> "ぶ"; 'へ' -> "べ"; 'ほ' -> "ぼ"; else -> "゛"
-                                        }
-                                        "゜" -> query = when (query.lastOrNull()) {
-                                            'は' -> query.dropLast(1) + "ぱ"; 'ひ' -> query.dropLast(1) + "ぴ"
-                                            'ふ' -> query.dropLast(1) + "ぷ"; 'へ' -> query.dropLast(1) + "ぺ"
-                                            'ほ' -> query.dropLast(1) + "ぽ"; else -> query
-                                        }
+                                        "小" -> query = applyKanaModifier(query, "小")
+                                        "゛" -> query = applyKanaModifier(query, "゛")
+                                        "゜" -> query = applyKanaModifier(query, "゜")
                                         "" -> Unit
                                         else -> query += key
                                     }
@@ -3524,20 +3521,9 @@ private fun AlpineSearchPanel(
                                 onClick = {
                                     Sfx.play(Sfx.CLICK)
                                     when (key) {
-                                        "小" -> query = query.dropLast(1) + when (query.lastOrNull()) {
-                                            'や' -> "ゃ"; 'ゆ' -> "ゅ"; 'よ' -> "ょ"; 'つ' -> "っ"; else -> "小"
-                                        }
-                                        "゛" -> query = query.dropLast(1) + when (query.lastOrNull()) {
-                                            'か' -> "が"; 'き' -> "ぎ"; 'く' -> "ぐ"; 'け' -> "げ"; 'こ' -> "ご"
-                                            'さ' -> "ざ"; 'し' -> "じ"; 'す' -> "ず"; 'せ' -> "ぜ"; 'そ' -> "ぞ"
-                                            'た' -> "だ"; 'ち' -> "ぢ"; 'つ' -> "づ"; 'て' -> "で"; 'と' -> "ど"
-                                            'は' -> "ば"; 'ひ' -> "び"; 'ふ' -> "ぶ"; 'へ' -> "べ"; 'ほ' -> "ぼ"; else -> "゛"
-                                        }
-                                        "゜" -> query = when (query.lastOrNull()) {
-                                            'は' -> query.dropLast(1) + "ぱ"; 'ひ' -> query.dropLast(1) + "ぴ"
-                                            'ふ' -> query.dropLast(1) + "ぷ"; 'へ' -> query.dropLast(1) + "ぺ"
-                                            'ほ' -> query.dropLast(1) + "ぽ"; else -> query
-                                        }
+                                        "小" -> query = applyKanaModifier(query, "小")
+                                        "゛" -> query = applyKanaModifier(query, "゛")
+                                        "゜" -> query = applyKanaModifier(query, "゜")
                                     }
                                 },
                                 modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xA8303B49))
