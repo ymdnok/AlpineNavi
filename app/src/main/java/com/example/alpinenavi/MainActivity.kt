@@ -419,6 +419,7 @@ fun NaviScreenInner() {
     var lmSet by remember { mutableStateOf(loadLm(prefs)) }
     var nowPlaying by remember { mutableStateOf("") }
     var currentAddress by remember { mutableStateOf(prefs.getString("reverse_geocode_address", "") ?: "") }
+    var currentRoadName by remember { mutableStateOf(prefs.getString("reverse_geocode_road", "") ?: "") }
     var showSongOnBar by remember { mutableStateOf(false) }
     var showClock by remember { mutableStateOf(true) }
     var dayMode by remember { mutableStateOf(prefs.getString("daynight", "auto") ?: "auto") }
@@ -568,13 +569,17 @@ fun NaviScreenInner() {
             } else Float.MAX_VALUE
             if (!cachedAddress.isNullOrBlank() && cacheAge in 0..(3L * 60L * 60L * 1000L) && cacheDistance <= 250f) {
                 currentAddress = cachedAddress
+                currentRoadName = prefs.getString("reverse_geocode_road", "") ?: ""
             } else {
                 val raw = runCatching { reverseGeocode(p, token) }.getOrNull()
                 if (raw != null) {
                     val cleaned = cleanAddress(raw)
                     currentAddress = cleaned
+                    val road = runCatching { reverseGeocodeRoadName(p, token) }.getOrNull().orEmpty()
+                    currentRoadName = road
                     prefs.edit()
                         .putString("reverse_geocode_address", cleaned)
+                        .putString("reverse_geocode_road", road)
                         .putLong("reverse_geocode_at", System.currentTimeMillis())
                         .putFloat("reverse_geocode_lat", p.latitude().toFloat())
                         .putFloat("reverse_geocode_lon", p.longitude().toFloat())
@@ -1852,7 +1857,7 @@ fun NaviScreenInner() {
                         }
                         Spacer(Modifier.width(6.dp))
                         val barText = if (showSongOnBar && nowPlaying.isNotEmpty()) nowPlaying
-                            else currentAddress.ifEmpty { "現在地を取得中です" }
+                            else currentRoadName.ifEmpty { currentAddress.ifEmpty { "現在地を取得中です" } }
                         Text(barText, color = Color.White, fontSize = 15.sp, maxLines = 1,
                             overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                     }
@@ -3038,7 +3043,14 @@ private fun labelsAndLandmarks(st: Style, lm: Set<String>?) {
     val ja = "[\"coalesce\",[\"get\",\"name_ja\"],[\"get\",\"name\"]]"
     for (l in st.styleLayers) {
         if (l.type == "symbol" && l.id.contains("label") && !l.id.contains("shield") && l.id != "poi-label") {
-            runCatching { Value.fromJson(ja).value?.let { st.setStyleLayerProperty(l.id, "text-field", it) } }
+            // 道路名と細かな地区名は地図上に重ねず、道路名は下部バーに集約する。
+            val id = l.id.lowercase()
+            val hideLabel = id.contains("road") || id.contains("street") || id.contains("settlement-subdivision") ||
+                id.contains("neighborhood") || id.contains("locality") || id.contains("district")
+            runCatching {
+                if (hideLabel) st.setStyleLayerProperty(l.id, "visibility", Value("none"))
+                else Value.fromJson(ja).value?.let { st.setStyleLayerProperty(l.id, "text-field", it) }
+            }
         }
     }
     // 専用アイコンがある施設はアイコンのみ、ない施設はランドマーク名を表示する。
