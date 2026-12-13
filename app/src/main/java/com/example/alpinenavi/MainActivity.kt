@@ -1049,7 +1049,8 @@ fun NaviScreenInner() {
                 // 現在地マークを画面下側へ移動した表示位置に合わせ、音声案内を従来より50m遅らせる。
                 // 距離計算そのものやルート進捗は変更せず、音声の発火判定だけを後ろへずらす。
                 val remainingMeters = (cur.along - myAlong - 50.0).coerceAtLeast(0.0)
-                val remainingIntersections = cur.countdownIntersectionCount(myAlong + 50.0)
+                // 交差点の表示カウントは地図と同じ進捗を使い、音声の発火距離だけを50m遅らせる。
+                val remainingIntersections = cur.countdownIntersectionCount(myAlong)
                 if (remainingMeters > 3000.0 && spoken.add("$stepIdx-straight")) {
                     say("この先、しばらく道なりです。次の案内ポイントに近づいたら案内します。", "straight$stepIdx")
                 }
