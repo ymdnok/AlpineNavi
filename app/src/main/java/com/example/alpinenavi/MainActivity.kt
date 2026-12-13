@@ -1175,7 +1175,7 @@ fun NaviScreenInner() {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         Row(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
-                AndroidView(modifier = Modifier.fillMaxSize().padding(bottom = 76.dp), factory = { c ->
+                AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
                     MapView(c).also { m ->
                         mv = m
                         attachMapDebugLogging(m)
@@ -3786,7 +3786,7 @@ private fun AlpineSearchPanel(
                     lineTo(w * .60f, h * .68f); lineTo(w * .40f, h * .68f)
                     lineTo(w * .40f, h * .94f); lineTo(w * .15f, h * .94f); close()
                 }
-                val outline = Stroke(width = 2.5.dp.toPx())
+                val outline = Stroke(width = 0.7.dp.toPx())
                 drawPath(roof, Color(0xFF167BFF))
                 drawPath(roof, Color.White, style = outline)
                 drawPath(body, Color(0xFF167BFF))
@@ -3797,7 +3797,7 @@ private fun AlpineSearchPanel(
         Box(
             Modifier.size(58.dp)
                 .background(Color(0xFF07151D), RoundedCornerShape(11.dp))
-                .border(2.dp, edge, RoundedCornerShape(11.dp)),
+                .border(if (label == "ジャンル") 0.7.dp else 2.dp, edge, RoundedCornerShape(11.dp)),
             contentAlignment = Alignment.Center
         ) {
             when (label) {
@@ -3815,8 +3815,33 @@ private fun AlpineSearchPanel(
                         center = Offset(w * .5f, h * .32f))
                 }
                 "名称" -> Text("あ", color = Color(0xFFE66BFF), fontSize = 39.sp, fontWeight = FontWeight.Bold)
-                "電話番号" -> Text("📞", fontSize = 36.sp,
-                    modifier = Modifier.graphicsLayer(scaleX = -1f))
+                "電話番号" -> Canvas(Modifier.size(40.dp)) {
+                    // 既存の受話器を左右反転した向きのまま、緑色で描画できるベクター形状に置換。
+                    val handset = Path().apply {
+                        moveTo(size.width * .20f, size.height * .13f)
+                        cubicTo(size.width * .10f, size.height * .22f, size.width * .12f, size.height * .43f,
+                            size.width * .30f, size.height * .63f)
+                        cubicTo(size.width * .49f, size.height * .83f, size.width * .72f, size.height * .91f,
+                            size.width * .83f, size.height * .79f)
+                        lineTo(size.width * .94f, size.height * .65f)
+                        cubicTo(size.width * .98f, size.height * .60f, size.width * .96f, size.height * .54f,
+                            size.width * .90f, size.height * .50f)
+                        lineTo(size.width * .73f, size.height * .39f)
+                        cubicTo(size.width * .67f, size.height * .35f, size.width * .61f, size.height * .37f,
+                            size.width * .57f, size.height * .43f)
+                        lineTo(size.width * .49f, size.height * .53f)
+                        cubicTo(size.width * .40f, size.height * .49f, size.width * .32f, size.height * .41f,
+                            size.width * .28f, size.height * .32f)
+                        lineTo(size.width * .37f, size.height * .24f)
+                        cubicTo(size.width * .42f, size.height * .20f, size.width * .43f, size.height * .14f,
+                            size.width * .38f, size.height * .09f)
+                        lineTo(size.width * .27f, size.height * .04f)
+                        cubicTo(size.width * .24f, size.height * .03f, size.width * .21f, size.height * .07f,
+                            size.width * .20f, size.height * .13f)
+                        close()
+                    }
+                    drawPath(handset, Color(0xFF36D66B))
+                }
                 "周辺" -> Image(
                     painter = painterResource(R.drawable.alpine_puck),
                     contentDescription = null,
