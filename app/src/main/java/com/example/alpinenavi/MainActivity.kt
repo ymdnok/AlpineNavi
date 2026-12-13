@@ -1196,8 +1196,7 @@ fun NaviScreenInner() {
                                     (512.0 * 200.0)
                             ) / kotlin.math.ln(2.0)
                             m.mapboxMap.setCamera(CameraOptions.Builder().zoom(initialZoom.coerceIn(1.0, 22.0)).build())
-                            m.location.setLocationProvider(if (demoMode) demoLocationProvider else FilteredLocationProvider(c, acceptEveryUpdate = true))
-                    activeDemoProvider = demoMode
+                            m.location.setLocationProvider(FilteredLocationProvider(c))
                             m.location.updateSettings {
                                 enabled = true
                                 puckBearingEnabled = true
