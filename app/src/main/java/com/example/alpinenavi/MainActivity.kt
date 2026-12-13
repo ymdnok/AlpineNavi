@@ -800,6 +800,12 @@ fun NaviScreenInner() {
         drawRoute(null)
     }
 
+    // デモ走行中はMENU/NAVIどちらからでもデモを終了してMENUを開く。
+    fun openMenuAndStopDemo() {
+        if (demoMode) cancel()
+        showMenu = true
+    }
+
     LaunchedEffect(route) {
         val selected = route
         highwayFacilityLookup = null
@@ -1661,7 +1667,8 @@ fun NaviScreenInner() {
                         Box(Modifier.width(80.dp).height(72.dp)
                             .background(if (naviPatternPressed) Color(0xFFFFD700) else Color.Transparent)
                             .clickable(interactionSource = naviPatternSrc, indication = null) {
-                                Sfx.play(Sfx.CLICK); showSearch = true
+                                if (demoMode) openMenuAndStopDemo()
+                                else { Sfx.play(Sfx.CLICK); showSearch = true }
                             }, Alignment.Center) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 NaviIcon()
@@ -1669,12 +1676,11 @@ fun NaviScreenInner() {
                             }
                         }
                     }
-                    3 -> BarBtn("MENU", sound = Sfx.CLICK) { showMenu = true }
+                    3 -> BarBtn("MENU", sound = Sfx.CLICK) { openMenuAndStopDemo() }
                 }
             } else {
                 BarBtn("MENU", sound = Sfx.MENU) {
-                if (demoMode) cancel()
-                showMenu = true
+                openMenuAndStopDemo()
             }
             run {
                 val homeSrc = remember { MutableInteractionSource() }
@@ -1720,7 +1726,8 @@ fun NaviScreenInner() {
                 val naviPressed by naviSrc.collectIsPressedAsState()
                 val naviBg = if (naviPressed) Color(0xFFFFD700) else Color.Transparent
                 Box(Modifier.width(80.dp).height(72.dp).background(naviBg).clickable(interactionSource = naviSrc, indication = null) {
-                    Sfx.play(Sfx.MENU); showSearch = true
+                    if (demoMode) openMenuAndStopDemo()
+                    else { Sfx.play(Sfx.MENU); showSearch = true }
                 }, Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         NaviIcon()
