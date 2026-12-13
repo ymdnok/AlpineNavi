@@ -3965,11 +3965,7 @@ private fun DisplayModePreview(mode: String) {
             moveTo(w * 0.12f, h * 0.95f); cubicTo(w * 0.28f, h * 0.65f, w * 0.58f, h * 0.5f, w * 0.88f, h * 0.04f)
         }
         drawPath(road, Color(0xFF167FE8), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 5.dp.toPx()))
-        if (mode == "split") {
-            drawLine(Color.White.copy(alpha = 0.85f), Offset(w / 2f, 0f), Offset(w / 2f, h), 2.dp.toPx())
-            drawCircle(Color(0xFF29A9FF), 5.dp.toPx(), Offset(w * 0.25f, h * 0.7f))
-            drawCircle(Color(0xFF29A9FF), 5.dp.toPx(), Offset(w * 0.75f, h * 0.7f))
-        } else if (mode == "highway") {
+        if (mode == "highway") {
             drawRect(Color(0xCC087D3C), topLeft = Offset(w * 0.53f, h * 0.05f), size = androidx.compose.ui.geometry.Size(w * 0.43f, h * 0.35f))
             for (i in 0..2) drawLine(Color.White, Offset(w * (0.62f + i * 0.12f), h * 0.25f), Offset(w * (0.62f + i * 0.12f), h * 0.1f), 2.dp.toPx())
         } else {
