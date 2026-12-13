@@ -1027,9 +1027,7 @@ fun NaviScreenInner() {
                 // 一般道: 3km→1km→500m。500m以降は3つ目の信号/角が近づくなら
                 // カウントダウン、そうでなければ300m案内の後にカウントダウンへ移行する。
                 val remainingMeters = (cur.along - myAlong).coerceAtLeast(0.0)
-                val intersectionAlongs = if (cur.turnSignal) cur.signalAlongs else cur.cornerAlongs
-                val totalIntersections = intersectionAlongs.size + 1
-                val remainingIntersections = intersectionAlongs.count { it > myAlong + 5.0 } + 1
+                val remainingIntersections = cur.countdownIntersectionCount(myAlong)
                 if (remainingMeters > 3000.0 && spoken.add("$stepIdx-straight")) {
                     say("この先、しばらく道なりです。次の案内ポイントに近づいたら案内します。", "straight$stepIdx")
                 }
@@ -2642,7 +2640,7 @@ fun TurnMap(
         "uturn" -> "↶"
         else -> "↑"
     }
-    val remainingIntersections = step.interAlongs.count { it > currentProgressMeters + 5.0 } + 1
+    val remainingIntersections = step.countdownIntersectionCount(currentProgressMeters)
     val countdown = when {
         remainingIntersections >= 3 -> "3"
         remainingIntersections == 2 -> "2"
