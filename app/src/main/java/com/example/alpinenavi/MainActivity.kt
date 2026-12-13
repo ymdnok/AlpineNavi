@@ -352,6 +352,7 @@ fun NaviScreenInner() {
     var mapDisplayMode by remember { mutableStateOf("map") }
     var showDisplayPicker by remember { mutableStateOf(false) }
     var northMv by remember { mutableStateOf<MapView?>(null) }
+    var northMapIndependent by remember { mutableStateOf(false) }
     val landmarks = remember { mutableMapOf<Int, Pair<String, Point>>() }
     val lmAsked = remember { mutableSetOf<Int>() }
     var lmSet by remember { mutableStateOf(loadLm(prefs)) }
@@ -1266,11 +1267,12 @@ fun NaviScreenInner() {
                 }
                 if (!showRouteOptions && !mapBrowseMode && !showSearch) {
                     Box(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp)
-                        .background(Color(0xD91A2029), RoundedCornerShape(4.dp))
-                        .border(1.dp, Color(0xFF8B9AA8), RoundedCornerShape(4.dp))
-                        .clickable { mapDisplayMode = if (mapDisplayMode == "split") "map" else "split"; follow = true }
-                        .padding(horizontal = 10.dp, vertical = 6.dp)) {
-                        Text(if (mapDisplayMode == "split") "1画面表示" else "2画面表示", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        .width(112.dp).height(52.dp)
+                        .background(Color(0xE018202B), RoundedCornerShape(5.dp))
+                        .border(1.dp, Blue, RoundedCornerShape(5.dp))
+                        .clickable { mapDisplayMode = "split"; northMapIndependent = false; follow = true },
+                        contentAlignment = Alignment.Center) {
+                        Text("2画面表示", color = Color(0xFF4FD8FF), fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     }
                 }
                 if ((showFacilityList || (mapBrowseMode && !showSearch)) && !showRouteOptions) {
@@ -1455,6 +1457,7 @@ fun NaviScreenInner() {
                     }
                 }            }
             if (mapDisplayMode == "split") {
+                Box(Modifier.width(2.dp).fillMaxHeight().background(Color.Black))
                 Box(Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
                     AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
                         MapView(c).also { m ->
@@ -1479,11 +1482,68 @@ fun NaviScreenInner() {
                             }
                         }
                     }, update = { m ->
-                        val primary = mv?.mapboxMap?.cameraState
-                        val center = primary?.center ?: me ?: Point.fromLngLat(139.767, 35.681)
-                        val zoom = primary?.zoom ?: 14.0
-                        m.mapboxMap.setCamera(CameraOptions.Builder().center(center).zoom(zoom).bearing(0.0).build())
+                        if (!northMapIndependent) {
+                            val primary = mv?.mapboxMap?.cameraState
+                            val center = primary?.center ?: me ?: Point.fromLngLat(139.767, 35.681)
+                            val zoom = primary?.zoom ?: 14.0
+                            m.mapboxMap.setCamera(CameraOptions.Builder().center(center).zoom(zoom).bearing(0.0).build())
+                        }
                     })
+                    val rightCamera = northMv?.mapboxMap?.cameraState
+                    val rightLat = Math.toRadians(rightCamera?.center?.latitude() ?: 0.0)
+                    val rightScaleMeters = if (rightCamera != null) {
+                        (40075016.686 * kotlin.math.cos(rightLat) * (100.0 * LocalDensity.current.density) /
+                            (512.0 * Math.pow(2.0, rightCamera.zoom))).roundToInt().coerceAtLeast(1)
+                    } else 100
+                    val rightScaleText = if (rightScaleMeters >= 1000) {
+                        if (rightScaleMeters % 1000 == 0) "${rightScaleMeters / 1000}km" else "%.1fkm".format(rightScaleMeters / 1000.0)
+                    } else "${rightScaleMeters}m"
+                    Column(Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 86.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        ScaleMapButton("広域表示", -1, rightScaleMeters) {
+                            val map = northMv?.mapboxMap
+                            if (map != null) {
+                                northMapIndependent = true
+                                val cs = map.cameraState
+                                val lat = Math.toRadians(cs.center.latitude())
+                                val current = 40075016.686 * kotlin.math.cos(lat) * (100.0 * LocalDensity.current.density) /
+                                    (512.0 * Math.pow(2.0, cs.zoom))
+                                val target = current + 200.0
+                                val zoom = kotlin.math.ln((40075016.686 * kotlin.math.cos(lat) * (100.0 * LocalDensity.current.density)) /
+                                    (512.0 * target)) / kotlin.math.ln(2.0)
+                                map.setCamera(CameraOptions.Builder().zoom(zoom.coerceIn(1.0, 22.0)).build())
+                                camTick++
+                            }
+                        }
+                        Box(Modifier.width(80.dp).background(Color(0xD91A2029), RoundedCornerShape(4.dp))
+                            .border(1.dp, Color(0xFF8B9AA8), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 4.dp),
+                            contentAlignment = Alignment.Center) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(rightScaleText, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                                androidx.compose.foundation.Canvas(Modifier.width(54.dp).height(7.dp)) {
+                                    val y = size.height / 2f
+                                    drawLine(Color.White, Offset(2.dp.toPx(), y), Offset(size.width - 2.dp.toPx(), y), 2.dp.toPx())
+                                    drawLine(Color.White, Offset(2.dp.toPx(), 0f), Offset(2.dp.toPx(), size.height), 2.dp.toPx())
+                                    drawLine(Color.White, Offset(size.width - 2.dp.toPx(), 0f), Offset(size.width - 2.dp.toPx(), size.height), 2.dp.toPx())
+                                }
+                            }
+                        }
+                        ScaleMapButton("詳細表示", 1, rightScaleMeters) {
+                            val map = northMv?.mapboxMap
+                            if (map != null) {
+                                northMapIndependent = true
+                                val cs = map.cameraState
+                                val lat = Math.toRadians(cs.center.latitude())
+                                val current = 40075016.686 * kotlin.math.cos(lat) * (100.0 * LocalDensity.current.density) /
+                                    (512.0 * Math.pow(2.0, cs.zoom))
+                                val target = (current - 200.0).coerceAtLeast(10.0)
+                                val zoom = kotlin.math.ln((40075016.686 * kotlin.math.cos(lat) * (100.0 * LocalDensity.current.density)) /
+                                    (512.0 * target)) / kotlin.math.ln(2.0)
+                                map.setCamera(CameraOptions.Builder().zoom(zoom.coerceIn(1.0, 22.0)).build())
+                                camTick++
+                            }
+                        }
+                    }
                 }
             } else {
                 northMv = null
