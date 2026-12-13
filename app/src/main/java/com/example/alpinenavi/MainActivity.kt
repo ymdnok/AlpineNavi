@@ -734,7 +734,7 @@ fun NaviScreenInner() {
                 val safeCenterX = (safeLeft + m.width - safeRight) / 2.0
                 val safeCenterY = (safeTop + m.height - safeBottom) / 2.0
                 val centerX = (left + right) / 2.0 + (m.width / 2.0 - safeCenterX) / worldScale
-                val centerY = (top + bottom) / 2.0 + (safeCenterY - m.height / 2.0) / worldScale
+                val centerY = (top + bottom) / 2.0 + (m.height / 2.0 - safeCenterY) / worldScale
                 val centerLon = centerX * 360.0 - 180.0
                 val centerLat = Math.toDegrees(kotlin.math.atan(kotlin.math.sinh(Math.PI * (1.0 - 2.0 * centerY))))
                 m.mapboxMap.setCamera(CameraOptions.Builder()
