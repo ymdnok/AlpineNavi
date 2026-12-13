@@ -2890,10 +2890,15 @@ private fun colorize(st: Style, night: Boolean) {
         runCatching { Value.fromJson(json).value?.let { st.setStyleLayerProperty(id, prop, it) } }
     }
 
-    // 背景・水面・建物
+    // 背景・水面・建物・学校敷地
     set("land", "background-color", land)
     set("background", "background-color", land)
     set("water", "fill-color", water)
+
+    // 学校敷地は従来の明るい建物色にし、周囲の土地面は昼夜の地図背景色へ。
+    // 住宅地などの広いクリーム色の土地面は透明化し、細かな建物形状を隠さない。
+    val schoolAndLanduse = """["match",["get","class"],"school","#E7EAED","kindergarten","#E7EAED","college","#E7EAED", "$land"]"""
+    val landuseOpacity = """["match",["get","class"],"residential",0,"commercial",0,"industrial",0,1]"""
 
     val roadColor = if (night) {
         """["match",["get","class"],"motorway","#36B86A","trunk","#D85C78","primary","#A8873D","secondary","#A8873D","tertiary","#60758B","street","#60758B","street_limited","#60758B","service","#60758B","#60758B"]"""
@@ -2909,7 +2914,13 @@ private fun colorize(st: Style, night: Boolean) {
     for (layer in st.styleLayers) {
         val id = layer.id
         when (layer.type) {
-            "fill" -> if (id.contains("building")) set(id, "fill-color", building)
+            "fill" -> {
+                if (id.contains("building")) set(id, "fill-color", building)
+                if (id.contains("landuse")) {
+                    setExpr(id, "fill-color", schoolAndLanduse)
+                    setExpr(id, "fill-opacity", landuseOpacity)
+                }
+            }
             "line" -> if (id.startsWith("road-") || id.contains("motorway") ||
                 id.contains("trunk") || id.contains("primary") ||
                 id.contains("secondary") || id.contains("street")) {
@@ -3145,7 +3156,9 @@ private fun labelsAndLandmarks(st: Style, lm: Set<String>?) {
         "[\"in\",[\"get\",\"maki\"],[\"literal\",[$selectedMakis]]]"
     } else "true"
     val highwayFacilityOnly = "[\"!\",[\"in\",[\"get\",\"maki_beta\"],[\"literal\",[\"highway-services\",\"highway-rest-area\"]]]]"
-    val filter = "[\"all\",$namedOrIcon,[\"any\",$selected,[\"all\",[\"has\",\"name\"],[\"!\",[\"in\",[\"get\",\"maki\"],[\"literal\",[$makis]]]]]],$highwayFacilityOnly]"
+    // 「ビル」という名称だけは施設種別に関係なく地図上から除外する。
+    val notGenericBuildingLabel = """["!=",["coalesce",["get","name_ja"],["get","name"]],"ビル"]"""
+    val filter = "[\"all\",$namedOrIcon,[\"any\",$selected,[\"all\",[\"has\",\"name\"],[\"!\",[\"in\",[\"get\",\"maki\"],[\"literal\",[$makis]]]]]],$highwayFacilityOnly,$notGenericBuildingLabel]"
     runCatching {
         Value.fromJson(ja).value?.let { st.setStyleLayerProperty("poi-label", "text-field", it) }
         Value.fromJson(filter).value?.let { st.setStyleLayerProperty("poi-label", "filter", it) }
