@@ -408,6 +408,7 @@ fun NaviScreenInner() {
     var camTick by remember { mutableIntStateOf(0) }
     var mapStyleTick by remember { mutableIntStateOf(0) }
     var hwPage by remember { mutableIntStateOf(0) }
+    var mapHighwayFacilities by remember { mutableStateOf<List<HighwayFacility>>(emptyList()) }
     var highwayFacilityLookup by remember { mutableStateOf<HighwayFacilityLookup?>(null) }
     var highwayFacilityLoading by remember { mutableStateOf(false) }
     var selectedHighwayFacilityIndex by remember { mutableIntStateOf(0) }
@@ -886,6 +887,15 @@ fun NaviScreenInner() {
         showSearch = openNavi
     }
 
+    // 地図の施設名称はルートの有無に依存させず、全国データを起動時に一度読み込む。
+    LaunchedEffect(ctx) {
+        mapHighwayFacilities = withContext(Dispatchers.IO) {
+            runCatching { loadNationwideMapHighwayFacilities(ctx) }
+                .onFailure { Log.e("HighwayMapLabels", "Nationwide facility assets failed to load", it) }
+                .getOrDefault(emptyList())
+        }
+    }
+
     LaunchedEffect(route) {
         val selected = route
         highwayFacilityLookup = null
@@ -1247,31 +1257,38 @@ fun NaviScreenInner() {
                         MapTurnPointMarker(mv, nextTurn.loc, camTick, me)
                     }
                 }
-                // 施設名称ラベルは地図パン中も表示し続ける。十字・ズーム以外のUI非表示制御から分離。
-                route?.let { facilityRoute ->
-                    if (facilityRoute.steps.any { it.highway || it.type == "on ramp" || it.type == "off ramp" }) {
-                        val mapFacilities = highwayFacilityLookup?.facilities.orEmpty()
-                            .filter { it.latitude != null && it.longitude != null }
-                            .sortedBy { it.routeProgressMeters ?: Double.MAX_VALUE }
-                        mapFacilities.forEach { facility ->
-                            MapHighwayFacilityMarker(
-                                mv = mv,
-                                facility = facility,
-                                selected = facility.facilityId == highwayFacilityLookup?.facilities
-                                    ?.getOrNull(selectedHighwayFacilityIndex)?.facilityId,
-                                tick = camTick,
-                                gpsPoint = me,
-                                onClick = {
-                                    val index = highwayFacilityLookup?.facilities
-                                        ?.indexOfFirst { it.facilityId == facility.facilityId } ?: -1
-                                    if (index >= 0) {
-                                        Sfx.play(Sfx.CLICK)
-                                        selectedHighwayFacilityIndex = index
-                                    }
-                                }
-                            )
+                // 全国のIC/JCT/SA/PA名称を、ルートの有無や案内状態に関係なく地図の表示範囲から描画する。
+                val visibleMapFacilities = remember(mapHighwayFacilities, camTick, mapStyleTick, mv) {
+                    val view = mv
+                    val cameraState = runCatching { view?.mapboxMap?.cameraState }.getOrNull()
+                    if (view == null || cameraState == null) emptyList()
+                    else filterMapHighwayFacilitiesToViewport(
+                        facilities = mapHighwayFacilities,
+                        centerLongitude = cameraState.center.longitude(),
+                        centerLatitude = cameraState.center.latitude(),
+                        zoom = cameraState.zoom,
+                        widthPixels = view.width,
+                        heightPixels = view.height
+                    )
+                }
+                val selectedMapFacilityId = highwayFacilityLookup?.facilities
+                    ?.getOrNull(selectedHighwayFacilityIndex)?.facilityId
+                visibleMapFacilities.forEach { facility ->
+                    MapHighwayFacilityMarker(
+                        mv = mv,
+                        facility = facility,
+                        selected = facility.facilityId == selectedMapFacilityId,
+                        tick = camTick,
+                        gpsPoint = me,
+                        onClick = {
+                            val index = highwayFacilityLookup?.facilities
+                                ?.indexOfFirst { it.facilityId == facility.facilityId } ?: -1
+                            if (index >= 0) {
+                                Sfx.play(Sfx.CLICK)
+                                selectedHighwayFacilityIndex = index
+                            }
                         }
-                    }
+                    )
                 }
                 // 地図操作中は十字とズーム操作だけを残し、その他の地図UIを一時的に隠す。
                 if (!mapBrowseMoving) {
