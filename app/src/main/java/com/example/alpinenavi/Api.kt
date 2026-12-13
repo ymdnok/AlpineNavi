@@ -430,6 +430,7 @@ private fun routeProgressForPoint(route: Route, point: Point): Double? {
  */
 suspend fun fetchRouteViaEntranceIc(
     from: Point,
+    entrance: Point,
     baseRoute: Route,
     entranceProgressMeters: Double,
     entranceName: String,
@@ -439,13 +440,14 @@ suspend fun fetchRouteViaEntranceIc(
     val routeStart = routePointAtProgress(baseRoute, entranceProgressMeters) ?: return null
     val entrancePoint = routeStart.first
     val progress = entranceProgressMeters.coerceIn(0.0, baseRoute.cum.lastOrNull() ?: baseRoute.meters)
-    val roadLeg = fetchRoute(from, entrancePoint, "入口IC", token, vias = emptyList(), exclude = "motorway")
+    // 現在地から選択したIC施設座標までは、従来どおり一般道だけで検索する。
+    val roadLeg = fetchRoute(from, entrance, "入口IC", token, vias = emptyList(), exclude = "motorway")
         ?: return null
     if (roadLeg.pts.size < 2) return null
     // 一般道ルートが選択した方向の高速道路区間から大きく離れて終わる場合は、
     // 誤った接続を案内せず失敗として扱う。
-    if (dm(roadLeg.pts.last(), entrancePoint) > 200.0) {
-        android.util.Log.e("RouteDebug", "Entrance approach did not reach the selected route direction")
+    if (dm(roadLeg.pts.last(), entrance) > 200.0 || dm(entrance, entrancePoint) > 100.0) {
+        android.util.Log.e("RouteDebug", "Entrance approach could not safely connect to the selected route direction")
         return null
     }
 
@@ -461,9 +463,12 @@ suspend fun fetchRouteViaEntranceIc(
     if (suffixMeters <= 1.0) return null
     val suffixSec = if (baseRoute.meters > 0.0) baseRoute.sec * suffixMeters / baseRoute.meters else 0.0
 
-    val viaProgresses = remainingVias.mapNotNull { (point, _) ->
-        routeProgressForPoint(baseRoute, point)?.takeIf { it > progress + 20.0 && it < cumulative.last() - 20.0 }
-    }.sorted()
+    val mappedViaProgresses = remainingVias.map { (point, _) ->
+        routeProgressForPoint(baseRoute, point)
+            ?.takeIf { it > progress + 20.0 && it < cumulative.last() - 20.0 }
+            ?: return null
+    }
+    val viaProgresses = mappedViaProgresses.sorted()
     val legBoundaries = listOf(progress) + viaProgresses + listOf(cumulative.last())
     val highwayLegMeters = legBoundaries.zipWithNext().map { (a, b) -> (b - a).coerceAtLeast(0.0) }
     val secondsPerMeter = if (baseRoute.meters > 0.0) baseRoute.sec / baseRoute.meters else 0.0
