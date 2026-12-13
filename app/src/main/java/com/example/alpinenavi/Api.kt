@@ -19,18 +19,12 @@ data class Step(
     val cornerAlongs: List<Double> = emptyList()
 )
 
-// 音声案内と右パネルで共通のカウントダウン対象・残り交差点数を使う。
-// 現在の案内地点を無条件に +1 すると、道路の屈曲や名称変更まで交差点として数えるため、
-// 実際に分岐・右左折を伴う案内地点だけを追加する。
+// 音声案内と右パネルで同じ交差点列を参照する。
+// intersections由来の対象地点には曲がる地点も既に含まれるため、
+// maneuver.typeから現在地点を別途加算すると同じ交差点を二重計上する。
 fun Step.countdownIntersectionCount(progressMeters: Double): Int {
     val targetAlongs = if (turnSignal) signalAlongs else cornerAlongs
-    val passedFiltered = targetAlongs.count { it > progressMeters + 5.0 }
-    val targetIsJunction = type in setOf(
-        "turn", "fork", "end of road", "roundabout", "roundabout turn",
-        "on ramp", "off ramp", "exit roundabout", "exit rotary"
-    )
-    val includeCurrentTarget = if (turnSignal) true else targetIsJunction
-    return passedFiltered + if (includeCurrentTarget) 1 else 0
+    return targetAlongs.count { it > progressMeters + 5.0 }
 }
 
 data class Route(
