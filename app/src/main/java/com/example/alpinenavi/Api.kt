@@ -454,7 +454,7 @@ suspend fun fetchRouteViaEntranceIc(
         for (i in 1 until baseRoute.pts.size) add(last() + dm(baseRoute.pts[i - 1], baseRoute.pts[i]))
     }
     val segment = routeStart.second
-    val suffixPoints = listOf(entrancePoint) + baseRoute.pts.drop(segment + 1).dropWhile { dm(it, entrancePoint) < 1.0 }
+    val suffixPoints = listOf(entrancePoint) + baseRoute.pts.drop(segment + 1)
     if (suffixPoints.size < 2) return null
     val suffixCum = listOf(0.0) + cumulative.drop(segment + 1).map { (it - progress).coerceAtLeast(0.0) }
     val suffixMeters = suffixCum.lastOrNull() ?: 0.0
