@@ -3069,12 +3069,16 @@ private fun labelsAndLandmarks(st: Style, lm: Set<String>?) {
             }
         }
     }
-    // Mapbox標準のIC/JCT名称シールドを非表示にする。E17等の路線番号シールドは残す。
+    // Mapbox標準のIC/JCT名称と、高速道路番号を含むシールド表示をすべて非表示にする。
+    // 施設名・施設種別はCompose側の独自ラベルで表示する。
     for (l in st.styleLayers) {
         val id = l.id.lowercase()
-        if (l.type == "symbol" && (id.contains("junction") || id.contains("interchange") || id.contains("motorway-exit"))) {
+        if (l.type == "symbol" &&
+            (id.contains("junction") || id.contains("interchange") ||
+             id.contains("motorway-exit") || id.contains("shield") ||
+             id.contains("road-number"))) {
             runCatching { st.setStyleLayerProperty(l.id, "visibility", Value("none")) }
-                .onFailure { Log.w("MapLabels", "Could not hide native interchange label: ${l.id}", it) }
+                .onFailure { Log.w("MapLabels", "Could not hide native road shield/label: ${l.id}", it) }
         }
     }
     // Mapbox標準のPOIマーカー・施設アイコン・POI名称はすべて非表示にする。
