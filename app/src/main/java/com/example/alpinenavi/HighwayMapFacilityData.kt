@@ -24,7 +24,7 @@ fun loadNationwideMapHighwayFacilities(context: Context): List<HighwayFacility> 
             val item = entries.optJSONObject(index) ?: continue
             val facility = runCatching { parse(item) }.getOrNull() ?: continue
             if (facility.sourceName == sourceName) {
-                result["\${facility.sourceName}:\${facility.facilityId}"] = facility
+                result[facility.sourceName + ":" + facility.facilityId] = facility
             }
         }
     }
