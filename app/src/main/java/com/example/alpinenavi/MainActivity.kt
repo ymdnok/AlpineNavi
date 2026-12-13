@@ -3742,49 +3742,6 @@ private fun AlpineSearchPanel(
                 "menu" -> {
                     header("目的地検索")
                     Column(Modifier.weight(1f).fillMaxWidth().padding(6.dp)) {
-                            val navItems = listOf("検索", "履歴", "登録地点")
-                            navItems.forEachIndexed { index, label ->
-                                val selected = (label == "検索" && page == "menu") ||
-                                    (label == "履歴" && page == "search_history") ||
-                                    (label == "登録地点" && page == "saved_places")
-                                Column(Modifier.fillMaxWidth().weight(1f)) {
-                                    Column(Modifier.fillMaxWidth().weight(1f)
-                                        .background(if (selected) Color(0xCC805800) else Color.Transparent)
-                                        .clickable {
-                                            Sfx.play(Sfx.CLICK)
-                                            when (label) {
-                                                "検索" -> { page = "menu"; message = "" }
-                                                "履歴" -> {
-                                                    searchHistory = runCatching {
-                                                        val arr = org.json.JSONArray(savedPrefs.getString("destination_search_history", "[]") ?: "[]")
-                                                        List(arr.length()) { arr.getString(it) }
-                                                    }.getOrDefault(emptyList())
-                                                    page = "search_history"; message = ""
-                                                }
-                                                "登録地点" -> { savedCategory = "特別"; page = "saved_places"; message = "" }
-                                                else -> onSettings()
-                                            }
-                                        },
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Center) {
-                                        SearchMenuIcon(label)
-                                        Spacer(Modifier.height(3.dp))
-                                        Text(label, color = Color.White, fontSize = 13.sp, maxLines = 1)
-                                    }
-                                    if (index < navItems.lastIndex) Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF89929C)))
-                                }
-                            }
-                            Box(Modifier.fillMaxWidth().height(42.dp)
-                                .background(Color(0xB8303B49), RoundedCornerShape(4.dp))
-                                .border(1.dp, Color.White, RoundedCornerShape(4.dp))
-                                .clickable { Sfx.play(Sfx.CLICK); onSettings() },
-                                contentAlignment = Alignment.Center) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("⚙", color = Color.White, fontSize = 18.sp)
-                                    Spacer(Modifier.width(5.dp))
-                                    Text("設定", color = Color.White, fontSize = 13.sp)
-                                }
-                            }
                         Column(Modifier.weight(1f).fillMaxHeight().padding(0.dp)) {
                             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                                 val tileSize = minOf(maxWidth / 3f, maxHeight / 2f)
