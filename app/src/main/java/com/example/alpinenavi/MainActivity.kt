@@ -3541,21 +3541,36 @@ private fun AlpineSearchPanel(
     @Composable
     fun header(label: String, back: Boolean = true) {
         Row(Modifier.fillMaxWidth().background(Color(0xB8202A38)).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (back) TextButton(onClick = {
-                Sfx.play(Sfx.CLICK)
-                if (page in setOf("results", "nearby_results", "search_history", "saved_places")) {
-                    onNearby(emptyList())
-                    nearbyActive = false
-                    // LaunchedEffect(page)の反映を待たず、戻る操作と同時に施設リスト表示状態を解除する。
-                    onResultsVisibility(false)
+            if (back) {
+                Box(
+                    Modifier.width(64.dp).height(34.dp)
+                        .border(1.dp, Color.White, RoundedCornerShape(4.dp))
+                        .clickable {
+                            Sfx.play(Sfx.CLICK)
+                            if (page in setOf("results", "nearby_results", "search_history", "saved_places")) {
+                                onNearby(emptyList())
+                                nearbyActive = false
+                                // LaunchedEffect(page)の反映を待たず、戻る操作と同時に施設リスト表示状態を解除する。
+                                onResultsVisibility(false)
+                            }
+                            page = if (page == "address_input") "address_pref" else "menu"
+                            message = ""
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("戻る", color = Color.White, fontSize = 14.sp)
                 }
-                page = if (page == "address_input") "address_pref" else "menu"
-                message = ""
-            }) {
-                Text("戻る", color = Color.White)
+                Spacer(Modifier.width(6.dp))
             }
             Text(label, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            TextButton(onClick = { Sfx.play(Sfx.CLICK); onClose() }) { Text("閉じる", color = Color.White) }
+            Box(
+                Modifier.width(72.dp).height(34.dp)
+                    .border(1.dp, Color.White, RoundedCornerShape(4.dp))
+                    .clickable { Sfx.play(Sfx.CLICK); onClose() },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("閉じる", color = Color.White, fontSize = 14.sp)
+            }
         }
     }
     @Composable
@@ -3751,7 +3766,7 @@ private fun AlpineSearchPanel(
             .border(2.dp, Color(0xFF667D91), RoundedCornerShape(10.dp))) {
             when (page) {
                 "menu" -> {
-                    header("目的地検索")
+                    header("目的地検索", back = false)
                     Column(Modifier.weight(1f).fillMaxWidth().padding(6.dp)) {
                         Column(Modifier.weight(1f).fillMaxHeight().padding(0.dp)) {
                             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
