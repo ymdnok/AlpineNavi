@@ -33,7 +33,8 @@ class MlItHighwayJointProvider(
                 val lat = item.optDouble("lat", Double.NaN)
 
                 val facilityType: HighwayFacilityType? = when (sourceType) {
-                    "IC", "SMART_IC" -> HighwayFacilityType.IC
+                    "IC" -> HighwayFacilityType.IC
+                    "SMART_IC" -> HighwayFacilityType.SMART_IC
                     "JCT" -> HighwayFacilityType.JCT
                     else -> null
                 }
