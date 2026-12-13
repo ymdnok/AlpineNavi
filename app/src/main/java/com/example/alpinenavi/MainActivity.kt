@@ -1205,7 +1205,9 @@ fun NaviScreenInner() {
                 } == true
                 val showEntranceIcPanel = showRouteOptions && usesHighway
                 // 案内文の文字列だけで判定せず、確認済み入口座標と選択ルートを照合する。
-                val entranceIcName = if (showEntranceIcPanel) verifiedEntranceIcName else null
+                val entranceIcName = if (showEntranceIcPanel) {
+                    if (icRoutePreview) selectedEntryIc?.name ?: verifiedEntranceIcName else verifiedEntranceIcName
+                } else null
                 if (showEntranceIcPanel) {
                     Column(Modifier.align(Alignment.TopStart).zIndex(2f).padding(start = 8.dp, top = 8.dp)
                         .widthIn(min = 220.dp, max = 340.dp).background(Color(0xFF078C32), RoundedCornerShape(5.dp))
@@ -1863,9 +1865,9 @@ fun NaviScreenInner() {
                             val combined = runCatching {
                                 fetchRouteViaEntranceIc(
                                     me ?: activeRoute.pts.first(),
-                                    entryPoint,
-                                    activeRoute.pts.last(),
-                                    activeRoute.dest,
+                                    activeRoute,
+                                    entry.routeProgressMeters ?: 0.0,
+                                    entry.name,
                                     token,
                                     listOfNotNull(exitVia)
                                 )
