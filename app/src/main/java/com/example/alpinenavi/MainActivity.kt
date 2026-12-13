@@ -461,7 +461,7 @@ fun NaviScreenInner() {
 
     fun announceRouteStart(r: Route) {
         if (!voiceOn) { startAnnouncementPending = false; return }
-        val arrival = SimpleDateFormat("a h時mm分", Locale.JAPAN)
+        val arrival = SimpleDateFormat("a hh時mm分", Locale.JAPAN)
             .format(Date(System.currentTimeMillis() + (r.sec * 1000.0).toLong()))
         startAnnouncementPending = true
         say("ルート案内を開始します。目的地への到着予想時刻は${arrival}です。", "route_start")
