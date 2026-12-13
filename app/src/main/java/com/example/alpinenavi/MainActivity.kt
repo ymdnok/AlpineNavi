@@ -2384,15 +2384,6 @@ private fun AlpineMainMenu(
             ) {
                 Spacer(Modifier.weight(1f))
                 Box(
-                    Modifier.width(64.dp).height(34.dp)
-                        .border(1.dp, Color.White, RoundedCornerShape(4.dp))
-                        .clickable { Sfx.play(Sfx.CLICK); onSettings() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("設定", color = Color.White, fontSize = 15.sp)
-                }
-                Spacer(Modifier.width(6.dp))
-                Box(
                     Modifier.width(72.dp).height(34.dp)
                         .border(1.dp, Color.White, RoundedCornerShape(4.dp))
                         .clickable { Sfx.play(Sfx.CLICK); onClose() },
@@ -2471,6 +2462,15 @@ private fun AlpineMainMenu(
                         color = if (selected) Color.White else Color(0xFFB8C8D8), fontSize = 34.sp)
                     Text(label, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 }
+            }
+            Spacer(Modifier.height(6.dp))
+            Box(
+                Modifier.fillMaxWidth().height(44.dp)
+                    .border(1.dp, Color.White, RoundedCornerShape(4.dp))
+                    .clickable { Sfx.play(Sfx.CLICK); onSettings() },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("設定", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
