@@ -1840,15 +1840,12 @@ fun NaviScreenInner() {
             onConfirm = {
                 val activeRoute = route
                 val entry = selectedEntryIc
-                val entryPoint = entry?.let { facility ->
-                    val lat = facility.latitude
-                    val lon = facility.longitude
-                    if (lat != null && lon != null) Point.fromLngLat(lon, lat) else null
-                }
                 if (activeRoute == null) {
                     floatingNotice = "ルート情報を取得できません"
-                } else if (entry == null || entryPoint == null) {
+                } else if (entry == null) {
                     floatingNotice = "入口ICを選択してください"
+                } else if (entry.routeProgressMeters == null) {
+                    floatingNotice = "選択した入口ICの進行方向を確認できません。ICを選び直してください"
                 } else if (routeOptionsLoading) {
                     // 二重取得を防止
                 } else {
@@ -1866,7 +1863,7 @@ fun NaviScreenInner() {
                                 fetchRouteViaEntranceIc(
                                     me ?: activeRoute.pts.first(),
                                     activeRoute,
-                                    entry.routeProgressMeters ?: 0.0,
+                                    entry.routeProgressMeters!!,
                                     entry.name,
                                     token,
                                     listOfNotNull(exitVia)
