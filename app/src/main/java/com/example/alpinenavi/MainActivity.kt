@@ -705,22 +705,29 @@ fun NaviScreenInner() {
             val spanX = (right - left).coerceAtLeast(1e-7)
             val spanY = (bottom - top).coerceAtLeast(1e-7)
             val density = ctx.resources.displayMetrics.density.toDouble()
-            // 地図が実際に見えている左半分だけを使用領域とする。
-            // 左端の操作UIと入口IC表示、右端のルート選択パネルを避けた内側に収める。
-            val visibleMapWidth = m.width * 0.5
-            val safeLeft = (112.0 * density).coerceAtMost(visibleMapWidth * 0.32)
+            // MapViewはRow内で右側300dpの候補パネルと分離済み。
+            // そのためMapViewの幅そのものが左側の実表示領域であり、さらに半分にはしない。
+            // 既存の縮尺感は維持するため、ズーム計算用の幅だけ従来の基準を残す。
+            val zoomReferenceWidth = m.width * 0.5
+            val zoomSafeLeft = (112.0 * density).coerceAtMost(zoomReferenceWidth * 0.32)
             val safeRight = 16.0 * density
             val safeTop = (132.0 * density).coerceAtMost(m.height * 0.30)
             val safeBottom = 52.0 * density
-            val availableWidth = (visibleMapWidth - safeLeft - safeRight).coerceAtLeast(120.0)
+            val availableWidth = (zoomReferenceWidth - zoomSafeLeft - safeRight).coerceAtLeast(120.0)
             val availableHeight = (m.height - safeTop - safeBottom).coerceAtLeast(120.0)
             // ルート線・端点マーカーが安全領域の境界に触れないよう少し余裕を取る。
             val zoomX = kotlin.math.ln((availableWidth * 0.90) / (512.0 * spanX)) / kotlin.math.ln(2.0)
             val zoomY = kotlin.math.ln((availableHeight * 0.90) / (512.0 * spanY)) / kotlin.math.ln(2.0)
             val zoom = (minOf(zoomX, zoomY) - 0.08).coerceIn(0.0, 17.0)
             val worldScale = 512.0 * Math.pow(2.0, zoom)
-            // 安全領域の中心を地図左半分の中心へ投影する。右側UIの領域は計算に含めない。
-            val safeCenterX = (safeLeft + visibleMapWidth - safeRight) / 2.0
+            // 入口ICパネルがある高速ルートでは、その横幅を避けてルート全体を右へ寄せる。
+            // 左側の操作UI分も確保しつつ、右側パネルはMapView外なので幅から再度差し引かない。
+            val hasEntrancePanel = fitRoute.steps.any {
+                it.highway || it.type == "on ramp" || it.type == "off ramp"
+            }
+            val safeLeftForCenter = ((if (hasEntrancePanel) 236.0 else 112.0) * density)
+                .coerceAtMost(m.width * 0.42)
+            val safeCenterX = (safeLeftForCenter + m.width - safeRight) / 2.0
             val safeCenterY = (safeTop + m.height - safeBottom) / 2.0
             val centerX = (left + right) / 2.0 + (m.width / 2.0 - safeCenterX) / worldScale
             val centerY = (top + bottom) / 2.0 + (safeCenterY - m.height / 2.0) / worldScale
