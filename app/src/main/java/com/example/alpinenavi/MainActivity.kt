@@ -371,6 +371,7 @@ fun NaviScreenInner() {
     var selectedExitIc by remember { mutableStateOf<HighwayFacility?>(null) }
     var showMenu by remember { mutableStateOf(false) }
     var showRouteOptions by remember { mutableStateOf(false) }
+    var icRoutePreview by remember { mutableStateOf(false) }
     var routeOptionsLoading by remember { mutableStateOf(false) }
     var routeOptions by remember { mutableStateOf<List<Route>>(emptyList()) }
     var selectedRoute by remember { mutableStateOf<Route?>(null) }
@@ -1756,17 +1757,62 @@ fun NaviScreenInner() {
             onBack = { showIcSettings = false; showGuidanceSettings = true },
             onConfirm = {
                 val activeRoute = route
-                if (activeRoute != null) {
-                    val chosen = listOfNotNull(selectedEntryIc, selectedExitIc)
-                    val selectedVias = chosen.mapNotNull { facility ->
+                val entry = selectedEntryIc
+                val entryPoint = entry?.let { facility ->
+                    val lat = facility.latitude
+                    val lon = facility.longitude
+                    if (lat != null && lon != null) Point.fromLngLat(lon, lat) else null
+                }
+                if (activeRoute == null) {
+                    floatingNotice = "ルート情報を取得できません"
+                } else if (entry == null || entryPoint == null) {
+                    floatingNotice = "入口ICを選択してください"
+                } else if (routeOptionsLoading) {
+                    // 二重取得を防止
+                } else {
+                    val exitVia = selectedExitIc?.let { facility ->
                         val lat = facility.latitude
                         val lon = facility.longitude
                         if (lat != null && lon != null) Point.fromLngLat(lon, lat) to facility.name else null
                     }
-                    val combinedVias = (activeRoute.vias + selectedVias).distinctBy { it.second }
+                    routeOptionsLoading = true
                     showIcSettings = false
-                    startRouteWithOptions(activeRoute.pts.last(), activeRoute.dest, vias = combinedVias)
-                } else floatingNotice = "ルート情報を取得できません"
+                    floatingNotice = "入口ICまで一般道のルートを検索しています"
+                    scope.launch {
+                        try {
+                            val combined = runCatching {
+                                fetchRouteViaEntranceIc(
+                                    me ?: activeRoute.pts.first(),
+                                    entryPoint,
+                                    activeRoute.pts.last(),
+                                    activeRoute.dest,
+                                    token,
+                                    listOfNotNull(exitVia)
+                                )
+                            }.onFailure { Log.e("RouteDebug", "IC route preview failed", it) }.getOrNull()
+                            if (combined == null) {
+                                floatingNotice = "入口IC経由のルートが見つかりません"
+                                showGuidanceSettings = true
+                            } else {
+                                route = combined
+                                resetRouteState()
+                                drawRoute(combined)
+                                routeOptions = listOf(combined)
+                                selectedRoute = combined
+                                routeOptionsFromBrowse = false
+                                icRoutePreview = true
+                                mapBrowseMode = false
+                                mapBrowseMoving = false
+                                mapBrowseCenter = null
+                                follow = true
+                                showRouteOptions = true
+                                floatingNotice = "入口IC経由のルートを確認してください"
+                            }
+                        } finally {
+                            routeOptionsLoading = false
+                        }
+                    }
+                }
             }
         )
     }
