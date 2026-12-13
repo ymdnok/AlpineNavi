@@ -20,11 +20,19 @@ data class Step(
 )
 
 // 音声案内と右パネルで同じ交差点列を参照する。
-// intersections由来の対象地点には曲がる地点も既に含まれるため、
-// maneuver.typeから現在地点を別途加算すると同じ交差点を二重計上する。
+// 信号のある交差点と、進入可能な枝道(entry=true)がある交差点を統合する。
+// 片方だけを選ぶと「信号がある案内地点では枝道を無視」してしまうため、
+// 同じ地点を距離20m以内で重複排除してから残数を数える。
+// 鉄道線路はDirectionsの自動車用intersections/entryに道路枝として含まれないため対象外。
 fun Step.countdownIntersectionCount(progressMeters: Double): Int {
-    val targetAlongs = if (turnSignal) signalAlongs else cornerAlongs
-    return targetAlongs.count { it > progressMeters + 5.0 }
+    val junctions = (signalAlongs + cornerAlongs)
+        .filter { it.isFinite() && it >= 0.0 }
+        .sorted()
+        .fold(mutableListOf<Double>()) { unique, along ->
+            if (unique.isEmpty() || along - unique.last() > 20.0) unique.add(along)
+            unique
+        }
+    return junctions.count { it > progressMeters + 5.0 }
 }
 
 data class Route(
