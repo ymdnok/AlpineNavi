@@ -3330,8 +3330,11 @@ private fun MapHighwayFacilityMarker(
         .replace(Regex("(?i)\\s*(?:(?:PA|SA)(?:\\s*/\\s*SIC)?|SIC)\\s*$"), "")
         .trim()
         .ifBlank { rawName }
+    val isSmartIc = facility.type == HighwayFacilityType.SMART_IC
+    val mapDisplayName = if (isSmartIc) "${displayName}スマートIC" else displayName
     val label = when (facility.type) {
-        HighwayFacilityType.IC, HighwayFacilityType.SMART_IC -> "IC"
+        HighwayFacilityType.IC -> "IC"
+        HighwayFacilityType.SMART_IC -> ""
         HighwayFacilityType.JCT -> "JCT"
         HighwayFacilityType.SA -> "SA"
         HighwayFacilityType.PA -> "PA"
@@ -3344,17 +3347,19 @@ private fun MapHighwayFacilityMarker(
     val width = with(LocalDensity.current) { 42.dp.roundToPx() }
     Column(
         Modifier.offset { IntOffset(screen.x.toInt() - width / 2, screen.y.toInt() - width) }
-            .widthIn(max = 112.dp)
+            .widthIn(max = 150.dp)
             .clickable(onClick = onClick)
             .background(if (selected) Color(0xFF06451B) else Color(0xE91A2635), RoundedCornerShape(5.dp))
             .border(1.dp, if (selected) Color.White else color, RoundedCornerShape(5.dp))
             .padding(horizontal = 5.dp, vertical = 3.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(displayName, color = Color.White,
+        Text(mapDisplayName, color = Color.White,
             fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-        Text(label, color = Color.White,
-            fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+        if (label.isNotBlank()) {
+            Text(label, color = Color.White,
+                fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+        }
     }
 }
 
