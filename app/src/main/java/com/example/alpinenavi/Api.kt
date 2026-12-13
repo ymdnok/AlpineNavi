@@ -369,43 +369,139 @@ suspend fun fetchRoute(
 }
 
 
-/** 入口ICまでは一般道、入口ICから先は通常の自動車ルートを連結する。 */
+/** 選択した入口ICから、元ルートの同じ進行方向の区間へ接続する。 */
+private fun routePointAtProgress(route: Route, progressMeters: Double): Pair<Point, Int>? {
+    if (route.pts.size < 2) return null
+    val cumulative = if (route.cum.size == route.pts.size &&
+        route.cum.firstOrNull()?.let { it.isFinite() && it >= 0.0 } == true &&
+        route.cum.zipWithNext().all { it.first.isFinite() && it.second.isFinite() && it.second >= it.first }
+    ) route.cum else buildList {
+        add(0.0)
+        for (i in 1 until route.pts.size) add(last() + dm(route.pts[i - 1], route.pts[i]))
+    }
+    val progress = progressMeters.coerceIn(0.0, cumulative.last())
+    val segment = (0 until route.pts.lastIndex).firstOrNull { cumulative[it + 1] >= progress }
+        ?: route.pts.lastIndex - 1
+    val span = cumulative[segment + 1] - cumulative[segment]
+    val fraction = if (span > 0.0) ((progress - cumulative[segment]) / span).coerceIn(0.0, 1.0) else 0.0
+    val a = route.pts[segment]
+    val b = route.pts[segment + 1]
+    return Point.fromLngLat(
+        a.longitude() + (b.longitude() - a.longitude()) * fraction,
+        a.latitude() + (b.latitude() - a.latitude()) * fraction
+    ) to segment
+}
+
+private fun routeProgressForPoint(route: Route, point: Point): Double? {
+    if (route.pts.size < 2) return null
+    val cumulative = if (route.cum.size == route.pts.size) route.cum else buildList {
+        add(0.0)
+        for (i in 1 until route.pts.size) add(last() + dm(route.pts[i - 1], route.pts[i]))
+    }
+    var bestDistance = Double.POSITIVE_INFINITY
+    var bestProgress: Double? = null
+    for (i in 0 until route.pts.lastIndex) {
+        val a = route.pts[i]
+        val b = route.pts[i + 1]
+        val meanLat = Math.toRadians((a.latitude() + b.latitude() + point.latitude()) / 3.0)
+        val mx = 111320.0 * kotlin.math.cos(meanLat)
+        val my = 110540.0
+        val bx = (b.longitude() - a.longitude()) * mx
+        val by = (b.latitude() - a.latitude()) * my
+        val px = (point.longitude() - a.longitude()) * mx
+        val py = (point.latitude() - a.latitude()) * my
+        val len2 = bx * bx + by * by
+        if (len2 < 0.01) continue
+        val t = ((px * bx + py * by) / len2).coerceIn(0.0, 1.0)
+        val dx = px - t * bx
+        val dy = py - t * by
+        val distance = kotlin.math.sqrt(dx * dx + dy * dy)
+        if (distance < bestDistance) {
+            bestDistance = distance
+            bestProgress = cumulative[i] + (cumulative[i + 1] - cumulative[i]) * t
+        }
+    }
+    return bestProgress?.takeIf { bestDistance <= 300.0 }
+}
+
+/**
+ * 入口ICまでは一般道で接続し、入口IC以降は選択元ルートの形状を維持する。
+ * 入口ICから目的地を再検索しないことで、反対方向の車線や別ICへの迂回を防ぐ。
+ */
 suspend fun fetchRouteViaEntranceIc(
-    from: Point, entrance: Point, destination: Point, name: String, token: String,
+    from: Point,
+    baseRoute: Route,
+    entranceProgressMeters: Double,
+    entranceName: String,
+    token: String,
     remainingVias: List<Pair<Point, String>> = emptyList()
 ): Route? {
-    val roadLeg = fetchRoute(from, entrance, "入口IC", token, vias = emptyList(), exclude = "motorway")
+    val routeStart = routePointAtProgress(baseRoute, entranceProgressMeters) ?: return null
+    val entrancePoint = routeStart.first
+    val progress = entranceProgressMeters.coerceIn(0.0, baseRoute.cum.lastOrNull() ?: baseRoute.meters)
+    val roadLeg = fetchRoute(from, entrancePoint, "入口IC", token, vias = emptyList(), exclude = "motorway")
         ?: return null
-    val highwayLeg = fetchRoute(entrance, destination, name, token, vias = remainingVias)
-        ?: return null
-    if (roadLeg.pts.size < 2 || highwayLeg.pts.size < 2) return null
+    if (roadLeg.pts.size < 2) return null
+    // 一般道ルートが選択した方向の高速道路区間から大きく離れて終わる場合は、
+    // 誤った接続を案内せず失敗として扱う。
+    if (dm(roadLeg.pts.last(), entrancePoint) > 200.0) {
+        android.util.Log.e("RouteDebug", "Entrance approach did not reach the selected route direction")
+        return null
+    }
 
-    val offset = roadLeg.meters
-    val points = roadLeg.pts + highwayLeg.pts.drop(1)
-    val cumulative = roadLeg.cum + highwayLeg.cum.drop(1).map { offset + it }
-    val steps = roadLeg.steps + highwayLeg.steps.map { step ->
+    val cumulative = if (baseRoute.cum.size == baseRoute.pts.size) baseRoute.cum else buildList {
+        add(0.0)
+        for (i in 1 until baseRoute.pts.size) add(last() + dm(baseRoute.pts[i - 1], baseRoute.pts[i]))
+    }
+    val segment = routeStart.second
+    val suffixPoints = listOf(entrancePoint) + baseRoute.pts.drop(segment + 1).dropWhile { dm(it, entrancePoint) < 1.0 }
+    if (suffixPoints.size < 2) return null
+    val suffixCum = listOf(0.0) + cumulative.drop(segment + 1).map { (it - progress).coerceAtLeast(0.0) }
+    val suffixMeters = suffixCum.lastOrNull() ?: 0.0
+    if (suffixMeters <= 1.0) return null
+    val suffixSec = if (baseRoute.meters > 0.0) baseRoute.sec * suffixMeters / baseRoute.meters else 0.0
+
+    val viaProgresses = remainingVias.mapNotNull { (point, _) ->
+        routeProgressForPoint(baseRoute, point)?.takeIf { it > progress + 20.0 && it < cumulative.last() - 20.0 }
+    }.sorted()
+    val legBoundaries = listOf(progress) + viaProgresses + listOf(cumulative.last())
+    val highwayLegMeters = legBoundaries.zipWithNext().map { (a, b) -> (b - a).coerceAtLeast(0.0) }
+    val secondsPerMeter = if (baseRoute.meters > 0.0) baseRoute.sec / baseRoute.meters else 0.0
+    val highwayLegSeconds = highwayLegMeters.map { it * secondsPerMeter }
+
+    val indexOffset = roadLeg.pts.lastIndex
+    val suffixSteps = baseRoute.steps.filter { it.along >= progress - 1.0 }.map { step ->
+        val shiftedIntersections = step.interAlongs.filter { it >= progress }.map { it - progress + roadLeg.meters }
+        val shiftedSignals = step.signalAlongs.filter { it >= progress }.map { it - progress + roadLeg.meters }
+        val shiftedCorners = step.cornerAlongs.filter { it >= progress }.map { it - progress + roadLeg.meters }
         step.copy(
-            along = offset + step.along,
-            leg = step.leg + 1,
-            interAlongs = step.interAlongs.map { offset + it },
-            signalAlongs = step.signalAlongs.map { offset + it },
-            cornerAlongs = step.cornerAlongs.map { offset + it }
+            along = (step.along - progress).coerceAtLeast(0.0) + roadLeg.meters,
+            leg = 1 + viaProgresses.count { it <= step.along },
+            interAlongs = shiftedIntersections,
+            signalAlongs = shiftedSignals,
+            cornerAlongs = shiftedCorners
         )
     }
-    val indexOffset = roadLeg.pts.lastIndex
-    val tunnels = roadLeg.tunnels + highwayLeg.tunnels.map { (it.first + indexOffset)..(it.last + indexOffset) }
-    val vias = listOf(entrance to "入口IC") + remainingVias
+    val steps = roadLeg.steps + suffixSteps
+    val tunnels = roadLeg.tunnels + baseRoute.tunnels.mapNotNull { range ->
+        if (range.last < segment) null
+        else (maxOf(0, range.first - segment) + indexOffset)..(range.last - segment + indexOffset)
+    }
+    val combinedPoints = roadLeg.pts + suffixPoints.drop(1)
+    val combinedCum = roadLeg.cum + suffixCum.drop(1).map { roadLeg.meters + it }
+    val vias = listOf(entrancePoint to entranceName) + remainingVias.filterIndexed { index, _ -> index < viaProgresses.size }
+
     return Route(
-        pts = points,
-        sec = roadLeg.sec + highwayLeg.sec,
-        meters = roadLeg.meters + highwayLeg.meters,
+        pts = combinedPoints,
+        sec = roadLeg.sec + suffixSec,
+        meters = roadLeg.meters + suffixMeters,
         steps = steps,
-        dest = name,
+        dest = baseRoute.dest,
         tunnels = tunnels,
-        cum = cumulative,
+        cum = combinedCum,
         vias = vias,
-        legMeters = roadLeg.legMeters + highwayLeg.legMeters,
-        legSec = roadLeg.legSec + highwayLeg.legSec,
+        legMeters = roadLeg.legMeters + highwayLegMeters,
+        legSec = roadLeg.legSec + highwayLegSeconds,
         kind = "推奨"
     )
 }
