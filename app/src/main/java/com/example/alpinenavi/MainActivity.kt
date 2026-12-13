@@ -420,6 +420,7 @@ fun NaviScreenInner() {
     var nowPlaying by remember { mutableStateOf("") }
     var currentAddress by remember { mutableStateOf(prefs.getString("reverse_geocode_address", "") ?: "") }
     var showSongOnBar by remember { mutableStateOf(false) }
+    var showClock by remember { mutableStateOf(true) }
     var dayMode by remember { mutableStateOf(prefs.getString("daynight", "auto") ?: "auto") }
     var autoNight by remember { mutableStateOf(false) }
     // トンネル内は昼モードでも夜配色へ切り替える。夜モードは夜配色のまま維持。
@@ -1110,6 +1111,7 @@ fun NaviScreenInner() {
                         attachMapDebugLogging(m)
                         m.scalebar.enabled = false
                         m.compass.enabled = false
+                        m.gestures.updateSettings { doubleTapToZoomInEnabled = false }
                         // 地図とルート線を先に用意してから、現在地マーク(パック)を有効にする
                         // (順番が逆だと、現在地マークがルート線の下に隠れることがある)
                         applyStyle(m, isNight, route?.pts ?: emptyList(), if (lmSet.size == LM.size) null else lmSet) {
@@ -1311,13 +1313,19 @@ fun NaviScreenInner() {
                 Column(Modifier.align(Alignment.TopStart)
                     .padding(start = 8.dp, top = if (showEntranceIcPanel) 112.dp else 8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (!showRouteOptions && !mapBrowseMode && !showSearch) {
-                        Box(Modifier.background(Color(0xCC353535), RoundedCornerShape(7.dp)).padding(horizontal = 14.dp, vertical = 8.dp)) {
-                            Text(clock.format(Date(now)), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                    if (!showRouteOptions && !showSearch) {
+                        if (showClock && !mapBrowseMode) {
+                            Box(Modifier.background(Color(0xCC353535), RoundedCornerShape(7.dp))
+                                .clickable { Sfx.play(Sfx.CLICK); showClock = false }
+                                .padding(horizontal = 14.dp, vertical = 8.dp)) {
+                                Text(clock.format(Date(now)), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                            }
+                        } else {
+                            // 時計の表示/非表示や地図閲覧状態に関係なく、到着時刻・残距離の位置を固定する。
+                            Box(Modifier.height(48.dp).fillMaxWidth().clickable(enabled = !showClock) {
+                                Sfx.play(Sfx.CLICK); showClock = true
+                            })
                         }
-                    } else if (!showRouteOptions && !showSearch) {
-                        // 時計を隠しても、その下の到着時刻・残距離の位置は動かさない。
-                        Spacer(Modifier.height(48.dp))
                     }
                     route?.let { r ->
                         val remainVias = r.vias.drop(arrivedVia)
@@ -1347,34 +1355,41 @@ fun NaviScreenInner() {
 
                 }
                 }
-                // 案内中は右パネルの表示状態に関係なく、次の曲がり案内を右上に常時表示。
-                if (route != null && !showRouteOptions && !showSearch) {
-                    val nextTurn = route!!.steps.drop(stepIdx).firstOrNull { isTurn(it) }
-                    if (nextTurn != null) {
-                        val meters = (nextTurn.along - myAlong).coerceAtLeast(0.0)
-                        val distance = if (meters >= 1000.0) "%.1fkm".format(meters / 1000.0)
-                            else "${((meters + 5.0) / 10.0).toInt() * 10}m"
-                        val arrow = when (nextTurn.modifier) {
-                            "uturn" -> "↶"
-                            "sharp left" -> "↙"; "sharp right" -> "↘"
-                            "slight left" -> "↖"; "slight right" -> "↗"
-                            "left" -> "←"; "right" -> "→"
-                            else -> "↑"
-                        }
-                        Row(
-                            Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 12.dp)
-                                .widthIn(min = 154.dp).height(54.dp)
-                                .background(Navy, RoundedCornerShape(5.dp))
-                                .border(2.dp, Color(0xFF73899B), RoundedCornerShape(5.dp))
-                                .clickable { Sfx.play(Sfx.CLICK); dismissedIdx = -1 }
-                                .padding(horizontal = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Start
-                        ) {
-                            Text(arrow, color = Color(0xFF4FD8FF), fontSize = 29.sp, fontWeight = FontWeight.Black)
-                            Spacer(Modifier.width(12.dp))
-                            Text(distance, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold,
-                                maxLines = 1)
+                // 地図を閲覧・移動している間は、右上の案内ポップアップも時計と同期して隠す。
+                if (route != null && !showRouteOptions && !showSearch && !mapBrowseMode && !mapBrowseMoving) {
+                    val upcomingTurns = route!!.steps.drop(stepIdx).filter { isTurn(it) }.take(2)
+                    Column(
+                        Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalAlignment = Alignment.End
+                    ) {
+                        upcomingTurns.asReversed().forEachIndexed { index, turn ->
+                            val isNext = index == upcomingTurns.lastIndex
+                            val meters = (turn.along - myAlong).coerceAtLeast(0.0)
+                            val distance = if (meters >= 1000.0) "%.1fkm".format(meters / 1000.0)
+                                else "${((meters + 5.0) / 10.0).toInt() * 10}m"
+                            val arrow = when (turn.modifier) {
+                                "uturn" -> "↶"
+                                "sharp left" -> "↙"; "sharp right" -> "↘"
+                                "slight left" -> "↖"; "slight right" -> "↗"
+                                "left" -> "←"; "right" -> "→"
+                                else -> "↑"
+                            }
+                            Row(
+                                Modifier.widthIn(min = if (isNext) 174.dp else 154.dp)
+                                    .height(54.dp)
+                                    .background(Navy, RoundedCornerShape(5.dp))
+                                    .border(2.dp, Color(0xFF73899B), RoundedCornerShape(5.dp))
+                                    .clickable { Sfx.play(Sfx.CLICK); dismissedIdx = -1 }
+                                    .padding(horizontal = if (isNext) 16.dp else 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Start
+                            ) {
+                                Text(arrow, color = Color(0xFF4FD8FF), fontSize = 29.sp, fontWeight = FontWeight.Black)
+                                Spacer(Modifier.width(if (isNext) 16.dp else 12.dp))
+                                Text(distance, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold,
+                                    maxLines = 1)
+                            }
                         }
                     }
                 }
@@ -1782,15 +1797,19 @@ fun NaviScreenInner() {
             Box(Modifier.width(1.dp).height(46.dp).background(Color(0xFFBFC3C7)))
             run {
                 val barEnabled = nowPlaying.isNotEmpty()
-                Box(Modifier.weight(1f).height(38.dp).offset(y = (-7).dp).background(Color(0xFF292929), RoundedCornerShape(3.dp)).clickable {
-                    if (barEnabled) { Sfx.play(Sfx.CLICK); showSongOnBar = !showSongOnBar }
-                }.padding(horizontal = 12.dp), Alignment.CenterStart) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f).height(38.dp).offset(y = (-7).dp)
+                    .padding(horizontal = 12.dp)
+                    .background(Color(0xFF292929), RoundedCornerShape(3.dp))
+                    .clickable {
+                        if (barEnabled) { Sfx.play(Sfx.CLICK); showSongOnBar = !showSongOnBar }
+                    }.padding(horizontal = 10.dp), Alignment.Center) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                         Text(if (showSongOnBar && nowPlaying.isNotEmpty()) "♪" else "▲", color = Color(0xFF4FD8FF), fontSize = 15.sp)
                         Spacer(Modifier.width(6.dp))
                         val barText = if (showSongOnBar && nowPlaying.isNotEmpty()) nowPlaying
                             else currentAddress.ifEmpty { "現在地を取得中です" }
-                        Text(barText, color = Color.White, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(barText, color = Color.White, fontSize = 15.sp, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                     }
                 }
             }
@@ -3659,7 +3678,10 @@ private fun AlpineSearchPanel(
                 scaleY = panelScale
                 transformOrigin = TransformOrigin(1f, 1f)
             }
-            .background(Color(0xB81D2735), RoundedCornerShape(10.dp))
+            .background(
+                if (page == "menu") Color(0xB8303B49) else Color(0xB81D2735),
+                RoundedCornerShape(10.dp)
+            )
             .border(2.dp, Color(0xFF667D91), RoundedCornerShape(10.dp))) {
             when (page) {
                 "menu" -> {
