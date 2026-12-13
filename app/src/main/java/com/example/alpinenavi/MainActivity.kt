@@ -1775,8 +1775,8 @@ fun NaviScreenInner() {
                                     me?.let { prefs.edit().putString("home_lat", "${it.latitude()}").putString("home_lng", "${it.longitude()}").apply()
                                         Toast.makeText(ctx, "自宅を登録しました", Toast.LENGTH_SHORT).show() }
                                 }), Alignment.Center) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                HomeIcon()
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                HomeIcon(Modifier.size(30.dp))
                                 Text("自宅", color = Color.White, fontSize = 12.sp)
                             }
                         }
@@ -1791,8 +1791,8 @@ fun NaviScreenInner() {
                                 if (demoMode) openMenuAndStopDemo(openNavi = true)
                                 else { Sfx.play(Sfx.CLICK); showSearch = true }
                             }, Alignment.Center) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                NaviIcon()
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                NaviIcon(Modifier.size(30.dp))
                                 Text("NAVI", color = Color.White, fontSize = 12.sp)
                             }
                         }
@@ -1822,8 +1822,8 @@ fun NaviScreenInner() {
                         me?.let { prefs.edit().putString("home_lat", "${it.latitude()}").putString("home_lng", "${it.longitude()}").apply()
                             Toast.makeText(ctx, "自宅を登録しました", Toast.LENGTH_SHORT).show() }
                     }), Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            HomeIcon()
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            HomeIcon(Modifier.size(30.dp))
                             Text("自宅", color = Color.White, fontSize = 12.sp)
                         }
                 }
@@ -1879,8 +1879,8 @@ fun NaviScreenInner() {
                     if (demoMode) openMenuAndStopDemo(openNavi = true)
                     else { Sfx.play(Sfx.MENU); showSearch = true }
                 }, Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        NaviIcon()
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        NaviIcon(Modifier.size(30.dp))
                         Text("NAVI", color = Color.White, fontSize = 12.sp)
                     }
                 }
@@ -2528,8 +2528,8 @@ fun NaviIcon(modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun HomeIcon() {
-    Canvas(Modifier.size(24.dp)) {
+fun HomeIcon(modifier: Modifier = Modifier) {
+    Canvas(modifier.size(24.dp)) {
         val w = size.width
         val h = size.height
         val roof = Path().apply {
