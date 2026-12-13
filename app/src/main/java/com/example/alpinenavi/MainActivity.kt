@@ -119,7 +119,7 @@ import java.text.SimpleDateFormat
 import java.net.URL
 import java.util.*
 
-private val Navy = Color(0xFFB5B5B5)
+private val Navy = Color(0xFF1D2735)
 private val Teal = Color(0xFF19D3B5)
 private val Blue = Color(0xFF1E9BFF)
 
@@ -310,6 +310,42 @@ private fun cleanAddress(raw: String): String {
 
 private fun midpoint(a: Point, b: Point) =
     Point.fromLngLat((a.longitude() + b.longitude()) / 2, (a.latitude() + b.latitude()) / 2)
+
+@Composable
+private fun SearchMenuIcon(label: String) {
+    Canvas(Modifier.size(32.dp)) {
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val stroke = 2.8.dp.toPx()
+        when (label) {
+            "検索" -> {
+                drawCircle(Color.White, radius = size.minDimension * 0.27f,
+                    center = Offset(cx - size.width * 0.08f, cy - size.height * 0.08f),
+                    style = Stroke(width = stroke))
+                drawLine(Color.White, Offset(cx + size.width * 0.12f, cy + size.height * 0.12f),
+                    Offset(cx + size.width * 0.36f, cy + size.height * 0.36f), stroke, cap = StrokeCap.Round)
+            }
+            "履歴" -> {
+                drawCircle(Color.White, radius = size.minDimension * 0.36f,
+                    center = Offset(cx, cy), style = Stroke(width = stroke))
+                drawLine(Color.White, Offset(cx, cy), Offset(cx, cy - size.height * 0.22f), stroke, cap = StrokeCap.Round)
+                drawLine(Color.White, Offset(cx, cy), Offset(cx + size.width * 0.20f, cy + size.height * 0.10f), stroke, cap = StrokeCap.Round)
+            }
+            "登録地点" -> {
+                val pin = Path().apply {
+                    moveTo(cx, size.height * 0.94f)
+                    cubicTo(size.width * 0.38f, size.height * 0.63f, size.width * 0.17f, size.height * 0.48f, size.width * 0.17f, size.height * 0.34f)
+                    cubicTo(size.width * 0.17f, size.height * 0.08f, size.width * 0.83f, size.height * 0.08f, size.width * 0.83f, size.height * 0.34f)
+                    cubicTo(size.width * 0.83f, size.height * 0.48f, size.width * 0.62f, size.height * 0.63f, cx, size.height * 0.94f)
+                    close()
+                }
+                drawPath(pin, Color.White)
+                drawCircle(Color(0xFF1D2735), radius = size.minDimension * 0.105f,
+                    center = Offset(cx, size.height * 0.34f))
+            }
+        }
+    }
+}
 
 @Composable
 fun NaviScreen() {
@@ -1276,7 +1312,7 @@ fun NaviScreenInner() {
                     .padding(start = 8.dp, top = if (showEntranceIcPanel) 112.dp else 8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (!showRouteOptions && !mapBrowseMode && !showSearch) {
-                        Box(Modifier.background(Color(0xFF858585), RoundedCornerShape(7.dp)).padding(horizontal = 14.dp, vertical = 8.dp)) {
+                        Box(Modifier.background(Color(0xCC353535), RoundedCornerShape(7.dp)).padding(horizontal = 14.dp, vertical = 8.dp)) {
                             Text(clock.format(Date(now)), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
                         }
                     } else if (!showRouteOptions && !showSearch) {
@@ -1746,7 +1782,7 @@ fun NaviScreenInner() {
             Box(Modifier.width(1.dp).height(46.dp).background(Color(0xFFBFC3C7)))
             run {
                 val barEnabled = nowPlaying.isNotEmpty()
-                Box(Modifier.weight(1f).height(60.dp).background(Color(0xFF292929), RoundedCornerShape(3.dp)).clickable {
+                Box(Modifier.weight(1f).height(38.dp).offset(y = (-7).dp).background(Color(0xFF292929), RoundedCornerShape(3.dp)).clickable {
                     if (barEnabled) { Sfx.play(Sfx.CLICK); showSongOnBar = !showSongOnBar }
                 }.padding(horizontal = 12.dp), Alignment.CenterStart) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -3612,6 +3648,8 @@ private fun AlpineSearchPanel(
                 Modifier.fillMaxWidth(0.50f).fillMaxHeight().align(Alignment.CenterEnd).clipToBounds()
             } else if (page == "saved_keyboard") {
                 Modifier.fillMaxSize()
+            } else if (page in setOf("search_history", "saved_places")) {
+                Modifier.width(maxWidth - 126.dp).fillMaxHeight(0.94f).align(Alignment.CenterEnd)
             } else {
                 Modifier.fillMaxWidth(0.96f).fillMaxHeight(if (page in setOf("address_input", "name", "phone")) 0.99f else 0.94f)
             }).graphicsLayer {
@@ -3628,14 +3666,13 @@ private fun AlpineSearchPanel(
                     header("目的地検索", false)
                     Row(Modifier.weight(1f)) {
                         Column(Modifier.width(120.dp).fillMaxHeight().background(Color(0xA0182433))) {
-                            val navItems = listOf("検索" to "⌕", "履歴" to "◷", "登録地点" to "⌖")
-                            navItems.forEachIndexed { index, item ->
-                                val label = item.first
+                            val navItems = listOf("検索", "履歴", "登録地点")
+                            navItems.forEachIndexed { index, label ->
                                 val selected = (label == "検索" && page == "menu") ||
                                     (label == "履歴" && page == "search_history") ||
                                     (label == "登録地点" && page == "saved_places")
                                 Column(Modifier.fillMaxWidth().weight(1f)) {
-                                    Row(Modifier.fillMaxWidth().weight(1f)
+                                    Column(Modifier.fillMaxWidth().weight(1f)
                                         .background(if (selected) Color(0xCC805800) else Color.Transparent)
                                         .clickable {
                                             Sfx.play(Sfx.CLICK)
@@ -3651,18 +3688,18 @@ private fun AlpineSearchPanel(
                                                 "登録地点" -> { savedCategory = "特別"; page = "saved_places"; message = "" }
                                                 else -> onSettings()
                                             }
-                                        }.padding(horizontal = 7.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.Center) {
-                                        Text(item.second, color = Color.White, fontSize = 20.sp)
-                                        Spacer(Modifier.width(5.dp))
+                                        },
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center) {
+                                        SearchMenuIcon(label)
+                                        Spacer(Modifier.height(3.dp))
                                         Text(label, color = Color.White, fontSize = 13.sp, maxLines = 1)
                                     }
                                     if (index < navItems.lastIndex) Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF89929C)))
                                 }
                             }
                             Box(Modifier.fillMaxWidth().height(42.dp)
-                                .background(Color(0xFF454545), RoundedCornerShape(4.dp))
+                                .background(Color(0xA0182433), RoundedCornerShape(4.dp))
                                 .border(1.dp, Color.White, RoundedCornerShape(4.dp))
                                 .clickable { Sfx.play(Sfx.CLICK); onSettings() },
                                 contentAlignment = Alignment.Center) {
@@ -4107,20 +4144,21 @@ private fun AlpineSearchPanel(
             }
         }
         if (page in setOf("search_history", "saved_places")) {
-            Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(0.50f).fillMaxHeight(0.94f)
-                .background(Color(0xB81D2735), RoundedCornerShape(10.dp))
+            Column(Modifier.align(Alignment.CenterStart).width(120.dp).fillMaxHeight(0.94f)
+                .background(Color(0xA0182433), RoundedCornerShape(10.dp))
                 .border(2.dp, Color(0xFF667D91), RoundedCornerShape(10.dp)).padding(6.dp)) {
                 Text("目的地検索", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.fillMaxWidth().padding(8.dp))
-                listOf("検索" to "⌕", "履歴" to "◷", "登録地点" to "⌖").forEachIndexed { index, item ->
-                    val selected = (item.first == "履歴" && page == "search_history") ||
-                        (item.first == "登録地点" && page == "saved_places")
+                listOf("検索", "履歴", "登録地点").forEachIndexed { index, label ->
+                    val selected = (label == "検索" && page == "menu") ||
+                        (label == "履歴" && page == "search_history") ||
+                        (label == "登録地点" && page == "saved_places")
                     Column(Modifier.fillMaxWidth().weight(1f)) {
-                        Row(Modifier.fillMaxWidth().weight(1f)
+                        Column(Modifier.fillMaxWidth().weight(1f)
                             .background(if (selected) Color(0xCC805800) else Color.Transparent)
                             .clickable {
                                 Sfx.play(Sfx.CLICK)
-                                when (item.first) {
+                                when (label) {
                                     "検索" -> page = "menu"
                                     "履歴" -> {
                                         searchHistory = runCatching {
@@ -4132,17 +4170,17 @@ private fun AlpineSearchPanel(
                                     "登録地点" -> { savedCategory = "特別"; page = "saved_places" }
                                     else -> onSettings()
                                 }
-                            }.padding(horizontal = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center) {
-                            Text(item.second, color = Color.White, fontSize = 22.sp)
-                            Spacer(Modifier.width(8.dp))
-                            Text(item.first, color = Color.White, fontSize = 15.sp)
+                            },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center) {
+                            SearchMenuIcon(label)
+                            Spacer(Modifier.height(3.dp))
+                            Text(label, color = Color.White, fontSize = 13.sp, maxLines = 1)
                         }
-                        if (index < 3) Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF89929C)))
+                        if (index < 2) Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF89929C)))
                     }
                 }
-                Box(Modifier.fillMaxWidth().height(44.dp).background(Color(0xFF454545), RoundedCornerShape(4.dp))
+                Box(Modifier.fillMaxWidth().height(44.dp).background(Color(0xA0182433), RoundedCornerShape(4.dp))
                     .border(1.dp, Color.White, RoundedCornerShape(4.dp))
                     .clickable { Sfx.play(Sfx.CLICK); onSettings() }, contentAlignment = Alignment.Center) {
                     Text("⚙ 設定", color = Color.White, fontSize = 15.sp)
