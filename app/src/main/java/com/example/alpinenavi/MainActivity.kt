@@ -1027,7 +1027,7 @@ fun NaviScreenInner() {
             delay(300)
             val demoHighway = r.steps.getOrNull(stepIdx)?.highway == true
             val demoSpeedKmh = if (demoHighway) 100.0 else 30.0
-            val stepMeters = (demoSpeedKmh / 3.6) * 0.3
+            val stepMeters = ((demoSpeedKmh / 3.6) * 0.3).toFloat()
             val (np, hd, nIdx) = advanceAlong(r.pts, idx, pos, stepMeters)
             idx = nIdx
             pos = np
