@@ -4052,7 +4052,7 @@ private fun IcSelectionScreen(
                 Text("IC設定", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
                 Text("↩", color = Color.White, fontSize = 28.sp,
-                    modifier = Modifier.clickable(onClick = onBack).padding(horizontal = 10.dp))
+                    modifier = Modifier.clickable { Sfx.play(Sfx.CLICK); onBack() }.padding(horizontal = 10.dp))
             }
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(0.48f).fillMaxHeight()) {
@@ -4061,20 +4061,20 @@ private fun IcSelectionScreen(
                         Text("高速道路入口", color = if (pattern == 1) Color(0xFFFFD36A) else Color.LightGray,
                             modifier = Modifier.weight(1f), fontSize = 14.sp)
                         Text("→", color = Color.White, fontSize = 25.sp,
-                            modifier = Modifier.clickable { onPatternChange(2) }.padding(horizontal = 10.dp))
+                            modifier = Modifier.clickable { Sfx.play(Sfx.CLICK); onPatternChange(2) }.padding(horizontal = 10.dp))
                     }
                     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("高速道路出口", color = if (pattern == 2) Color(0xFFFFD36A) else Color.LightGray,
                             modifier = Modifier.weight(1f), fontSize = 14.sp)
                         Text("←", color = Color.White, fontSize = 25.sp,
-                            modifier = Modifier.clickable { onPatternChange(1) }.padding(horizontal = 10.dp))
+                            modifier = Modifier.clickable { Sfx.play(Sfx.CLICK); onPatternChange(1) }.padding(horizontal = 10.dp))
                     }
                     Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.Top) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("↑", color = Color.White, fontSize = 24.sp,
-                                modifier = Modifier.clickable { if (currentPage > 0) onPageChange(currentPage - 1) }.padding(3.dp))
+                                modifier = Modifier.clickable { Sfx.play(Sfx.CLICK); if (currentPage > 0) onPageChange(currentPage - 1) }.padding(3.dp))
                             Text("↓", color = Color.White, fontSize = 24.sp,
-                                modifier = Modifier.clickable { if (currentPage < pages - 1) onPageChange(currentPage + 1) }.padding(3.dp))
+                                modifier = Modifier.clickable { Sfx.play(Sfx.CLICK); if (currentPage < pages - 1) onPageChange(currentPage + 1) }.padding(3.dp))
                         }
                         Spacer(Modifier.width(7.dp))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -4085,7 +4085,7 @@ private fun IcSelectionScreen(
                                     Modifier.fillMaxWidth().height(38.dp)
                                         .background(if (selected?.facilityId == facility.facilityId) Color(0xFF80601C) else Color(0xFF263545), RoundedCornerShape(4.dp))
                                         .border(1.dp, if (selected?.facilityId == facility.facilityId) Color(0xFFFFD36A) else Color(0xFF667D91), RoundedCornerShape(4.dp))
-                                        .clickable { onSelect(facility) }.padding(horizontal = 8.dp),
+                                        .clickable { Sfx.play(Sfx.CLICK); onSelect(facility) }.padding(horizontal = 8.dp),
                                     contentAlignment = Alignment.CenterStart
                                 ) {
                                     Text(facility.name, color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -4109,7 +4109,7 @@ private fun IcSelectionScreen(
                             Modifier.width(124.dp).height(48.dp)
                                 .background(Color(0xFF8A5B00), RoundedCornerShape(5.dp))
                                 .border(1.dp, Color(0xFFFFD36A), RoundedCornerShape(5.dp))
-                                .clickable(onClick = onConfirm),
+                                .clickable { Sfx.play(Sfx.CLICK); onConfirm() },
                             contentAlignment = Alignment.Center
                         ) { Text("決定", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
                     }
