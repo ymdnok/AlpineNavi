@@ -1315,9 +1315,9 @@ fun NaviScreenInner() {
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (!showRouteOptions && !showSearch) {
                         if (showClock && !mapBrowseMode) {
-                            Box(Modifier.background(Color(0xCC353535), RoundedCornerShape(7.dp))
+                            Box(Modifier.height(48.dp).background(Color(0xCC353535), RoundedCornerShape(7.dp))
                                 .clickable { Sfx.play(Sfx.CLICK); showClock = false }
-                                .padding(horizontal = 14.dp, vertical = 8.dp)) {
+                                .padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
                                 Text(clock.format(Date(now)), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
                             }
                         } else {
