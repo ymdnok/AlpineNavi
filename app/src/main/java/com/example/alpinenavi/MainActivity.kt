@@ -3321,6 +3321,7 @@ private fun MapHighwayFacilityMarker(
         screen.x > mapView.width + 120.0 || screen.y > mapView.height + 70.0) return
     val label = when (facility.type) {
         HighwayFacilityType.IC -> "IC"
+        HighwayFacilityType.SMART_IC -> "SIC"
         HighwayFacilityType.JCT -> "JCT"
         HighwayFacilityType.SA -> "SA"
         HighwayFacilityType.PA -> "PA"
