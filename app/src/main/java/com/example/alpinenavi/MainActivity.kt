@@ -2702,11 +2702,9 @@ fun TurnMap(
     val z = 17.5
     val bearing = if (heading >= 0) heading else 0.0
     var turnMapView by remember { mutableStateOf<MapView?>(null) }
-    var turnReachedCenter by remember(step.loc) { mutableStateOf(false) }
-    var frozenCameraCenter by remember(step.loc) { mutableStateOf<Point?>(null) }
-    val cameraCenter = if (turnReachedCenter) frozenCameraCenter ?: me ?: center else me ?: center
-    val cameraPadding = if (turnReachedCenter) EdgeInsets(0.0, 0.0, 0.0, 0.0)
-        else EdgeInsets((turnMapView?.height ?: 0) * 0.30, 0.0, 0.0, 0.0)
+    // 毎秒、現在のGPS位置を基準に右パネル地図全体を再センタリングする。
+    val cameraCenter = me ?: center
+    val cameraPadding = EdgeInsets((turnMapView?.height ?: 0) * 0.30, 0.0, 0.0, 0.0)
     // ルート線は従来どおりルート全体を表示する。
     val countdownRoute = pts
     val direction = when (step.modifier) {
@@ -2750,7 +2748,7 @@ fun TurnMap(
                 }
                 applyStyle(m, night, countdownRoute, hideTextLabels = true) {
                     m.tag = night
-                    m.location.setLocationProvider(FilteredLocationProvider(c))
+                    m.location.setLocationProvider(FilteredLocationProvider(c, acceptEveryUpdate = true))
                     m.location.updateSettings {
                         enabled = true
                         puckBearingEnabled = true
@@ -2780,19 +2778,11 @@ fun TurnMap(
                     )
                 }
             }
+            // refreshTickの更新ごとに地図カメラ自体を最新GPS位置へ同期する。
+            val cameraRefresh = refreshTick
             val targetCamera = CameraOptions.Builder().center(cameraCenter).zoom(z).bearing(bearing)
                 .padding(cameraPadding).build()
-            m.mapboxMap.easeTo(targetCamera, MapAnimationOptions.Builder().duration(420L).build())
-            // 曲がる地点マークが画面中央に到達した時点でカメラ追従を止める。
-            if (!turnReachedCenter && me != null) {
-                m.post {
-                    val turnPixel = runCatching { m.mapboxMap.pixelForCoordinate(step.loc) }.getOrNull()
-                    if (turnPixel != null && turnPixel.y <= m.height / 2.0) {
-                        frozenCameraCenter = me
-                        turnReachedCenter = true
-                    }
-                }
-            }
+            m.mapboxMap.easeTo(targetCamera, MapAnimationOptions.Builder().duration(800L).build())
             val lmSrc = m.mapboxMap.style?.getSourceAs<GeoJsonSource>("lm")
             if (landmark != null) lmSrc?.geometry(landmark) else lmSrc?.geometry(LineString.fromLngLats(emptyList()))
         })
