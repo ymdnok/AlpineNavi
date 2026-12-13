@@ -1841,9 +1841,13 @@ fun NaviScreenInner() {
                         if (showSongOnBar && nowPlaying.isNotEmpty()) {
                             NaviIcon(Modifier.size(15.dp))
                             Spacer(Modifier.width(3.dp))
+                            Text("⇄", color = Color.White, fontSize = 12.sp)
+                            Spacer(Modifier.width(3.dp))
                             Text("♪", color = Color.White, fontSize = 15.sp)
                         } else {
                             Text("♪", color = Color.White, fontSize = 15.sp)
+                            Spacer(Modifier.width(3.dp))
+                            Text("⇄", color = Color.White, fontSize = 12.sp)
                             Spacer(Modifier.width(3.dp))
                             NaviIcon(Modifier.size(15.dp))
                         }
