@@ -1256,19 +1256,47 @@ fun NaviScreenInner() {
                             Text(if (remToStop >= 1000) "%.1fkm".format(remToStop / 1000) else "${remToStop.toInt()}m",
                                 color = Color(0xFFFFB020), fontSize = 18.sp)
                         }
-                        // キャンセル中は、次の曲がり角を2段で表示。下を押すと右パネルに戻る
-                        if (dismissedIdx == stepIdx) {
-                            val turns = r.steps.drop(stepIdx).filter { isTurn(it) }
-                            val t1 = turns.getOrNull(0)
-                            val t2 = turns.getOrNull(1)
-                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                if (t2 != null) TurnChip(t2, t2.along - myAlong, false) { }
-                                if (t1 != null) TurnChip(t1, t1.along - myAlong, true) { Sfx.play(Sfx.CLICK); dismissedIdx = -1 }
-                            }
-                        }
                     }
 
                 }
+                }
+                // 右パネルをキャンセルしている間は、次の2つの曲がり案内を右上に常時表示。
+                // 右パネルが再表示された場合はnavPanelShowに連動して隠す。
+                if (route != null && dismissedIdx == stepIdx && !navPanelShow && !showRouteOptions) {
+                    val turns = route!!.steps.drop(stepIdx).filter { isTurn(it) }
+                    val firstTurn = turns.getOrNull(0)
+                    val secondTurn = turns.getOrNull(1)
+                    Column(
+                        Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalAlignment = Alignment.End
+                    ) {
+                        listOfNotNull(secondTurn, firstTurn).forEachIndexed { index, step ->
+                            val meters = (step.along - myAlong).coerceAtLeast(0.0)
+                            val distance = if (meters >= 1000.0) "%.1fkm".format(meters / 1000.0)
+                                else "${((meters + 5.0) / 10.0).toInt() * 10}m"
+                            Row(
+                                Modifier.widthIn(min = 150.dp).background(Navy, RoundedCornerShape(9.dp))
+                                    .border(2.dp, Color(0xFF73899B), RoundedCornerShape(9.dp))
+                                    .clickable {
+                                        if (index == 1) { Sfx.play(Sfx.CLICK); dismissedIdx = -1 }
+                                    }.padding(horizontal = 14.dp, vertical = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    Modifier.size(24.dp).background(Color(0xFFFF9A24), CircleShape)
+                                        .border(1.5.dp, Color.White, CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("➤", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Black)
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                Text(distance, color = Color.White,
+                                    fontSize = if (index == 1) 25.sp else 21.sp,
+                                    fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
                 }
                 if ((showFacilityList || (mapBrowseMode && !showSearch)) && !showRouteOptions) {
                     // 施設リスト中は左半分の地図領域の中央、それ以外は全画面中央に表示。
@@ -1641,7 +1669,10 @@ fun NaviScreenInner() {
                     3 -> BarBtn("MENU", sound = Sfx.CLICK) { showMenu = true }
                 }
             } else {
-                BarBtn("MENU", sound = Sfx.MENU) { showMenu = true }
+                BarBtn("MENU", sound = Sfx.MENU) {
+                if (demoMode) cancel()
+                showMenu = true
+            }
             run {
                 val homeSrc = remember { MutableInteractionSource() }
                 val homePressed by homeSrc.collectIsPressedAsState()
@@ -1772,6 +1803,7 @@ fun NaviScreenInner() {
                     resetRouteState()
                     demoMode = true
                     estimating = true
+                    floatingNotice = "デモ走行を開始します\nメニュー画面を表示するスイッチを押すと終了します"
                     mv?.location?.updateSettings { enabled = false }
                     showGuidanceSettings = false
                 } else floatingNotice = "案内中のルートがありません"
