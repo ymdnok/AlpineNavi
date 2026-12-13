@@ -3323,10 +3323,10 @@ private fun MapHighwayFacilityMarker(
         screen.x > mapView.width + 120.0 || screen.y > mapView.height + 70.0) return
     // SA/PA名に付いてくる種別文字（PA・SA・/SIC）は名称から分離し、下段に種別だけ表示する。
     val rawName = facility.name.trim()
-    val suffixType = Regex("(?i)(?:\\s*/\\s*SIC)?\\s*(PA|SA)\\s*$")
+    val suffixType = Regex("(?i)(?:\\s*/\\s*SIC)?\\s*(PA|SA)(?:\\s*/\\s*SIC)?\\s*$")
         .find(rawName)?.groupValues?.getOrNull(1)?.uppercase()
     val displayName = if (suffixType != null) {
-        rawName.replace(Regex("(?i)(?:\\s*/\\s*SIC)?\\s*(?:PA|SA)\\s*$"), "").trim()
+        rawName.replace(Regex("(?i)(?:\\s*/\\s*SIC)?\\s*(?:PA|SA)(?:\\s*/\\s*SIC)?\\s*$"), "").trim()
     } else {
         rawName.replace(Regex("(?i)\\s*/\\s*SIC\\s*$"), "").trim()
     }.ifBlank { rawName }
