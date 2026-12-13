@@ -1701,8 +1701,11 @@ fun NaviScreenInner() {
                 val lastHighwayAlong = highwaySteps.last().along
                 myAlong >= firstHighwayAlong && myAlong <= lastHighwayAlong + 80.0
             } else false
-            if (!mapBrowseMoving && !mapBrowseMode && navPanelShow && r != null && nextStep != null) {
-                Column(Modifier.weight(1f).fillMaxHeight().background(Color(0xE0080C11))
+            if (!mapBrowseMoving && !mapBrowseMode && r != null && nextStep != null) {
+                // キャンセル中もTurnMapをComposition内に保持し、再表示時にMapView/地図タイルを再生成しない。
+                Column(Modifier.weight(1f).fillMaxHeight()
+                    .graphicsLayer { alpha = if (navPanelShow) 1f else 0f }
+                    .background(if (navPanelShow) Color(0xE0080C11) else Color.Transparent)
                     .padding(bottom = 0.dp)) {
                     Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp), Alignment.Center) {
                         if (highwayModeActive) {
