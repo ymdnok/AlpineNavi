@@ -272,10 +272,13 @@ private fun HighwayFacilityRow(
 ) {
     val isJct = facility.type == HighwayFacilityType.JCT
     val isRest = facility.type in setOf(HighwayFacilityType.SA, HighwayFacilityType.PA, HighwayFacilityType.REST_AREA)
-    val displayName = facility.name.replace(Regex("(?i)\\bJC\\b"), "JCT")
+    val displayName = facility.name
+        .replace(Regex("(?i)\\bJC\\b"), "JCT")
+        .replace(Regex("(?i)\\s*(?:(?:PA|SA)(?:\\s*/\\s*SIC)?|SIC)\\s*$"), "")
+        .trim()
+        .ifBlank { facility.name }
     val typeLabel = when (facility.type) {
-        HighwayFacilityType.IC -> "IC"
-        HighwayFacilityType.SMART_IC -> "SIC"
+        HighwayFacilityType.IC, HighwayFacilityType.SMART_IC -> "IC"
         HighwayFacilityType.JCT -> "JCT"
         HighwayFacilityType.SA -> "SA"
         HighwayFacilityType.PA -> "PA"
