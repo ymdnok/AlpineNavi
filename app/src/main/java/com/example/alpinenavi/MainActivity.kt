@@ -655,7 +655,7 @@ fun NaviScreenInner() {
         camTick++
     }
     // MapboxのStyle読み込みが検索APIより遅れた場合も、読み込み完了後に候補線を必ず反映する。
-    LaunchedEffect(showRouteOptions, routeOptions, mapStyleTick) {
+    LaunchedEffect(showRouteOptions, routeOptions, selectedRoute, icRoutePreview, mapStyleTick) {
         val m = mv ?: return@LaunchedEffect
         val st = m.mapboxMap.style ?: return@LaunchedEffect
         val recR = routeOptions.firstOrNull { it.kind == "推奨" }
@@ -686,8 +686,10 @@ fun NaviScreenInner() {
 
         // ルート選択画面では現在地から目的地までの全ルートが左側地図に収まるように表示する。
         // 右側の候補パネル分を除いた表示領域で縮尺を計算し、長距離でも全体を見渡せるようにする。
-        if (showRouteOptions && recR != null && recR.pts.isNotEmpty() && m.width > 0 && m.height > 0) {
-            val points = recR.pts
+        // ルート選択・IC変更後プレビューでは、現在選択されているルート全体を表示範囲の基準にする。
+        val fitRoute = selectedRoute ?: recR
+        if (showRouteOptions && fitRoute != null && fitRoute.pts.isNotEmpty() && m.width > 0 && m.height > 0) {
+            val points = fitRoute.pts
             val minLat = points.minOf { it.latitude() }.coerceIn(-85.0, 85.0)
             val maxLat = points.maxOf { it.latitude() }.coerceIn(-85.0, 85.0)
             val minLon = points.minOf { it.longitude() }
@@ -1246,8 +1248,12 @@ fun NaviScreenInner() {
                     // 検索リストの全件は維持し、地図上のピン描画だけ最大40件に制限する。
                     // 大量の施設検索結果を一度にMapboxへ渡してUIが詰まるのを防ぐ。
                     nearbyPins.take(40).forEach { candidate -> MapPinFlag(mv, candidate.point, camTick, me) }
-                } else if (route == null) {
-                    // ルート選択画面では目的地の旗マークを表示しない。
+                } else if (showRouteOptions) {
+                    // ルート選択・乗り降りIC変更後プレビューでは、表示対象ルートの終点に目的地の旗を表示する。
+                    val previewRouteForFlag = selectedRoute ?: routeOptions.firstOrNull { it.kind == "推奨" } ?: routeOptions.firstOrNull()
+                    previewRouteForFlag?.pts?.lastOrNull()?.let { destination ->
+                        MapFlag(mv, destination, Color(0xFFE53935), null, camTick, me)
+                    }
                 }
                 // 目的地ピンは地図操作中も地理座標に追従させる。
                 // camTickをキーにカメラ移動のたびに画面座標を再計算する。
