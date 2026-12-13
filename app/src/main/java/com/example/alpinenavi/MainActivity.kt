@@ -1323,14 +1323,14 @@ fun NaviScreenInner() {
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (!showRouteOptions && !showSearch) {
                         if (showClock && !mapBrowseMode) {
-                            Box(Modifier.width(132.dp).height(48.dp).background(Color(0xCC353535), RoundedCornerShape(7.dp))
+                            Box(Modifier.width(108.dp).height(42.dp).background(Color(0xCC353535), RoundedCornerShape(7.dp))
                                 .clickable { Sfx.play(Sfx.CLICK); showClock = false }
-                                .padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+                                .padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
                                 Text(clock.format(Date(now)), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
                             }
                         } else {
-                            // 時計の表示/非表示や地図閲覧状態に関係なく、到着時刻・残距離の位置を固定する。
-                            Box(Modifier.width(132.dp).height(48.dp).clickable(enabled = !showClock) {
+                            // 時計と同じ小さな範囲だけで再表示できるようにする。
+                            Box(Modifier.width(108.dp).height(42.dp).clickable(enabled = !showClock) {
                                 Sfx.play(Sfx.CLICK); showClock = true
                             })
                         }
@@ -1838,7 +1838,15 @@ fun NaviScreenInner() {
                         if (barEnabled) { Sfx.play(Sfx.CLICK); showSongOnBar = !showSongOnBar }
                     }.padding(horizontal = 10.dp), Alignment.Center) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                        Text(if (showSongOnBar && nowPlaying.isNotEmpty()) "♪" else "▲", color = Color.White, fontSize = 15.sp)
+                        if (showSongOnBar && nowPlaying.isNotEmpty()) {
+                            NaviIcon(Modifier.size(15.dp))
+                            Spacer(Modifier.width(3.dp))
+                            Text("♪", color = Color.White, fontSize = 15.sp)
+                        } else {
+                            Text("♪", color = Color.White, fontSize = 15.sp)
+                            Spacer(Modifier.width(3.dp))
+                            NaviIcon(Modifier.size(15.dp))
+                        }
                         Spacer(Modifier.width(6.dp))
                         val barText = if (showSongOnBar && nowPlaying.isNotEmpty()) nowPlaying
                             else currentAddress.ifEmpty { "現在地を取得中です" }
@@ -2492,8 +2500,8 @@ fun BarBtn(t: String, sound: Int = Sfx.CLICK, enabled: Boolean = true, onClick: 
 }
 
 @Composable
-fun NaviIcon() {
-    Canvas(Modifier.size(24.dp)) {
+fun NaviIcon(modifier: Modifier = Modifier) {
+    Canvas(modifier.size(24.dp)) {
         val w = size.width
         val h = size.height
         val tri = Path().apply {
