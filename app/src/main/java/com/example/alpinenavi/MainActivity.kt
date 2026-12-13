@@ -113,6 +113,7 @@ import com.mapbox.maps.plugin.gestures.addOnMoveListener
 import com.mapbox.maps.plugin.gestures.gestures
 import com.mapbox.maps.plugin.locationcomponent.location
 import com.mapbox.maps.plugin.animation.MapAnimationOptions
+import com.mapbox.maps.plugin.animation.easeTo
 import com.mapbox.maps.plugin.scalebar.scalebar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -3476,6 +3477,7 @@ private fun MapCountdownNumberMarker(
     }
 }
 
+@Composable
 private fun MapTurnPointMarker(mv: MapView?, point: Point, tick: Int, gpsPoint: Point?) {
     val mapView = mv ?: return
     val screen = remember(mapView, point, tick, gpsPoint) {
