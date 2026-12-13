@@ -1,0 +1,131 @@
+package com.example.alpinenavi
+
+import android.content.Context
+import org.json.JSONObject
+import kotlin.math.PI
+import kotlin.math.atan
+import kotlin.math.cos
+import kotlin.math.ln
+import kotlin.math.pow
+import kotlin.math.sinh
+import kotlin.math.tan
+
+/** Nationwide map-label data; does not require a route or route matching. */
+fun loadNationwideMapHighwayFacilities(context: Context): List<HighwayFacility> {
+    val result = LinkedHashMap<String, HighwayFacility>()
+
+    fun readAsset(fileName: String, sourceName: String, parse: (JSONObject) -> HighwayFacility?) {
+        val root = JSONObject(
+            context.applicationContext.assets.open(fileName)
+                .bufferedReader(Charsets.UTF_8).use { it.readText() }
+        )
+        val entries = root.optJSONArray("entries") ?: return
+        for (index in 0 until entries.length()) {
+            val item = entries.optJSONObject(index) ?: continue
+            val facility = runCatching { parse(item) }.getOrNull() ?: continue
+            if (facility.sourceName == sourceName) {
+                result["\${facility.sourceName}:\${facility.facilityId}"] = facility
+            }
+        }
+    }
+
+    readAsset("highway_joints.json", "MLIT N06") { item ->
+        val name = item.optString("name").trim()
+        val sourceType = item.optString("type").trim()
+        val lon = item.optDouble("lon", Double.NaN)
+        val lat = item.optDouble("lat", Double.NaN)
+        val type = when (sourceType) {
+            "IC", "SMART_IC" -> HighwayFacilityType.IC
+            "JCT" -> HighwayFacilityType.JCT
+            else -> null
+        } ?: return@readAsset null
+        if (name.isBlank() || !lon.isFinite() || !lat.isFinite() ||
+            lon !in -180.0..180.0 || lat !in -90.0..90.0
+        ) return@readAsset null
+        HighwayFacility(
+            facilityId = "N06:$sourceType:$name:$lon:$lat",
+            sourceName = "MLIT N06",
+            name = name,
+            type = type,
+            latitude = lat,
+            longitude = lon,
+            sourceUrl = "https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N06-2025.html"
+        )
+    }
+
+    readAsset("highway_sapa.json", "HighwayOrderedDS") { item ->
+        val name = item.optString("name").trim()
+        val sourceType = item.optString("type").trim()
+        val roadName = item.optString("road_name").trim()
+        val lon = item.optDouble("lon", Double.NaN)
+        val lat = item.optDouble("lat", Double.NaN)
+        val type = when (sourceType) {
+            "SA" -> HighwayFacilityType.SA
+            "PA" -> HighwayFacilityType.PA
+            else -> HighwayFacilityType.REST_AREA
+        }
+        if (name.isBlank() || !lon.isFinite() || !lat.isFinite() ||
+            lon !in -180.0..180.0 || lat !in -90.0..90.0
+        ) return@readAsset null
+        HighwayFacility(
+            facilityId = "HODS:$name:$lon:$lat",
+            sourceName = "HighwayOrderedDS",
+            name = name,
+            roadName = roadName.takeIf { it.isNotBlank() },
+            type = type,
+            latitude = lat,
+            longitude = lon,
+            sourceUrl = "https://github.com/yH3PO4/HighwayOrderedDS"
+        )
+    }
+
+    return result.values.toList()
+}
+
+/** Geographic pre-filter; final clipping uses pixelForCoordinate in the marker. */
+fun filterMapHighwayFacilitiesToViewport(
+    facilities: List<HighwayFacility>,
+    centerLongitude: Double,
+    centerLatitude: Double,
+    zoom: Double,
+    widthPixels: Int,
+    heightPixels: Int,
+    maxResults: Int = 100
+): List<HighwayFacility> {
+    if (widthPixels <= 0 || heightPixels <= 0 || zoom < 10.5 ||
+        !centerLongitude.isFinite() || !centerLatitude.isFinite() || !zoom.isFinite()
+    ) return emptyList()
+
+    val worldSize = 512.0 * 2.0.pow(zoom)
+    val centerX = (centerLongitude + 180.0) / 360.0 * worldSize
+    val latitudeRad = Math.toRadians(centerLatitude.coerceIn(-85.0, 85.0))
+    val centerY = (1.0 - ln(tan(latitudeRad) + 1.0 / cos(latitudeRad)) / PI) *
+        0.5 * worldSize
+    val halfWidth = widthPixels * 0.5 + 140.0
+    val halfHeight = heightPixels * 0.5 + 100.0
+    val minLongitude = ((centerX - halfWidth) / worldSize * 360.0 - 180.0).coerceAtLeast(-180.0)
+    val maxLongitude = ((centerX + halfWidth) / worldSize * 360.0 - 180.0).coerceAtMost(180.0)
+
+    fun latitudeAt(pixelY: Double): Double {
+        val mercator = PI * (1.0 - 2.0 * pixelY / worldSize)
+        return Math.toDegrees(atan(sinh(mercator)))
+    }
+    val minLatitude = latitudeAt(centerY + halfHeight).coerceAtLeast(-85.0)
+    val maxLatitude = latitudeAt(centerY - halfHeight).coerceAtMost(85.0)
+
+    return facilities.asSequence()
+        .filter { facility ->
+            val lat = facility.latitude ?: return@filter false
+            val lon = facility.longitude ?: return@filter false
+            lat in minLatitude..maxLatitude && lon in minLongitude..maxLongitude
+        }
+        .sortedBy { facility ->
+            val lat = facility.latitude ?: 0.0
+            val lon = facility.longitude ?: 0.0
+            val dx = (lon - centerLongitude) * cos(Math.toRadians(centerLatitude))
+            val dy = lat - centerLatitude
+            dx * dx + dy * dy
+        }
+        .take(maxResults)
+        .toList()
+}
