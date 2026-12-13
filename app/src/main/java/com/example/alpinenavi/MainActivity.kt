@@ -10,6 +10,7 @@ import kotlin.math.roundToInt
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.log2
+import kotlin.math.cos
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -1174,7 +1175,7 @@ fun NaviScreenInner() {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         Row(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
-                AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
+                AndroidView(modifier = Modifier.fillMaxSize().padding(bottom = 76.dp), factory = { c ->
                     MapView(c).also { m ->
                         mv = m
                         attachMapDebugLogging(m)
@@ -2678,10 +2679,15 @@ fun TurnMap(
     val ctx = LocalContext.current
     val center = step.loc
     val distNow = if (me != null) dist(me, center) else 80f
-    // 曲がる地点を中央、現在地を地図領域の下中央に収めるため、
-    // 300mでも現在地から曲がる地点までが画面内に入る縮尺にする。
-    // 50m付近では約50mスケールを目安にし、距離に応じて連続的に自動調整。
-    val z = (17.2 - log2(distNow.coerceIn(50f, 300f) / 50f)).coerceIn(14.5, 19.5)
+    // 地図ビューの実際の高さ(下部帯76dpを除外)から、曲がる地点中央〜現在地マークまでの
+    // ピクセル距離を算出し、現在地が画面下中央に一致するよう縮尺を逆算する。
+    val density = LocalDensity.current
+    val screenHeightDp = LocalConfiguration.current.screenHeightDp.dp
+    val visibleMapHeightPx = with(density) { (screenHeightDp - 76.dp).coerceAtLeast(80.dp).toPx() }
+    val markerOffsetPx = with(density) { 23.dp.toPx() }
+    val centerToCurrentPx = (visibleMapHeightPx / 2f - markerOffsetPx).coerceAtLeast(20f)
+    val metersPerPixelAtZoom0 = cos(Math.toRadians(center.latitude())) * 2.0 * Math.PI * 6378137.0 / 512.0
+    val z = log2(metersPerPixelAtZoom0 * centerToCurrentPx / distNow.coerceAtLeast(1f)).coerceIn(3.0, 20.5)
     // 曲がる地点を画面中央、現在地を画面下中央に置くため、
     // カウントダウン地図では現在地から曲がる地点への方位を上向きにする。
     // 現在地が取得できない場合だけ通常の進行方位を使う。
@@ -2748,14 +2754,14 @@ fun TurnMap(
                 fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         // 曲がる地点だけを黄色い円で強調。信号情報はルートAPIが返した場合のみ表示。
-        TurnPointMarker(Modifier.align(Alignment.Center).size(76.dp))
+        TurnPointMarker(Modifier.align(Alignment.Center).offset(y = (-38).dp).size(76.dp))
         // 現在地マークは曲がる地点からの方位に沿った地図の下中央へ固定表示。
         if (me != null) {
             Image(
                 painter = painterResource(R.drawable.alpine_puck),
                 contentDescription = "現在地",
                 modifier = Modifier.align(Alignment.BottomCenter)
-                    .padding(bottom = 84.dp).size(38.dp)
+                    .padding(bottom = 80.dp).size(38.dp)
             )
         }
         // 距離に応じて案内帯を3段階に切り替える。距離表示は実際の現在地から曲がる地点まで。
