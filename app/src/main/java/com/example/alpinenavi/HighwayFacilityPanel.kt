@@ -278,7 +278,8 @@ private fun HighwayFacilityRow(
         .trim()
         .ifBlank { facility.name }
     val typeLabel = when (facility.type) {
-        HighwayFacilityType.IC, HighwayFacilityType.SMART_IC -> "IC"
+        HighwayFacilityType.IC -> "IC"
+        HighwayFacilityType.SMART_IC -> "スマートIC"
         HighwayFacilityType.JCT -> "JCT"
         HighwayFacilityType.SA -> "SA"
         HighwayFacilityType.PA -> "PA"
