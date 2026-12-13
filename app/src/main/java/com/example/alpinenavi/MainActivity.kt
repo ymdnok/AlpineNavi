@@ -592,6 +592,10 @@ fun NaviScreenInner() {
         }
     }
     LaunchedEffect(nearbyPins) { mv?.mapboxMap?.style?.getSourceAs<GeoJsonSource>("nearby-poi")?.featureCollection(FeatureCollection.fromFeatures(nearbyPins.map { Feature.fromGeometry(it.point) })) }
+    // ALPINE風に現在地を画面中央より下へ置き、進行方向の地図を広く見せる。
+    // Mapboxの表示余白だけを変え、GPS座標・位置情報そのものには触れない。
+    fun navigationMapPadding(view: MapView, rightInset: Double = 0.0): EdgeInsets =
+        EdgeInsets(view.height.toDouble() * 0.22, 0.0, 0.0, rightInset)
     // 施設リスト表示中は左側地図の100dpが地上610mになる縮尺に固定する。
     var wasAuxiliaryScreenOpen by remember { mutableStateOf(false) }
     // AndroidViewの位置更新リスナーは生成時の値を捕捉するため、最新の表示状態を参照する。
@@ -615,7 +619,7 @@ fun NaviScreenInner() {
                 (512.0 * 210.0)) / kotlin.math.ln(2.0)
             view.mapboxMap.setCamera(CameraOptions.Builder().center(position)
                 .zoom(zoom.coerceIn(1.0, 22.0))
-                .padding(EdgeInsets(0.0, 0.0, 0.0, 0.0)).build())
+                .padding(navigationMapPadding(view)).build())
             camTick++
         }
     }
@@ -637,10 +641,10 @@ fun NaviScreenInner() {
             val density = ctx.resources.displayMetrics.density.toDouble()
             val zoom = kotlin.math.ln((40075016.686 * kotlin.math.cos(lat) * (100.0 * density)) / (512.0 * 610.0)) / kotlin.math.ln(2.0)
             val rightInset = view.width.toDouble() * 0.5
-            map.setCamera(CameraOptions.Builder().padding(EdgeInsets(0.0, 0.0, 0.0, rightInset))
+            map.setCamera(CameraOptions.Builder().padding(navigationMapPadding(view, rightInset))
                 .zoom(zoom.coerceIn(1.0, 22.0)).build())
         } else {
-            map.setCamera(CameraOptions.Builder().padding(EdgeInsets(0.0, 0.0, 0.0, 0.0)).build())
+            map.setCamera(CameraOptions.Builder().padding(navigationMapPadding(view)).build())
         }
         camTick++
     }
@@ -1073,7 +1077,7 @@ fun NaviScreenInner() {
             heading = hd.toDouble()
             if (follow) mv?.let { view ->
                 view.mapboxMap.setCamera(CameraOptions.Builder().center(np).bearing(hd.toDouble())
-                    .padding(EdgeInsets(0.0, 0.0, 0.0, 0.0)).build())
+                    .padding(navigationMapPadding(view)).build())
             }
             if (idx >= r.pts.lastIndex && dist(np, r.pts.last()) < 15f) {
                 demoMode = false
@@ -1168,7 +1172,7 @@ fun NaviScreenInner() {
                                     // 施設リストが右半分を覆うため、右側に余白を確保する。
                                     val rightInset = if (facilityListVisible.value) m.width.toDouble() * 0.5 else 0.0
                                     m.mapboxMap.setCamera(CameraOptions.Builder().center(p)
-                                        .padding(EdgeInsets(0.0, 0.0, 0.0, rightInset)).build())
+                                        .padding(navigationMapPadding(m, rightInset)).build())
                                 }
                             }
                         }
@@ -1242,7 +1246,11 @@ fun NaviScreenInner() {
                 if (!mapBrowseMoving) {
                 // MapView上には診断表示を置かず、親Boxの最前面に表示する
                 if (inTunnel) Box(Modifier.fillMaxSize().background(Color(0xAA000000)))
-                if (estimating) Image(painterResource(R.drawable.alpine_puck), null, Modifier.size(64.dp).align(Alignment.Center))
+                if (estimating) Image(
+                    painterResource(R.drawable.alpine_puck), null,
+                    Modifier.size(64.dp).align(Alignment.Center)
+                        .offset { IntOffset(0, (mv?.height ?: 0) * 11 / 100) }
+                )
                 route?.let { rt ->
                     val t1 = camTick
                     val t2 = me
@@ -1814,7 +1822,16 @@ fun NaviScreenInner() {
                 }
             }
             Box(Modifier.width(1.dp).height(46.dp).background(Color(0xFFBFC3C7)))
-            BarBtn("現在地") { follow = true; me?.let { mv?.mapboxMap?.setCamera(CameraOptions.Builder().center(it).build()) } }
+            BarBtn("現在地") {
+                follow = true
+                me?.let { point ->
+                    mv?.let { view ->
+                        val rightInset = if (facilityListVisible.value) view.width.toDouble() * 0.5 else 0.0
+                        view.mapboxMap.setCamera(CameraOptions.Builder().center(point)
+                            .padding(navigationMapPadding(view, rightInset)).build())
+                    }
+                }
+            }
             Box(Modifier.width(1.dp).height(46.dp).background(Color(0xFFBFC3C7)))
             run {
                 val naviSrc = remember { MutableInteractionSource() }
