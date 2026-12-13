@@ -1093,7 +1093,7 @@ fun NaviScreenInner() {
                             // 止まっている・ごく低速のときは、向きがぐるぐる回って見えるのを防ぐため更新しない
                             if (speedMps > 1.2f) {
                                 heading = b
-                                if (follow && route != null m.mapboxMap.setCamera(CameraOptions.Builder().bearing(b).build())
+                                if (follow && route != null) m.mapboxMap.setCamera(CameraOptions.Builder().bearing(b).build())
                             }
                         }
                         // 地図ドラッグ中のCompose再描画を間引き、操作レスポンスを確保する。
@@ -3987,23 +3987,47 @@ private fun GuidanceSettingsScreen(onClose: () -> Unit, onDemo: () -> Unit, onIc
                 Text("案内設定", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
                 Text("↩", color = Color.White, fontSize = 28.sp,
-                    modifier = Modifier.clickable(onClick = onClose).padding(horizontal = 12.dp))
+                    modifier = Modifier.clickable { Sfx.play(Sfx.CLICK); onClose() }.padding(horizontal = 12.dp))
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 Row(Modifier.align(Alignment.CenterEnd).fillMaxWidth(0.58f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    listOf("デモ走行", "乗り降りIC").forEachIndexed { index, label ->
-                        Column(
-                            Modifier.weight(1f).height(150.dp)
-                                .background(Color(0xCC263545), RoundedCornerShape(8.dp))
-                                .border(1.dp, Color(0xFF8196AA), RoundedCornerShape(8.dp))
-                                .clickable { if (index == 0) onDemo() else onIcSettings() }.padding(12.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
+                    Column(
+                        Modifier.weight(1f).height(150.dp)
+                            .background(Color(0xCC263545), RoundedCornerShape(8.dp))
+                            .border(1.dp, Color(0xFF8196AA), RoundedCornerShape(8.dp))
+                            .clickable { Sfx.play(Sfx.CLICK); onDemo() }.padding(12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Box(
+                            Modifier.size(width = 76.dp, height = 48.dp)
+                                .background(Color.Black, RoundedCornerShape(3.dp))
+                                .border(2.dp, Color.White, RoundedCornerShape(3.dp)),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Text(if (index == 0) "▶" else "⇄", color = Color(0xFFFFD36A), fontSize = 34.sp)
-                            Spacer(Modifier.height(10.dp))
-                            Text(label, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            Text("DEMO", color = Color(0xFF4FD8FF), fontSize = 21.sp, fontWeight = FontWeight.Black)
                         }
+                        Spacer(Modifier.height(10.dp))
+                        Text("デモ走行", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Column(
+                        Modifier.weight(1f).height(150.dp)
+                            .background(Color(0xCC263545), RoundedCornerShape(8.dp))
+                            .border(1.dp, Color(0xFF8196AA), RoundedCornerShape(8.dp))
+                            .clickable { Sfx.play(Sfx.CLICK); onIcSettings() }.padding(12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Box(
+                            Modifier.size(width = 76.dp, height = 48.dp)
+                                .background(Color(0xFF1B2233), RoundedCornerShape(3.dp))
+                                .border(2.dp, Color.White, RoundedCornerShape(3.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("IC", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black)
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Text("乗り降りIC変更", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
