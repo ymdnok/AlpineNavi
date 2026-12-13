@@ -1247,6 +1247,32 @@ fun NaviScreenInner() {
                         MapTurnPointMarker(mv, nextTurn.loc, camTick, me)
                     }
                 }
+                // 施設名称ラベルは地図パン中も表示し続ける。十字・ズーム以外のUI非表示制御から分離。
+                route?.let { facilityRoute ->
+                    if (facilityRoute.steps.any { it.highway || it.type == "on ramp" || it.type == "off ramp" }) {
+                        val mapFacilities = highwayFacilityLookup?.facilities.orEmpty()
+                            .filter { it.latitude != null && it.longitude != null }
+                            .sortedBy { it.routeProgressMeters ?: Double.MAX_VALUE }
+                        mapFacilities.forEach { facility ->
+                            MapHighwayFacilityMarker(
+                                mv = mv,
+                                facility = facility,
+                                selected = facility.facilityId == highwayFacilityLookup?.facilities
+                                    ?.getOrNull(selectedHighwayFacilityIndex)?.facilityId,
+                                tick = camTick,
+                                gpsPoint = me,
+                                onClick = {
+                                    val index = highwayFacilityLookup?.facilities
+                                        ?.indexOfFirst { it.facilityId == facility.facilityId } ?: -1
+                                    if (index >= 0) {
+                                        Sfx.play(Sfx.CLICK)
+                                        selectedHighwayFacilityIndex = index
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
                 // 地図操作中は十字とズーム操作だけを残し、その他の地図UIを一時的に隠す。
                 if (!mapBrowseMoving) {
                 // MapView上には診断表示を置かず、親Boxの最前面に表示する
@@ -1259,32 +1285,6 @@ fun NaviScreenInner() {
                 route?.let { rt ->
                     val t1 = camTick
                     val t2 = me
-                    // 進行方向の高速道路施設を地図上にも表示する。位置が確認できる施設だけを対象にする。
-                    if (rt.steps.any { it.highway || it.type == "on ramp" || it.type == "off ramp" }) {
-                        // ルート上で取得済みの施設は進行距離に関係なく保持し、
-                        // 地図をパンしたとき画面内に入った施設名も表示できるようにする。
-                        val mapFacilities = highwayFacilityLookup?.facilities.orEmpty()
-                            .filter { it.latitude != null && it.longitude != null }
-                            .sortedBy { it.routeProgressMeters ?: Double.MAX_VALUE }
-                        mapFacilities.forEach { facility ->
-                            MapHighwayFacilityMarker(
-                                mv = mv,
-                                facility = facility,
-                                selected = facility.facilityId == highwayFacilityLookup?.facilities
-                                    ?.getOrNull(selectedHighwayFacilityIndex)?.facilityId,
-                                tick = t1,
-                                gpsPoint = t2,
-                                onClick = {
-                                    val index = highwayFacilityLookup?.facilities
-                                        ?.indexOfFirst { it.facilityId == facility.facilityId } ?: -1
-                                    if (index >= 0) {
-                                        Sfx.play(Sfx.CLICK)
-                                        selectedHighwayFacilityIndex = index
-                                    }
-                                }
-                            )
-                        }
-                    }
                     for ((i, v) in rt.vias.withIndex()) {
                         if (i < arrivedVia) continue
                         val num = if (rt.vias.size >= 2) (i + 2).toString() else null
