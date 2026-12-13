@@ -2701,8 +2701,8 @@ fun TurnMap(
     }
     val center = step.loc
     val distNow = if (me != null) dist(me, center) else 80f
-    // 50m相当の固定表示。距離による自動ズームは行わない。
-    val z = 17.5
+    // 100m相当の固定表示。距離による自動ズームは行わない。
+    val z = 16.5
     val bearing = if (heading >= 0) heading else 0.0
     var turnMapView by remember { mutableStateOf<MapView?>(null) }
     // 毎秒、現在のGPS位置を基準に右パネル地図全体を再センタリングする。
