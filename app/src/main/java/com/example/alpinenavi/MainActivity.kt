@@ -3328,7 +3328,7 @@ private fun MapHighwayFacilityMarker(
         HighwayFacilityType.REST_AREA -> "SA/PA"
     }
     val color = when (facility.type) {
-        HighwayFacilityType.IC, HighwayFacilityType.JCT -> Color(0xFF245B9B)
+        HighwayFacilityType.IC, HighwayFacilityType.SMART_IC, HighwayFacilityType.JCT -> Color(0xFF245B9B)
         HighwayFacilityType.SA, HighwayFacilityType.PA, HighwayFacilityType.REST_AREA -> Color(0xFF16834A)
     }
     val width = with(LocalDensity.current) { 42.dp.roundToPx() }
