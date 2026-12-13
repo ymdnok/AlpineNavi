@@ -687,55 +687,65 @@ fun NaviScreenInner() {
         // ルート選択画面では現在地から目的地までの全ルートが左側地図に収まるように表示する。
         // 右側の候補パネル分を除いた表示領域で縮尺を計算し、長距離でも全体を見渡せるようにする。
         // ルート選択・IC変更後プレビューでは、現在選択されているルート全体を表示範囲の基準にする。
-        val fitRoute = selectedRoute ?: recR
+        val fitRoute = selectedRoute ?: recR ?: routeOptions.firstOrNull()
         if (showRouteOptions && fitRoute != null && fitRoute.pts.isNotEmpty() && m.width > 0 && m.height > 0) {
-            val points = fitRoute.pts
-            val minLat = points.minOf { it.latitude() }.coerceIn(-85.0, 85.0)
-            val maxLat = points.maxOf { it.latitude() }.coerceIn(-85.0, 85.0)
-            val minLon = points.minOf { it.longitude() }
-            val maxLon = points.maxOf { it.longitude() }
-            fun mercatorY(lat: Double): Double {
-                val rad = Math.toRadians(lat.coerceIn(-85.0, 85.0))
-                return (1.0 - kotlin.math.ln(kotlin.math.tan(rad) + 1.0 / kotlin.math.cos(rad)) / Math.PI) / 2.0
+            // ルート形状の全点に、実際の現在地マークと経由地マークの座標も加えて範囲を求める。
+            // 目的地マークはルート終点に置かれるため、fitRoute.pts.last() がその座標を含む。
+            val points = buildList {
+                addAll(fitRoute.pts)
+                me?.let { add(it) }
+                fitRoute.vias.forEach { add(it.first) }
+            }.filter { point ->
+                point.longitude().isFinite() && point.latitude().isFinite() &&
+                    point.longitude() in -180.0..180.0 && point.latitude() in -90.0..90.0
             }
-            val left = (minLon + 180.0) / 360.0
-            val right = (maxLon + 180.0) / 360.0
-            val top = mercatorY(minLat)
-            val bottom = mercatorY(maxLat)
-            val spanX = (right - left).coerceAtLeast(1e-7)
-            val spanY = (bottom - top).coerceAtLeast(1e-7)
-            val density = ctx.resources.displayMetrics.density.toDouble()
-            // MapView自体が左側地図の全表示領域。右パネル分をさらに半分にしない。
-            // ルート線の両端を含む全座標を、この地図領域内に収める。
-            val safeRight = 16.0 * density
-            val safeTop = (132.0 * density).coerceAtMost(m.height * 0.30)
-            val safeBottom = 52.0 * density
-            val hasEntrancePanel = fitRoute.steps.any {
-                it.highway || it.type == "on ramp" || it.type == "off ramp"
+            if (points.isNotEmpty()) {
+                val minLat = points.minOf { it.latitude() }.coerceIn(-85.0, 85.0)
+                val maxLat = points.maxOf { it.latitude() }.coerceIn(-85.0, 85.0)
+                val minLon = points.minOf { it.longitude() }
+                val maxLon = points.maxOf { it.longitude() }
+                fun mercatorY(lat: Double): Double {
+                    val rad = Math.toRadians(lat.coerceIn(-85.0, 85.0))
+                    return (1.0 - kotlin.math.ln(kotlin.math.tan(rad) + 1.0 / kotlin.math.cos(rad)) / Math.PI) / 2.0
+                }
+                val left = (minLon + 180.0) / 360.0
+                val right = (maxLon + 180.0) / 360.0
+                // Mercator Yは北へ行くほど小さくなる。top=北端、bottom=南端の順で必ず正の幅にする。
+                val top = mercatorY(maxLat)
+                val bottom = mercatorY(minLat)
+                val spanX = (right - left).coerceAtLeast(1e-7)
+                val spanY = (bottom - top).coerceAtLeast(1e-7)
+                val density = ctx.resources.displayMetrics.density.toDouble()
+                // MapView自体が左側地図の全表示領域。右パネル分をさらに半分にしない。
+                val safeRight = 16.0 * density
+                // 入口ICパネルと左上表示は上側余白で避け、左下の交通/コンパス表示分だけ横を空ける。
+                val safeTop = (132.0 * density).coerceAtMost(m.height * 0.30)
+                val safeBottom = 52.0 * density
+                val safeLeft = (112.0 * density).coerceAtMost(m.width * 0.42)
+                val availableWidth = (m.width - safeLeft - safeRight).coerceAtLeast(120.0)
+                val availableHeight = (m.height - safeTop - safeBottom).coerceAtLeast(120.0)
+                // 端点マーカーが表示領域の端に触れないよう、範囲に余裕を残す。
+                val zoomX = kotlin.math.ln((availableWidth * 0.90) / (512.0 * spanX)) / kotlin.math.ln(2.0)
+                val zoomY = kotlin.math.ln((availableHeight * 0.90) / (512.0 * spanY)) / kotlin.math.ln(2.0)
+                val zoom = (minOf(zoomX, zoomY) - 0.08).coerceIn(0.0, 17.0)
+                val worldScale = 512.0 * Math.pow(2.0, zoom)
+                // ルート全体の外接範囲の中心を安全表示領域の中心へ合わせる。
+                // 現在地・目的地のどちらか一方を画面中央に固定しない。
+                val safeCenterX = (safeLeft + m.width - safeRight) / 2.0
+                val safeCenterY = (safeTop + m.height - safeBottom) / 2.0
+                val centerX = (left + right) / 2.0 + (m.width / 2.0 - safeCenterX) / worldScale
+                val centerY = (top + bottom) / 2.0 + (safeCenterY - m.height / 2.0) / worldScale
+                val centerLon = centerX * 360.0 - 180.0
+                val centerLat = Math.toDegrees(kotlin.math.atan(kotlin.math.sinh(Math.PI * (1.0 - 2.0 * centerY))))
+                m.mapboxMap.setCamera(CameraOptions.Builder()
+                    .center(Point.fromLngLat(centerLon, centerLat))
+                    .zoom(zoom)
+                    .bearing(0.0)
+                    .pitch(0.0)
+                    .padding(EdgeInsets(0.0, 0.0, 0.0, 0.0))
+                    .build())
+                camTick++
             }
-            val safeLeft = ((if (hasEntrancePanel) 236.0 else 112.0) * density)
-                .coerceAtMost(m.width * 0.42)
-            val availableWidth = (m.width - safeLeft - safeRight).coerceAtLeast(120.0)
-            val availableHeight = (m.height - safeTop - safeBottom).coerceAtLeast(120.0)
-            // ルート線・端点マーカーが安全領域の境界に触れないよう少し余裕を取る。
-            val zoomX = kotlin.math.ln((availableWidth * 0.90) / (512.0 * spanX)) / kotlin.math.ln(2.0)
-            val zoomY = kotlin.math.ln((availableHeight * 0.90) / (512.0 * spanY)) / kotlin.math.ln(2.0)
-            val zoom = (minOf(zoomX, zoomY) - 0.08).coerceIn(0.0, 17.0)
-            val worldScale = 512.0 * Math.pow(2.0, zoom)
-            // ルート全体の外接範囲の中心を、安全表示領域の中心へ合わせる。
-            // 現在地・目的地のどちらかを画面中央に固定することはしない。
-            val safeCenterX = (safeLeft + m.width - safeRight) / 2.0
-            val safeCenterY = (safeTop + m.height - safeBottom) / 2.0
-            val centerX = (left + right) / 2.0 + (m.width / 2.0 - safeCenterX) / worldScale
-            val centerY = (top + bottom) / 2.0 + (safeCenterY - m.height / 2.0) / worldScale
-            val centerLon = centerX * 360.0 - 180.0
-            val centerLat = Math.toDegrees(kotlin.math.atan(kotlin.math.sinh(Math.PI * (1.0 - 2.0 * centerY))))
-            m.mapboxMap.setCamera(CameraOptions.Builder()
-                .center(Point.fromLngLat(centerLon, centerLat))
-                .zoom(zoom)
-                .padding(EdgeInsets(0.0, 0.0, 0.0, 0.0))
-                .build())
-            camTick++
         }
         // ルート候補ごとに1つのGeoJSONソースだけを更新する。
     }
