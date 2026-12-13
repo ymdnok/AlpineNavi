@@ -3092,7 +3092,10 @@ private fun labelsAndLandmarks(st: Style, lm: Set<String>?) {
     } else "true"
     val highwayFacilityOnly = "[\"!\",[\"in\",[\"get\",\"maki_beta\"],[\"literal\",[\"highway-services\",\"highway-rest-area\"]]]]"
     val filter = "[\"all\",$namedOrIcon,[\"any\",$selected,[\"all\",[\"has\",\"name\"],[\"!\",[\"in\",[\"get\",\"maki\"],[\"literal\",[$makis]]]]]],$highwayFacilityOnly]"
-    runCatching { Value.fromJson(filter).value?.let { st.setStyleLayerProperty("poi-label", "filter", it) } }
+    runCatching {
+        Value.fromJson(ja).value?.let { st.setStyleLayerProperty("poi-label", "text-field", it) }
+        Value.fromJson(filter).value?.let { st.setStyleLayerProperty("poi-label", "filter", it) }
+    }.onFailure { Log.w("POI", "Could not apply Japanese POI labels/filter", it) }
         .onFailure { Log.w("POI", "Could not filter unnamed generic POI dots", it) }
 }
 
