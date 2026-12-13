@@ -67,7 +67,7 @@ fun HighwayFacilityPanel(
     lookupMessage: String? = null
 ) {
     val ordered = orderFacilitiesAlongRoute(facilities)
-        .filter { it.type in setOf(HighwayFacilityType.IC, HighwayFacilityType.JCT, HighwayFacilityType.SA, HighwayFacilityType.PA) }
+        .filter { it.type in setOf(HighwayFacilityType.IC, HighwayFacilityType.JCT, HighwayFacilityType.SA, HighwayFacilityType.PA, HighwayFacilityType.REST_AREA) }
         .filter { currentProgressMeters == null || (it.routeProgressMeters ?: Double.MAX_VALUE) >= currentProgressMeters - 30.0 }
     val pageStart = if (ordered.isEmpty()) 0 else selectedIndex.coerceIn(0, ((ordered.lastIndex) / 3) * 3)
     val page = ordered.drop(pageStart).take(3)
@@ -271,14 +271,14 @@ private fun HighwayFacilityRow(
     onInfoClick: () -> Unit
 ) {
     val isJct = facility.type == HighwayFacilityType.JCT
-    val isRest = facility.type == HighwayFacilityType.SA || facility.type == HighwayFacilityType.PA
+    val isRest = facility.type in setOf(HighwayFacilityType.SA, HighwayFacilityType.PA, HighwayFacilityType.REST_AREA)
     val displayName = facility.name.replace(Regex("(?i)\\bJC\\b"), "JCT")
     val typeLabel = when (facility.type) {
         HighwayFacilityType.IC -> "IC"
         HighwayFacilityType.JCT -> "JCT"
         HighwayFacilityType.SA -> "SA"
         HighwayFacilityType.PA -> "PA"
-        HighwayFacilityType.REST_AREA -> ""
+        HighwayFacilityType.REST_AREA -> "SA/PA"
     }
     // 種別・名称は色付きの帯を敷かず、施設リストの緑背景に白文字で直接表示する。
     Row(
