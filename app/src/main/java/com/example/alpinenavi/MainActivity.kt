@@ -1206,7 +1206,7 @@ fun NaviScreenInner() {
                 // 案内文の文字列だけで判定せず、確認済み入口座標と選択ルートを照合する。
                 val entranceIcName = if (showEntranceIcPanel) verifiedEntranceIcName else null
                 if (showEntranceIcPanel) {
-                    Column(Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 8.dp)
+                    Column(Modifier.align(Alignment.TopStart).zIndex(2f).padding(start = 8.dp, top = 8.dp)
                         .widthIn(min = 220.dp, max = 340.dp).background(Color(0xFF078C32), RoundedCornerShape(5.dp))
                         .border(2.dp, Color.White, RoundedCornerShape(5.dp)).padding(horizontal = 18.dp, vertical = 11.dp),
                         horizontalAlignment = Alignment.CenterHorizontally) {
