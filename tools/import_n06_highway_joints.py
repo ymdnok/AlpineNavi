@@ -76,6 +76,12 @@ def main():
         entries = {}
         for feature in data.get("features", []):
             props = feature.get("properties") or {}
+            # N06 is a time-series dataset. Keep only records still in service;
+            # otherwise old relocated/closed ICs and JCTs create duplicates and
+            # can make route matching select obsolete coordinates.
+            end_year = str(props.get("N06_014") or "").strip()
+            if end_year != "9999":
+                continue
             name = str(props.get("N06_018") or props.get("地点名") or "").strip()
             geom = feature.get("geometry") or {}
             coords = geom.get("coordinates") or []
