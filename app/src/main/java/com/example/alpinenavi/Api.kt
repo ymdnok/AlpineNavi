@@ -666,6 +666,14 @@ suspend fun nearbyLandmark(p: Point, token: String): Pair<String, Point>? {
     return name to (bestPt ?: p)
 }
 
+/** 現在地の道路名を取得する。道路名が得られない場合は null。 */
+suspend fun reverseGeocodeRoadName(p: Point, token: String): String? {
+    val j = JSONObject(get("https://api.mapbox.com/geocoding/v5/mapbox.places/" +
+        "${p.longitude()},${p.latitude()}.json?types=address&language=ja&limit=1&access_token=$token"))
+    val f = j.optJSONArray("features")?.optJSONObject(0) ?: return null
+    return f.optString("text").takeIf { it.isNotBlank() }
+}
+
 /** 現在地の緯度経度から、住所らしき文字列を1つ取る */
 suspend fun reverseGeocode(p: Point, token: String): String? {
     val j = JSONObject(get("https://api.mapbox.com/geocoding/v5/mapbox.places/" +
