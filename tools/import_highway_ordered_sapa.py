@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""Import nationwide SA/PA point data from HighwayOrderedDS (CC BY-SA 3.0).
+
+The source documents that some SA/PA coordinates are estimated from kilometre
+posts where direct coordinates are unavailable. Keep this source attribution
+with the generated asset and treat it as a supplemental dataset.
+"""
+import json
+import re
+import urllib.request
+from pathlib import Path
+
+SOURCE_URL = "https://raw.githubusercontent.com/yH3PO4/HighwayOrderedDS/main/data/highway_point.geojson"
+REPOSITORY_URL = "https://github.com/yH3PO4/HighwayOrderedDS"
+OUT = Path("app/src/main/assets/highway_sapa.json")
+
+
+def classify(name):
+    normalized = name.replace(" ", "").replace("　", "")
+    if re.search(r"(?:PA|パーキングエリア)$|ＰＡ$", normalized, re.IGNORECASE):
+        return "PA"
+    if re.search(r"(?:SA|サービスエリア)$|ＳＡ$", normalized, re.IGNORECASE):
+        return "SA"
+    return "REST_AREA"
+
+
+def main():
+    request = urllib.request.Request(
+        SOURCE_URL,
+        headers={"User-Agent": "AlpineNavi-data-import/1.0"},
+    )
+    with urllib.request.urlopen(request, timeout=60) as response:
+        source = json.loads(response.read().decode("utf-8"))
+
+    entries = {}
+    for feature in source.get("features", []):
+        props = feature.get("properties") or {}
+        if str(props.get("is_SAPA", "0")).strip() not in ("1", "1.0", "True", "true"):
+            continue
+        name = str(props.get("name") or "").strip()
+        geometry = feature.get("geometry") or {}
+        coords = geometry.get("coordinates") or []
+        if not name or len(coords) < 2:
+            continue
+        lon, lat = float(coords[0]), float(coords[1])
+        if not (-180 <= lon <= 180 and -90 <= lat <= 90):
+            continue
+        facility_type = classify(name)
+        key = (name, round(lon, 7), round(lat, 7))
+        entries[key] = {
+            "name": name,
+            "road_name": str(props.get("road_name") or "").strip(),
+            "type": facility_type,
+            "lon": lon,
+            "lat": lat,
+        }
+
+    if not entries:
+        raise RuntimeError("No nationwide SA/PA records found; refusing to create an empty asset")
+
+    result = sorted(entries.values(), key=lambda item: (item["road_name"], item["name"], item["lon"]))
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    OUT.write_text(
+        json.dumps({
+            "source": REPOSITORY_URL,
+            "license": "CC BY-SA 3.0",
+            "note": "Supplemental nationwide data; some SA/PA coordinates are estimated from kilometre posts.",
+            "count": len(result),
+            "entries": result,
+        }, ensure_ascii=False, separators=(",", ":")) + "\n",
+        encoding="utf-8",
+    )
+    counts = {kind: sum(1 for item in result if item["type"] == kind)
+              for kind in ("SA", "PA", "REST_AREA")}
+    print("Generated", OUT, "with", len(result), "SA/PA points:", counts)
+
+
+if __name__ == "__main__":
+    main()
