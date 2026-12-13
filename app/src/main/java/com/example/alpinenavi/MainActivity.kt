@@ -2661,8 +2661,24 @@ fun TurnMap(
     val ctx = LocalContext.current
     val center = step.loc
     val distNow = if (me != null) dist(me, center) else 80f
-    val z = (18.8 - (distNow.coerceIn(15f, 260f) / 260f) * 3.0).toDouble()
+    // カウントダウン地図だけを自動スケール。接近時は約50mスケールを下限にして
+    // 直前に必要以上に拡大し続けない。遠方では距離に応じて段階的に引く。
+    val z = (18.6 - (distNow.coerceIn(50f, 300f) / 300f) * 2.8).toDouble()
     val bearing = if (heading >= 0) heading else 0.0
+    // 全ルートではなく、現在地から今回の曲がる地点までの区間だけを表示する。
+    // 既存のMapbox現在地マークはそのまま使い、進行方向を上にした地図上で
+    // ルート線が現在地から曲がる地点へつながるようにする。
+    val countdownRoute = if (me != null && pts.isNotEmpty()) {
+        val startIndex = pts.indices.minByOrNull { dist(me, pts[it]) } ?: 0
+        val endIndex = pts.indices.minByOrNull { dist(step.loc, pts[it]) } ?: pts.lastIndex
+        if (startIndex <= endIndex) {
+            listOf(me) + pts.subList(startIndex, endIndex + 1) + listOf(step.loc)
+        } else {
+            listOf(me, step.loc)
+        }
+    } else {
+        listOf(step.loc)
+    }
     val direction = when (step.modifier) {
         "left" -> "↰"
         "right" -> "↱"
@@ -2690,7 +2706,7 @@ fun TurnMap(
                     scrollEnabled = false; pinchToZoomEnabled = false; rotateEnabled = false
                     pitchEnabled = false; doubleTapToZoomInEnabled = false; quickZoomEnabled = false
                 }
-                applyStyle(m, night, pts) {
+                applyStyle(m, night, countdownRoute) {
                     m.tag = night
                     m.location.updateSettings {
                         enabled = true
