@@ -3815,16 +3815,14 @@ private fun AlpineSearchPanel(
                         center = Offset(w * .5f, h * .32f))
                 }
                 "名称" -> Text("あ", color = Color(0xFFE66BFF), fontSize = 39.sp, fontWeight = FontWeight.Bold)
-                "電話番号" -> Text("☎", color = Color(0xFF36D66B), fontSize = 38.sp,
+                "電話番号" -> Text("📞", fontSize = 36.sp,
                     modifier = Modifier.graphicsLayer(scaleX = -1f))
-                "周辺" -> Canvas(Modifier.size(42.dp)) {
-                    val cx = size.width / 2f; val cy = size.height / 2f
-                    drawCircle(Color(0xFFFF4545), radius = size.minDimension * .38f,
-                        style = Stroke(width = 3.dp.toPx()))
-                    drawCircle(Color(0xFFFF4545), radius = size.minDimension * .13f)
-                    drawLine(Color(0xFFFF4545), Offset(cx, 0f), Offset(cx, size.height), 2.dp.toPx())
-                    drawLine(Color(0xFFFF4545), Offset(0f, cy), Offset(size.width, cy), 2.dp.toPx())
-                }
+                "周辺" -> Image(
+                    painter = painterResource(R.drawable.alpine_puck),
+                    contentDescription = null,
+                    modifier = Modifier.size(42.dp),
+                    colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color(0xFFFF3030))
+                )
                 "ジャンル" -> Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         Box(Modifier.size(22.dp, 20.dp).background(Color(0xFF087F4C), RoundedCornerShape(3.dp)), contentAlignment = Alignment.Center) {
