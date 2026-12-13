@@ -595,7 +595,7 @@ fun NaviScreenInner() {
     // ALPINE風に現在地を画面中央より下へ置き、進行方向の地図を広く見せる。
     // Mapboxの表示余白だけを変え、GPS座標・位置情報そのものには触れない。
     fun navigationMapPadding(view: MapView, rightInset: Double = 0.0): EdgeInsets =
-        EdgeInsets(view.height.toDouble() * 0.26, 0.0, 0.0, rightInset)
+        EdgeInsets(view.height.toDouble() * 0.30, 0.0, 0.0, rightInset)
     // 施設リスト表示中は左側地図の100dpが地上610mになる縮尺に固定する。
     var wasAuxiliaryScreenOpen by remember { mutableStateOf(false) }
     // AndroidViewの位置更新リスナーは生成時の値を捕捉するため、最新の表示状態を参照する。
@@ -1249,7 +1249,7 @@ fun NaviScreenInner() {
                 if (estimating) Image(
                     painterResource(R.drawable.alpine_puck), null,
                     Modifier.size(64.dp).align(Alignment.Center)
-                        .offset { IntOffset(0, (mv?.height ?: 0) * 13 / 100) }
+                        .offset { IntOffset(0, (mv?.height ?: 0) * 15 / 100) }
                 )
                 route?.let { rt ->
                     val t1 = camTick
@@ -1831,14 +1831,14 @@ fun NaviScreenInner() {
             Box(Modifier.width(1.dp).height(46.dp).background(Color(0xFFBFC3C7)))
             run {
                 val barEnabled = nowPlaying.isNotEmpty()
-                Box(Modifier.weight(1f).height(38.dp).offset(y = (-7).dp)
+                Box(Modifier.weight(1f).height(34.dp).offset(y = (-7).dp)
                     .padding(horizontal = 18.dp)
-                    .background(Color(0xFF292929), RoundedCornerShape(3.dp))
+                    .background(Color(0xE6292929), RoundedCornerShape(3.dp))
                     .clickable {
                         if (barEnabled) { Sfx.play(Sfx.CLICK); showSongOnBar = !showSongOnBar }
                     }.padding(horizontal = 10.dp), Alignment.Center) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                        Text(if (showSongOnBar && nowPlaying.isNotEmpty()) "♪" else "➤", color = Color.White, fontSize = 15.sp)
+                        Text(if (showSongOnBar && nowPlaying.isNotEmpty()) "♪" else "▲", color = Color.White, fontSize = 15.sp)
                         Spacer(Modifier.width(6.dp))
                         val barText = if (showSongOnBar && nowPlaying.isNotEmpty()) nowPlaying
                             else currentAddress.ifEmpty { "現在地を取得中です" }
@@ -3728,9 +3728,9 @@ private fun AlpineSearchPanel(
             .border(2.dp, Color(0xFF667D91), RoundedCornerShape(10.dp))) {
             when (page) {
                 "menu" -> {
-                    header("目的地検索", false)
+                    header("目的地検索")
                     Row(Modifier.weight(1f)) {
-                        Column(Modifier.width(120.dp).fillMaxHeight().background(Color(0xA0182433))) {
+                        Column(Modifier.width(120.dp).fillMaxHeight().background(Color(0xB8303B49))) {
                             val navItems = listOf("検索", "履歴", "登録地点")
                             navItems.forEachIndexed { index, label ->
                                 val selected = (label == "検索" && page == "menu") ||
@@ -3764,7 +3764,7 @@ private fun AlpineSearchPanel(
                                 }
                             }
                             Box(Modifier.fillMaxWidth().height(42.dp)
-                                .background(Color(0xA0182433), RoundedCornerShape(4.dp))
+                                .background(Color(0xB8303B49), RoundedCornerShape(4.dp))
                                 .border(1.dp, Color.White, RoundedCornerShape(4.dp))
                                 .clickable { Sfx.play(Sfx.CLICK); onSettings() },
                                 contentAlignment = Alignment.Center) {
