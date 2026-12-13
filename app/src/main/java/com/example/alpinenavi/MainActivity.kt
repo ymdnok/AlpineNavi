@@ -1716,6 +1716,60 @@ fun NaviScreenInner() {
         )
     }
 
+    if (showGuidanceSettings) {
+        GuidanceSettingsScreen(
+            onClose = { showGuidanceSettings = false },
+            onDemo = {
+                if (route != null) {
+                    demoMode = true
+                    estimating = true
+                    mv?.location?.updateSettings { enabled = false }
+                    showGuidanceSettings = false
+                } else floatingNotice = "案内中のルートがありません"
+            },
+            onIcSettings = {
+                icPattern = 1
+                icPage = 0
+                showGuidanceSettings = false
+                showIcSettings = true
+            }
+        )
+    }
+    if (showIcSettings) {
+        val routeIcList = orderFacilitiesAlongRoute(highwayFacilityLookup?.facilities.orEmpty())
+            .filter { it.type == HighwayFacilityType.IC }
+        IcSelectionScreen(
+            facilities = routeIcList,
+            pattern = icPattern,
+            page = icPage,
+            roadName = routeIcList.firstNotNullOfOrNull { it.roadName }
+                ?: route?.steps?.firstOrNull { it.highway }?.label?.takeIf { it.isNotBlank() }
+                ?: "高速道路",
+            selectedEntry = selectedEntryIc,
+            selectedExit = selectedExitIc,
+            onPatternChange = { icPattern = it; icPage = 0 },
+            onPageChange = { icPage = it },
+            onSelect = { facility ->
+                if (icPattern == 1) selectedEntryIc = facility else selectedExitIc = facility
+            },
+            onBack = { showIcSettings = false; showGuidanceSettings = true },
+            onConfirm = {
+                val activeRoute = route
+                if (activeRoute != null) {
+                    val chosen = listOfNotNull(selectedEntryIc, selectedExitIc)
+                    val selectedVias = chosen.mapNotNull { facility ->
+                        val lat = facility.latitude
+                        val lon = facility.longitude
+                        if (lat != null && lon != null) Point.fromLngLat(lon, lat) to facility.name else null
+                    }
+                    val combinedVias = (activeRoute.vias + selectedVias).distinctBy { it.second }
+                    showIcSettings = false
+                    startRouteWithOptions(activeRoute.pts.last(), activeRoute.dest, vias = combinedVias)
+                } else floatingNotice = "ルート情報を取得できません"
+            }
+        )
+    }
+
     if (showSettings) {
         AlpineSettingsScreen(
             dayMode = dayMode,
@@ -3921,5 +3975,141 @@ private fun DisplayModePreview(mode: String) {
         } else {
             drawCircle(Color(0xFF29A9FF), 6.dp.toPx(), Offset(w * 0.5f, h * 0.72f))
         }
+    }
+}
+
+
+@Composable
+private fun GuidanceSettingsScreen(onClose: () -> Unit, onDemo: () -> Unit, onIcSettings: () -> Unit) {
+    Box(Modifier.fillMaxSize().background(Color(0xB8000000)), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.fillMaxWidth(0.96f).fillMaxHeight(0.94f)
+                .background(Color(0xB81D2735), RoundedCornerShape(10.dp))
+                .border(2.dp, Color(0xFF667D91), RoundedCornerShape(10.dp)).padding(12.dp)
+        ) {
+            Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("案内設定", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.weight(1f))
+                Text("↩", color = Color.White, fontSize = 28.sp,
+                    modifier = Modifier.clickable(onClick = onClose).padding(horizontal = 12.dp))
+            }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                Row(Modifier.align(Alignment.CenterEnd).fillMaxWidth(0.58f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    listOf("デモ走行", "乗り降りIC").forEachIndexed { index, label ->
+                        Column(
+                            Modifier.weight(1f).height(150.dp)
+                                .background(Color(0xCC263545), RoundedCornerShape(8.dp))
+                                .border(1.dp, Color(0xFF8196AA), RoundedCornerShape(8.dp))
+                                .clickable { if (index == 0) onDemo() else onIcSettings() }.padding(12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(if (index == 0) "▶" else "⇄", color = Color(0xFFFFD36A), fontSize = 34.sp)
+                            Spacer(Modifier.height(10.dp))
+                            Text(label, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun IcSelectionScreen(
+    facilities: List<HighwayFacility>, pattern: Int, page: Int, roadName: String,
+    selectedEntry: HighwayFacility?, selectedExit: HighwayFacility?,
+    onPatternChange: (Int) -> Unit, onPageChange: (Int) -> Unit,
+    onSelect: (HighwayFacility) -> Unit, onBack: () -> Unit, onConfirm: () -> Unit
+) {
+    val pages = ((facilities.size + 4) / 5).coerceAtLeast(1)
+    val currentPage = page.coerceIn(0, pages - 1)
+    val visible = facilities.drop(currentPage * 5).take(5)
+    val selected = if (pattern == 1) selectedEntry else selectedExit
+    Box(Modifier.fillMaxSize().background(Color(0xFF101820)).padding(12.dp)) {
+        Column(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxWidth().height(42.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("IC設定", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.weight(1f))
+                Text("↩", color = Color.White, fontSize = 28.sp,
+                    modifier = Modifier.clickable(onClick = onBack).padding(horizontal = 10.dp))
+            }
+            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(0.48f).fillMaxHeight()) {
+                    Text("出入口切替", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("高速道路入口", color = if (pattern == 1) Color(0xFFFFD36A) else Color.LightGray,
+                            modifier = Modifier.weight(1f), fontSize = 14.sp)
+                        Text("→", color = Color.White, fontSize = 25.sp,
+                            modifier = Modifier.clickable { onPatternChange(2) }.padding(horizontal = 10.dp))
+                    }
+                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("高速道路出口", color = if (pattern == 2) Color(0xFFFFD36A) else Color.LightGray,
+                            modifier = Modifier.weight(1f), fontSize = 14.sp)
+                        Text("←", color = Color.White, fontSize = 25.sp,
+                            modifier = Modifier.clickable { onPatternChange(1) }.padding(horizontal = 10.dp))
+                    }
+                    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.Top) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("↑", color = Color.White, fontSize = 24.sp,
+                                modifier = Modifier.clickable { if (currentPage > 0) onPageChange(currentPage - 1) }.padding(3.dp))
+                            Text("↓", color = Color.White, fontSize = 24.sp,
+                                modifier = Modifier.clickable { if (currentPage < pages - 1) onPageChange(currentPage + 1) }.padding(3.dp))
+                        }
+                        Spacer(Modifier.width(7.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text("パターン" + pattern + if (pattern == 1) "（入口）" else "（出口）",
+                                color = Color(0xFFFFD36A), fontSize = 13.sp)
+                            visible.forEach { facility ->
+                                Box(
+                                    Modifier.fillMaxWidth().height(38.dp)
+                                        .background(if (selected?.facilityId == facility.facilityId) Color(0xFF80601C) else Color(0xFF263545), RoundedCornerShape(4.dp))
+                                        .border(1.dp, if (selected?.facilityId == facility.facilityId) Color(0xFFFFD36A) else Color(0xFF667D91), RoundedCornerShape(4.dp))
+                                        .clickable { onSelect(facility) }.padding(horizontal = 8.dp),
+                                    contentAlignment = Alignment.CenterStart
+                                ) {
+                                    Text(facility.name, color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                            if (visible.isEmpty()) Text("ルート沿いのIC情報がありません", color = Color.LightGray, fontSize = 12.sp)
+                        }
+                    }
+                }
+                Column(Modifier.weight(0.52f).fillMaxHeight()) {
+                    Text(roadName, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(bottom = 10.dp))
+                    IcChoiceCard("IN", selectedEntry?.name ?: "入口ICを選択", selectedEntry != null)
+                    Box(Modifier.fillMaxWidth().height(30.dp), contentAlignment = Alignment.Center) {
+                        Text("↓", color = Color.White, fontSize = 25.sp)
+                    }
+                    IcChoiceCard("OUT", selectedExit?.name ?: "出口ICを選択", selectedExit != null)
+                    Spacer(Modifier.weight(1f))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        Box(
+                            Modifier.width(124.dp).height(48.dp)
+                                .background(Color(0xFF8A5B00), RoundedCornerShape(5.dp))
+                                .border(1.dp, Color(0xFFFFD36A), RoundedCornerShape(5.dp))
+                                .clickable(onClick = onConfirm),
+                            contentAlignment = Alignment.Center
+                        ) { Text("決定", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun IcChoiceCard(kind: String, name: String, selected: Boolean) {
+    Row(
+        Modifier.fillMaxWidth().height(78.dp)
+            .background(Color(0xFF263545), RoundedCornerShape(6.dp))
+            .border(1.dp, if (selected) Color(0xFFFFD36A) else Color(0xFF71869A), RoundedCornerShape(6.dp))
+            .padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(kind, color = Color(0xFFFFD36A), fontSize = 18.sp, fontWeight = FontWeight.Black)
+        Spacer(Modifier.width(14.dp))
+        Text(name, color = Color.White, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
