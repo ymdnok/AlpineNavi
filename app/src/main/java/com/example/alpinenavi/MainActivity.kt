@@ -3982,7 +3982,7 @@ private fun GuidanceSettingsScreen(onClose: () -> Unit, onDemo: () -> Unit, onIc
         Column(
             Modifier.fillMaxWidth(0.96f).fillMaxHeight(0.94f)
                 .background(Color(0xB81D2735), RoundedCornerShape(10.dp))
-                .border(2.dp, Color(0xFF667D91), RoundedCornerShape(10.dp)).padding(12.dp)
+                .border(2.dp, Color(0xFF667D91), RoundedCornerShape(10.dp)).padding(14.dp)
         ) {
             Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("案内設定", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
@@ -3990,46 +3990,42 @@ private fun GuidanceSettingsScreen(onClose: () -> Unit, onDemo: () -> Unit, onIc
                 Text("↩", color = Color.White, fontSize = 28.sp,
                     modifier = Modifier.clickable { Sfx.play(Sfx.CLICK); onClose() }.padding(horizontal = 12.dp))
             }
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                Row(Modifier.align(Alignment.CenterEnd).fillMaxWidth(0.58f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Column(
-                        Modifier.weight(1f).height(150.dp)
-                            .background(Color(0xCC263545), RoundedCornerShape(8.dp))
-                            .border(1.dp, Color(0xFF8196AA), RoundedCornerShape(8.dp))
-                            .clickable { Sfx.play(Sfx.CLICK); onDemo() }.padding(12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Box(
-                            Modifier.size(width = 76.dp, height = 48.dp)
-                                .background(Color.Black, RoundedCornerShape(3.dp))
-                                .border(2.dp, Color.White, RoundedCornerShape(3.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("DEMO", color = Color(0xFF4FD8FF), fontSize = 21.sp, fontWeight = FontWeight.Black)
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        Text("デモ走行", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Row(
+                Modifier.weight(1f).fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    Modifier.weight(1f).fillMaxHeight(0.78f)
+                        .background(Color(0xCC263545), RoundedCornerShape(8.dp))
+                        .border(1.dp, Color(0xFF8196AA), RoundedCornerShape(8.dp))
+                        .clickable { Sfx.play(Sfx.CLICK); onDemo() }.padding(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Box(Modifier.size(width = 88.dp, height = 54.dp)
+                        .background(Color.Black, RoundedCornerShape(3.dp))
+                        .border(2.dp, Color.White, RoundedCornerShape(3.dp)), contentAlignment = Alignment.Center) {
+                        Text("DEMO", color = Color(0xFF4FD8FF), fontSize = 23.sp, fontWeight = FontWeight.Black)
                     }
-                    Column(
-                        Modifier.weight(1f).height(150.dp)
-                            .background(Color(0xCC263545), RoundedCornerShape(8.dp))
-                            .border(1.dp, Color(0xFF8196AA), RoundedCornerShape(8.dp))
-                            .clickable { Sfx.play(Sfx.CLICK); onIcSettings() }.padding(12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Box(
-                            Modifier.size(width = 76.dp, height = 48.dp)
-                                .background(Color(0xFF1B2233), RoundedCornerShape(3.dp))
-                                .border(2.dp, Color.White, RoundedCornerShape(3.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("IC", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black)
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        Text("乗り降りIC変更", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(12.dp))
+                    Text("デモ走行", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                }
+                Column(
+                    Modifier.weight(1f).fillMaxHeight(0.78f)
+                        .background(Color(0xCC263545), RoundedCornerShape(8.dp))
+                        .border(1.dp, Color(0xFF8196AA), RoundedCornerShape(8.dp))
+                        .clickable { Sfx.play(Sfx.CLICK); onIcSettings() }.padding(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Box(Modifier.size(width = 88.dp, height = 54.dp)
+                        .background(Color(0xFF202B3B), RoundedCornerShape(3.dp))
+                        .border(2.dp, Color.White, RoundedCornerShape(3.dp)), contentAlignment = Alignment.Center) {
+                        Text("IC", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Black)
                     }
+                    Spacer(Modifier.height(12.dp))
+                    Text("乗り降りIC変更", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -4047,73 +4043,78 @@ private fun IcSelectionScreen(
     val currentPage = page.coerceIn(0, pages - 1)
     val visible = facilities.drop(currentPage * 5).take(5)
     val selected = if (pattern == 1) selectedEntry else selectedExit
-    Box(Modifier.fillMaxSize().background(Color(0xFF101820)).padding(12.dp)) {
-        Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().height(42.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("IC設定", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+    val muted = Color(0xFF20242B)
+    val panel = Color(0xFF11151B)
+    val line = Color(0xFF68717C)
+    Box(Modifier.fillMaxSize().background(Color(0xFF090C11)).padding(8.dp)) {
+        Column(Modifier.fillMaxSize().border(1.dp, line).background(panel).padding(8.dp)) {
+            Row(Modifier.fillMaxWidth().height(38.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("IC設定", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
-                Text("↩", color = Color.White, fontSize = 28.sp,
-                    modifier = Modifier.clickable { Sfx.play(Sfx.CLICK); onBack() }.padding(horizontal = 10.dp))
+                Box(Modifier.size(width = 48.dp, height = 36.dp).background(muted).border(1.dp, line)
+                    .clickable { Sfx.play(Sfx.CLICK); onBack() }, contentAlignment = Alignment.Center) {
+                    Text("↩", color = Color.White, fontSize = 25.sp)
+                }
             }
-            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(0.48f).fillMaxHeight()) {
-                    Text("出入口切替", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("高速道路入口", color = if (pattern == 1) Color(0xFFFFD36A) else Color.LightGray,
-                            modifier = Modifier.weight(1f), fontSize = 14.sp)
-                        Text("→", color = Color.White, fontSize = 25.sp,
-                            modifier = Modifier.clickable { Sfx.play(Sfx.CLICK); onPatternChange(2) }.padding(horizontal = 10.dp))
+            Row(Modifier.fillMaxWidth().height(42.dp).padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("出入口切換", color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(0.8f))
+                Box(Modifier.weight(1.5f).fillMaxHeight().background(muted).border(1.dp, line), contentAlignment = Alignment.Center) {
+                    Text(roadName, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                }
+                Text(if (pattern == 1) "▶" else "◀", color = Color.White, fontSize = 22.sp,
+                    modifier = Modifier.clickable { Sfx.play(Sfx.CLICK); onPatternChange(if (pattern == 1) 2 else 1) }.padding(horizontal = 12.dp))
+            }
+            Row(Modifier.weight(1f).fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1.05f).fillMaxHeight()) {
+                    Row(Modifier.fillMaxWidth().height(32.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f).fillMaxHeight().background(muted).border(1.dp, line)
+                            .clickable { Sfx.play(Sfx.CLICK); if (currentPage > 0) onPageChange(currentPage - 1) },
+                            contentAlignment = Alignment.Center) { Text("▲", color = Color.White, fontSize = 19.sp) }
+                        Spacer(Modifier.width(5.dp))
+                        Box(Modifier.weight(1f).fillMaxHeight().background(muted).border(1.dp, line)
+                            .clickable { Sfx.play(Sfx.CLICK); if (currentPage < pages - 1) onPageChange(currentPage + 1) },
+                            contentAlignment = Alignment.Center) { Text("▼", color = Color.White, fontSize = 19.sp) }
                     }
-                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("高速道路出口", color = if (pattern == 2) Color(0xFFFFD36A) else Color.LightGray,
-                            modifier = Modifier.weight(1f), fontSize = 14.sp)
-                        Text("←", color = Color.White, fontSize = 25.sp,
-                            modifier = Modifier.clickable { Sfx.play(Sfx.CLICK); onPatternChange(1) }.padding(horizontal = 10.dp))
-                    }
-                    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.Top) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("↑", color = Color.White, fontSize = 24.sp,
-                                modifier = Modifier.clickable { Sfx.play(Sfx.CLICK); if (currentPage > 0) onPageChange(currentPage - 1) }.padding(3.dp))
-                            Text("↓", color = Color.White, fontSize = 24.sp,
-                                modifier = Modifier.clickable { Sfx.play(Sfx.CLICK); if (currentPage < pages - 1) onPageChange(currentPage + 1) }.padding(3.dp))
+                    Text(if (pattern == 1) "入口ICを選択" else "出口ICを選択",
+                        color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(vertical = 4.dp))
+                    visible.forEach { facility ->
+                        val active = selected?.facilityId == facility.facilityId
+                        Box(Modifier.fillMaxWidth().weight(1f).padding(vertical = 2.dp)
+                            .background(if (active) Color(0xFF68737F) else muted, RoundedCornerShape(2.dp))
+                            .border(if (active) 2.dp else 1.dp, if (active) Color.White else line)
+                            .clickable { Sfx.play(Sfx.CLICK); onSelect(facility) }.padding(horizontal = 9.dp),
+                            contentAlignment = Alignment.CenterStart) {
+                            Text(facility.name, color = Color.White, fontSize = 15.sp, maxLines = 1)
                         }
-                        Spacer(Modifier.width(7.dp))
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text("パターン" + pattern + if (pattern == 1) "（入口）" else "（出口）",
-                                color = Color(0xFFFFD36A), fontSize = 13.sp)
-                            visible.forEach { facility ->
-                                Box(
-                                    Modifier.fillMaxWidth().height(38.dp)
-                                        .background(if (selected?.facilityId == facility.facilityId) Color(0xFF80601C) else Color(0xFF263545), RoundedCornerShape(4.dp))
-                                        .border(1.dp, if (selected?.facilityId == facility.facilityId) Color(0xFFFFD36A) else Color(0xFF667D91), RoundedCornerShape(4.dp))
-                                        .clickable { Sfx.play(Sfx.CLICK); onSelect(facility) }.padding(horizontal = 8.dp),
-                                    contentAlignment = Alignment.CenterStart
-                                ) {
-                                    Text(facility.name, color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                            }
-                            if (visible.isEmpty()) Text("ルート沿いのIC情報がありません", color = Color.LightGray, fontSize = 12.sp)
+                    }
+                    if (visible.isEmpty()) {
+                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            Text("IC情報を取得できません", color = Color.LightGray, fontSize = 13.sp)
                         }
                     }
                 }
-                Column(Modifier.weight(0.52f).fillMaxHeight()) {
-                    Text(roadName, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(bottom = 10.dp))
-                    IcChoiceCard("IN", selectedEntry?.name ?: "入口ICを選択", selectedEntry != null)
-                    Box(Modifier.fillMaxWidth().height(30.dp), contentAlignment = Alignment.Center) {
-                        Text("↓", color = Color.White, fontSize = 25.sp)
+                Column(Modifier.weight(0.95f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.weight(1f).fillMaxWidth().background(muted).border(1.dp, line).padding(10.dp)) {
+                        Column {
+                            Text("IN", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Text(selectedEntry?.name ?: "未選択", color = Color.White, fontSize = 17.sp, maxLines = 2)
+                        }
                     }
-                    IcChoiceCard("OUT", selectedExit?.name ?: "出口ICを選択", selectedExit != null)
-                    Spacer(Modifier.weight(1f))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        Box(
-                            Modifier.width(124.dp).height(48.dp)
-                                .background(Color(0xFF8A5B00), RoundedCornerShape(5.dp))
-                                .border(1.dp, Color(0xFFFFD36A), RoundedCornerShape(5.dp))
-                                .clickable { Sfx.play(Sfx.CLICK); onConfirm() },
-                            contentAlignment = Alignment.Center
-                        ) { Text("決定", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+                    Box(Modifier.height(28.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Text("▼", color = Color.White, fontSize = 22.sp)
                     }
+                    Box(Modifier.weight(1f).fillMaxWidth().background(muted).border(1.dp, line).padding(10.dp)) {
+                        Column {
+                            Text("OUT", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Text(selectedExit?.name ?: "未選択", color = Color.White, fontSize = 17.sp, maxLines = 2)
+                        }
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().height(42.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.width(112.dp).fillMaxHeight().background(Color(0xFF303A46)).border(1.dp, Color.White)
+                    .clickable { Sfx.play(Sfx.CLICK); onConfirm() }, contentAlignment = Alignment.Center) {
+                    Text("決定", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
