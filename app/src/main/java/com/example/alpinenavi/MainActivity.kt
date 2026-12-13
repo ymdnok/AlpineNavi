@@ -531,7 +531,7 @@ fun NaviScreenInner() {
     var wasAuxiliaryScreenOpen by remember { mutableStateOf(false) }
     // AndroidViewの位置更新リスナーは生成時の値を捕捉するため、最新の表示状態を参照する。
     val facilityListVisible = rememberUpdatedState(showFacilityList)
-    val auxiliaryScreenOpen = showSearch || showMenu || showSettings || showLm ||
+    val auxiliaryScreenOpen = showSearch || showMenu || showSettings || showGuidanceSettings || showIcSettings || showLm ||
         showRouteOptions || showDest
     // 検索・施設画面を離れて地図へ戻る全経路で、施設用の十字と閲覧状態を同時に解除する。
     fun clearFacilityMapBrowseState() {
@@ -1742,7 +1742,7 @@ fun NaviScreenInner() {
             facilities = routeIcList,
             pattern = icPattern,
             page = icPage,
-            roadName = routeIcList.firstNotNullOfOrNull { it.roadName }
+            roadName = routeIcList.firstNotNullOfOrNull { it.roadName?.takeIf { name -> name.isNotBlank() } }
                 ?: route?.steps?.firstOrNull { it.highway }?.label?.takeIf { it.isNotBlank() }
                 ?: "高速道路",
             selectedEntry = selectedEntryIc,
