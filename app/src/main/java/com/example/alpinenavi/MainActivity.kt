@@ -1456,14 +1456,14 @@ fun NaviScreenInner() {
                         Modifier.align(Alignment.TopEnd).padding(10.dp)
                             .size(width = 54.dp, height = 46.dp)
                             .background(Color(0xDD263548), RoundedCornerShape(7.dp))
-                            .border(1.dp, Color(0xFF91A9C0), RoundedCornerShape(7.dp))
+                            .border(1.dp, Color.White, RoundedCornerShape(7.dp))
                             .clickable {
                                 Sfx.play(Sfx.CLICK)
                                 // ↩ボタンでも施設用十字と地図閲覧状態をまとめて解除する。
                                 clearFacilityMapBrowseState()
                             },
                         contentAlignment = Alignment.Center
-                    ) { Text("↩", modifier = Modifier.offset(y = (-2).dp), color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Bold) }
+                    ) { Text("↩", modifier = Modifier.offset(y = (-5).dp), color = Color.White, fontSize = 44.sp, fontWeight = FontWeight.Bold) }
                 }
                 if (mapBrowseMode || !mapBrowseMoving) {
                     val density = LocalDensity.current.density
@@ -1831,7 +1831,7 @@ fun NaviScreenInner() {
             Box(Modifier.width(1.dp).height(46.dp).background(Color(0xFFBFC3C7)))
             run {
                 val barEnabled = nowPlaying.isNotEmpty()
-                Box(Modifier.weight(1f).height(34.dp).offset(y = (-7).dp)
+                Box(Modifier.weight(1f).height(34.dp).offset(y = (-12).dp)
                     .padding(horizontal = 18.dp)
                     .background(Color(0xE6292929), RoundedCornerShape(3.dp))
                     .clickable {
@@ -4332,8 +4332,15 @@ private fun GuidanceSettingsScreen(onClose: () -> Unit, onDemo: () -> Unit, onIc
             Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("案内設定", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
-                Text("↩", color = Color.White, fontSize = 28.sp,
-                    modifier = Modifier.clickable { Sfx.play(Sfx.CLICK); onClose() }.padding(horizontal = 12.dp))
+                Box(
+                    Modifier.size(width = 48.dp, height = 36.dp)
+                        .border(1.dp, Color.White, RoundedCornerShape(4.dp))
+                        .clickable { Sfx.play(Sfx.CLICK); onClose() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("↩", color = Color.White, fontSize = 34.sp,
+                        modifier = Modifier.offset(y = (-3).dp))
+                }
             }
             Row(
                 Modifier.weight(1f).fillMaxWidth(),
@@ -4396,9 +4403,9 @@ private fun IcSelectionScreen(
             Row(Modifier.fillMaxWidth().height(38.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("IC設定", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
-                Box(Modifier.size(width = 48.dp, height = 36.dp).background(muted).border(1.dp, line)
+                Box(Modifier.size(width = 48.dp, height = 36.dp).background(muted).border(1.dp, Color.White)
                     .clickable { Sfx.play(Sfx.CLICK); onBack() }, contentAlignment = Alignment.Center) {
-                    Text("↩", color = Color.White, fontSize = 25.sp)
+                    Text("↩", color = Color.White, fontSize = 32.sp, modifier = Modifier.offset(y = (-3).dp))
                 }
             }
             Row(Modifier.fillMaxWidth().height(42.dp).padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
