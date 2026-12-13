@@ -3628,7 +3628,7 @@ private fun AlpineSearchPanel(
                     header("目的地検索", false)
                     Row(Modifier.weight(1f)) {
                         Column(Modifier.width(120.dp).fillMaxHeight().background(Color(0xA0182433))) {
-                            val navItems = listOf("検索" to "⌕", "履歴" to "◷", "登録地点" to "●", "設定" to "⚙")
+                            val navItems = listOf("検索" to "⌕", "履歴" to "◷", "登録地点" to "⌖")
                             navItems.forEachIndexed { index, item ->
                                 val label = item.first
                                 val selected = (label == "検索" && page == "menu") ||
@@ -4112,7 +4112,7 @@ private fun AlpineSearchPanel(
                 .border(2.dp, Color(0xFF667D91), RoundedCornerShape(10.dp)).padding(6.dp)) {
                 Text("目的地検索", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.fillMaxWidth().padding(8.dp))
-                listOf("検索" to "⌕", "履歴" to "◷", "登録地点" to "●", "設定" to "⚙").forEachIndexed { index, item ->
+                listOf("検索" to "⌕", "履歴" to "◷", "登録地点" to "⌖").forEachIndexed { index, item ->
                     val selected = (item.first == "履歴" && page == "search_history") ||
                         (item.first == "登録地点" && page == "saved_places")
                     Column(Modifier.fillMaxWidth().weight(1f)) {
