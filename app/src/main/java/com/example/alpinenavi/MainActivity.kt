@@ -3352,9 +3352,10 @@ private fun MapHighwayFacilityMarker(
         HighwayFacilityType.SA, HighwayFacilityType.PA, HighwayFacilityType.REST_AREA -> Color(0xFF16834A)
     }
     val width = with(LocalDensity.current) { 42.dp.roundToPx() }
+    val smartOffsetPx = with(LocalDensity.current) { 8.dp.roundToPx() }
     Column(
         Modifier.offset {
-            val smartOffset = if (isSmartIc) width / 2 + with(LocalDensity.current) { 8.dp.roundToPx() } else -width / 2
+            val smartOffset = if (isSmartIc) width / 2 + smartOffsetPx else -width / 2
             IntOffset(screen.x.toInt() + smartOffset, screen.y.toInt() - width)
         }
             .widthIn(max = 150.dp)
