@@ -19,6 +19,12 @@ data class Step(
     val cornerAlongs: List<Double> = emptyList()
 )
 
+// 音声案内と右パネルで共通のカウントダウン対象・残り交差点数を使う。
+fun Step.countdownIntersectionCount(progressMeters: Double): Int {
+    val targetAlongs = if (turnSignal) signalAlongs else cornerAlongs
+    return targetAlongs.count { it > progressMeters + 5.0 } + 1
+}
+
 data class Route(
     val pts: List<Point>, val sec: Double, val meters: Double, val steps: List<Step>, val dest: String,
     val tunnels: List<IntRange> = emptyList(), val cum: List<Double> = emptyList(),
