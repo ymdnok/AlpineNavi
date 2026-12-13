@@ -67,7 +67,7 @@ fun HighwayFacilityPanel(
     lookupMessage: String? = null
 ) {
     val ordered = orderFacilitiesAlongRoute(facilities)
-        .filter { it.type in setOf(HighwayFacilityType.IC, HighwayFacilityType.JCT, HighwayFacilityType.SA, HighwayFacilityType.PA, HighwayFacilityType.REST_AREA) }
+        .filter { it.type in setOf(HighwayFacilityType.IC, HighwayFacilityType.SMART_IC, HighwayFacilityType.JCT, HighwayFacilityType.SA, HighwayFacilityType.PA, HighwayFacilityType.REST_AREA) }
         .filter { currentProgressMeters == null || (it.routeProgressMeters ?: Double.MAX_VALUE) >= currentProgressMeters - 30.0 }
     val pageStart = if (ordered.isEmpty()) 0 else selectedIndex.coerceIn(0, ((ordered.lastIndex) / 3) * 3)
     val page = ordered.drop(pageStart).take(3)
@@ -275,6 +275,7 @@ private fun HighwayFacilityRow(
     val displayName = facility.name.replace(Regex("(?i)\\bJC\\b"), "JCT")
     val typeLabel = when (facility.type) {
         HighwayFacilityType.IC -> "IC"
+        HighwayFacilityType.SMART_IC -> "SIC"
         HighwayFacilityType.JCT -> "JCT"
         HighwayFacilityType.SA -> "SA"
         HighwayFacilityType.PA -> "PA"
