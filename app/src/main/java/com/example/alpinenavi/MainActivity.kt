@@ -1826,7 +1826,8 @@ fun NaviScreenInner() {
         AlpineMainMenu(
             animateEntrance = !navPanelShow,
             onClose = { showMenu = false },
-            onSettings = { showMenu = false; if (route != null) showGuidanceSettings = true else showSettings = true }
+            onSettings = { showMenu = false; showSettings = true },
+            onGuidanceSettings = { showMenu = false; showGuidanceSettings = true }
         )
     }
 
@@ -2178,7 +2179,12 @@ fun NaviScreenInner() {
     }}
 
 @Composable
-private fun AlpineMainMenu(onClose: () -> Unit, onSettings: () -> Unit, animateEntrance: Boolean = true) {
+private fun AlpineMainMenu(
+    onClose: () -> Unit,
+    onSettings: () -> Unit,
+    onGuidanceSettings: () -> Unit,
+    animateEntrance: Boolean = true
+) {
     val ctx = LocalContext.current
     val pm = ctx.packageManager
     var category by remember { mutableStateOf("ソース") }
@@ -3630,7 +3636,7 @@ private fun AlpineSearchPanel(
                                 TextButton(
                                     onClick = {
                                         Sfx.play(Sfx.CLICK)
-                                        if (canClearRoute) onSettings() else message = "その他検索は準備中です"
+                                        if (canClearRoute) onGuidanceSettings() else message = "その他検索は準備中です"
                                     },
                                     modifier = Modifier.weight(1f).fillMaxHeight()
                                         .background(Color(0xA8303B49), RoundedCornerShape(5.dp))
