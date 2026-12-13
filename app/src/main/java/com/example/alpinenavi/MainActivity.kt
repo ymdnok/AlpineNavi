@@ -2382,8 +2382,7 @@ private fun AlpineMainMenu(
                 Modifier.fillMaxWidth().background(Color(0xB8202A38)).padding(horizontal = 10.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("MENU", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f))
+                Spacer(Modifier.weight(1f))
                 Box(
                     Modifier.width(64.dp).height(34.dp)
                         .border(1.dp, Color.White, RoundedCornerShape(4.dp))
@@ -2403,27 +2402,6 @@ private fun AlpineMainMenu(
                 }
             }
             Row(Modifier.weight(1f).fillMaxWidth()) {
-                Column(
-                    Modifier.width(120.dp).fillMaxHeight().background(Color(0xA0182433)).padding(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    listOf("ソース", "アプリ").forEach { label ->
-                        val selected = category == label
-                        Column(
-                            Modifier.fillMaxWidth().weight(1f)
-                                .background(if (selected) Color(0xCC805800) else Color(0xA8303B49), RoundedCornerShape(6.dp))
-                                .border(1.dp, if (selected) Color(0xFFFFD36A) else Color(0xFF667D91), RoundedCornerShape(6.dp))
-                                .clickable { Sfx.play(Sfx.CLICK); category = label }
-                                .padding(8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Text(if (label == "ソース") "♫" else "▦",
-                                color = if (selected) Color.White else Color(0xFFB8C8D8), fontSize = 34.sp)
-                            Text(label, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
                 Column(Modifier.weight(1f).fillMaxHeight().padding(6.dp)) {
                     if (visibleApps.isEmpty()) {
                         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -2463,6 +2441,35 @@ private fun AlpineMainMenu(
                             }
                         }
                     }
+                }
+            }
+        }
+        Column(Modifier.align(Alignment.CenterStart).width(120.dp).fillMaxHeight(0.94f)
+            .graphicsLayer {
+                translationX = panelX
+                translationY = panelY
+                scaleX = panelScale
+                scaleY = panelScale
+                transformOrigin = TransformOrigin(1f, 1f)
+            }
+            .background(Color(0xA0182433), RoundedCornerShape(10.dp))
+            .border(2.dp, Color(0xFF667D91), RoundedCornerShape(10.dp)).padding(6.dp)) {
+            Text("MENU", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.fillMaxWidth().padding(8.dp))
+            listOf("ソース", "アプリ").forEach { label ->
+                val selected = category == label
+                Column(
+                    Modifier.fillMaxWidth().weight(1f)
+                        .background(if (selected) Color(0xCC805800) else Color(0xA8303B49), RoundedCornerShape(6.dp))
+                        .border(1.dp, if (selected) Color(0xFFFFD36A) else Color(0xFF667D91), RoundedCornerShape(6.dp))
+                        .clickable { Sfx.play(Sfx.CLICK); category = label }
+                        .padding(8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(if (label == "ソース") "♫" else "▦",
+                        color = if (selected) Color.White else Color(0xFFB8C8D8), fontSize = 34.sp)
+                    Text(label, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -3562,7 +3569,7 @@ private fun AlpineSearchPanel(
                 }
                 Spacer(Modifier.width(6.dp))
             }
-            Text(label, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            if (label.isNotEmpty()) Text(label, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
             Box(
                 Modifier.width(72.dp).height(34.dp)
                     .border(1.dp, Color.White, RoundedCornerShape(4.dp))
@@ -3766,7 +3773,7 @@ private fun AlpineSearchPanel(
             .border(2.dp, Color(0xFF667D91), RoundedCornerShape(10.dp))) {
             when (page) {
                 "menu" -> {
-                    header("目的地検索", back = false)
+                    header("", back = false)
                     Column(Modifier.weight(1f).fillMaxWidth().padding(6.dp)) {
                         Column(Modifier.weight(1f).fillMaxHeight().padding(0.dp)) {
                             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
