@@ -15,12 +15,15 @@ import kotlin.math.abs
  * Stationary GPS scatter is held at the last accepted position; plausible
  * movement is released after consecutive moving samples.
  */
-class FilteredLocationProvider(context: android.content.Context) : LocationProvider {
+class FilteredLocationProvider(
+    context: android.content.Context,
+    private val acceptEveryUpdate: Boolean = false
+) : LocationProvider {
     private val source = DefaultLocationProvider(context.applicationContext)
     private val consumers = ConcurrentHashMap<LocationConsumer, LocationConsumer>()
 
     override fun registerLocationConsumer(locationConsumer: LocationConsumer) {
-        val filtered = FilteredConsumer(locationConsumer)
+        val filtered = FilteredConsumer(locationConsumer, acceptEveryUpdate)
         consumers.put(locationConsumer, filtered)?.let(source::unRegisterLocationConsumer)
         source.registerLocationConsumer(filtered)
     }
@@ -29,7 +32,10 @@ class FilteredLocationProvider(context: android.content.Context) : LocationProvi
         consumers.remove(locationConsumer)?.let(source::unRegisterLocationConsumer)
     }
 
-    private class FilteredConsumer(private val target: LocationConsumer) : LocationConsumer {
+    private class FilteredConsumer(
+        private val target: LocationConsumer,
+        private val acceptEveryUpdate: Boolean
+    ) : LocationConsumer {
         private var accepted: Point? = null
         private var lastRaw: Point? = null
         private var lastRawAt = 0L
@@ -58,7 +64,7 @@ class FilteredLocationProvider(context: android.content.Context) : LocationProvi
             val anchor = accepted
             val fromAnchor = anchor?.let { distance(it, point) } ?: Float.MAX_VALUE
             val stationaryThreshold = maxOf(5f, minOf(12f, (lastAccuracy * 0.5).toFloat()))
-            val shouldAccept = anchor == null ||
+            val shouldAccept = acceptEveryUpdate || anchor == null ||
                 (movingSamples >= 2 && fromAnchor >= 3f) ||
                 (movingSamples < 2 && fromAnchor >= stationaryThreshold)
 
