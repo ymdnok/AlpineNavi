@@ -234,6 +234,26 @@ private fun countdownGuideText(s: Step, remaining: Int): String {
     return "${target}を${direction}"
 }
 
+private fun nextIntersectionGuideText(s: Step): String {
+    val place = if (s.turnSignal) "信号" else "角"
+    val direction = when (s.modifier) {
+        "left" -> "左です"
+        "right" -> "右です"
+        "slight left" -> "斜め左です"
+        "slight right" -> "斜め右です"
+        "sharp left" -> "大きく左です"
+        "sharp right" -> "大きく右です"
+        "uturn" -> "Uターンです"
+        else -> "${dirWord(s.modifier)}方向です"
+    }
+    return "次の${place}を${direction}"
+}
+
+private fun currentIntersectionGuideText(s: Step): String {
+    val place = if (s.turnSignal) "信号" else "角"
+    return "この${place}です"
+}
+
 private fun dirWord(m: String) = when (m) {
     "left" -> "左"; "right" -> "右"; "slight left" -> "やや左"; "slight right" -> "やや右"
     "sharp left" -> "大きく左"; "sharp right" -> "大きく右"; else -> ""
@@ -1048,12 +1068,22 @@ fun NaviScreenInner() {
                         say("およそ${distanceText}先、${dir}方向です。", "near$stepIdx-$stage")
                     }
                 }
-                // 4つ目以前は案内しない。残り3つ目になった時点から3→2→1の順で案内する。
-                // 3つ目のカウントダウンは500m以降、または300m以降に対象地点が近づいた時に開始。
-                if (dir != "" && remainingIntersections in 1..3 &&
-                    remainingMeters <= 500.0 &&
-                    spoken.add("$stepIdx-count-$remainingIntersections")) {
-                    say(countdownGuideText(cur, remainingIntersections), "count$stepIdx-$remainingIntersections")
+                // 右パネル下部の帯色と音声を同期する。
+                // 水色: 従来の交差点数カウント、黄色:「次の信号/角」、オレンジ:「この信号/角」。
+                if (dir != "" && remainingIntersections in 1..3) {
+                    if (remainingMeters <= 500.0 && remainingMeters > 110.0 &&
+                        spoken.add("$stepIdx-count-blue-$remainingIntersections")) {
+                        say(countdownGuideText(cur, remainingIntersections),
+                            "count$stepIdx-blue-$remainingIntersections")
+                    }
+                    if (remainingMeters <= 110.0 && remainingMeters > 30.0 &&
+                        spoken.add("$stepIdx-count-yellow")) {
+                        say(nextIntersectionGuideText(cur), "count$stepIdx-yellow")
+                    }
+                    if (remainingMeters <= 30.0 &&
+                        spoken.add("$stepIdx-count-orange")) {
+                        say(currentIntersectionGuideText(cur), "count$stepIdx-orange")
+                    }
                 }
                 if (dir != "" && remainingMeters <= 100.0 && spoken.add("$stepIdx-final")) {
                     val lane = if (side != "" && cur.lanes >= 3) "${side}の車線にお進みください。" else ""
