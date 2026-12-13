@@ -1105,8 +1105,8 @@ fun NaviScreenInner() {
             say("おおよそのETC料金は約${etcFare(highwayMeters(r))}円です", "fare$stepIdx")
         }
         val now2 = System.currentTimeMillis()
-        if (best > 85f) { if (offSince == 0L) offSince = now2 } else offSince = 0L
-        if (offSince != 0L && now2 - offSince > 1500 && now2 - lastReroute > 8000) {
+        if (best > 50f) { if (offSince == 0L) offSince = now2 } else offSince = 0L
+        if (offSince != 0L && now2 - offSince >= 750 && now2 - lastReroute > 8000) {
             lastReroute = now2
             offSince = 0L
             say("ルートを外れました。新しいルートを探索します。", "reroute")
