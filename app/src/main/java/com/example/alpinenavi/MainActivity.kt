@@ -1261,13 +1261,12 @@ fun NaviScreenInner() {
                     val t2 = me
                     // 進行方向の高速道路施設を地図上にも表示する。位置が確認できる施設だけを対象にする。
                     if (rt.steps.any { it.highway || it.type == "on ramp" || it.type == "off ramp" }) {
-                        val upcomingFacilities = highwayFacilityLookup?.facilities.orEmpty()
-                            .filter { it.latitude != null && it.longitude != null &&
-                                (it.routeProgressMeters ?: Double.MAX_VALUE) >= myAlong - 500.0 &&
-                                (it.routeProgressMeters ?: Double.MAX_VALUE) <= myAlong + 30000.0 }
-                            .sortedBy { it.routeProgressMeters }
-                            .take(8)
-                        upcomingFacilities.forEach { facility ->
+                        // ルート上で取得済みの施設は進行距離に関係なく保持し、
+                        // 地図をパンしたとき画面内に入った施設名も表示できるようにする。
+                        val mapFacilities = highwayFacilityLookup?.facilities.orEmpty()
+                            .filter { it.latitude != null && it.longitude != null }
+                            .sortedBy { it.routeProgressMeters ?: Double.MAX_VALUE }
+                        mapFacilities.forEach { facility ->
                             MapHighwayFacilityMarker(
                                 mv = mv,
                                 facility = facility,
@@ -3299,6 +3298,10 @@ private fun MapHighwayFacilityMarker(
     val screen = remember(mapView, point, tick, gpsPoint) {
         runCatching { mapView.mapboxMap.pixelForCoordinate(point) }.getOrNull()
     } ?: return
+    // 地図をパンした際、表示領域に入った施設だけ名称ラベルを描画する。
+    // 画面外の施設はCompose要素を作らず、地図操作時の負荷も抑える。
+    if (screen.x < -120.0 || screen.y < -70.0 ||
+        screen.x > mapView.width + 120.0 || screen.y > mapView.height + 70.0) return
     val label = when (facility.type) {
         HighwayFacilityType.IC -> "IC"
         HighwayFacilityType.JCT -> "JCT"
@@ -3315,14 +3318,14 @@ private fun MapHighwayFacilityMarker(
         Modifier.offset { IntOffset(screen.x.toInt() - width / 2, screen.y.toInt() - width) }
             .widthIn(max = 112.dp)
             .clickable(onClick = onClick)
-            .background(if (selected) Color(0xFFFFC928) else Color(0xE91A2635), RoundedCornerShape(5.dp))
+            .background(if (selected) Color(0xFF06451B) else Color(0xE91A2635), RoundedCornerShape(5.dp))
             .border(1.dp, if (selected) Color.White else color, RoundedCornerShape(5.dp))
             .padding(horizontal = 5.dp, vertical = 3.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(label, color = if (selected) Color(0xFF17202B) else Color.White,
+        Text(label, color = Color.White,
             fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-        Text(facility.name, color = if (selected) Color(0xFF17202B) else Color.White,
+        Text(facility.name, color = Color.White,
             fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
