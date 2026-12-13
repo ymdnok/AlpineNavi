@@ -3785,7 +3785,7 @@ private fun AlpineSearchPanel(
             .border(2.dp, Color(0xFF667D91), RoundedCornerShape(10.dp))) {
             when (page) {
                 "menu" -> {
-                    header("", back = false)
+                    header("")
                     Column(Modifier.weight(1f).fillMaxWidth().padding(6.dp)) {
                         Column(Modifier.weight(1f).fillMaxHeight().padding(0.dp)) {
                             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
