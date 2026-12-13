@@ -368,6 +368,48 @@ suspend fun fetchRoute(
     return fetchRouteRaw(from, to, name, token, "", vias, exclude)
 }
 
+
+/** 入口ICまでは一般道、入口ICから先は通常の自動車ルートを連結する。 */
+suspend fun fetchRouteViaEntranceIc(
+    from: Point, entrance: Point, destination: Point, name: String, token: String,
+    remainingVias: List<Pair<Point, String>> = emptyList()
+): Route? {
+    val roadLeg = fetchRoute(from, entrance, "入口IC", token, vias = emptyList(), exclude = "motorway")
+        ?: return null
+    val highwayLeg = fetchRoute(entrance, destination, name, token, vias = remainingVias)
+        ?: return null
+    if (roadLeg.pts.size < 2 || highwayLeg.pts.size < 2) return null
+
+    val offset = roadLeg.meters
+    val points = roadLeg.pts + highwayLeg.pts.drop(1)
+    val cumulative = roadLeg.cum + highwayLeg.cum.drop(1).map { offset + it }
+    val steps = roadLeg.steps + highwayLeg.steps.map { step ->
+        step.copy(
+            along = offset + step.along,
+            leg = step.leg + 1,
+            interAlongs = step.interAlongs.map { offset + it },
+            signalAlongs = step.signalAlongs.map { offset + it },
+            cornerAlongs = step.cornerAlongs.map { offset + it }
+        )
+    }
+    val indexOffset = roadLeg.pts.lastIndex
+    val tunnels = roadLeg.tunnels + highwayLeg.tunnels.map { (it.first + indexOffset)..(it.last + indexOffset) }
+    val vias = listOf(entrance to "入口IC") + remainingVias
+    return Route(
+        pts = points,
+        sec = roadLeg.sec + highwayLeg.sec,
+        meters = roadLeg.meters + highwayLeg.meters,
+        steps = steps,
+        dest = name,
+        tunnels = tunnels,
+        cum = cumulative,
+        vias = vias,
+        legMeters = roadLeg.legMeters + highwayLeg.legMeters,
+        legSec = roadLeg.legSec + highwayLeg.legSec,
+        kind = "推奨"
+    )
+}
+
 /** 推奨ルートと、高速を使わない一般道ルートの両方を取る(目的地検索後の候補用) */
 suspend fun fetchRouteOptions(
     from: Point, to: Point, name: String, token: String,
