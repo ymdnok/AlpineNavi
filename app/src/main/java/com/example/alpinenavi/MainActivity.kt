@@ -825,10 +825,18 @@ fun NaviScreenInner() {
         drawRoute(null)
     }
 
-    // デモ走行中はMENU/NAVIどちらからでもデモを終了してMENUを開く。
-    fun openMenuAndStopDemo() {
-        if (demoMode) cancel()
-        showMenu = true
+    // デモだけを終了し、設定済みルートは保持して通常のGPS案内へ戻す。
+    fun stopDemo() {
+        if (!demoMode && !estimating) return
+        demoMode = false
+        estimating = false
+    }
+
+    // デモ中のMENU/NAVIは押された側の画面だけを開く。
+    fun openMenuAndStopDemo(openNavi: Boolean = false) {
+        stopDemo()
+        showMenu = !openNavi
+        showSearch = openNavi
     }
 
     LaunchedEffect(route) {
@@ -1015,9 +1023,11 @@ fun NaviScreenInner() {
         val r = route ?: return@LaunchedEffect
         var idx = 0
         var pos = r.pts.first()
-        val stepMeters = (50f / 3.6f) * 0.3f  // 時速50km固定
         while (demoMode) {
             delay(300)
+            val demoHighway = r.steps.getOrNull(stepIdx)?.highway == true
+            val demoSpeedKmh = if (demoHighway) 100.0 else 30.0
+            val stepMeters = (demoSpeedKmh / 3.6) * 0.3
             val (np, hd, nIdx) = advanceAlong(r.pts, idx, pos, stepMeters)
             idx = nIdx
             pos = np
@@ -1027,7 +1037,10 @@ fun NaviScreenInner() {
                 view.mapboxMap.setCamera(CameraOptions.Builder().center(np).bearing(hd.toDouble())
                     .padding(EdgeInsets(0.0, 0.0, 0.0, 0.0)).build())
             }
-            if (idx >= r.pts.lastIndex && dist(np, r.pts.last()) < 15f) demoMode = false
+            if (idx >= r.pts.lastIndex && dist(np, r.pts.last()) < 15f) {
+                demoMode = false
+                estimating = false
+            }
         }
     }
     // 通常のナビ画面ではGPSが途絶えても現在地を推測で進めない。
@@ -1182,6 +1195,9 @@ fun NaviScreenInner() {
                 // camTickをキーにカメラ移動のたびに画面座標を再計算する。
                 route?.let { rt ->
                     MapFlag(mv, rt.pts.last(), Color(0xFFE53935), null, camTick, me)
+                    rt.steps.drop(stepIdx).firstOrNull { isTurn(it) }?.let { nextTurn ->
+                        MapTurnPointMarker(mv, nextTurn.loc, camTick, me)
+                    }
                 }
                 // 地図操作中は十字とズーム操作だけを残し、その他の地図UIを一時的に隠す。
                 if (!mapBrowseMoving) {
@@ -1294,41 +1310,34 @@ fun NaviScreenInner() {
 
                 }
                 }
-                // 右パネルをキャンセルしている間は、次の2つの曲がり案内を右上に常時表示。
-                // 右パネルが再表示された場合はnavPanelShowに連動して隠す。
-                if (route != null && dismissedIdx == stepIdx && !navPanelShow && !showRouteOptions) {
-                    val turns = route!!.steps.drop(stepIdx).filter { isTurn(it) }
-                    val firstTurn = turns.getOrNull(0)
-                    val secondTurn = turns.getOrNull(1)
-                    Column(
-                        Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        horizontalAlignment = Alignment.End
-                    ) {
-                        listOfNotNull(secondTurn, firstTurn).forEachIndexed { index, step ->
-                            val meters = (step.along - myAlong).coerceAtLeast(0.0)
-                            val distance = if (meters >= 1000.0) "%.1fkm".format(meters / 1000.0)
-                                else "${((meters + 5.0) / 10.0).toInt() * 10}m"
-                            Row(
-                                Modifier.widthIn(min = 150.dp).background(Navy, RoundedCornerShape(9.dp))
-                                    .border(2.dp, Color(0xFF73899B), RoundedCornerShape(9.dp))
-                                    .clickable {
-                                        if (index == 1) { Sfx.play(Sfx.CLICK); dismissedIdx = -1 }
-                                    }.padding(horizontal = 14.dp, vertical = 11.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(
-                                    Modifier.size(24.dp).background(Color(0xFFFF9A24), CircleShape)
-                                        .border(1.5.dp, Color.White, CircleShape),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text("➤", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Black)
-                                }
-                                Spacer(Modifier.width(10.dp))
-                                Text(distance, color = Color.White,
-                                    fontSize = if (index == 1) 25.sp else 21.sp,
-                                    fontWeight = FontWeight.Bold)
-                            }
+                // 案内中は右パネルの表示状態に関係なく、次の曲がり案内を右上に常時表示。
+                if (route != null && !showRouteOptions && !showSearch) {
+                    val nextTurn = route!!.steps.drop(stepIdx).firstOrNull { isTurn(it) }
+                    if (nextTurn != null) {
+                        val meters = (nextTurn.along - myAlong).coerceAtLeast(0.0)
+                        val distance = if (meters >= 1000.0) "%.1fkm".format(meters / 1000.0)
+                            else "${((meters + 5.0) / 10.0).toInt() * 10}m"
+                        val arrow = when (nextTurn.modifier) {
+                            "uturn" -> "↶"
+                            "sharp left" -> "↙"; "sharp right" -> "↘"
+                            "slight left" -> "↖"; "slight right" -> "↗"
+                            "left" -> "←"; "right" -> "→"
+                            else -> "↑"
+                        }
+                        Row(
+                            Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 12.dp)
+                                .widthIn(min = 154.dp).height(54.dp)
+                                .background(Navy, RoundedCornerShape(5.dp))
+                                .border(2.dp, Color(0xFF73899B), RoundedCornerShape(5.dp))
+                                .clickable { Sfx.play(Sfx.CLICK); dismissedIdx = -1 }
+                                .padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Start
+                        ) {
+                            Text(arrow, color = Color(0xFF4FD8FF), fontSize = 29.sp, fontWeight = FontWeight.Black)
+                            Spacer(Modifier.width(12.dp))
+                            Text(distance, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold,
+                                maxLines = 1)
                         }
                     }
                 }
@@ -1692,7 +1701,7 @@ fun NaviScreenInner() {
                         Box(Modifier.width(80.dp).height(72.dp)
                             .background(if (naviPatternPressed) Color(0xFFFFD700) else Color.Transparent)
                             .clickable(interactionSource = naviPatternSrc, indication = null) {
-                                if (demoMode) openMenuAndStopDemo()
+                                if (demoMode) openMenuAndStopDemo(openNavi = true)
                                 else { Sfx.play(Sfx.CLICK); showSearch = true }
                             }, Alignment.Center) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1751,7 +1760,7 @@ fun NaviScreenInner() {
                 val naviPressed by naviSrc.collectIsPressedAsState()
                 val naviBg = if (naviPressed) Color(0xFFFFD700) else Color.Transparent
                 Box(Modifier.width(80.dp).height(72.dp).background(naviBg).clickable(interactionSource = naviSrc, indication = null) {
-                    if (demoMode) openMenuAndStopDemo()
+                    if (demoMode) openMenuAndStopDemo(openNavi = true)
                     else { Sfx.play(Sfx.MENU); showSearch = true }
                 }, Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -3106,6 +3115,25 @@ fun MapPinFlag(mv: MapView?, p: Point, tick1: Int, tick2: Point?) {
     val w = with(LocalDensity.current) { 30.dp.roundToPx() }
     Box(Modifier.offset { IntOffset(sc.x.toInt() - w / 2, sc.y.toInt() - w) }) {
         Text("📍", fontSize = 27.sp)
+    }
+}
+
+// 次に曲がる地点を左側地図上に1つだけ表示する。案内ステップが進むと自動で移動する。
+@Composable
+private fun MapTurnPointMarker(mv: MapView?, point: Point, tick: Int, gpsPoint: Point?) {
+    val mapView = mv ?: return
+    val screen = remember(mapView, point, tick, gpsPoint) {
+        runCatching { mapView.mapboxMap.pixelForCoordinate(point) }.getOrNull()
+    } ?: return
+    val size = with(LocalDensity.current) { 22.dp.roundToPx() }
+    Box(
+        Modifier.offset { IntOffset(screen.x.toInt() - size / 2, screen.y.toInt() - size / 2) }
+            .size(22.dp)
+            .background(Color(0xFFFF9A24), CircleShape)
+            .border(2.dp, Color.White, CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(Modifier.size(7.dp).background(Color.White, CircleShape))
     }
 }
 
