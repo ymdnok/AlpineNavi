@@ -1486,6 +1486,52 @@ fun NaviScreenInner() {
                 }
             } else if (showRouteOptions) {
                 Column(Modifier.width(300.dp).fillMaxHeight().padding(bottom = if (showRouteOptions) 0.dp else 56.dp).background(Color(0xB8222935)).padding(10.dp)) {
+                    if (icRoutePreview) {
+                        val preview = selectedRoute ?: routeOptions.firstOrNull()
+                        Text("乗り降りIC変更", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(vertical = 10.dp))
+                        Text("入口ICまで一般道で走行し、入口ICから高速道路を利用します。",
+                            color = Color.LightGray, fontSize = 12.sp)
+                        Spacer(Modifier.height(18.dp))
+                        Text("入口IC", color = Color(0xFFFFD36A), fontSize = 13.sp)
+                        Text(preview?.vias?.firstOrNull()?.second ?: "選択した入口IC",
+                            color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(top = 4.dp))
+                        selectedExitIc?.let { facility ->
+                            Text("出口IC：" + facility.name, color = Color.LightGray, fontSize = 14.sp,
+                                modifier = Modifier.padding(top = 12.dp))
+                        }
+                        Spacer(Modifier.weight(1f))
+                        preview?.let { r ->
+                            Text("目的地　" + r.dest, color = Color.White, fontSize = 14.sp)
+                            Text("所要時間　" + formatRouteDuration(r.sec),
+                                color = Color(0xFFFFD36A), fontSize = 16.sp,
+                                modifier = Modifier.padding(top = 6.dp))
+                            Text("距離　%.1f km".format(r.meters / 1000.0),
+                                color = Color.White, fontSize = 14.sp,
+                                modifier = Modifier.padding(top = 3.dp))
+                        }
+                        Box(
+                            Modifier.fillMaxWidth().padding(top = 18.dp)
+                                .background(Color(0xCC8A5B00), RoundedCornerShape(6.dp))
+                                .clickable {
+                                    Sfx.play(Sfx.CLICK)
+                                    preview?.let {
+                                        icRoutePreview = false
+                                        chooseRoute(it)
+                                    }
+                                }.padding(vertical = 16.dp),
+                            Alignment.Center
+                        ) {
+                            Text("案内開始", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        }
+                        MapBtn("戻る", Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                            Sfx.play(Sfx.CLICK)
+                            showRouteOptions = false
+                            icRoutePreview = false
+                            showGuidanceSettings = true
+                        }
+                    } else {
                     val chosen = selectedRoute ?: routeOptions.firstOrNull()
                     Text("ルート選択", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(vertical = 8.dp))
@@ -1539,6 +1585,7 @@ fun NaviScreenInner() {
                             mapBrowseCenter = mv?.mapboxMap?.cameraState?.center
                         }
                         routeOptionsFromBrowse = false
+                    }
                     }
                 }
             }
