@@ -31,7 +31,7 @@ class HighwayOrderedSapaProvider(
                     FacilityLookupStatus.FAILED,
                     message = "全国SA・PA補助データが見つかりません"
                 )
-            buildList {
+            buildList<HighwayFacility> {
                 for (i in 0 until entries.length()) {
                     val item = entries.optJSONObject(i) ?: continue
                     val name = item.optString("name").trim()
