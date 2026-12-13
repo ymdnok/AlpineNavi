@@ -363,6 +363,12 @@ fun NaviScreenInner() {
     val baseNight = when (dayMode) { "day" -> false; "night" -> true; else -> autoNight }
     val isNight = baseNight || inTunnel
     var showSettings by remember { mutableStateOf(false) }
+    var showGuidanceSettings by remember { mutableStateOf(false) }
+    var showIcSettings by remember { mutableStateOf(false) }
+    var icPattern by remember { mutableIntStateOf(1) }
+    var icPage by remember { mutableIntStateOf(0) }
+    var selectedEntryIc by remember { mutableStateOf<HighwayFacility?>(null) }
+    var selectedExitIc by remember { mutableStateOf<HighwayFacility?>(null) }
     var showMenu by remember { mutableStateOf(false) }
     var showRouteOptions by remember { mutableStateOf(false) }
     var routeOptionsLoading by remember { mutableStateOf(false) }
@@ -1706,7 +1712,7 @@ fun NaviScreenInner() {
         AlpineMainMenu(
             animateEntrance = !navPanelShow,
             onClose = { showMenu = false },
-            onSettings = { showMenu = false; showSettings = true }
+            onSettings = { showMenu = false; if (route != null) showGuidanceSettings = true else showSettings = true }
         )
     }
 
@@ -1886,7 +1892,7 @@ fun NaviScreenInner() {
             { found -> nearbyPins = found },
             if (searchStartsNearby) "nearby" else "menu",
             if (mapBrowseMode) "地図中央" else "現在地",
-            { clearFacilityMapBrowseState(); showSearch = false; showSettings = true },
+            { clearFacilityMapBrowseState(); showSearch = false; if (route != null) showGuidanceSettings = true else showSettings = true },
             animateEntrance = !navPanelShow && !searchStartsNearby,
             nearbyCenter = if (mapBrowseMode) (mapBrowseCenter ?: mv?.mapboxMap?.cameraState?.center) else me,
             nearbySearchTick = mapBrowseTick,
@@ -3442,11 +3448,15 @@ private fun AlpineSearchPanel(
                                 }
                             }
                             Row(Modifier.fillMaxWidth().height(40.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                TextButton(onClick = { Sfx.play(Sfx.CLICK); message = "その他検索は準備中です" },
+                                TextButton(
+                                    onClick = {
+                                        Sfx.play(Sfx.CLICK)
+                                        if (canClearRoute) onSettings() else message = "その他検索は準備中です"
+                                    },
                                     modifier = Modifier.weight(1f).fillMaxHeight()
                                         .background(Color(0xA8303B49), RoundedCornerShape(5.dp))
                                         .border(1.dp, Color(0xFF667D91), RoundedCornerShape(5.dp))) {
-                                    Text("その他検索", color = Color.White, maxLines = 1)
+                                    Text(if (canClearRoute) "案内設定" else "その他検索", color = Color.White, maxLines = 1)
                                 }
                                 TextButton(
                                     onClick = { if (canClearRoute) { Sfx.play(Sfx.CLICK); onClearRoute() } },
