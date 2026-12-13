@@ -3455,6 +3455,18 @@ private fun AlpineSearchPanel(
     var savedLat by remember { mutableStateOf("") }
     var savedLon by remember { mutableStateOf("") }
     var page by remember { mutableStateOf(initialPage) }
+    val pageHistory = remember { mutableStateListOf<String>() }
+    fun navigateTo(nextPage: String) {
+        if (page != nextPage) {
+            pageHistory.add(page)
+            page = nextPage
+        }
+    }
+    fun goBack() {
+        if (pageHistory.isNotEmpty()) {
+            page = pageHistory.removeAt(pageHistory.lastIndex)
+        }
+    }
     LaunchedEffect(page) { onResultsVisibility(page in setOf("results", "nearby_results")) }
     var query by remember { mutableStateOf("") }
     var searchHistory by remember { mutableStateOf(runCatching {
@@ -3517,7 +3529,7 @@ private fun AlpineSearchPanel(
             onNearby(results)
             busy = false
             message = if (results.isEmpty()) "候補が見つかりませんでした" else ""
-            page = "results"
+            navigateTo("results")
         }
     }
     var nearbyCategoryId by remember { mutableStateOf("") }
@@ -3528,7 +3540,7 @@ private fun AlpineSearchPanel(
         nearbyCategoryId = id
         nearbyCategory = label
         nearbyActive = true
-        page = "nearby_results"
+        navigateTo("nearby_results")
     }
     LaunchedEffect(nearbyActive, nearbyCategoryId, nearbyCenter, nearbySearchTick) {
         if (!nearbyActive || nearbyCategoryId.isBlank()) return@LaunchedEffect
@@ -3546,7 +3558,7 @@ private fun AlpineSearchPanel(
         message = if (found.isEmpty()) "半径500m以内に施設がありません" else ""
     }
     @Composable
-    fun header(label: String, back: Boolean = true) {
+    fun header(label: String, back: Boolean = pageHistory.isNotEmpty()) {
         Row(Modifier.fillMaxWidth().background(Color(0xB8202A38)).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (back) {
                 Box(
@@ -3560,7 +3572,7 @@ private fun AlpineSearchPanel(
                                 // LaunchedEffect(page)の反映を待たず、戻る操作と同時に施設リスト表示状態を解除する。
                                 onResultsVisibility(false)
                             }
-                            page = if (page == "address_input") "address_pref" else "menu"
+                            goBack()
                             message = ""
                         },
                     contentAlignment = Alignment.Center
@@ -3791,11 +3803,11 @@ private fun AlpineSearchPanel(
                                         Box(Modifier.fillMaxWidth().height(tileSize), contentAlignment = Alignment.Center) {
                                             tile(label, icon, square = true, tileSize = tileSize) {
                                                 when(label) {
-                                                    "住所" -> { page = "address_pref"; query = ""; message = "" }
-                                                    "名称" -> { page = "name"; query = ""; message = "" }
+                                                    "住所" -> { navigateTo("address_pref"); query = ""; message = "" }
+                                                    "名称" -> { navigateTo("name"); query = ""; message = "" }
                                                     "自宅" -> onHome()
-                                                    "電話番号" -> { page = "phone"; query = ""; message = "" }
-                                                    "周辺" -> { page = "nearby"; message = "" }
+                                                    "電話番号" -> { navigateTo("phone"); query = ""; message = "" }
+                                                    "周辺" -> { navigateTo("nearby"); message = "" }
                                                     else -> message = "開発中です"
                                                 }
                                             }
@@ -3903,7 +3915,7 @@ private fun AlpineSearchPanel(
                                         savedLat = item.third.latitude().toString()
                                         savedLon = item.third.longitude().toString()
                                         savedDetailTab = 0
-                                        page = "saved_detail"
+                                        navigateTo("saved_detail")
                                     }
                                     .padding(horizontal = 10.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text(savedPrefs.getString("map_saved_place_${item.first}_marker", "📍") ?: "📍", fontSize = 20.sp)
@@ -3995,7 +4007,7 @@ private fun AlpineSearchPanel(
                             TextButton(onClick = { Sfx.play(Sfx.CLICK); if (savedKeyboardTarget == "TEL") appendSavedNumber("⌫") else appendSavedKana("⌫") },
                                 modifier = Modifier.weight(1f).height(54.dp).background(Color(0xFF3A4655), RoundedCornerShape(5.dp))) { Text("一文字削除", color = Color.White, fontSize = 16.sp) }
                             if (savedKeyboardTarget == "TEL") {
-                                TextButton(onClick = { Sfx.play(Sfx.CLICK); page = "saved_detail" },
+                                TextButton(onClick = { Sfx.play(Sfx.CLICK); goBack() },
                                     modifier = Modifier.weight(1f).height(54.dp).background(Color(0xFF805800), RoundedCornerShape(5.dp))) { Text("完了", color = Color.White, fontSize = 16.sp) }
                             } else {
                                 Row(Modifier.weight(1f).height(54.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -4006,14 +4018,14 @@ private fun AlpineSearchPanel(
                                         }
                                     }
                                 }
-                                TextButton(onClick = { Sfx.play(Sfx.CLICK); page = "saved_detail" },
+                                TextButton(onClick = { Sfx.play(Sfx.CLICK); navigateTo("saved_detail") },
                                     modifier = Modifier.weight(1f).height(54.dp).background(Color(0xFF805800), RoundedCornerShape(5.dp))) { Text("完了", color = Color.White, fontSize = 16.sp) }
                             }
                         }
                     }
                 }
                 "saved_detail" -> {
-                    header("登録地点", false)
+                    header("登録地点")
                     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                         listOf("基本情報", "マーク情報", "位置情報", "詳細情報").forEachIndexed { index, label ->
                             Column(Modifier.weight(1f).clip(RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp))
@@ -4031,7 +4043,7 @@ private fun AlpineSearchPanel(
                                 fun detailField(label: String, value: String, onValue: (String) -> Unit, keyboard: KeyboardType = KeyboardType.Text, multiline: Boolean = false, appKeyboard: Boolean = false) {
                                     Row(Modifier.fillMaxWidth().heightIn(min = if (multiline) 76.dp else 54.dp)
                                         .border(width = 0.5.dp, color = if (appKeyboard && savedKeyboardTarget == label) Color(0xFFFFD36A) else Color(0xFF536273))
-                                        .clickable(enabled = appKeyboard) { savedKeyboardTarget = label; page = "saved_keyboard"; Sfx.play(Sfx.CLICK) }
+                                        .clickable(enabled = appKeyboard) { savedKeyboardTarget = label; navigateTo("saved_keyboard"); Sfx.play(Sfx.CLICK) }
                                         .padding(horizontal = 7.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Box(Modifier.width(76.dp).background(Color(0xFF52677D), RoundedCornerShape(3.dp)).padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
                                             Text(label, color = Color.White, fontSize = 14.sp)
@@ -4095,7 +4107,6 @@ private fun AlpineSearchPanel(
                         }
                     }
                     Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = { Sfx.play(Sfx.CLICK); page = "saved_places" }) { Text("戻る", color = Color.LightGray) }
                         TextButton(onClick = {
                             Sfx.play(Sfx.CLICK)
                             if (selectedSavedIndex >= 0) savedPrefs.edit()
@@ -4106,7 +4117,7 @@ private fun AlpineSearchPanel(
                                 .putString("map_saved_place_${selectedSavedIndex}_memo", savedMemo)
                                 .putString("map_saved_place_${selectedSavedIndex}_marker", savedMarker)
                                 .apply()
-                            page = "saved_places"
+                            goBack()
                             message = "登録地点を保存しました"
                         }) { Text("保存", color = Color(0xFFFFD36A)) }
                         TextButton(onClick = {
@@ -4121,7 +4132,7 @@ private fun AlpineSearchPanel(
                     header("住所：都道府県を選択")
                     LazyVerticalGrid(columns = GridCells.Fixed(4), modifier = Modifier.weight(1f).padding(8.dp)) {
                         items(JAPAN_PREFECTURES) { pref ->
-                            TextButton(onClick = { Sfx.play(Sfx.CLICK); prefecture = pref; query = ""; page = "address_input" },
+                            TextButton(onClick = { Sfx.play(Sfx.CLICK); prefecture = pref; query = ""; navigateTo("address_input") },
                                 modifier = Modifier.padding(2.dp).background(Color(0xA8263442))) {
                                 Text(pref, color = Color.White, fontSize = 12.sp)
                             }
@@ -4232,15 +4243,15 @@ private fun AlpineSearchPanel(
                             .clickable {
                                 Sfx.play(Sfx.CLICK)
                                 when (label) {
-                                    "検索" -> page = "menu"
+                                    "検索" -> navigateTo("menu")
                                     "履歴" -> {
                                         searchHistory = runCatching {
                                             val arr = org.json.JSONArray(savedPrefs.getString("destination_search_history", "[]") ?: "[]")
                                             List(arr.length()) { arr.getString(it) }
                                         }.getOrDefault(emptyList())
-                                        page = "search_history"
+                                        navigateTo("search_history")
                                     }
-                                    "登録地点" -> { savedCategory = "特別"; page = "saved_places" }
+                                    "登録地点" -> { savedCategory = "特別"; navigateTo("saved_places") }
                                     else -> onSettings()
                                 }
                             },
