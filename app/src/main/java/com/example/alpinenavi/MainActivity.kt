@@ -2899,7 +2899,9 @@ private fun colorize(st: Style, night: Boolean) {
 
     // 学校敷地は従来の明るい建物色にし、周囲の土地面は昼夜の地図背景色へ。
     // 住宅地などの広いクリーム色の土地面は透明化し、細かな建物形状を隠さない。
-    val schoolAndLanduse = """["match",["get","class"],"school","#E7EAED","kindergarten","#E7EAED","college","#E7EAED", "$land"]"""
+    // Mapbox Streetsのスタイル差でclass / kind / typeのどれに学校種別が入っても拾う。
+    val landuseKind = """["coalesce",["get","class"],["get","kind"],["get","type"]]"""
+    val schoolAndLanduse = """["match",$landuseKind,"school","$building","kindergarten","$building","college","$building","education","$building", "$land"]"""
     val landuseOpacity = """["match",["get","class"],"residential",0,"commercial",0,"industrial",0,1]"""
 
     val roadColor = if (night) {
@@ -2918,6 +2920,11 @@ private fun colorize(st: Style, night: Boolean) {
         when (layer.type) {
             "fill" -> {
                 if (id.contains("building")) set(id, "fill-color", building)
+                if (id.contains("school") || id.contains("education")) {
+                    // 学校専用の塗りレイヤーはclass式に依存せず建物色を直接適用。
+                    set(id, "fill-color", building)
+                    set(id, "fill-opacity", "1")
+                }
                 if (id.contains("landuse")) {
                     setExpr(id, "fill-color", schoolAndLanduse)
                     setExpr(id, "fill-opacity", landuseOpacity)
