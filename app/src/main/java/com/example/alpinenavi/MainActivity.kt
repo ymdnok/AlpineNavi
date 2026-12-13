@@ -3069,6 +3069,14 @@ private fun labelsAndLandmarks(st: Style, lm: Set<String>?) {
             }
         }
     }
+    // Mapbox標準のIC/JCT名称シールドを非表示にする。E17等の路線番号シールドは残す。
+    for (l in st.styleLayers) {
+        val id = l.id.lowercase()
+        if (l.type == "symbol" && (id.contains("junction") || id.contains("interchange") || id.contains("motorway-exit"))) {
+            runCatching { st.setStyleLayerProperty(l.id, "visibility", Value("none")) }
+                .onFailure { Log.w("MapLabels", "Could not hide native interchange label: ${l.id}", it) }
+        }
+    }
     // Mapbox標準のPOIマーカー・施設アイコン・POI名称はすべて非表示にする。
     // 高速道路施設名はCompose側の独自ラベルで表示し、二重表示を防ぐ。
     runCatching { st.setStyleLayerProperty("poi-label", "visibility", Value("none")) }
@@ -3326,12 +3334,11 @@ private fun MapHighwayFacilityMarker(
     val rawName = facility.name.trim()
     val suffixType = Regex("(?i)\\s*(?:(?:PA|SA)(?:\\s*/\\s*SIC)?|SIC)\\s*$")
         .find(rawName)?.value?.trim()?.substringBefore("/")?.uppercase()
+    val isSmartIc = facility.type == HighwayFacilityType.SMART_IC
     val displayName = rawName
-        .replace(Regex("(?i)\\s*(?:(?:PA|SA)(?:\\s*/\\s*SIC)?|SIC)\\s*$"), "")
+        .replace(Regex("(?i)\\s*(?:(?:PA|SA)(?:\\s*/\\s*SIC)?|SIC|スマートIC)\\s*$"), "")
         .trim()
         .ifBlank { rawName }
-    val isSmartIc = facility.type == HighwayFacilityType.SMART_IC
-    val mapDisplayName = if (isSmartIc) "${displayName}スマートIC" else displayName
     val label = when (facility.type) {
         HighwayFacilityType.IC -> "IC"
         HighwayFacilityType.SMART_IC -> ""
@@ -3346,7 +3353,10 @@ private fun MapHighwayFacilityMarker(
     }
     val width = with(LocalDensity.current) { 42.dp.roundToPx() }
     Column(
-        Modifier.offset { IntOffset(screen.x.toInt() - width / 2, screen.y.toInt() - width) }
+        Modifier.offset {
+            val smartOffset = if (isSmartIc) width / 2 + with(LocalDensity.current) { 8.dp.roundToPx() } else -width / 2
+            IntOffset(screen.x.toInt() + smartOffset, screen.y.toInt() - width)
+        }
             .widthIn(max = 150.dp)
             .clickable(onClick = onClick)
             .background(if (selected) Color(0xFF06451B) else Color(0xE91A2635), RoundedCornerShape(5.dp))
@@ -3354,9 +3364,12 @@ private fun MapHighwayFacilityMarker(
             .padding(horizontal = 5.dp, vertical = 3.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(mapDisplayName, color = Color.White,
+        Text(displayName, color = Color.White,
             fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-        if (label.isNotBlank()) {
+        if (isSmartIc) {
+            Text("スマートIC", color = Color.White,
+                fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+        } else if (label.isNotBlank()) {
             Text(label, color = Color.White,
                 fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
         }
