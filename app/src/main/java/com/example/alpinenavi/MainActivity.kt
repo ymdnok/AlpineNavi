@@ -3307,7 +3307,7 @@ private fun MapHighwayFacilityMarker(
         HighwayFacilityType.JCT -> "JCT"
         HighwayFacilityType.SA -> "SA"
         HighwayFacilityType.PA -> "PA"
-        HighwayFacilityType.REST_AREA -> "休"
+        HighwayFacilityType.REST_AREA -> "SA/PA"
     }
     val color = when (facility.type) {
         HighwayFacilityType.IC, HighwayFacilityType.JCT -> Color(0xFF245B9B)
