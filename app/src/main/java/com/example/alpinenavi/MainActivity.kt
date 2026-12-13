@@ -1721,6 +1721,7 @@ fun NaviScreenInner() {
             onClose = { showGuidanceSettings = false },
             onDemo = {
                 if (route != null) {
+                    resetRouteState()
                     demoMode = true
                     estimating = true
                     mv?.location?.updateSettings { enabled = false }
