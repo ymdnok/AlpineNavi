@@ -2367,13 +2367,13 @@ private fun AlpineMainMenu(
         val panelScale = if (animateEntrance) animateFloatAsState(if (entranceStage >= 2) 1f else 0.10f, tween(375), label = "mainMenuPanelScale").value else 1f
 
         Column(
-            Modifier.fillMaxWidth(0.96f).fillMaxHeight(0.94f)
+            Modifier.width(maxWidth - 126.dp).fillMaxHeight(0.94f).align(Alignment.CenterEnd)
                 .graphicsLayer {
                     translationX = panelX
                     translationY = panelY
                     scaleX = panelScale
                     scaleY = panelScale
-                    transformOrigin = TransformOrigin(0f, 1f)
+                    transformOrigin = TransformOrigin(1f, 1f)
                 }
                 .background(Color(0xB81D2735), RoundedCornerShape(10.dp))
                 .border(2.dp, Color(0xFF667D91), RoundedCornerShape(10.dp))
@@ -2384,16 +2384,27 @@ private fun AlpineMainMenu(
             ) {
                 Text("MENU", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f))
-                TextButton(onClick = { Sfx.play(Sfx.CLICK); onSettings() }) {
-                    Text("設定", color = Color.White, fontSize = 16.sp)
+                Box(
+                    Modifier.width(64.dp).height(34.dp)
+                        .border(1.dp, Color.White, RoundedCornerShape(4.dp))
+                        .clickable { Sfx.play(Sfx.CLICK); onSettings() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("設定", color = Color.White, fontSize = 15.sp)
                 }
-                TextButton(onClick = { Sfx.play(Sfx.CLICK); onClose() }) {
-                    Text("閉じる", color = Color.White, fontSize = 16.sp)
+                Spacer(Modifier.width(6.dp))
+                Box(
+                    Modifier.width(72.dp).height(34.dp)
+                        .border(1.dp, Color.White, RoundedCornerShape(4.dp))
+                        .clickable { Sfx.play(Sfx.CLICK); onClose() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("閉じる", color = Color.White, fontSize = 15.sp)
                 }
             }
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 Column(
-                    Modifier.width(150.dp).fillMaxHeight().background(Color(0xA0182433)).padding(6.dp),
+                    Modifier.width(120.dp).fillMaxHeight().background(Color(0xA0182433)).padding(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     listOf("ソース", "アプリ").forEach { label ->
