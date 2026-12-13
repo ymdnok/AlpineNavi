@@ -77,7 +77,7 @@ class HighwayOrderedSapaProvider(
         return HighwayFacilityLookup(
             status = FacilityLookupStatus.AVAILABLE,
             facilities = matched,
-            message = "全国SA・PA補助データ \${matched.size}件（位置推定を含む）"
+            message = "全国SA・PA補助データ ${matched.size}件（位置推定を含む）"
         )
     }
 
