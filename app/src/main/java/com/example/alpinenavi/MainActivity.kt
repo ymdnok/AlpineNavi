@@ -1083,7 +1083,7 @@ fun NaviScreenInner() {
                         spoken.add("$stepIdx-count-yellow")) {
                         say(nextIntersectionGuideText(cur), "count$stepIdx-yellow")
                     }
-                    if (remainingMeters <= 30.0 &&
+                    if (dd <= 30f &&
                         spoken.add("$stepIdx-count-orange")) {
                         say(currentIntersectionGuideText(cur), "count$stepIdx-orange")
                     }
@@ -2691,6 +2691,7 @@ fun TurnMap(
                     pitchEnabled = false; doubleTapToZoomInEnabled = false; quickZoomEnabled = false
                 }
                 applyStyle(m, night, pts) {
+                    m.tag = night
                     m.location.updateSettings {
                         enabled = true
                         puckBearingEnabled = true
@@ -2701,6 +2702,18 @@ fun TurnMap(
                 }
             }
         }, update = { m ->
+            if (m.tag != night) {
+                applyStyle(m, night, pts) {
+                    m.tag = night
+                    m.location.updateSettings {
+                        enabled = true
+                        puckBearingEnabled = true
+                        puckBearing = PuckBearing.COURSE
+                        locationPuck = alpineLocationPuck(ctx)
+                    }
+                    m.mapboxMap.setCamera(CameraOptions.Builder().center(center).zoom(z).bearing(bearing).build())
+                }
+            }
             m.mapboxMap.setCamera(CameraOptions.Builder().center(center).zoom(z).bearing(bearing).build())
             val lmSrc = m.mapboxMap.style?.getSourceAs<GeoJsonSource>("lm")
             if (landmark != null) lmSrc?.geometry(landmark) else lmSrc?.geometry(LineString.fromLngLats(emptyList()))
@@ -2749,7 +2762,7 @@ fun TurnMap(
             Text("キャンセル", color = Color(0xFF4FD8FF), fontSize = 17.sp, fontWeight = FontWeight.Bold)
         }
         Row(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(92.dp)
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(76.dp)
                 .background(
                     androidx.compose.ui.graphics.Brush.horizontalGradient(
                         listOf(guideColor.copy(alpha = 0.72f), Color(0xFF10171D), Color(0xFF05080C))
@@ -2809,7 +2822,7 @@ fun TurnMap(
                         maxLines = 1)
                 } else {
                     androidx.compose.foundation.Canvas(
-                        Modifier.size(36.dp)
+                        Modifier.size(44.dp)
                     ) {
                         val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 5.dp.toPx())
                         for (i in 0 until 4) {
@@ -2829,13 +2842,13 @@ fun TurnMap(
                     } else if (distNow < 100f) {
                         Text("約", color = Color.White, fontSize = 22.sp)
                         Spacer(Modifier.width(8.dp))
-                        Text("$countdownMeters", color = Color.White, fontSize = 54.sp,
+                        Text("$countdownMeters", color = Color.White, fontSize = 60.sp,
                             fontWeight = FontWeight.Normal, maxLines = 1)
                         Text("m", color = Color.White, fontSize = 25.sp)
                     } else {
                         Text("約", color = Color.White, fontSize = 22.sp)
                         Spacer(Modifier.width(8.dp))
-                        Text("$roundedMeters", color = Color.White, fontSize = 54.sp,
+                        Text("$roundedMeters", color = Color.White, fontSize = 60.sp,
                             fontWeight = FontWeight.Normal, maxLines = 1)
                         Text("m", color = Color.White, fontSize = 25.sp)
                     }                }
