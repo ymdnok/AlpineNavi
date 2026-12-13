@@ -1258,7 +1258,7 @@ fun NaviScreenInner() {
                     }
                 }
                 // 全国のIC/JCT/SA/PA名称を、ルートの有無や案内状態に関係なく地図の表示範囲から描画する。
-                val visibleMapFacilities = remember(mapHighwayFacilities, camTick, mapStyleTick, mv) {
+                val visibleMapFacilities = remember(mapHighwayFacilities, camTick, mapStyleTick, mv, me) {
                     val view = mv
                     val cameraState = runCatching { view?.mapboxMap?.cameraState }.getOrNull()
                     if (view == null || cameraState == null) emptyList()
