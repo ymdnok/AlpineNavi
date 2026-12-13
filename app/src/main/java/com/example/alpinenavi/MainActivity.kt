@@ -1321,19 +1321,18 @@ fun NaviScreenInner() {
                 Column(Modifier.align(Alignment.TopStart)
                     .padding(start = 8.dp, top = if (showEntranceIcPanel) 112.dp else 8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (!showRouteOptions && !showSearch) {
-                        if (showClock && !mapBrowseMode) {
-                            Box(Modifier.width(108.dp).height(42.dp).background(Color(0xCC353535), RoundedCornerShape(7.dp))
-                                .clickable { Sfx.play(Sfx.CLICK); showClock = false }
-                                .padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
-                                Text(clock.format(Date(now)), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-                            }
-                        } else {
-                            // 時計と同じ小さな範囲だけで再表示できるようにする。
-                            Box(Modifier.width(108.dp).height(42.dp).clickable(enabled = !showClock) {
-                                Sfx.play(Sfx.CLICK); showClock = true
-                            })
+                    // 時計を隠しても同じ42dpの領域を確保し、案内中の到着時刻・距離を動かさない。
+                    if (!showRouteOptions && !showSearch && showClock && !mapBrowseMode) {
+                        Box(Modifier.width(108.dp).height(42.dp).background(Color(0xCC353535), RoundedCornerShape(7.dp))
+                            .clickable { Sfx.play(Sfx.CLICK); showClock = false }
+                            .padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+                            Text(clock.format(Date(now)), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
                         }
+                    } else {
+                        // 時計非表示中も、時計と同じサイズの空き領域を維持する。
+                        Box(Modifier.width(108.dp).height(42.dp).clickable(enabled = !showClock && !showSearch && !showRouteOptions && !mapBrowseMode) {
+                            Sfx.play(Sfx.CLICK); showClock = true
+                        })
                     }
                     route?.let { r ->
                         val remainVias = r.vias.drop(arrivedVia)
@@ -1749,7 +1748,7 @@ fun NaviScreenInner() {
         }
         if (!mapBrowseMoving && !showRouteOptions && !mapBrowseMode && !showSearch) Row(
             Modifier.align(Alignment.BottomStart)
-                .fillMaxWidth(if (navPanelShow) 0.19f else 1f)
+                .fillMaxWidth(if (navPanelShow) 0.18f else 1f)
                 .height(72.dp).background(Brush.verticalGradient(listOf(Color(0xFF858585), Color(0xFF353535)))),
             verticalAlignment = Alignment.CenterVertically
         ) {
