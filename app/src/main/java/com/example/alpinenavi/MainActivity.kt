@@ -2794,7 +2794,7 @@ fun TurnMap(
             if (!turnReachedCenter && me != null) {
                 m.post {
                     val turnPixel = runCatching { m.mapboxMap.pixelForCoordinate(step.loc) }.getOrNull()
-                    if (turnPixel != null && turnPixel.y <= m.height / 2.0) {
+                    if (m.width > 0 && m.height > 0 && turnPixel != null && turnPixel.y >= m.height / 2.0) {
                         frozenCameraCenter = me
                         turnReachedCenter = true
                     }
