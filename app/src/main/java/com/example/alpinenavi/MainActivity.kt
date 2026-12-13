@@ -3557,7 +3557,7 @@ private fun AlpineSearchPanel(
         message = if (found.isEmpty()) "半径500m以内に施設がありません" else ""
     }
     @Composable
-    fun header(label: String, back: Boolean = pageHistory.isNotEmpty()) {
+    fun header(label: String, back: Boolean = pageHistory.isNotEmpty() && page !in setOf("search_history", "saved_places")) {
         Row(Modifier.fillMaxWidth().background(Color(0xB8202A38)).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (back) {
                 Box(
