@@ -119,7 +119,7 @@ import java.text.SimpleDateFormat
 import java.net.URL
 import java.util.*
 
-private val Navy = Color(0xE61B2233)
+private val Navy = Color(0xFFB5B5B5)
 private val Teal = Color(0xFF19D3B5)
 private val Blue = Color(0xFF1E9BFF)
 
