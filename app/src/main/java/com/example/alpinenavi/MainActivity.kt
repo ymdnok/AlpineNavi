@@ -112,6 +112,7 @@ import com.mapbox.maps.plugin.gestures.OnMoveListener
 import com.mapbox.maps.plugin.gestures.addOnMoveListener
 import com.mapbox.maps.plugin.gestures.gestures
 import com.mapbox.maps.plugin.locationcomponent.location
+import com.mapbox.maps.plugin.animation.MapAnimationOptions
 import com.mapbox.maps.plugin.scalebar.scalebar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -2628,13 +2629,18 @@ fun HomeIcon(modifier: Modifier = Modifier) {
 }
 
 // 地図のスタイルとルート線を先に用意してから、onReady で現在地マークなどを有効にする
-private fun applyStyle(m: MapView, night: Boolean, pts: List<Point>, lm: Set<String>? = null, onReady: () -> Unit = {}) {
+private fun applyStyle(m: MapView, night: Boolean, pts: List<Point>, lm: Set<String>? = null, hideTextLabels: Boolean = false, onReady: () -> Unit = {}) {
     m.mapboxMap.loadStyle(Style.MAPBOX_STREETS) { st ->
         Log.d("MapboxDebug", "Mapbox style loaded: ${Style.MAPBOX_STREETS}")
         colorize(st, night)
         // Commons掲載ロゴをブランド別に登録。未対応ブランドはMapbox標準Makiアイコンを使う。
         BRAND_LOGOS.forEach { logo -> loadBrandLogo(m, logo) }
         labelsAndLandmarks(st, lm)
+        if (hideTextLabels) {
+            st.styleLayers.filter { it.type == "symbol" }.forEach { layer ->
+                st.setStyleLayerProperty(layer.id, "text-opacity", Value(0.0))
+            }
+        }
         st.addSource(geoJsonSource("route") { if (pts.isNotEmpty()) geometry(LineString.fromLngLats(pts)) })
         st.addLayer(lineLayer("route-casing", "route") { lineColor("#0A3D91"); lineWidth(13.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND) })
         st.addLayer(lineLayer("route-line", "route") { lineColor("#1E9BFF"); lineWidth(8.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND) })
@@ -2678,18 +2684,15 @@ fun TurnMap(
     val ctx = LocalContext.current
     val center = step.loc
     val distNow = if (me != null) dist(me, center) else 80f
-    // 左側・全画面地図と同じく、現在地を地理座標に結び付いたMapbox純正パックで表示する。
-    // カメラだけをGPSに追従させ、パック自体は画面上の同じ位置に固定する。
-    val density = LocalDensity.current
-    val screenHeightDp = LocalConfiguration.current.screenHeightDp.dp
-    val visibleMapHeightPx = with(density) { (screenHeightDp - 76.dp).coerceAtLeast(80.dp).toPx() }
-    val centerToTurnPx = (visibleMapHeightPx * 0.35f).coerceAtLeast(20f)
-    val metersPerPixelAtZoom0 = cos(Math.toRadians(center.latitude())) * 2.0 * Math.PI * 6378137.0 / 512.0
-    val z = log2(metersPerPixelAtZoom0 * centerToTurnPx / distNow.coerceAtLeast(1f)).coerceIn(3.0, 20.5)
-    val bearing = if (me != null && distNow > 1f) bearingDeg(me, center)
-        else if (heading >= 0) heading else 0.0
+    // 50m相当の固定表示。距離による自動ズームは行わない。
+    val z = 17.5
+    val bearing = if (heading >= 0) heading else 0.0
     var turnMapView by remember { mutableStateOf<MapView?>(null) }
-    val cameraCenter = me ?: center
+    var turnReachedCenter by remember(step.loc) { mutableStateOf(false) }
+    var frozenCameraCenter by remember(step.loc) { mutableStateOf<Point?>(null) }
+    val cameraCenter = if (turnReachedCenter) frozenCameraCenter ?: me ?: center else me ?: center
+    val cameraPadding = if (turnReachedCenter) EdgeInsets(0.0, 0.0, 0.0, 0.0)
+        else EdgeInsets((turnMapView?.height ?: 0) * 0.30, 0.0, 0.0, 0.0)
     // ルート線は従来どおりルート全体を表示する。
     val countdownRoute = pts
     val direction = when (step.modifier) {
@@ -2702,7 +2705,18 @@ fun TurnMap(
         "uturn" -> "↶"
         else -> "↑"
     }
-    val remainingIntersections = step.countdownIntersectionCount(currentProgressMeters)
+    val junctionAlongs = remember(step.signalAlongs, step.cornerAlongs) {
+        (step.signalAlongs + step.cornerAlongs).filter { it.isFinite() && it >= 0.0 }.sorted()
+            .fold(mutableListOf<Double>()) { unique, along ->
+                if (unique.isEmpty() || along - unique.last() > 20.0) unique.add(along)
+                unique
+            }
+    }
+    val visibleJunctions = junctionAlongs.filter { it > currentProgressMeters + 5.0 }
+    val countdownMarkers = visibleJunctions.mapIndexedNotNull { index, along ->
+        routePointAtDistance(pts, along)?.let { point -> Triple(point, visibleJunctions.size - index, along) }
+    }
+    val remainingIntersections = visibleJunctions.size
     val countdown = when {
         remainingIntersections >= 3 -> "3"
         remainingIntersections == 2 -> "2"
@@ -2720,7 +2734,7 @@ fun TurnMap(
                     scrollEnabled = false; pinchToZoomEnabled = false; rotateEnabled = false
                     pitchEnabled = false; doubleTapToZoomInEnabled = false; quickZoomEnabled = false
                 }
-                applyStyle(m, night, countdownRoute) {
+                applyStyle(m, night, countdownRoute, hideTextLabels = true) {
                     m.tag = night
                     m.location.setLocationProvider(FilteredLocationProvider(c))
                     m.location.updateSettings {
@@ -2731,13 +2745,13 @@ fun TurnMap(
                     }
                     m.mapboxMap.setCamera(
                         CameraOptions.Builder().center(cameraCenter).zoom(z).bearing(bearing)
-                            .padding(EdgeInsets(m.height * 0.30, 0.0, 0.0, 0.0)).build()
+                            .padding(cameraPadding).build()
                     )
                 }
             }
         }, update = { m ->
             if (m.tag != night) {
-                applyStyle(m, night, pts) {
+                applyStyle(m, night, pts, hideTextLabels = true) {
                     m.tag = night
                     m.location.setLocationProvider(FilteredLocationProvider(ctx))
                     m.location.updateSettings {
@@ -2748,14 +2762,23 @@ fun TurnMap(
                     }
                     m.mapboxMap.setCamera(
                         CameraOptions.Builder().center(cameraCenter).zoom(z).bearing(bearing)
-                            .padding(EdgeInsets(m.height * 0.30, 0.0, 0.0, 0.0)).build()
+                            .padding(cameraPadding).build()
                     )
                 }
             }
-            m.mapboxMap.setCamera(
-                CameraOptions.Builder().center(cameraCenter).zoom(z).bearing(bearing)
-                    .padding(EdgeInsets(m.height * 0.30, 0.0, 0.0, 0.0)).build()
-            )
+            val targetCamera = CameraOptions.Builder().center(cameraCenter).zoom(z).bearing(bearing)
+                .padding(cameraPadding).build()
+            m.mapboxMap.easeTo(targetCamera, MapAnimationOptions.Builder().duration(420L).build())
+            // 曲がる地点マークが画面中央に到達した時点でカメラ追従を止める。
+            if (!turnReachedCenter && me != null) {
+                m.post {
+                    val turnPixel = runCatching { m.mapboxMap.pixelForCoordinate(step.loc) }.getOrNull()
+                    if (turnPixel != null && turnPixel.y <= m.height / 2.0) {
+                        frozenCameraCenter = me
+                        turnReachedCenter = true
+                    }
+                }
+            }
             val lmSrc = m.mapboxMap.style?.getSourceAs<GeoJsonSource>("lm")
             if (landmark != null) lmSrc?.geometry(landmark) else lmSrc?.geometry(LineString.fromLngLats(emptyList()))
         })
@@ -2772,6 +2795,9 @@ fun TurnMap(
         }
         // 左側・全画面地図と同じ曲がる地点マークを、地図上の実座標に同じ22dpで表示。
         MapTurnPointMarker(turnMapView, step.loc, currentProgressMeters.toInt(), me)
+        countdownMarkers.forEach { (point, number, _) ->
+            MapCountdownNumberMarker(turnMapView, point, number, currentProgressMeters.toInt(), me)
+        }
         // 距離に応じて案内帯を3段階に切り替える。距離表示は実際の現在地から曲がる地点まで。
         val guideColor = when {
             distNow >= 110f -> Color(0xFF20DCC0) // 300〜110m
@@ -3407,6 +3433,49 @@ fun MapPinFlag(mv: MapView?, p: Point, tick1: Int, tick2: Point?) {
 
 // 次に曲がる地点を左側地図上に1つだけ表示する。案内ステップが進むと自動で移動する。
 @Composable
+
+// ルート上の距離(m)を地理座標へ変換。カウント数字を実際の交差点位置に固定する。
+private fun routePointAtDistance(points: List<Point>, targetMeters: Double): Point? {
+    if (points.size < 2 || !targetMeters.isFinite() || targetMeters < 0.0) return null
+    var passed = 0.0
+    for (i in 0 until points.lastIndex) {
+        val a = points[i]
+        val b = points[i + 1]
+        val segment = dm(a, b)
+        if (segment <= 0.01) continue
+        if (passed + segment >= targetMeters) {
+            val fraction = ((targetMeters - passed) / segment).coerceIn(0.0, 1.0)
+            return Point.fromLngLat(
+                a.longitude() + (b.longitude() - a.longitude()) * fraction,
+                a.latitude() + (b.latitude() - a.latitude()) * fraction
+            )
+        }
+        passed += segment
+    }
+    return points.lastOrNull()
+}
+
+@Composable
+private fun MapCountdownNumberMarker(
+    mv: MapView?, point: Point, number: Int, tick: Int, gpsPoint: Point?
+) {
+    val mapView = mv ?: return
+    val screen = remember(mapView, point, number, tick, gpsPoint) {
+        runCatching { mapView.mapboxMap.pixelForCoordinate(point) }.getOrNull()
+    } ?: return
+    if (screen.x < -35.0 || screen.y < -35.0 ||
+        screen.x > mapView.width + 35.0 || screen.y > mapView.height + 35.0) return
+    Box(
+        Modifier.offset { IntOffset(screen.x.toInt() - 13, screen.y.toInt() - 13) }
+            .size(26.dp)
+            .background(Color(0xE91B2735), CircleShape)
+            .border(2.dp, Color.White, CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(number.toString(), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
 private fun MapTurnPointMarker(mv: MapView?, point: Point, tick: Int, gpsPoint: Point?) {
     val mapView = mv ?: return
     val screen = remember(mapView, point, tick, gpsPoint) {
