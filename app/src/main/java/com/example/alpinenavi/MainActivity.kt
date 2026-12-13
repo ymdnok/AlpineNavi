@@ -60,6 +60,7 @@ import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
@@ -1275,7 +1276,7 @@ fun NaviScreenInner() {
                     .padding(start = 8.dp, top = if (showEntranceIcPanel) 112.dp else 8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (!showRouteOptions && !mapBrowseMode && !showSearch) {
-                        Box(Modifier.background(Navy, RoundedCornerShape(7.dp)).padding(horizontal = 14.dp, vertical = 8.dp)) {
+                        Box(Modifier.background(Color(0xFF858585), RoundedCornerShape(7.dp)).padding(horizontal = 14.dp, vertical = 8.dp)) {
                             Text(clock.format(Date(now)), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
                         }
                     } else if (!showRouteOptions && !showSearch) {
@@ -1664,11 +1665,12 @@ fun NaviScreenInner() {
         if (!mapBrowseMoving && !showRouteOptions && !mapBrowseMode && !showSearch) Row(
             Modifier.align(Alignment.BottomStart)
                 .fillMaxWidth(if (navPanelShow) 0.19f else 1f)
-                .height(72.dp).background(Navy),
+                .height(72.dp).background(Brush.verticalGradient(listOf(Color(0xFF858585), Color(0xFF353535)))),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (navPanelShow) {
-                BarBtn("切替 》", sound = Sfx.CLICK) { navBarPattern = (navBarPattern + 1) % 4 }
+                BarBtn("切替", sound = Sfx.CLICK) { navBarPattern = (navBarPattern + 1) % 4 }
+                Box(Modifier.width(1.dp).height(46.dp).background(Color(0xFFBFC3C7)))
                 when (navBarPattern) {
                     0 -> run {
                         val homeSrc = remember { MutableInteractionSource() }
@@ -1716,6 +1718,7 @@ fun NaviScreenInner() {
                 BarBtn("MENU", sound = Sfx.MENU) {
                 openMenuAndStopDemo()
             }
+            Box(Modifier.width(1.dp).height(46.dp).background(Color(0xFFBFC3C7)))
             run {
                 val homeSrc = remember { MutableInteractionSource() }
                 val homePressed by homeSrc.collectIsPressedAsState()
@@ -1740,9 +1743,10 @@ fun NaviScreenInner() {
                         }
                 }
             }
+            Box(Modifier.width(1.dp).height(46.dp).background(Color(0xFFBFC3C7)))
             run {
                 val barEnabled = nowPlaying.isNotEmpty()
-                Box(Modifier.weight(1f).height(72.dp).clickable {
+                Box(Modifier.weight(1f).height(60.dp).background(Color(0xFF292929), RoundedCornerShape(3.dp)).clickable {
                     if (barEnabled) { Sfx.play(Sfx.CLICK); showSongOnBar = !showSongOnBar }
                 }.padding(horizontal = 12.dp), Alignment.CenterStart) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1750,11 +1754,13 @@ fun NaviScreenInner() {
                         Spacer(Modifier.width(6.dp))
                         val barText = if (showSongOnBar && nowPlaying.isNotEmpty()) nowPlaying
                             else currentAddress.ifEmpty { "現在地を取得中です" }
-                        Text(barText, color = Color.White, fontSize = 15.sp, maxLines = 1)
+                        Text(barText, color = Color.White, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
+            Box(Modifier.width(1.dp).height(46.dp).background(Color(0xFFBFC3C7)))
             BarBtn("現在地") { follow = true; me?.let { mv?.mapboxMap?.setCamera(CameraOptions.Builder().center(it).build()) } }
+            Box(Modifier.width(1.dp).height(46.dp).background(Color(0xFFBFC3C7)))
             run {
                 val naviSrc = remember { MutableInteractionSource() }
                 val naviPressed by naviSrc.collectIsPressedAsState()
@@ -3210,7 +3216,7 @@ fun TurnChip(st: Step, meters: Double, big: Boolean, onClick: () -> Unit) {
     }
     val d = meters.coerceAtLeast(0.0)
     val txt = if (d >= 1000) "%.1fkm".format(d / 1000) else "${((d + 5) / 10).toInt() * 10}m"
-    Row(Modifier.background(Navy, RoundedCornerShape(6.dp)).clickable { onClick() }
+    Row(Modifier.background(Color(0xFFB5B5B5), RoundedCornerShape(6.dp)).clickable { onClick() }
         .padding(horizontal = 8.dp, vertical = if (big) 6.dp else 3.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(arrow, color = Teal, fontSize = if (big) 28.sp else 18.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.width(6.dp))
@@ -3416,7 +3422,7 @@ private fun AlpineSearchPanel(
         Row(Modifier.fillMaxWidth().background(Color(0xB8202A38)).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (back) TextButton(onClick = {
                 Sfx.play(Sfx.CLICK)
-                if (page in setOf("results", "nearby_results")) {
+                if (page in setOf("results", "nearby_results", "search_history", "saved_places")) {
                     onNearby(emptyList())
                     nearbyActive = false
                     // LaunchedEffect(page)の反映を待たず、戻る操作と同時に施設リスト表示状態を解除する。
@@ -3622,16 +3628,49 @@ private fun AlpineSearchPanel(
                     header("目的地検索", false)
                     Row(Modifier.weight(1f)) {
                         Column(Modifier.width(120.dp).fillMaxHeight().background(Color(0xA0182433))) {
-                            listOf("検索履歴","登録地点","設定").forEach { label ->
-                                TextButton(onClick = {
-                                    Sfx.play(Sfx.CLICK)
-                                    if (label == "登録地点") { savedCategory = "特別"; page = "saved_places"; message = "" }
-                                    else if (label == "検索履歴") { searchHistory = runCatching {
-                                        val arr = org.json.JSONArray(savedPrefs.getString("destination_search_history", "[]") ?: "[]")
-                                        List(arr.length()) { arr.getString(it) }
-                                    }.getOrDefault(emptyList()); page = "search_history"; message = "" }
-                                    else onSettings()
-                                }, modifier = Modifier.fillMaxWidth().weight(1f)) { Text(label, color = Color.White) }
+                            val navItems = listOf("検索" to "⌕", "履歴" to "◷", "登録地点" to "●", "設定" to "⚙")
+                            navItems.forEachIndexed { index, item ->
+                                val label = item.first
+                                val selected = (label == "検索" && page == "menu") ||
+                                    (label == "履歴" && page == "search_history") ||
+                                    (label == "登録地点" && page == "saved_places")
+                                Column(Modifier.fillMaxWidth().weight(1f)) {
+                                    Row(Modifier.fillMaxWidth().weight(1f)
+                                        .background(if (selected) Color(0xCC805800) else Color.Transparent)
+                                        .clickable {
+                                            Sfx.play(Sfx.CLICK)
+                                            when (label) {
+                                                "検索" -> { page = "menu"; message = "" }
+                                                "履歴" -> {
+                                                    searchHistory = runCatching {
+                                                        val arr = org.json.JSONArray(savedPrefs.getString("destination_search_history", "[]") ?: "[]")
+                                                        List(arr.length()) { arr.getString(it) }
+                                                    }.getOrDefault(emptyList())
+                                                    page = "search_history"; message = ""
+                                                }
+                                                "登録地点" -> { savedCategory = "特別"; page = "saved_places"; message = "" }
+                                                else -> onSettings()
+                                            }
+                                        }.padding(horizontal = 7.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center) {
+                                        Text(item.second, color = Color.White, fontSize = 20.sp)
+                                        Spacer(Modifier.width(5.dp))
+                                        Text(label, color = Color.White, fontSize = 13.sp, maxLines = 1)
+                                    }
+                                    if (index < navItems.lastIndex) Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF89929C)))
+                                }
+                            }
+                            Box(Modifier.fillMaxWidth().height(42.dp)
+                                .background(Color(0xFF454545), RoundedCornerShape(4.dp))
+                                .border(1.dp, Color.White, RoundedCornerShape(4.dp))
+                                .clickable { Sfx.play(Sfx.CLICK); onSettings() },
+                                contentAlignment = Alignment.Center) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("⚙", color = Color.White, fontSize = 18.sp)
+                                    Spacer(Modifier.width(5.dp))
+                                    Text("設定", color = Color.White, fontSize = 13.sp)
+                                }
                             }
                         }
                         Column(Modifier.weight(1f).fillMaxHeight().padding(6.dp)) {
@@ -4064,6 +4103,49 @@ private fun AlpineSearchPanel(
                             }
                         }
                     }
+                }
+            }
+        }
+        if (page in setOf("search_history", "saved_places")) {
+            Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(0.50f).fillMaxHeight(0.94f)
+                .background(Color(0xB81D2735), RoundedCornerShape(10.dp))
+                .border(2.dp, Color(0xFF667D91), RoundedCornerShape(10.dp)).padding(6.dp)) {
+                Text("目的地検索", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.fillMaxWidth().padding(8.dp))
+                listOf("検索" to "⌕", "履歴" to "◷", "登録地点" to "●", "設定" to "⚙").forEachIndexed { index, item ->
+                    val selected = (item.first == "履歴" && page == "search_history") ||
+                        (item.first == "登録地点" && page == "saved_places")
+                    Column(Modifier.fillMaxWidth().weight(1f)) {
+                        Row(Modifier.fillMaxWidth().weight(1f)
+                            .background(if (selected) Color(0xCC805800) else Color.Transparent)
+                            .clickable {
+                                Sfx.play(Sfx.CLICK)
+                                when (item.first) {
+                                    "検索" -> page = "menu"
+                                    "履歴" -> {
+                                        searchHistory = runCatching {
+                                            val arr = org.json.JSONArray(savedPrefs.getString("destination_search_history", "[]") ?: "[]")
+                                            List(arr.length()) { arr.getString(it) }
+                                        }.getOrDefault(emptyList())
+                                        page = "search_history"
+                                    }
+                                    "登録地点" -> { savedCategory = "特別"; page = "saved_places" }
+                                    else -> onSettings()
+                                }
+                            }.padding(horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center) {
+                            Text(item.second, color = Color.White, fontSize = 22.sp)
+                            Spacer(Modifier.width(8.dp))
+                            Text(item.first, color = Color.White, fontSize = 15.sp)
+                        }
+                        if (index < 3) Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF89929C)))
+                    }
+                }
+                Box(Modifier.fillMaxWidth().height(44.dp).background(Color(0xFF454545), RoundedCornerShape(4.dp))
+                    .border(1.dp, Color.White, RoundedCornerShape(4.dp))
+                    .clickable { Sfx.play(Sfx.CLICK); onSettings() }, contentAlignment = Alignment.Center) {
+                    Text("⚙ 設定", color = Color.White, fontSize = 15.sp)
                 }
             }
         }
