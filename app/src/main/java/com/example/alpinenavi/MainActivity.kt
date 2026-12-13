@@ -410,6 +410,7 @@ fun NaviScreenInner() {
     var showFacilityList by remember { mutableStateOf(false) }
     var searchCandidates by remember { mutableStateOf<List<DestinationCandidate>>(emptyList()) }
     var nearbyPins by remember { mutableStateOf<List<DestinationCandidate>>(emptyList()) }
+    var focusedNearbyPinKey by remember { mutableStateOf<String?>(null) }
     var searchingDestinations by remember { mutableStateOf(false) }
     var dismissedIdx by remember { mutableIntStateOf(-1) }
     var inTunnel by remember { mutableStateOf(false) }
@@ -1299,7 +1300,10 @@ fun NaviScreenInner() {
                 if (!showRouteOptions) {
                     // 検索リストの全件は維持し、地図上のピン描画だけ最大40件に制限する。
                     // 大量の施設検索結果を一度にMapboxへ渡してUIが詰まるのを防ぐ。
-                    nearbyPins.take(40).forEach { candidate -> MapPinFlag(mv, candidate.point, camTick, me) }
+                    nearbyPins.take(40).forEach { candidate ->
+                        val candidateKey = "${candidate.point.longitude()},${candidate.point.latitude()}"
+                        MapPinFlag(mv, candidate.point, camTick, me, candidateKey == focusedNearbyPinKey)
+                    }
                 } else if (showRouteOptions) {
                     // ルート選択・乗り降りIC変更後プレビューでは、表示対象ルートの終点に目的地の旗を表示する。
                     val previewRouteForFlag = selectedRoute ?: routeOptions.firstOrNull { it.kind == "推奨" } ?: routeOptions.firstOrNull()
@@ -2366,6 +2370,7 @@ fun NaviScreenInner() {
                 }
             },
             onFocusCandidate = { candidate ->
+                focusedNearbyPinKey = "${candidate.point.longitude()},${candidate.point.latitude()}"
                 follow = false
                 mapBrowseMode = true
                 mapBrowseCenter = candidate.point
@@ -3419,16 +3424,31 @@ fun FlagIcon(color: Color, dp: Dp = 22.dp, number: String? = null) {
     }
 }
 
-// 検索結果の地図ピン。住所検索メニューと同じ 📍 マークを座標に追従させる。
+// 検索結果の地図ピン。📍と同じピン形状を描き、中心の丸だけ選択状態で色分けする。
 @Composable
-fun MapPinFlag(mv: MapView?, p: Point, tick1: Int, tick2: Point?) {
+fun MapPinFlag(mv: MapView?, p: Point, tick1: Int, tick2: Point?, selected: Boolean = false) {
     val m = mv ?: return
-    // tick1をキーにカメラ移動中もピン座標を取り直す。
-    // カメラ移動(camTick)とGPS更新(tick2)の両方で座標を再計算し、ピンの置き去りを防ぐ。
+    // カメラ移動(camTick)とGPS更新(tick2)の両方で座標を再計算する。
     val sc = remember(m, p, tick1, tick2) { runCatching { m.mapboxMap.pixelForCoordinate(p) }.getOrNull() } ?: return
     val w = with(LocalDensity.current) { 30.dp.roundToPx() }
+    val centerColor = if (selected) Color(0xFFE53935) else Color(0xFF424A54)
     Box(Modifier.offset { IntOffset(sc.x.toInt() - w / 2, sc.y.toInt() - w) }) {
-        Text("📍", fontSize = 27.sp)
+        Canvas(Modifier.size(30.dp)) {
+            val pin = Path().apply {
+                moveTo(size.width * .5f, size.height * .96f)
+                cubicTo(size.width * .42f, size.height * .78f, size.width * .12f, size.height * .51f,
+                    size.width * .12f, size.height * .34f)
+                cubicTo(size.width * .12f, size.height * .02f, size.width * .88f, size.height * .02f,
+                    size.width * .88f, size.height * .34f)
+                cubicTo(size.width * .88f, size.height * .51f, size.width * .58f, size.height * .78f,
+                    size.width * .5f, size.height * .96f)
+                close()
+            }
+            drawPath(pin, Color(0xFFE8EDF2))
+            drawPath(pin, Color(0xFF17212D), style = Stroke(width = size.minDimension * .055f))
+            drawCircle(centerColor, radius = size.minDimension * .145f,
+                center = Offset(size.width * .5f, size.height * .32f))
+        }
     }
 }
 
