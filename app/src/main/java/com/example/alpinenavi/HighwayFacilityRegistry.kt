@@ -56,9 +56,38 @@ class HighwayFacilityRegistry(
             )
         }
 
+        // Prefer OSM's directly mapped SA/PA geometry when the supplemental
+        // nationwide list contains the same named facility nearby. This avoids
+        // showing duplicate labels while retaining the supplement for OSM gaps.
+        fun normalizedRestName(value: String): String = value
+            .replace("サービスエリア", "")
+            .replace("パーキングエリア", "")
+            .replace(Regex("(?i)(SA|PA)$"), "")
+            .replace(Regex("[\\s　・（）()【】\\[\\]]+"), "")
+            .replace(Regex("[（(](上り|下り)(線)?[）)]"), "")
+
+        val osmRestAreas = collected.filter {
+            it.sourceName == "OpenStreetMap" &&
+                it.type in setOf(HighwayFacilityType.SA, HighwayFacilityType.PA, HighwayFacilityType.REST_AREA) &&
+                it.latitude != null && it.longitude != null
+        }
         val unique = collected
             .distinctBy { it.sourceName to it.facilityId }
             .filter { it.routeProgressMeters?.isFinite() == true }
+            .filter { facility ->
+                if (facility.sourceName != "HighwayOrderedDS") return@filter true
+                val name = normalizedRestName(facility.name)
+                val lat = facility.latitude ?: return@filter true
+                val lon = facility.longitude ?: return@filter true
+                osmRestAreas.none { osm ->
+                    val osmName = normalizedRestName(osm.name)
+                    val osmLat = osm.latitude ?: return@none false
+                    val osmLon = osm.longitude ?: return@none false
+                    name.isNotBlank() && name == osmName &&
+                        kotlin.math.abs(lat - osmLat) <= 0.006 &&
+                        kotlin.math.abs(lon - osmLon) <= 0.006
+                }
+            }
             .sortedBy { it.routeProgressMeters }
 
         val message = buildList {
