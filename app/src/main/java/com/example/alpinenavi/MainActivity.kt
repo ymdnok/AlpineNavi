@@ -3081,11 +3081,8 @@ private fun labelsAndLandmarks(st: Style, lm: Set<String>?) {
                 .onFailure { Log.w("MapLabels", "Could not hide native road shield/label: ${l.id}", it) }
         }
     }
-    // Mapbox標準のPOIマーカー・施設アイコン・POI名称はすべて非表示にする。
-    // 高速道路施設名はCompose側の独自ラベルで表示し、二重表示を防ぐ。
-    runCatching { st.setStyleLayerProperty("poi-label", "visibility", Value("none")) }
-        .onFailure { Log.w("POI", "Could not hide native POI markers", it) }
-
+    // POIレイヤー全体は表示する。一般道の施設マーカー・ランドマークは従来どおり残す。
+    // 高速道路専用としてMapbox Streetsが明示するサービスエリア/休憩施設マーカーだけを除外する。
     // 名前も専用アイコンもないPOI（住宅地に出る小さな点など）は除外する。
     val makis = DEDICATED_MAKI.joinToString(",") { "\"$it\"" }
     val namedOrIcon = "[\"any\",[\"has\",\"name\"],[\"has\",\"name_ja\"],[\"has\",\"brand\"],[\"in\",[\"get\",\"maki\"],[\"literal\",[$makis]]]]"
@@ -3093,7 +3090,8 @@ private fun labelsAndLandmarks(st: Style, lm: Set<String>?) {
         val selectedMakis = LM.filter { it.first in lm }.flatMap { it.third }.distinct().joinToString(",") { "\"$it\"" }
         "[\"in\",[\"get\",\"maki\"],[\"literal\",[$selectedMakis]]]"
     } else "true"
-    val filter = "[\"all\",$namedOrIcon,[\"any\",$selected,[\"all\",[\"has\",\"name\"],[\"!\",[\"in\",[\"get\",\"maki\"],[\"literal\",[$makis]]]]]]]"
+    val highwayFacilityOnly = "[\"!\",[\"in\",[\"get\",\"maki_beta\"],[\"literal\",[\"highway-services\",\"highway-rest-area\"]]]]"
+    val filter = "[\"all\",$namedOrIcon,[\"any\",$selected,[\"all\",[\"has\",\"name\"],[\"!\",[\"in\",[\"get\",\"maki\"],[\"literal\",[$makis]]]]]],$highwayFacilityOnly]"
     runCatching { Value.fromJson(filter).value?.let { st.setStyleLayerProperty("poi-label", "filter", it) } }
         .onFailure { Log.w("POI", "Could not filter unnamed generic POI dots", it) }
 }
