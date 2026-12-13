@@ -4215,7 +4215,8 @@ private fun AlpineSearchPanel(
                     translationY = panelY
                     scaleX = panelScale
                     scaleY = panelScale
-                    transformOrigin = TransformOrigin(1f, 1f)
+                    // 独立パネルと同じ画面右下を拡大縮小の基準点にする
+                    transformOrigin = TransformOrigin((maxWidth / 120.dp), 1f)
                 }
                 .background(Color(0xA0182433), RoundedCornerShape(10.dp))
                 .border(2.dp, Color(0xFF667D91), RoundedCornerShape(10.dp)).padding(6.dp)) {
