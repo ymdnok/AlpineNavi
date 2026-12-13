@@ -2470,7 +2470,7 @@ private fun AlpineMainMenu(
                     .clickable { Sfx.play(Sfx.CLICK); onSettings() },
                 contentAlignment = Alignment.Center
             ) {
-                Text("設定", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("⚙ 設定", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
