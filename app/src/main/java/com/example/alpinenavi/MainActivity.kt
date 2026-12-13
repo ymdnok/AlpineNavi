@@ -1196,7 +1196,7 @@ fun NaviScreenInner() {
                                     (512.0 * 200.0)
                             ) / kotlin.math.ln(2.0)
                             m.mapboxMap.setCamera(CameraOptions.Builder().zoom(initialZoom.coerceIn(1.0, 22.0)).build())
-                            m.location.setLocationProvider(FilteredLocationProvider(c))
+                            m.location.setLocationProvider(FilteredLocationProvider(c, acceptEveryUpdate = true))
                             m.location.updateSettings {
                                 enabled = true
                                 puckBearingEnabled = true
@@ -2688,6 +2688,14 @@ fun TurnMap(
     landmark: Point?, currentProgressMeters: Double, onCancel: () -> Unit
 ) {
     val ctx = LocalContext.current
+    // 右パネルは1秒ごとに座標投影を更新する。地図カメラは固定状態を保ち、GPSマークだけを追従させる。
+    var refreshTick by remember(step.loc) { mutableIntStateOf(0) }
+    LaunchedEffect(step.loc) {
+        while (true) {
+            delay(1_000)
+            refreshTick++
+        }
+    }
     val center = step.loc
     val distNow = if (me != null) dist(me, center) else 80f
     // 50m相当の固定表示。距離による自動ズームは行わない。
@@ -2759,7 +2767,7 @@ fun TurnMap(
             if (m.tag != night) {
                 applyStyle(m, night, pts, hideTextLabels = true) {
                     m.tag = night
-                    m.location.setLocationProvider(FilteredLocationProvider(ctx))
+                    m.location.setLocationProvider(FilteredLocationProvider(ctx, acceptEveryUpdate = true))
                     m.location.updateSettings {
                         enabled = true
                         puckBearingEnabled = true
@@ -2800,9 +2808,9 @@ fun TurnMap(
                 fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         // 左側・全画面地図と同じ曲がる地点マークを、地図上の実座標に同じ22dpで表示。
-        MapTurnPointMarker(turnMapView, step.loc, currentProgressMeters.toInt(), me)
+        MapTurnPointMarker(turnMapView, step.loc, currentProgressMeters.toInt() + refreshTick, me)
         countdownMarkers.forEach { (point, number, _) ->
-            MapCountdownNumberMarker(turnMapView, point, number, currentProgressMeters.toInt(), me)
+            MapCountdownNumberMarker(turnMapView, point, number, currentProgressMeters.toInt() + refreshTick, me)
         }
         // 距離に応じて案内帯を3段階に切り替える。距離表示は実際の現在地から曲がる地点まで。
         val guideColor = when {
