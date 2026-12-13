@@ -2373,7 +2373,7 @@ private fun AlpineMainMenu(
                     translationY = panelY
                     scaleX = panelScale
                     scaleY = panelScale
-                    transformOrigin = TransformOrigin(1f, 1f)
+                    transformOrigin = TransformOrigin(0f, 1f)
                 }
                 .background(Color(0xB81D2735), RoundedCornerShape(10.dp))
                 .border(2.dp, Color(0xFF667D91), RoundedCornerShape(10.dp))
@@ -4188,6 +4188,13 @@ private fun AlpineSearchPanel(
         }
         if (page in setOf("menu", "search_history", "saved_places")) {
             Column(Modifier.align(Alignment.CenterStart).width(120.dp).fillMaxHeight(0.94f)
+                .graphicsLayer {
+                    translationX = panelX
+                    translationY = panelY
+                    scaleX = panelScale
+                    scaleY = panelScale
+                    transformOrigin = TransformOrigin(1f, 1f)
+                }
                 .background(Color(0xA0182433), RoundedCornerShape(10.dp))
                 .border(2.dp, Color(0xFF667D91), RoundedCornerShape(10.dp)).padding(6.dp)) {
                 Text("目的地検索", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
