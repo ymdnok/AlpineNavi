@@ -3069,8 +3069,10 @@ private fun labelsAndLandmarks(st: Style, lm: Set<String>?) {
             }
         }
     }
-    // 専用アイコンがある施設はアイコンのみ、ない施設はランドマーク名を表示する。
-    applyFacilityTextExpression(st)
+    // Mapbox標準のPOIマーカー・施設アイコン・POI名称はすべて非表示にする。
+    // 高速道路施設名はCompose側の独自ラベルで表示し、二重表示を防ぐ。
+    runCatching { st.setStyleLayerProperty("poi-label", "visibility", Value("none")) }
+        .onFailure { Log.w("POI", "Could not hide native POI markers", it) }
 
     // 名前も専用アイコンもないPOI（住宅地に出る小さな点など）は除外する。
     val makis = DEDICATED_MAKI.joinToString(",") { "\"$it\"" }
@@ -3319,13 +3321,22 @@ private fun MapHighwayFacilityMarker(
     // 画面外の施設はCompose要素を作らず、地図操作時の負荷も抑える。
     if (screen.x < -120.0 || screen.y < -70.0 ||
         screen.x > mapView.width + 120.0 || screen.y > mapView.height + 70.0) return
+    // SA/PA名に付いてくる種別文字（PA・SA・/SIC）は名称から分離し、下段に種別だけ表示する。
+    val rawName = facility.name.trim()
+    val suffixType = Regex("(?i)(?:\\s*/\\s*SIC)?\\s*(PA|SA)\\s*$")
+        .find(rawName)?.groupValues?.getOrNull(1)?.uppercase()
+    val displayName = if (suffixType != null) {
+        rawName.replace(Regex("(?i)(?:\\s*/\\s*SIC)?\\s*(?:PA|SA)\\s*$"), "").trim()
+    } else {
+        rawName.replace(Regex("(?i)\\s*/\\s*SIC\\s*$"), "").trim()
+    }.ifBlank { rawName }
     val label = when (facility.type) {
         HighwayFacilityType.IC -> "IC"
         HighwayFacilityType.SMART_IC -> "SIC"
         HighwayFacilityType.JCT -> "JCT"
         HighwayFacilityType.SA -> "SA"
         HighwayFacilityType.PA -> "PA"
-        HighwayFacilityType.REST_AREA -> "SA/PA"
+        HighwayFacilityType.REST_AREA -> suffixType ?: "SA/PA"
     }
     val color = when (facility.type) {
         HighwayFacilityType.IC, HighwayFacilityType.SMART_IC, HighwayFacilityType.JCT -> Color(0xFF245B9B)
@@ -3341,10 +3352,10 @@ private fun MapHighwayFacilityMarker(
             .padding(horizontal = 5.dp, vertical = 3.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        Text(displayName, color = Color.White,
+            fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         Text(label, color = Color.White,
             fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-        Text(facility.name, color = Color.White,
-            fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
