@@ -474,13 +474,16 @@ suspend fun fetchRouteViaEntranceIc(
     val secondsPerMeter = if (baseRoute.meters > 0.0) baseRoute.sec / baseRoute.meters else 0.0
     val highwayLegSeconds = highwayLegMeters.map { it * secondsPerMeter }
 
-    val indexOffset = roadLeg.pts.lastIndex
+    val connectorMeters = dm(roadLeg.pts.last(), entrancePoint)
+    val connectorSeconds = if (baseRoute.meters > 0.0) baseRoute.sec * connectorMeters / baseRoute.meters else 0.0
+    val routeOffsetMeters = roadLeg.meters + connectorMeters
+    val indexOffset = roadLeg.pts.lastIndex + 1
     val suffixSteps = baseRoute.steps.filter { it.along >= progress - 1.0 }.map { step ->
-        val shiftedIntersections = step.interAlongs.filter { it >= progress }.map { it - progress + roadLeg.meters }
-        val shiftedSignals = step.signalAlongs.filter { it >= progress }.map { it - progress + roadLeg.meters }
-        val shiftedCorners = step.cornerAlongs.filter { it >= progress }.map { it - progress + roadLeg.meters }
+        val shiftedIntersections = step.interAlongs.filter { it >= progress }.map { it - progress + routeOffsetMeters }
+        val shiftedSignals = step.signalAlongs.filter { it >= progress }.map { it - progress + routeOffsetMeters }
+        val shiftedCorners = step.cornerAlongs.filter { it >= progress }.map { it - progress + routeOffsetMeters }
         step.copy(
-            along = (step.along - progress).coerceAtLeast(0.0) + roadLeg.meters,
+            along = (step.along - progress).coerceAtLeast(0.0) + routeOffsetMeters,
             leg = 1 + viaProgresses.count { it <= step.along },
             interAlongs = shiftedIntersections,
             signalAlongs = shiftedSignals,
@@ -492,14 +495,16 @@ suspend fun fetchRouteViaEntranceIc(
         if (range.last < segment) null
         else (maxOf(0, range.first - segment) + indexOffset)..(range.last - segment + indexOffset)
     }
-    val combinedPoints = roadLeg.pts + suffixPoints.drop(1)
-    val combinedCum = roadLeg.cum + suffixCum.drop(1).map { roadLeg.meters + it }
+    // 入口施設座標から元ルート上の正しい進行方向へ接続する点も、経路形状に含める。
+    val combinedPoints = roadLeg.pts + suffixPoints
+    val combinedCum = roadLeg.cum + listOf(routeOffsetMeters) +
+        suffixCum.drop(1).map { routeOffsetMeters + it }
     val vias = listOf(entrancePoint to entranceName) + remainingVias.filterIndexed { index, _ -> index < viaProgresses.size }
 
     return Route(
         pts = combinedPoints,
-        sec = roadLeg.sec + suffixSec,
-        meters = roadLeg.meters + suffixMeters,
+        sec = roadLeg.sec + connectorSeconds + suffixSec,
+        meters = routeOffsetMeters + suffixMeters,
         steps = steps,
         dest = baseRoute.dest,
         tunnels = tunnels,
