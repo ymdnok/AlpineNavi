@@ -840,7 +840,8 @@ fun NaviScreenInner() {
                 mapBrowseMode = false
                 mapBrowseMoving = false
                 mapBrowseCenter = null
-                follow = true
+                // ルート選択中はGPS追従を止め、全ルート表示カメラを維持する。
+                follow = false
                 drawRoute(null)
 
                 // 目的地をセットしたことだけを簡潔に通知する。
@@ -1198,7 +1199,8 @@ fun NaviScreenInner() {
                                 lastFixMs = t
                                 estimating = false
                                 me = p
-                                if (follow) {
+                                if (follow && !showRouteOptions) {
+                                    // ルート選択・IC変更プレビュー中は現在地追従で全体表示を上書きしない。
                                     // EdgeInsetsは(top, left, bottom, right)。
                                     // 施設リストが右半分を覆うため、右側に余白を確保する。
                                     val rightInset = if (facilityListVisible.value) m.width.toDouble() * 0.5 else 0.0
