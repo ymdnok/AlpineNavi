@@ -1046,8 +1046,10 @@ fun NaviScreenInner() {
             } else {
                 // 一般道: 3km→1km→500m。500m以降は3つ目の信号/角が近づくなら
                 // カウントダウン、そうでなければ300m案内の後にカウントダウンへ移行する。
-                val remainingMeters = (cur.along - myAlong).coerceAtLeast(0.0)
-                val remainingIntersections = cur.countdownIntersectionCount(myAlong)
+                // 現在地マークを画面下側へ移動した表示位置に合わせ、音声案内を従来より50m遅らせる。
+                // 距離計算そのものやルート進捗は変更せず、音声の発火判定だけを後ろへずらす。
+                val remainingMeters = (cur.along - myAlong - 50.0).coerceAtLeast(0.0)
+                val remainingIntersections = cur.countdownIntersectionCount(myAlong + 50.0)
                 if (remainingMeters > 3000.0 && spoken.add("$stepIdx-straight")) {
                     say("この先、しばらく道なりです。次の案内ポイントに近づいたら案内します。", "straight$stepIdx")
                 }
