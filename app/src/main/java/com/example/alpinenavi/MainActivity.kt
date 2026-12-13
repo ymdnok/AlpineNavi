@@ -1703,9 +1703,10 @@ fun NaviScreenInner() {
             } else false
             if (!mapBrowseMoving && !mapBrowseMode && r != null && nextStep != null) {
                 // キャンセル中もTurnMapをComposition内に保持し、再表示時にMapView/地図タイルを再生成しない。
-                Column(Modifier.weight(1f).fillMaxHeight()
-                    .graphicsLayer { alpha = if (navPanelShow) 1f else 0f }
-                    .background(if (navPanelShow) Color(0xE0080C11) else Color.Transparent)
+                Column(Modifier.then(
+                    if (navPanelShow) Modifier.weight(0.22f) else Modifier.width(0.dp)
+                ).fillMaxHeight()
+                    .background(Color(0xE0080C11))
                     .padding(bottom = 0.dp)) {
                     Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp), Alignment.Center) {
                         if (highwayModeActive) {
