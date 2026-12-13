@@ -726,8 +726,8 @@ fun NaviScreenInner() {
                 val availableHeight = (m.height - safeTop - safeBottom).coerceAtLeast(120.0)
                 // 端点マーカーが表示領域の端に触れないよう、範囲に余裕を残す。
                 // 端点マーカーが右端や四隅に寄っても画面内に残るよう、前回より広めに表示する。
-                val zoomX = kotlin.math.ln((availableWidth * 0.78) / (512.0 * spanX)) / kotlin.math.ln(2.0)
-                val zoomY = kotlin.math.ln((availableHeight * 0.78) / (512.0 * spanY)) / kotlin.math.ln(2.0)
+                val zoomX = kotlin.math.ln((availableWidth * 0.78 / 1.40) / (512.0 * spanX)) / kotlin.math.ln(2.0)
+                val zoomY = kotlin.math.ln((availableHeight * 0.78 / 1.40) / (512.0 * spanY)) / kotlin.math.ln(2.0)
                 val zoom = (minOf(zoomX, zoomY) - 0.12).coerceIn(0.0, 17.0)
                 val worldScale = 512.0 * Math.pow(2.0, zoom)
                 // ルート全体の外接範囲の中心を安全表示領域の中心へ合わせる。
