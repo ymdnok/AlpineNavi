@@ -2669,20 +2669,8 @@ fun TurnMap(
     // 現在地が取得できない場合だけ通常の進行方位を使う。
     val bearing = if (me != null && distNow > 1f) bearingDeg(me, center)
         else if (heading >= 0) heading else 0.0
-    // 全ルートではなく、現在地から今回の曲がる地点までの区間だけを表示する。
-    // 既存のMapbox現在地マークはそのまま使い、進行方向を上にした地図上で
-    // ルート線が現在地から曲がる地点へつながるようにする。
-    val countdownRoute = if (me != null && pts.isNotEmpty()) {
-        val startIndex = pts.indices.minByOrNull { dist(me, pts[it]) } ?: 0
-        val endIndex = pts.indices.minByOrNull { dist(step.loc, pts[it]) } ?: pts.lastIndex
-        if (startIndex <= endIndex) {
-            listOf(me) + pts.subList(startIndex, endIndex + 1) + listOf(step.loc)
-        } else {
-            listOf(me, step.loc)
-        }
-    } else {
-        listOf(step.loc)
-    }
+    // ルート線は従来どおりルート全体を表示する。
+    val countdownRoute = pts
     val direction = when (step.modifier) {
         "left" -> "↰"
         "right" -> "↱"
