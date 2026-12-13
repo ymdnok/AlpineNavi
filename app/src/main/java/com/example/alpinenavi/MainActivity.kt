@@ -1999,7 +1999,7 @@ fun NaviScreenInner() {
     }
     if (showIcSettings) {
         val routeIcList = orderFacilitiesAlongRoute(highwayFacilityLookup?.facilities.orEmpty())
-            .filter { it.type == HighwayFacilityType.IC }
+            .filter { it.type in setOf(HighwayFacilityType.IC, HighwayFacilityType.SMART_IC) }
         IcSelectionScreen(
             facilities = routeIcList,
             pattern = icPattern,
