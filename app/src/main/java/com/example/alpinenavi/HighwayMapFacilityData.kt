@@ -35,7 +35,8 @@ fun loadNationwideMapHighwayFacilities(context: Context): List<HighwayFacility> 
         val lon = item.optDouble("lon", Double.NaN)
         val lat = item.optDouble("lat", Double.NaN)
         val type = when (sourceType) {
-            "IC", "SMART_IC" -> HighwayFacilityType.IC
+            "IC" -> HighwayFacilityType.IC
+            "SMART_IC" -> HighwayFacilityType.SMART_IC
             "JCT" -> HighwayFacilityType.JCT
             else -> null
         } ?: return@readAsset null
