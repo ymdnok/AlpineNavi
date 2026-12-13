@@ -95,7 +95,9 @@ suspend fun searchDestinations(q: String, near: Point?, token: String): List<Des
                 val lat = coordinates.optDouble(1, Double.NaN)
                 if (!lon.isFinite() || !lat.isFinite()) continue
                 val properties = feature.optJSONObject("properties") ?: continue
-                val name = properties.optString("name").takeIf { it.isNotBlank() } ?: q.trim()
+                // 実在名が返っていない候補は表示しない。検索語を施設名として捏造しない。
+                val name = properties.optString("name").trim()
+                if (name.isBlank()) continue
                 val address = properties.optString("full_address").takeIf { it.isNotBlank() }
                     ?: properties.optString("place_formatted").takeIf { it.isNotBlank() }.orEmpty()
                 val type = properties.optString("feature_type")
@@ -138,8 +140,10 @@ suspend fun searchNearbyDestinations(categoryId: String, near: Point, token: Str
                 val lat = coordinates.optDouble(1, Double.NaN)
                 if (!lon.isFinite() || !lat.isFinite()) continue
                 val properties = feature.optJSONObject("properties") ?: continue
-                val name = properties.optString("name_preferred")
-                    .takeIf { it.isNotBlank() } ?: properties.optString("name").ifBlank { "施設" }
+                // 名称がないPOIは候補に出さない(「施設」などの仮名を表示しない)。
+                val name = properties.optString("name_preferred").takeIf { it.isNotBlank() }
+                    ?: properties.optString("name").takeIf { it.isNotBlank() }
+                    ?: continue
                 val address = properties.optString("full_address").ifBlank {
                     properties.optString("place_formatted")
                 }
@@ -437,17 +441,25 @@ suspend fun fetchRouteViaEntranceIc(
     token: String,
     remainingVias: List<Pair<Point, String>> = emptyList()
 ): Route? {
-    val routeStart = routePointAtProgress(baseRoute, entranceProgressMeters) ?: return null
+    // IC施設の代表座標ではなく、選択方向の元ルート上にある「入口ランプ」開始点へ接続する。
+    // 施設代表点を目的地にすると、反対側車線や次のICで折り返す経路になり得る。
+    val facilityProgress = entranceProgressMeters.coerceIn(0.0, baseRoute.cum.lastOrNull() ?: baseRoute.meters)
+    val rampStep = baseRoute.steps
+        .filter { it.type == "on ramp" && it.along <= facilityProgress + 100.0 }
+        .filter { facilityProgress - it.along <= 5000.0 }
+        .minByOrNull { kotlin.math.abs(facilityProgress - it.along) }
+        ?: run {
+            android.util.Log.e("RouteDebug", "No matching on-ramp maneuver found near selected entrance IC")
+            return null
+        }
+    val progress = rampStep.along.coerceIn(0.0, baseRoute.cum.lastOrNull() ?: baseRoute.meters)
+    val routeStart = routePointAtProgress(baseRoute, progress) ?: return null
     val entrancePoint = routeStart.first
-    val progress = entranceProgressMeters.coerceIn(0.0, baseRoute.cum.lastOrNull() ?: baseRoute.meters)
-    // 現在地から選択したIC施設座標までは、従来どおり一般道だけで検索する。
-    val roadLeg = fetchRoute(from, entrance, "入口IC", token, vias = emptyList(), exclude = "motorway")
+    // ランプ開始点へ一般道だけで直接接続。選択ICの先のICを経由する経路は採用しない。
+    val roadLeg = fetchRoute(from, entrancePoint, "入口IC", token, vias = emptyList(), exclude = "motorway")
         ?: return null
-    if (roadLeg.pts.size < 2) return null
-    // 一般道ルートが選択した方向の高速道路区間から大きく離れて終わる場合は、
-    // 誤った接続を案内せず失敗として扱う。
-    if (dm(roadLeg.pts.last(), entrance) > 200.0 || dm(entrance, entrancePoint) > 100.0) {
-        android.util.Log.e("RouteDebug", "Entrance approach could not safely connect to the selected route direction")
+    if (roadLeg.pts.size < 2 || dm(roadLeg.pts.last(), entrancePoint) > 120.0) {
+        android.util.Log.e("RouteDebug", "Approach route did not reach the selected entrance ramp")
         return null
     }
 
