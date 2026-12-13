@@ -117,3 +117,31 @@ class FilteredLocationProvider(
         }
     }
 }
+
+
+/** Supplies simulated route positions to a Mapbox location puck during demo driving. */
+class DemoLocationProvider : LocationProvider {
+    private val consumers = ConcurrentHashMap.newKeySet<LocationConsumer>()
+    @Volatile private var latestPoint: Point? = null
+    @Volatile private var latestBearing: Double? = null
+
+    override fun registerLocationConsumer(locationConsumer: LocationConsumer) {
+        consumers.add(locationConsumer)
+        latestPoint?.let { locationConsumer.onLocationUpdated(it, options = null) }
+        latestBearing?.let { locationConsumer.onBearingUpdated(it, options = null) }
+    }
+
+    override fun unRegisterLocationConsumer(locationConsumer: LocationConsumer) {
+        consumers.remove(locationConsumer)
+    }
+
+    fun update(point: Point?, bearing: Double?) {
+        if (point == null) return
+        latestPoint = point
+        latestBearing = bearing
+        consumers.forEach { consumer ->
+            consumer.onLocationUpdated(point, options = null)
+            if (bearing != null) consumer.onBearingUpdated(bearing, options = null)
+        }
+    }
+}
