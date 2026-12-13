@@ -1323,14 +1323,14 @@ fun NaviScreenInner() {
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (!showRouteOptions && !showSearch) {
                         if (showClock && !mapBrowseMode) {
-                            Box(Modifier.height(48.dp).background(Color(0xCC353535), RoundedCornerShape(7.dp))
+                            Box(Modifier.width(132.dp).height(48.dp).background(Color(0xCC353535), RoundedCornerShape(7.dp))
                                 .clickable { Sfx.play(Sfx.CLICK); showClock = false }
                                 .padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
                                 Text(clock.format(Date(now)), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
                             }
                         } else {
                             // 時計の表示/非表示や地図閲覧状態に関係なく、到着時刻・残距離の位置を固定する。
-                            Box(Modifier.height(48.dp).fillMaxWidth().clickable(enabled = !showClock) {
+                            Box(Modifier.width(132.dp).height(48.dp).clickable(enabled = !showClock) {
                                 Sfx.play(Sfx.CLICK); showClock = true
                             })
                         }
