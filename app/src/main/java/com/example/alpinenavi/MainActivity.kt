@@ -9,6 +9,7 @@ import android.graphics.RectF
 import kotlin.math.roundToInt
 import kotlin.math.abs
 import kotlin.math.atan2
+import kotlin.math.log2
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -1710,7 +1711,7 @@ fun NaviScreenInner() {
                             )
                         } else {
                             TurnMap(nextStep, me, r.pts, isNight, heading, landmarks[stepIdx]?.second, myAlong) { dismissedIdx = stepIdx }
-                            Box(Modifier.size(30.dp).border(3.dp, Color(0xFFFFB020), CircleShape))
+                            TurnPointMarker(Modifier.size(44.dp))
                         }
                     }
 
@@ -2652,6 +2653,22 @@ private fun applyStyle(m: MapView, night: Boolean, pts: List<Point>, lm: Set<Str
     }
 }
 
+@Composable
+private fun TurnPointMarker(modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val stroke = Stroke(width = 5.dp.toPx())
+        for (i in 0 until 4) {
+            drawArc(
+                color = Color(0xFFFFA000),
+                startAngle = i * 90f + 12f,
+                sweepAngle = 54f,
+                useCenter = false,
+                style = stroke
+            )
+        }
+    }
+}
+
 // 右パネルの曲がる位置の地図: 進行方向を上にして、現在地との距離に応じて自動でズームする。操作は効かない
 @Composable
 fun TurnMap(
@@ -2661,9 +2678,10 @@ fun TurnMap(
     val ctx = LocalContext.current
     val center = step.loc
     val distNow = if (me != null) dist(me, center) else 80f
-    // カウントダウン地図だけを自動スケール。接近時は約50mスケールを下限にして
-    // 直前に必要以上に拡大し続けない。遠方では距離に応じて段階的に引く。
-    val z = (18.6 - (distNow.coerceIn(50f, 300f) / 300f) * 2.8).toDouble()
+    // 曲がる地点を中央、現在地を地図領域の下中央に収めるため、
+    // 300mでも現在地から曲がる地点までが画面内に入る縮尺にする。
+    // 50m付近では約50mスケールを目安にし、距離に応じて連続的に自動調整。
+    val z = (17.2 - log2(distNow.coerceIn(50f, 300f) / 50f)).coerceIn(14.5, 19.5)
     // 曲がる地点を画面中央、現在地を画面下中央に置くため、
     // カウントダウン地図では現在地から曲がる地点への方位を上向きにする。
     // 現在地が取得できない場合だけ通常の進行方位を使う。
@@ -2700,12 +2718,8 @@ fun TurnMap(
                 }
                 applyStyle(m, night, countdownRoute) {
                     m.tag = night
-                    m.location.updateSettings {
-                        enabled = true
-                        puckBearingEnabled = true
-                        puckBearing = PuckBearing.COURSE
-                        locationPuck = alpineLocationPuck(ctx)
-                    }
+                    // 右パネルでは現在地マークを地図領域の下中央に固定表示する。
+                    m.location.updateSettings { enabled = false }
                     m.mapboxMap.setCamera(CameraOptions.Builder().center(center).zoom(z).bearing(bearing).build())
                 }
             }
@@ -2713,12 +2727,8 @@ fun TurnMap(
             if (m.tag != night) {
                 applyStyle(m, night, pts) {
                     m.tag = night
-                    m.location.updateSettings {
-                        enabled = true
-                        puckBearingEnabled = true
-                        puckBearing = PuckBearing.COURSE
-                        locationPuck = alpineLocationPuck(ctx)
-                    }
+                    // 右パネルでは現在地マークを地図領域の下中央に固定表示する。
+                    m.location.updateSettings { enabled = false }
                     m.mapboxMap.setCamera(CameraOptions.Builder().center(center).zoom(z).bearing(bearing).build())
                 }
             }
@@ -2738,12 +2748,15 @@ fun TurnMap(
                 fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         // 曲がる地点だけを黄色い円で強調。信号情報はルートAPIが返した場合のみ表示。
-        androidx.compose.foundation.Canvas(Modifier.align(Alignment.Center).size(76.dp)) {
-            val ringStroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 5.dp.toPx())
-            for (i in 0 until 4) {
-                drawArc(color = Color(0xFFFFA000), startAngle = i * 90f + 12f,
-                    sweepAngle = 54f, useCenter = false, style = ringStroke)
-            }
+        TurnPointMarker(Modifier.align(Alignment.Center).size(76.dp))
+        // 現在地マークは曲がる地点からの方位に沿った地図の下中央へ固定表示。
+        if (me != null) {
+            Image(
+                painter = painterResource(R.drawable.alpine_puck),
+                contentDescription = "現在地",
+                modifier = Modifier.align(Alignment.BottomCenter)
+                    .padding(bottom = 84.dp).size(38.dp)
+            )
         }
         // 距離に応じて案内帯を3段階に切り替える。距離表示は実際の現在地から曲がる地点まで。
         val guideColor = when {
@@ -2829,20 +2842,7 @@ fun TurnMap(
                         color = guideColor, fontSize = 36.sp, fontWeight = FontWeight.Bold,
                         maxLines = 1)
                 } else {
-                    androidx.compose.foundation.Canvas(
-                        Modifier.size(44.dp)
-                    ) {
-                        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 5.dp.toPx())
-                        for (i in 0 until 4) {
-                            drawArc(
-                                color = Color(0xFFFFA000),
-                                startAngle = i * 90f + 12f,
-                                sweepAngle = 54f,
-                                useCenter = false,
-                                style = stroke
-                            )
-                        }
-                    }
+                    TurnPointMarker(Modifier.size(44.dp))
                     Spacer(Modifier.width(12.dp))
                     if (distNow < 30f) {
                         Text("ここです", color = Color.White, fontSize = 42.sp,
@@ -3760,11 +3760,33 @@ private fun AlpineSearchPanel(
         val edge = when (label) {
             "住所" -> Color(0xFF42E6D2)
             "名称" -> Color(0xFFD77BFF)
-            "自宅" -> Color(0xFF55BFFF)
-            "電話番号" -> Color(0xFF62E879)
-            "周辺" -> Color(0xFFFF9B45)
-            "ジャンル" -> Color(0xFF54B9FF)
+            "自宅" -> Color.Transparent
+            "電話番号" -> Color(0xFF36D66B)
+            "周辺" -> Color(0xFFFF4545)
+            "ジャンル" -> Color.White
             else -> Color(0xFF6BCBFF)
+        }
+        if (label == "自宅") {
+            Canvas(Modifier.size(58.dp)) {
+                val w = size.width
+                val h = size.height
+                val roof = Path().apply {
+                    moveTo(w * .5f, h * .06f); lineTo(w * .96f, h * .47f)
+                    lineTo(w * .04f, h * .47f); close()
+                }
+                val body = Path().apply {
+                    moveTo(w * .15f, h * .45f); lineTo(w * .85f, h * .45f)
+                    lineTo(w * .85f, h * .94f); lineTo(w * .60f, h * .94f)
+                    lineTo(w * .60f, h * .68f); lineTo(w * .40f, h * .68f)
+                    lineTo(w * .40f, h * .94f); lineTo(w * .15f, h * .94f); close()
+                }
+                val outline = Stroke(width = 2.5.dp.toPx())
+                drawPath(roof, Color(0xFF167BFF))
+                drawPath(roof, Color.White, style = outline)
+                drawPath(body, Color(0xFF167BFF))
+                drawPath(body, Color.White, style = outline)
+            }
+            return
         }
         Box(
             Modifier.size(58.dp)
@@ -3773,11 +3795,30 @@ private fun AlpineSearchPanel(
             contentAlignment = Alignment.Center
         ) {
             when (label) {
-                "住所" -> Text("📍", fontSize = 37.sp)
+                "住所" -> Canvas(Modifier.size(40.dp)) {
+                    val w = size.width; val h = size.height
+                    val pin = Path().apply {
+                        moveTo(w * .5f, h * .96f)
+                        cubicTo(w * .42f, h * .78f, w * .12f, h * .51f, w * .12f, h * .34f)
+                        cubicTo(w * .12f, h * .02f, w * .88f, h * .02f, w * .88f, h * .34f)
+                        cubicTo(w * .88f, h * .51f, w * .58f, h * .78f, w * .5f, h * .96f)
+                        close()
+                    }
+                    drawPath(pin, Color(0xFF42E6D2))
+                    drawCircle(Color(0xFF07151D), radius = size.minDimension * .105f,
+                        center = Offset(w * .5f, h * .32f))
+                }
                 "名称" -> Text("あ", color = Color(0xFFE66BFF), fontSize = 39.sp, fontWeight = FontWeight.Bold)
-                "自宅" -> Text("🏠", fontSize = 36.sp)
-                "電話番号" -> Text("📞", fontSize = 36.sp)
-                "周辺" -> Text("🧭", fontSize = 36.sp)
+                "電話番号" -> Text("☎", color = Color(0xFF36D66B), fontSize = 38.sp,
+                    modifier = Modifier.graphicsLayer(scaleX = -1f))
+                "周辺" -> Canvas(Modifier.size(42.dp)) {
+                    val cx = size.width / 2f; val cy = size.height / 2f
+                    drawCircle(Color(0xFFFF4545), radius = size.minDimension * .38f,
+                        style = Stroke(width = 3.dp.toPx()))
+                    drawCircle(Color(0xFFFF4545), radius = size.minDimension * .13f)
+                    drawLine(Color(0xFFFF4545), Offset(cx, 0f), Offset(cx, size.height), 2.dp.toPx())
+                    drawLine(Color(0xFFFF4545), Offset(0f, cy), Offset(size.width, cy), 2.dp.toPx())
+                }
                 "ジャンル" -> Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         Box(Modifier.size(22.dp, 20.dp).background(Color(0xFF087F4C), RoundedCornerShape(3.dp)), contentAlignment = Alignment.Center) {
