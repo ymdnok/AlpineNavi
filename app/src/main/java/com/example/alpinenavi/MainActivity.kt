@@ -3321,18 +3321,17 @@ private fun MapHighwayFacilityMarker(
     // 画面外の施設はCompose要素を作らず、地図操作時の負荷も抑える。
     if (screen.x < -120.0 || screen.y < -70.0 ||
         screen.x > mapView.width + 120.0 || screen.y > mapView.height + 70.0) return
-    // SA/PA名に付いてくる種別文字（PA・SA・/SIC）は名称から分離し、下段に種別だけ表示する。
+    // 施設名末尾に付くPA・SA・SIC表記は名称から除去し、種別は下段に統一表示する。
+    // スマートICも画面上は通常の「IC」として扱い、SIC表記は一切出さない。
     val rawName = facility.name.trim()
-    val suffixType = Regex("(?i)(?:\\s*/\\s*SIC)?\\s*(PA|SA)(?:\\s*/\\s*SIC)?\\s*$")
-        .find(rawName)?.groupValues?.getOrNull(1)?.uppercase()
-    val displayName = if (suffixType != null) {
-        rawName.replace(Regex("(?i)(?:\\s*/\\s*SIC)?\\s*(?:PA|SA)(?:\\s*/\\s*SIC)?\\s*$"), "").trim()
-    } else {
-        rawName.replace(Regex("(?i)\\s*/\\s*SIC\\s*$"), "").trim()
-    }.ifBlank { rawName }
+    val suffixType = Regex("(?i)\\s*(?:(?:PA|SA)(?:\\s*/\\s*SIC)?|SIC)\\s*$")
+        .find(rawName)?.value?.trim()?.substringBefore("/")?.uppercase()
+    val displayName = rawName
+        .replace(Regex("(?i)\\s*(?:(?:PA|SA)(?:\\s*/\\s*SIC)?|SIC)\\s*$"), "")
+        .trim()
+        .ifBlank { rawName }
     val label = when (facility.type) {
-        HighwayFacilityType.IC -> "IC"
-        HighwayFacilityType.SMART_IC -> "SIC"
+        HighwayFacilityType.IC, HighwayFacilityType.SMART_IC -> "IC"
         HighwayFacilityType.JCT -> "JCT"
         HighwayFacilityType.SA -> "SA"
         HighwayFacilityType.PA -> "PA"
