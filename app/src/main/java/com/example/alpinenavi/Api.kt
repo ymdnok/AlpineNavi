@@ -19,12 +19,13 @@ data class Step(
     val cornerAlongs: List<Double> = emptyList()
 )
 
-// 音声案内と右パネルで同じ道路分岐列を参照する。
-// 信号の有無だけでは数えず、進入・退出方向以外に進入可能な枝道(entry=true)が
-// 存在する地点だけをカウント対象にする。信号だけの地点による余分なカウントを防ぐ。
-// 同じ地点の重複は20m以内でまとめ、通過済み地点は進捗に応じて残数から除外する。
+// 音声案内と右パネルで同じ交差点列を参照する。
+// 信号のある交差点と、進入可能な枝道(entry=true)がある交差点を統合する。
+// 片方だけを選ぶと「信号がある案内地点では枝道を無視」してしまうため、
+// 同じ地点を距離20m以内で重複排除してから残数を数える。
+// 鉄道線路はDirectionsの自動車用intersections/entryに道路枝として含まれないため対象外。
 fun Step.countdownIntersectionCount(progressMeters: Double): Int {
-    val junctions = cornerAlongs
+    val junctions = (signalAlongs + cornerAlongs)
         .filter { it.isFinite() && it >= 0.0 }
         .sorted()
         .fold(mutableListOf<Double>()) { unique, along ->
