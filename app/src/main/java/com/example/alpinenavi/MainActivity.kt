@@ -595,7 +595,7 @@ fun NaviScreenInner() {
     // ALPINE風に現在地を画面中央より下へ置き、進行方向の地図を広く見せる。
     // Mapboxの表示余白だけを変え、GPS座標・位置情報そのものには触れない。
     fun navigationMapPadding(view: MapView, rightInset: Double = 0.0): EdgeInsets =
-        EdgeInsets(view.height.toDouble() * 0.22, 0.0, 0.0, rightInset)
+        EdgeInsets(view.height.toDouble() * 0.26, 0.0, 0.0, rightInset)
     // 施設リスト表示中は左側地図の100dpが地上610mになる縮尺に固定する。
     var wasAuxiliaryScreenOpen by remember { mutableStateOf(false) }
     // AndroidViewの位置更新リスナーは生成時の値を捕捉するため、最新の表示状態を参照する。
@@ -1249,7 +1249,7 @@ fun NaviScreenInner() {
                 if (estimating) Image(
                     painterResource(R.drawable.alpine_puck), null,
                     Modifier.size(64.dp).align(Alignment.Center)
-                        .offset { IntOffset(0, (mv?.height ?: 0) * 11 / 100) }
+                        .offset { IntOffset(0, (mv?.height ?: 0) * 13 / 100) }
                 )
                 route?.let { rt ->
                     val t1 = camTick
@@ -1535,20 +1535,33 @@ fun NaviScreenInner() {
                                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 1.dp))
                         }
                         Spacer(Modifier.height(18.dp))
-                        ScaleMapButton("広域表示", -1, scaleMeters) {
+                        ScaleMapButton("広域表示", -1, scaleMeters, onStep = {
                             val m = mv?.mapboxMap
                             if (m != null) {
                                 val cs = m.cameraState
                                 val lat = Math.toRadians(cs.center.latitude())
                                 val current = 40075016.686 * kotlin.math.cos(lat) * (100.0 * density) /
                                     (512.0 * Math.pow(2.0, cs.zoom))
-                                val target = current + 200.0
+                                val target = current + 100.0
                                 val zoom = kotlin.math.ln((40075016.686 * kotlin.math.cos(lat) * (100.0 * density)) /
                                     (512.0 * target)) / kotlin.math.ln(2.0)
                                 m.setCamera(CameraOptions.Builder().zoom(zoom.coerceIn(1.0, 22.0)).build())
                                 camTick++
                             }
-                        }
+                        }, onLongStep = {
+                            val m = mv?.mapboxMap
+                            if (m != null) {
+                                val cs = m.cameraState
+                                val lat = Math.toRadians(cs.center.latitude())
+                                val current = 40075016.686 * kotlin.math.cos(lat) * (100.0 * density) /
+                                    (512.0 * Math.pow(2.0, cs.zoom))
+                                val target = current + 300.0
+                                val zoom = kotlin.math.ln((40075016.686 * kotlin.math.cos(lat) * (100.0 * density)) /
+                                    (512.0 * target)) / kotlin.math.ln(2.0)
+                                m.setCamera(CameraOptions.Builder().zoom(zoom.coerceIn(1.0, 22.0)).build())
+                                camTick++
+                            }
+                        })
                         Spacer(Modifier.height(3.dp))
                         Box(Modifier.width(80.dp), contentAlignment = Alignment.Center) {
                             Box(Modifier.width(68.dp).background(Color(0xD91A2029), RoundedCornerShape(4.dp))
@@ -1566,20 +1579,33 @@ fun NaviScreenInner() {
                             }
                         }
                         Spacer(Modifier.height(3.dp))
-                        ScaleMapButton("詳細表示", 1, scaleMeters) {
+                        ScaleMapButton("詳細表示", 1, scaleMeters, onStep = {
                             val m = mv?.mapboxMap
                             if (m != null) {
                                 val cs = m.cameraState
                                 val lat = Math.toRadians(cs.center.latitude())
                                 val current = 40075016.686 * kotlin.math.cos(lat) * (100.0 * density) /
                                     (512.0 * Math.pow(2.0, cs.zoom))
-                                val target = (current - 200.0).coerceAtLeast(10.0)
+                                val target = (current - 100.0).coerceAtLeast(10.0)
                                 val zoom = kotlin.math.ln((40075016.686 * kotlin.math.cos(lat) * (100.0 * density)) /
                                     (512.0 * target)) / kotlin.math.ln(2.0)
                                 m.setCamera(CameraOptions.Builder().zoom(zoom.coerceIn(1.0, 22.0)).build())
                                 camTick++
                             }
-                        }
+                        }, onLongStep = {
+                            val m = mv?.mapboxMap
+                            if (m != null) {
+                                val cs = m.cameraState
+                                val lat = Math.toRadians(cs.center.latitude())
+                                val current = 40075016.686 * kotlin.math.cos(lat) * (100.0 * density) /
+                                    (512.0 * Math.pow(2.0, cs.zoom))
+                                val target = (current - 300.0).coerceAtLeast(10.0)
+                                val zoom = kotlin.math.ln((40075016.686 * kotlin.math.cos(lat) * (100.0 * density)) /
+                                    (512.0 * target)) / kotlin.math.ln(2.0)
+                                m.setCamera(CameraOptions.Builder().zoom(zoom.coerceIn(1.0, 22.0)).build())
+                                camTick++
+                            }
+                        })
                     }
                 }            }
             val r = route
@@ -1806,13 +1832,13 @@ fun NaviScreenInner() {
             run {
                 val barEnabled = nowPlaying.isNotEmpty()
                 Box(Modifier.weight(1f).height(38.dp).offset(y = (-7).dp)
-                    .padding(horizontal = 12.dp)
+                    .padding(horizontal = 18.dp)
                     .background(Color(0xFF292929), RoundedCornerShape(3.dp))
                     .clickable {
                         if (barEnabled) { Sfx.play(Sfx.CLICK); showSongOnBar = !showSongOnBar }
                     }.padding(horizontal = 10.dp), Alignment.Center) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                        Text(if (showSongOnBar && nowPlaying.isNotEmpty()) "♪" else "▲", color = Color(0xFF4FD8FF), fontSize = 15.sp)
+                        Text(if (showSongOnBar && nowPlaying.isNotEmpty()) "♪" else "➤", color = Color.White, fontSize = 15.sp)
                         Spacer(Modifier.width(6.dp))
                         val barText = if (showSongOnBar && nowPlaying.isNotEmpty()) nowPlaying
                             else currentAddress.ifEmpty { "現在地を取得中です" }
@@ -2422,7 +2448,7 @@ private fun AlpineMainMenu(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun ScaleMapButton(label: String, direction: Int, scaleMeters: Int, onStep: () -> Unit) {
+fun ScaleMapButton(label: String, direction: Int, scaleMeters: Int, onStep: () -> Unit, onLongStep: () -> Unit = onStep) {
     val interaction = remember { MutableInteractionSource() }
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
     val largeDisplay = cfg.smallestScreenWidthDp >= 600 || cfg.screenWidthDp >= 1000
@@ -2430,7 +2456,7 @@ fun ScaleMapButton(label: String, direction: Int, scaleMeters: Int, onStep: () -
         .border(1.dp, Blue, RoundedCornerShape(5.dp))
         .combinedClickable(interactionSource = interaction, indication = null,
             onClick = { Sfx.play(Sfx.CLICK); onStep() },
-            onLongClick = { Sfx.play(Sfx.LONGPRESS); onStep() })
+            onLongClick = { Sfx.play(Sfx.LONGPRESS); onLongStep() })
         .padding(horizontal = 8.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
         Text(label, color = Color(0xFF4FD8FF), fontSize = 14.sp, fontWeight = FontWeight.Bold,
             maxLines = 1, softWrap = false)
@@ -3696,7 +3722,7 @@ private fun AlpineSearchPanel(
                 transformOrigin = TransformOrigin(1f, 1f)
             }
             .background(
-                if (page == "menu") Color(0xB8303B49) else Color(0xB81D2735),
+                Color(0xB81D2735),
                 RoundedCornerShape(10.dp)
             )
             .border(2.dp, Color(0xFF667D91), RoundedCornerShape(10.dp))) {
