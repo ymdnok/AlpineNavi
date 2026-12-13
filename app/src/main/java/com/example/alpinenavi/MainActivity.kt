@@ -2783,11 +2783,13 @@ fun TurnMap(
                     Text("🚥", modifier = Modifier.align(Alignment.TopCenter).padding(top = 1.dp),
                         fontSize = 19.sp)
                 }
+                // 数字・「次」は距離では切り替えず、通過したカウント対象道路の数に連動させる。
+                // 3以上は「3」、2は「2」、残り1以下は次の案内地点として「次」。
+                // 右側の30m未満「ここです」は従来どおり距離で維持する。
                 val countdownLabel = when {
                     remainingIntersections >= 3 -> "3"
                     remainingIntersections == 2 -> "2"
-                    guideStage == 2 -> "次"
-                    else -> ""
+                    else -> "次"
                 }
                 if (countdownLabel.isNotEmpty()) {
                     Text(countdownLabel, color = Color.White.copy(alpha = 0.86f),
