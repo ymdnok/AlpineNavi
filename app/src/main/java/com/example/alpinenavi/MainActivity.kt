@@ -1149,7 +1149,7 @@ fun NaviScreenInner() {
                 if (dir != "" && dd <= 700f && spoken.add("$stepIdx-700")) {
                     val lane = if (side != "") "${side}側の車線にお進みください" else ""
                     val lmk = landmarks[stepIdx]?.let { "${it.first}が目印です。" } ?: ""
-                    say("間もなく${dir}方向です。$lane$lmk", "near$stepIdx")
+                    say("間もなくです。$lane$lmk", "near$stepIdx")
                 }
             } else {
                 // 一般道: 3km→1km→500m。500m以降は3つ目の信号/角が近づくなら
@@ -1176,7 +1176,7 @@ fun NaviScreenInner() {
                             500 -> "500メートル"
                             else -> "300メートル"
                         }
-                        say("およそ${distanceText}先、${dir}方向です。", "near$stepIdx-$stage")
+                        say("およそ${distanceText}先です。", "near$stepIdx-$stage")
                     }
                 }
                 // 右パネル下部の帯色と音声を同期する。
@@ -1658,7 +1658,7 @@ fun NaviScreenInner() {
                         }
                     }
                 }
-                if ((showFacilityList || (mapBrowseMode && !showSearch)) && !showRouteOptions) {
+                if (mapBrowseMode && !showSearch && !showFacilityList && !showRouteOptions) {
                     // 施設リスト中は左半分の地図領域の中央、それ以外は全画面中央に表示。
                     // 施設リストが右半分を覆うため、見えている左半分の中央に十字を置く。
                     val crosshairModifier = if (showFacilityList) {
@@ -1913,7 +1913,7 @@ fun NaviScreenInner() {
                                 lookupMessage = highwayFacilityLookup?.message
                             )
                         } else {
-                            TurnMap(nextStep, me, r.pts, isNight, heading, landmarks[stepIdx]?.second, myAlong, demoMode) { dismissedIdx = stepIdx }
+                            TurnMap(nextStep, me, r.pts, isNight, heading, landmarks[stepIdx]?.second, myAlong, demoMode, currentAddress) { dismissedIdx = stepIdx }
                         }
                     }
 
@@ -2938,7 +2938,7 @@ private fun TurnPointMarker(modifier: Modifier = Modifier) {
 @Composable
 fun TurnMap(
     step: Step, me: Point?, pts: List<Point>, night: Boolean, heading: Double,
-    landmark: Point?, currentProgressMeters: Double, demoMode: Boolean, onCancel: () -> Unit
+    landmark: Point?, currentProgressMeters: Double, demoMode: Boolean, currentAddress: String, onCancel: () -> Unit
 ) {
     val displayConfig = LocalConfiguration.current
     val displayAspect = displayConfig.screenWidthDp.toFloat() / displayConfig.screenHeightDp.coerceAtLeast(1)
@@ -2998,8 +2998,7 @@ fun TurnMap(
     val panelBorder = guideColor.copy(alpha = 0.9f)
     Box(
         Modifier.fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF07162B), Color(0xFF020812), Color(0xFF07162B))))
-            .border(2.dp, panelBorder, RoundedCornerShape(8.dp))
+            .background(Color.Black)
             .clip(RoundedCornerShape(8.dp))
     ) {
         // ALPINEビッグアロー風の方向連動フェード。曲がる側の画面端だけを発光させる。
@@ -3012,8 +3011,8 @@ fun TurnMap(
                     .background(Color(0xE9101B2A), RoundedCornerShape(5.dp))
                     .border(1.dp, Color.White.copy(alpha = 0.75f), RoundedCornerShape(5.dp))
                     .padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
-                    Text(turnPanelPlaceLabel(step),
-                        color = Color.White, fontSize = if (carHeadUnitDisplay) 21.sp else 18.sp,
+                    Text(currentAddress.ifBlank { "住所を取得中です" },
+                        color = Color.White, fontSize = if (carHeadUnitDisplay) 25.sp else 21.sp,
                         fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                 }
                 Spacer(Modifier.width(8.dp))
@@ -3024,17 +3023,15 @@ fun TurnMap(
                     Text("キャンセル", color = Color.White, fontSize = 12.sp, maxLines = 1)
                 }
             }
-            if (step.turnSignal) {
-                Box(Modifier.fillMaxWidth().height(if (carHeadUnitDisplay) 36.dp else 32.dp),
-                    contentAlignment = Alignment.Center) {
-                    Text("🚥", fontSize = if (carHeadUnitDisplay) 29.sp else 26.sp)
-                }
-            }
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                // 既存の背景デザインはそのまま。中央に元からある縦長の表示領域に矢印を合わせる。
+                if (step.turnSignal) {
+                    Text("🚥", fontSize = if (carHeadUnitDisplay) 46.sp else 40.sp,
+                        modifier = Modifier.align(Alignment.TopCenter).padding(top = 2.dp))
+                }
+                // 背景は黒に統一し、左右端の方向連動グラデーションだけを残す。
                 Text(direction,
                     color = guideColor,
-                    fontSize = if (carHeadUnitDisplay) 330.sp else 300.sp,
+                    fontSize = if (carHeadUnitDisplay) 390.sp else 350.sp,
                     fontWeight = FontWeight.Black,
                     maxLines = 1,
                     softWrap = false,
@@ -3047,11 +3044,11 @@ fun TurnMap(
                 )
                 Text(countdownLabel,
                     color = Color.White,
-                    fontSize = if (countdownLabel == "次") 122.sp else 142.sp,
+                    fontSize = if (countdownLabel == "次") 145.sp else 165.sp,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Black,
                     modifier = Modifier.align(Alignment.Center)
-                        .offset(y = if (carHeadUnitDisplay) 112.dp else 102.dp)
+                        .offset(y = if (carHeadUnitDisplay) 132.dp else 120.dp)
                         .graphicsLayer {
                             shadowElevation = 8.dp.toPx()
                             ambientShadowColor = Color.Black
