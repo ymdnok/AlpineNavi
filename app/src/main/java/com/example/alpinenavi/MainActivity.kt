@@ -1921,7 +1921,9 @@ fun NaviScreenInner() {
 
                 }
             } else if (showRouteOptions) {
-                Column(Modifier.width(if (carHeadUnitDisplay) 340.dp else 300.dp).fillMaxHeight().padding(bottom = if (showRouteOptions) 0.dp else 56.dp).background(Color(0xB8222935)).padding(10.dp)) {
+                Column((if (portraitDisplay) Modifier.weight(1f) else Modifier.width(if (carHeadUnitDisplay) 340.dp else 300.dp))
+                    .fillMaxHeight().padding(bottom = if (showRouteOptions) 0.dp else 56.dp)
+                    .background(Color(0xB8222935)).padding(if (portraitDisplay) 5.dp else 10.dp)) {
                     if (icRoutePreview) {
                         val preview = selectedRoute ?: routeOptions.firstOrNull()
                         Text("乗り降りIC変更", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
