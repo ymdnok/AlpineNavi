@@ -2028,7 +2028,7 @@ fun NaviScreenInner() {
         }
         if (!mapBrowseMoving && !showRouteOptions && !mapBrowseMode && !showSearch) Row(
             Modifier.align(Alignment.BottomStart)
-                .fillMaxWidth(if (navPanelShow) { if (carHeadUnitDisplay) 0.61f else 0.18f } else 1f)
+                .fillMaxWidth(if (portraitDisplay) 1f else if (navPanelShow) { if (carHeadUnitDisplay) 0.61f else 0.18f } else 1f)
                 .height(if (carHeadUnitDisplay) 82.dp else 72.dp).background(Brush.verticalGradient(listOf(Color(0xFF858585), Color(0xFF353535)))),
             verticalAlignment = Alignment.CenterVertically
         ) {
