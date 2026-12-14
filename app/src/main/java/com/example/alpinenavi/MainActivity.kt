@@ -3950,8 +3950,8 @@ private fun AlpineSearchPanel(
                         center = Offset(w * .5f, h * .32f))
                 }
                 "名称" -> Text("あ", color = Color(0xFFE66BFF), fontSize = 39.sp, fontWeight = FontWeight.Bold)
-                "電話番号" -> Canvas(Modifier.size(40.dp)) {
-                    // 既存の受話器を左右反転した向きのまま、緑色で描画できるベクター形状に置換。
+                "電話番号" -> Canvas(Modifier.size(40.dp).graphicsLayer(scaleX = -1f)) {
+                    // 受話器のスピーカー・マイク側が左に来るよう左右反転。緑の配色と40dpサイズはタイルに合わせる。
                     val handset = Path().apply {
                         moveTo(size.width * .20f, size.height * .13f)
                         cubicTo(size.width * .10f, size.height * .22f, size.width * .12f, size.height * .43f,
