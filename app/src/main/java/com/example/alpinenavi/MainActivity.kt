@@ -3603,16 +3603,16 @@ private fun MapCountdownNumberMarker(
     val screen = remember(mapView, point, number, tick, gpsPoint) {
         runCatching { mapView.mapboxMap.pixelForCoordinate(point) }.getOrNull()
     } ?: return
-    if (screen.x < -35.0 || screen.y < -35.0 ||
-        screen.x > mapView.width + 35.0 || screen.y > mapView.height + 35.0) return
+    if (screen.x < -48.0 || screen.y < -48.0 ||
+        screen.x > mapView.width + 48.0 || screen.y > mapView.height + 48.0) return
     Box(
-        Modifier.offset { IntOffset(screen.x.toInt() - 13, screen.y.toInt() - 13) }
-            .size(26.dp)
+        Modifier.offset { IntOffset(screen.x.toInt() - 18, screen.y.toInt() - 18) }
+            .size(36.dp)
             .background(Color(0xE91B2735), CircleShape)
             .border(2.dp, Color.White, CircleShape),
         contentAlignment = Alignment.Center
     ) {
-        Text(number.toString(), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Text(number.toString(), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -4621,12 +4621,13 @@ private fun AlpineSearchPanel(
                     Column(Modifier.weight(1f).padding(12.dp)) {
                         Text("${originLabel}周辺の施設を地図に表示します", color = Color.White)
                         LazyVerticalGrid(columns = GridCells.Fixed(2), modifier = Modifier.weight(1f)) {
-                            items(listOf("コンビニ","ガソリンスタンド","スーパー","レストラン")) { label ->
+                            items(listOf("コンビニ","ガソリンスタンド","スーパー","レストラン","駐車場")) { label ->
                                 val pair = when(label) {
                                     "コンビニ" -> "convenience_store" to "🏪"
                                     "ガソリンスタンド" -> "gas_station" to "⛽"
                                     "スーパー" -> "supermarket" to "▤"
-                                    else -> "restaurant" to "♨"
+                                    "レストラン" -> "restaurant" to "♨"
+                                    else -> "parking" to "🅿️"
                                 }
                                 tile(label, pair.second) { nearby(pair.first, label) }
                             }
