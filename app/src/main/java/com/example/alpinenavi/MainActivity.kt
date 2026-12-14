@@ -2786,39 +2786,33 @@ fun TurnMap(
     step: Step, me: Point?, pts: List<Point>, night: Boolean, heading: Double,
     landmark: Point?, currentProgressMeters: Double, demoMode: Boolean, onCancel: () -> Unit
 ) {
-    val ctx = LocalContext.current
     val displayConfig = LocalConfiguration.current
     val displayAspect = displayConfig.screenWidthDp.toFloat() / displayConfig.screenHeightDp.coerceAtLeast(1)
     val carHeadUnitDisplay = displayConfig.screenWidthDp >= 640 &&
         displayConfig.screenHeightDp >= 360 && displayAspect in 1.62f..1.95f
-    val demoLocationProvider = remember { DemoLocationProvider() }
-    var activeDemoProvider by remember { mutableStateOf<Boolean?>(null) }
-    LaunchedEffect(me, heading, demoMode) {
-        if (demoMode) demoLocationProvider.update(me, heading)
+    val distNow = if (me != null) dist(me, step.loc) else 80f
+    val guideColor = when {
+        distNow >= 110f -> Color(0xFF20DCC0)
+        distNow >= 30f -> Color(0xFFE6ED28)
+        else -> Color(0xFFFFA000)
     }
-    // 右パネルは1秒ごとに座標投影を更新する。地図カメラは固定状態を保ち、GPSマークだけを追従させる。
-    var refreshTick by remember(step.loc) { mutableIntStateOf(0) }
-    LaunchedEffect(step.loc) {
-        while (true) {
-            delay(1_000)
-            refreshTick++
-        }
+    val junctionAlongs = remember(step.signalAlongs, step.cornerAlongs) {
+        (step.signalAlongs + step.cornerAlongs).filter { it.isFinite() && it >= 0.0 }.sorted()
+            .fold(mutableListOf<Double>()) { unique, along ->
+                if (unique.isEmpty() || along - unique.last() > 20.0) unique.add(along)
+                unique
+            }
     }
-    val center = step.loc
-    val distNow = if (me != null) dist(me, center) else 80f
-    // 100m相当の固定表示。距離による自動ズームは行わない。
-    val z = 16.5
-    val bearing = if (heading >= 0) heading else 0.0
-    var turnMapView by remember { mutableStateOf<MapView?>(null) }
-    // 曲がる地点が画面中央に到達するまでは地図全体をGPSに追従させ、
-    // 到達後はカメラを固定して現在地マークだけがGPSに追従する。
-    var turnReachedCenter by remember(step.loc) { mutableStateOf(false) }
-    var frozenCameraCenter by remember(step.loc) { mutableStateOf<Point?>(null) }
-    val cameraCenter = if (turnReachedCenter) frozenCameraCenter ?: me ?: center else me ?: center
-    val cameraPadding = if (turnReachedCenter) EdgeInsets(0.0, 0.0, 0.0, 0.0)
-        else EdgeInsets((turnMapView?.height ?: 0) * 0.30, 0.0, 0.0, 0.0)
-    // ルート線は従来どおりルート全体を表示する。
-    val countdownRoute = pts
+    val visibleJunctions = junctionAlongs.filter { it > currentProgressMeters + 5.0 }
+    val countdownLabel = when {
+        visibleJunctions.size >= 3 -> "3"
+        visibleJunctions.size == 2 -> "2"
+        else -> "次"
+    }
+    val roundedMeters = (distNow / 100f).roundToInt() * 100
+    val countdownMeters = ((distNow / 10f).toInt() * 10).coerceIn(30, 90)
+    val distanceLabel = if (distNow >= 1000f) "約 %.1fkm".format(distNow / 1000f)
+        else if (distNow < 30f) "ここです" else "約 ${if (distNow < 100f) countdownMeters else roundedMeters}m"
     val direction = when (step.modifier) {
         "left" -> "↰"
         "right" -> "↱"
@@ -2829,216 +2823,95 @@ fun TurnMap(
         "uturn" -> "↶"
         else -> "↑"
     }
-    val junctionAlongs = remember(step.signalAlongs, step.cornerAlongs) {
-        (step.signalAlongs + step.cornerAlongs).filter { it.isFinite() && it >= 0.0 }.sorted()
-            .fold(mutableListOf<Double>()) { unique, along ->
-                if (unique.isEmpty() || along - unique.last() > 20.0) unique.add(along)
-                unique
-            }
+    val directionLabel = when (step.modifier) {
+        "left" -> "左折"
+        "right" -> "右折"
+        "slight left" -> "斜め左"
+        "slight right" -> "斜め右"
+        "sharp left" -> "大きく左"
+        "sharp right" -> "大きく右"
+        "uturn" -> "Uターン"
+        else -> "直進"
     }
-    val visibleJunctions = junctionAlongs.filter { it > currentProgressMeters + 5.0 }
-    val countdownMarkers = visibleJunctions.mapIndexedNotNull { index, along ->
-        routePointAtDistance(pts, along)?.let { point -> Triple(point, visibleJunctions.size - index, along) }
-    }
-    val remainingIntersections = visibleJunctions.size
-    val countdown = when {
-        remainingIntersections >= 3 -> "3"
-        remainingIntersections == 2 -> "2"
-        else -> ""
-    }
-    val distanceText = if (distNow >= 1000f) "約 %.1fkm".format(distNow / 1000f)
-        else "約 ${(distNow / 10).roundToInt() * 10}m"
-    Box(Modifier.fillMaxSize().background(Color(0xFF111923))) {
-        AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
-            MapView(c).also { m ->
-                turnMapView = m
-                attachMapDebugLogging(m)
-                m.scalebar.enabled = false
-                m.gestures.updateSettings {
-                    scrollEnabled = false; pinchToZoomEnabled = false; rotateEnabled = false
-                    pitchEnabled = false; doubleTapToZoomInEnabled = false; quickZoomEnabled = false
-                }
-                applyStyle(m, night, countdownRoute, hideTextLabels = true) {
-                    m.tag = night
-                    m.location.setLocationProvider(FilteredLocationProvider(c, acceptEveryUpdate = true))
-                    m.location.updateSettings {
-                        enabled = true
-                        puckBearingEnabled = true
-                        puckBearing = PuckBearing.COURSE
-                        locationPuck = alpineLocationPuck(ctx)
-                    }
-                    m.mapboxMap.setCamera(
-                        CameraOptions.Builder().center(cameraCenter).zoom(z).bearing(bearing)
-                            .padding(cameraPadding).build()
-                    )
-                }
-            }
-        }, update = { m ->
-            if (activeDemoProvider != demoMode) {
-                m.location.setLocationProvider(
-                    if (demoMode) demoLocationProvider else FilteredLocationProvider(ctx, acceptEveryUpdate = true)
-                )
-                activeDemoProvider = demoMode
-                m.location.updateSettings {
-                    enabled = true
-                    puckBearingEnabled = true
-                    puckBearing = PuckBearing.COURSE
-                    locationPuck = alpineLocationPuck(ctx)
-                }
-            }
-            if (demoMode) demoLocationProvider.update(me, heading)
-            if (m.tag != night) {
-                applyStyle(m, night, pts, hideTextLabels = true) {
-                    m.tag = night
-                    m.location.setLocationProvider(if (demoMode) demoLocationProvider else FilteredLocationProvider(ctx, acceptEveryUpdate = true))
-                    activeDemoProvider = demoMode
-                    m.location.updateSettings {
-                        enabled = true
-                        puckBearingEnabled = true
-                        puckBearing = PuckBearing.COURSE
-                        locationPuck = alpineLocationPuck(ctx)
-                    }
-                    m.mapboxMap.setCamera(
-                        CameraOptions.Builder().center(cameraCenter).zoom(z).bearing(bearing)
-                            .padding(cameraPadding).build()
-                    )
-                }
-            }
-            // 1秒ごとに地図を更新。曲がる地点が中央に来たらカメラ追従を止める。
-            val cameraRefresh = refreshTick
-            val targetCamera = CameraOptions.Builder().center(cameraCenter).zoom(z).bearing(bearing)
-                .padding(cameraPadding).build()
-            m.mapboxMap.easeTo(targetCamera, MapAnimationOptions.Builder().duration(800L).build())
-            if (!turnReachedCenter && me != null) {
-                m.post {
-                    val turnPixel = runCatching { m.mapboxMap.pixelForCoordinate(step.loc) }.getOrNull()
-                    if (m.width > 0 && m.height > 0 && turnPixel != null && turnPixel.y >= m.height / 2.0) {
-                        frozenCameraCenter = me
-                        turnReachedCenter = true
-                    }
-                }
-            }
-            val lmSrc = m.mapboxMap.style?.getSourceAs<GeoJsonSource>("lm")
-            if (landmark != null) lmSrc?.geometry(landmark) else lmSrc?.geometry(LineString.fromLngLats(emptyList()))
-        })
-        // 曲がる地点の交差点名・道路名。APIから名称が得られない場合は案内文を使う。
-        Box(
-            Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)
-                .background(Color(0xE910171F), RoundedCornerShape(6.dp))
-                .border(1.dp, Color.White, RoundedCornerShape(6.dp)).padding(8.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(step.label.ifBlank { "交差点" },
-                color = Color.White, fontSize = if (carHeadUnitDisplay) 22.sp else 20.sp,
-                fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        // 左側・全画面地図と同じ曲がる地点マークを、地図上の実座標に同じ22dpで表示。
-        MapTurnPointMarker(turnMapView, step.loc, currentProgressMeters.toInt() + refreshTick, me)
-        countdownMarkers.forEach { (point, number, _) ->
-            MapCountdownNumberMarker(turnMapView, point, number, currentProgressMeters.toInt() + refreshTick, me)
-        }
-        // 距離に応じて案内帯を3段階に切り替える。距離表示は実際の現在地から曲がる地点まで。
-        val guideColor = when {
-            distNow >= 110f -> Color(0xFF20DCC0) // 300〜110m
-            distNow >= 30f -> Color(0xFFE6ED28)  // 100m未満〜30m以上
-            else -> Color(0xFFFFA000)             // 30m未満
-        }
-        val guideStage = when {
-            distNow >= 110f -> 1
-            distNow >= 30f -> 2
-            else -> 3
-        }
-        val roundedMeters = (distNow / 100f).roundToInt() * 100
-        val countdownMeters = ((distNow / 10f).toInt() * 10).coerceIn(30, 90)
-        val stageDistance = "約 ${roundedMeters}m"
-        // 地図表示単体の右下に、従来と同じ dismissedIdx 更新動作のキャンセルを配置。
-        Box(
-            Modifier.align(Alignment.BottomEnd).padding(end = if (carHeadUnitDisplay) 14.dp else 12.dp, bottom = if (carHeadUnitDisplay) 112.dp else 104.dp)
-                .background(Color(0xE9161B20), RoundedCornerShape(8.dp))
-                .border(1.5.dp, Color(0xFF16A8FF), RoundedCornerShape(8.dp))
-                .clickable { Sfx.play(Sfx.CLICK); onCancel() }
-                .padding(horizontal = 16.dp, vertical = 10.dp)
-        ) {
-            Text("キャンセル", color = Color(0xFF4FD8FF), fontSize = if (carHeadUnitDisplay) 19.sp else 17.sp, fontWeight = FontWeight.Bold)
-        }
-        Row(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(if (carHeadUnitDisplay) 84.dp else 76.dp)
-                .background(
-                    androidx.compose.ui.graphics.Brush.horizontalGradient(
-                        listOf(guideColor.copy(alpha = 0.72f), Color(0xFF10171D), Color(0xFF05080C))
-                    ),
-                    RoundedCornerShape(5.dp)
-                )
-                .border(3.dp, guideColor, RoundedCornerShape(5.dp)),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // 左側: 曲がる方向と信号の有無。信号アイコンは案内地点に信号がある場合だけ表示。
-            Box(
-                Modifier.fillMaxHeight().weight(0.36f)
-                    .background(
-                        androidx.compose.ui.graphics.Brush.horizontalGradient(
-                            listOf(guideColor.copy(alpha = 0.78f), Color(0xFF10171D))
-                        ),
-                        RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp)
-                    )
-                    .border(2.dp, guideColor, RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                // 背景には太めの半透明方向矢印、手前にカウントダウンを重ねる。
-                Text(direction, color = guideColor.copy(alpha = 0.38f),
-                    fontSize = if (carHeadUnitDisplay) 156.sp else 148.sp, fontWeight = FontWeight.Black,
-                    modifier = Modifier.align(Alignment.Center)
-                        .wrapContentWidth(unbounded = true)
-                        .offset(y = (-29).dp)
-                        .graphicsLayer(scaleX = 1.0f),
-                    maxLines = 1, softWrap = false)
+    val isLeft = step.modifier.contains("left")
+    val isRight = step.modifier.contains("right")
+    val edgeBrush = Brush.horizontalGradient(
+        if (isLeft) listOf(guideColor.copy(alpha = 0.92f), guideColor.copy(alpha = 0.22f), Color.Transparent, Color.Transparent)
+        else if (isRight) listOf(Color.Transparent, Color.Transparent, guideColor.copy(alpha = 0.22f), guideColor.copy(alpha = 0.92f))
+        else if (step.modifier == "uturn") listOf(guideColor.copy(alpha = 0.55f), Color.Transparent, Color.Transparent, guideColor.copy(alpha = 0.55f))
+        else listOf(Color.Transparent, Color.Transparent)
+    )
+    val panelBorder = guideColor.copy(alpha = 0.9f)
+    Box(
+        Modifier.fillMaxSize()
+            .background(Brush.verticalGradient(listOf(Color(0xFF07162B), Color(0xFF020812), Color(0xFF07162B))))
+            .border(2.dp, panelBorder, RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(8.dp))
+    ) {
+        // ALPINEビッグアロー風の方向連動フェード。曲がる側の画面端だけを発光させる。
+        Box(Modifier.fillMaxSize().background(edgeBrush))
+        Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 7.dp),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(Modifier.fillMaxWidth().height(if (carHeadUnitDisplay) 34.dp else 30.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                 if (step.turnSignal) {
-                    Text("🚥", modifier = Modifier.align(Alignment.TopCenter).padding(top = 1.dp),
-                        fontSize = if (carHeadUnitDisplay) 21.sp else 19.sp)
+                    Text("🚥", fontSize = if (carHeadUnitDisplay) 25.sp else 22.sp)
+                    Spacer(Modifier.width(8.dp))
                 }
-                // 数字・「次」は距離では切り替えず、通過したカウント対象道路の数に連動させる。
-                // 3以上は「3」、2は「2」、残り1以下は次の案内地点として「次」。
-                // 右側の30m未満「ここです」は従来どおり距離で維持する。
-                val countdownLabel = when {
-                    remainingIntersections >= 3 -> "3"
-                    remainingIntersections == 2 -> "2"
-                    else -> "次"
-                }
-                if (countdownLabel.isNotEmpty()) {
-                    Text(countdownLabel, color = Color.White.copy(alpha = 0.86f),
-                        fontSize = if (countdownLabel == "次") { if (carHeadUnitDisplay) 52.sp else 48.sp } else { if (carHeadUnitDisplay) 62.sp else 58.sp },
-                        fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.Center))
+                Text(if (step.turnSignal) "次の信号" else "次の交差点",
+                    color = Color.White, fontSize = if (carHeadUnitDisplay) 21.sp else 19.sp,
+                    fontWeight = FontWeight.Bold, maxLines = 1)
+                Spacer(Modifier.weight(1f))
+                Box(Modifier.background(Color(0xCC111C2A), RoundedCornerShape(4.dp))
+                    .border(1.dp, Color.White.copy(alpha = 0.7f), RoundedCornerShape(4.dp))
+                    .clickable { Sfx.play(Sfx.CLICK); onCancel() }
+                    .padding(horizontal = 9.dp, vertical = 4.dp)) {
+                    Text("キャンセル", color = Color.White, fontSize = 12.sp, maxLines = 1)
                 }
             }
-            // 右側: 300〜30mは距離、20m以下は「この信号/この角」。
-            Row(
-                Modifier.weight(0.64f).fillMaxHeight().padding(horizontal = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                if (guideStage == 3) {
-                    Text("ここです",
-                        color = guideColor, fontSize = if (carHeadUnitDisplay) 38.sp else 36.sp, fontWeight = FontWeight.Bold,
-                        maxLines = 1)
-                } else {
-                    TurnPointMarker(Modifier.size(44.dp))
-                    Spacer(Modifier.width(12.dp))
-                    if (distNow < 30f) {
-                        Text("ここです", color = Color.White, fontSize = if (carHeadUnitDisplay) 44.sp else 42.sp,
-                            fontWeight = FontWeight.Bold, maxLines = 1)
-                    } else if (distNow < 100f) {
-                        Text("約", color = Color.White, fontSize = if (carHeadUnitDisplay) 24.sp else 22.sp)
-                        Spacer(Modifier.width(8.dp))
-                        Text("$countdownMeters", color = Color.White, fontSize = if (carHeadUnitDisplay) 64.sp else 60.sp,
-                            fontWeight = FontWeight.Normal, maxLines = 1)
-                        Text("m", color = Color.White, fontSize = if (carHeadUnitDisplay) 27.sp else 25.sp)
-                    } else {
-                        Text("約", color = Color.White, fontSize = if (carHeadUnitDisplay) 24.sp else 22.sp)
-                        Spacer(Modifier.width(8.dp))
-                        Text("$roundedMeters", color = Color.White, fontSize = if (carHeadUnitDisplay) 64.sp else 60.sp,
-                            fontWeight = FontWeight.Normal, maxLines = 1)
-                        Text("m", color = Color.White, fontSize = if (carHeadUnitDisplay) 27.sp else 25.sp)
-                    }                }
+            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                // 太い立体感のある矢印を大きく配置。カウント値は矢印の中央より下へ重ねる。
+                Text(direction,
+                    color = guideColor,
+                    fontSize = if (carHeadUnitDisplay) 178.sp else 158.sp,
+                    fontWeight = FontWeight.Black,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.align(Alignment.Center)
+                        .graphicsLayer {
+                            shadowElevation = 18.dp.toPx()
+                            ambientShadowColor = guideColor
+                            spotShadowColor = guideColor
+                        }
+                )
+                Text(countdownLabel,
+                    color = Color.White,
+                    fontSize = if (countdownLabel == "次") 50.sp else 66.sp,
+                    fontWeight = FontWeight.Black,
+                    modifier = Modifier.align(Alignment.Center).offset(y = if (carHeadUnitDisplay) 54.dp else 48.dp)
+                        .graphicsLayer {
+                            shadowElevation = 8.dp.toPx()
+                            ambientShadowColor = Color.Black
+                            spotShadowColor = Color.Black
+                        }
+                )
+            }
+            // 下段は既存の下帯の情報を整理。左に距離、右に案内方向を表示する。
+            Row(Modifier.fillMaxWidth().height(if (carHeadUnitDisplay) 62.dp else 56.dp)
+                .background(Color(0xE9101B2A), RoundedCornerShape(6.dp))
+                .border(1.5.dp, guideColor, RoundedCornerShape(6.dp)),
+                verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                    Text(distanceLabel, color = Color.White,
+                        fontSize = if (carHeadUnitDisplay) 30.sp else 27.sp,
+                        fontWeight = FontWeight.Bold, maxLines = 1)
+                }
+                Box(Modifier.width(1.5.dp).fillMaxHeight(0.65f).background(guideColor.copy(alpha = 0.8f)))
+                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                    Text(directionLabel, color = guideColor,
+                        fontSize = if (carHeadUnitDisplay) 27.sp else 24.sp,
+                        fontWeight = FontWeight.Bold, maxLines = 1)
+                }
             }
         }
     }
