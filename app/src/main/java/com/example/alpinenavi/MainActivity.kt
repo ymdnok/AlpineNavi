@@ -372,6 +372,24 @@ private fun cleanCurrentLocationAddress(raw: String): String {
 private fun midpoint(a: Point, b: Point) =
     Point.fromLngLat((a.longitude() + b.longitude()) / 2, (a.latitude() + b.latitude()) / 2)
 
+// 現在地マークの進行方向先端から目的地線を始めるため、進行方向へ数mだけ進めた座標を返す。
+private fun pointAhead(origin: Point, bearingDegrees: Double, distanceMeters: Double): Point {
+    val earthRadius = 6371000.0
+    val angularDistance = distanceMeters / earthRadius
+    val bearing = Math.toRadians(bearingDegrees)
+    val lat1 = Math.toRadians(origin.latitude())
+    val lon1 = Math.toRadians(origin.longitude())
+    val lat2 = kotlin.math.asin(
+        kotlin.math.sin(lat1) * kotlin.math.cos(angularDistance) +
+            kotlin.math.cos(lat1) * kotlin.math.sin(angularDistance) * kotlin.math.cos(bearing)
+    )
+    val lon2 = lon1 + kotlin.math.atan2(
+        kotlin.math.sin(bearing) * kotlin.math.sin(angularDistance) * kotlin.math.cos(lat1),
+        kotlin.math.cos(angularDistance) - kotlin.math.sin(lat1) * kotlin.math.sin(lat2)
+    )
+    return Point.fromLngLat(Math.toDegrees(lon2), Math.toDegrees(lat2))
+}
+
 @Composable
 private fun SearchMenuIcon(label: String, carHeadUnitDisplay: Boolean = false) {
     Canvas(Modifier.size(if (carHeadUnitDisplay) 38.dp else 32.dp)) {
@@ -487,6 +505,7 @@ fun NaviScreenInner() {
     var pendingVias by remember { mutableStateOf<List<Pair<Point, String>>>(emptyList()) }
     var camTick by remember { mutableIntStateOf(0) }
     var mapStyleTick by remember { mutableIntStateOf(0) }
+    var mapOrientationMode by remember { mutableIntStateOf(0) } // 0:2D進行方向 1:3D進行方向 2:2D北向き
     var hwPage by remember { mutableIntStateOf(0) }
     var mapHighwayFacilities by remember { mutableStateOf<List<HighwayFacility>>(emptyList()) }
     var highwayFacilityLookup by remember { mutableStateOf<HighwayFacilityLookup?>(null) }
@@ -1168,9 +1187,38 @@ fun NaviScreenInner() {
                 }
             }
         }
-        if (cur != null && cur.highway && cur.type == "off ramp" &&
-            dist(p, cur.loc) <= 2000f && spoken.add("$stepIdx-fare")) {
-            say("おおよそのETC料金は約${etcFare(highwayMeters(r))}円です", "fare$stepIdx")
+        // 出口料金所の案内は出口ランプまでのルート残距離で固定し、5km・1km・300mだけ発話する。
+        if (cur != null && cur.highway && cur.type == "off ramp") {
+            val tollRemaining = (cur.along - myAlong).coerceAtLeast(0.0)
+            val fare = etcFare(highwayMeters(r))
+            for (stage in intArrayOf(5000, 1000, 300)) {
+                if (tollRemaining <= stage && tollRemaining > stage - 100.0 &&
+                    spoken.add("$stepIdx-toll-$stage")) {
+                    val phrase = if (stage == 5000) {
+                        "この先、料金所です。料金は、${fare}円です。"
+                    } else {
+                        "まもなく料金所です。料金はおよそ、${fare}円です。"
+                    }
+                    say(phrase, "toll$stepIdx-$stage")
+                }
+            }
+        }
+        // 最後の曲がり角を越えて到着区間が直進になった時点で最初の目的地案内。
+        if (cur != null && cur.type == "arrive") {
+            val destinationRemaining = (cur.along - myAlong).coerceAtLeast(0.0)
+            if (spoken.add("$stepIdx-destination-straight")) {
+                val initialMeters = ((destinationRemaining / 100.0).roundToInt() * 100).coerceAtLeast(0)
+                say("${initialMeters}m先、目的地です。", "destinationStraight$stepIdx")
+                intArrayOf(1000, 700, 500, 300, 200, 100).filter {
+                    it.toDouble() >= destinationRemaining
+                }.forEach { spoken.add("$stepIdx-destination-$it") }
+            }
+            for (stage in intArrayOf(1000, 700, 500, 300, 200, 100)) {
+                if (destinationRemaining <= stage && destinationRemaining > stage - 80.0 &&
+                    spoken.add("$stepIdx-destination-$stage")) {
+                    say("${stage}m先、目的地です。", "destination$stepIdx-$stage")
+                }
+            }
         }
         val now2 = System.currentTimeMillis()
         if (best > 50f) { if (offSince == 0L) offSince = now2 } else offSince = 0L
@@ -1241,6 +1289,25 @@ fun NaviScreenInner() {
     // 残り交差点数による早出しは行わない。
     val navPanelShow = route != null && pNext != null &&
         (pNext.highway || (isTurn(pNext) && pD <= 300f)) && dismissedIdx != stepIdx
+    // 全画面地図で目的地設定中だけ、現在地の進行方向先端から目的地へピンク線を表示。
+    // 右パネル・ハイウェイモード・検索/メニュー画面では線を消す。
+    LaunchedEffect(me, route, navPanelShow, mapDisplayMode, showRouteOptions, showSearch, showMenu,
+        showSettings, showGuidanceSettings, showIcSettings, showDest, mapStyleTick, heading) {
+        val source = mv?.mapboxMap?.style?.getSourceAs<GeoJsonSource>("destination-guide")
+            ?: return@LaunchedEffect
+        val activeRoute = route
+        val current = me
+        val shouldShow = activeRoute != null && current != null && !navPanelShow &&
+            mapDisplayMode != "highway" && !showRouteOptions && !showSearch && !showMenu &&
+            !showSettings && !showGuidanceSettings && !showIcSettings && !showDest
+        if (shouldShow && activeRoute != null && current != null) {
+            val course = heading.takeIf { it >= 0.0 } ?: bearingDeg(current, activeRoute.pts.last())
+            val lineStart = pointAhead(current, course, 6.0)
+            source.geometry(LineString.fromLngLats(listOf(lineStart, activeRoute.pts.last())))
+        } else {
+            source.featureCollection(FeatureCollection.fromFeatures(emptyList()))
+        }
+    }
     LaunchedEffect(navPanelShow) { if (navPanelShow) Sfx.play(Sfx.PANEL) }
     LaunchedEffect(navPanelShow, route) { if (navPanelShow) hwPage = 0 }
 
@@ -1252,6 +1319,7 @@ fun NaviScreenInner() {
                         mv = m
                         attachMapDebugLogging(m)
                         m.scalebar.enabled = false
+                        // Mapbox純正コンパスは独自コンパスUIと重なるため、生成時から無効化する。
                         m.compass.enabled = false
                         m.gestures.updateSettings { doubleTapToZoomInEnabled = false }
                         // 地図とルート線を先に用意してから、現在地マーク(パック)を有効にする
@@ -1321,7 +1389,13 @@ fun NaviScreenInner() {
                             // 止まっている・ごく低速のときは、向きがぐるぐる回って見えるのを防ぐため更新しない
                             if (speedMps > 1.2f) {
                                 heading = b
-                                if (follow && route != null) m.mapboxMap.setCamera(CameraOptions.Builder().bearing(b).build())
+                                if (follow && route != null && mapOrientationMode != 2) {
+                                    m.mapboxMap.easeTo(
+                                        CameraOptions.Builder().bearing(b)
+                                            .pitch(if (mapOrientationMode == 1) 55.0 else 0.0).build(),
+                                        MapAnimationOptions.Builder().duration(280).build()
+                                    )
+                                }
                             }
                         }
                         // 地図ドラッグ中のCompose再描画を間引き、操作レスポンスを確保する。
@@ -1644,16 +1718,32 @@ fun NaviScreenInner() {
                             Text("情報なし", color = Color.LightGray, fontSize = if (carHeadUnitDisplay) 13.sp else 11.sp)
                         }
                         Spacer(Modifier.height(12.dp))
-                        // 横長の長方形ベゼルと楕円形ダイヤルを採用した方位コンパス
+                        // 2D進行方向→3D進行方向→2D北向きを順番に切り替える独自コンパス。
+                        val compassIconRotation by animateFloatAsState(
+                            targetValue = when (mapOrientationMode) { 0 -> 0f; 1 -> 90f; else -> 180f },
+                            animationSpec = tween(420), label = "compass-mode-rotation"
+                        )
                         Box(Modifier.width(sideControlWidth).height(30.dp)
                             .background(Color(0xE018202B), RoundedCornerShape(3.dp))
                             .clickable {
                                 Sfx.play(Sfx.CLICK)
-                                mv?.mapboxMap?.setCamera(CameraOptions.Builder().bearing(0.0).build())
-                                camTick++
+                                mapOrientationMode = (mapOrientationMode + 1) % 3
+                                val mapNow = mv?.mapboxMap
+                                if (mapNow != null) {
+                                    val cameraNow = mapNow.cameraState
+                                    val targetBearing = if (mapOrientationMode == 2) 0.0
+                                        else heading.takeIf { it >= 0.0 } ?: cameraNow.bearing
+                                    val targetPitch = if (mapOrientationMode == 1) 55.0 else 0.0
+                                    mapNow.easeTo(
+                                        CameraOptions.Builder().bearing(targetBearing).pitch(targetPitch).build(),
+                                        MapAnimationOptions.Builder().duration(650).build()
+                                    )
+                                    camTick++
+                                }
                             },
                             contentAlignment = Alignment.Center) {
-                            androidx.compose.foundation.Canvas(Modifier.width(if (carHeadUnitDisplay) 74.dp else 66.dp).height(if (carHeadUnitDisplay) 24.dp else 22.dp)) {
+                            androidx.compose.foundation.Canvas(Modifier.width(if (carHeadUnitDisplay) 74.dp else 66.dp).height(if (carHeadUnitDisplay) 24.dp else 22.dp)
+                                .graphicsLayer { rotationZ = compassIconRotation }) {
                                 val cx = size.width / 2f
                                 val cy = size.height / 2f
                                 val rx = size.width * 0.43f
@@ -1684,7 +1774,8 @@ fun NaviScreenInner() {
                                 drawLine(Color(0xFFE2E8EF), Offset(cx, cy), tail, strokeWidth = 2.dp.toPx())
                                 drawCircle(Color.White, radius = 2.dp.toPx(), center = Offset(cx, cy))
                             }
-                            Text("N", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold,
+                            Text(when (mapOrientationMode) { 0 -> "2D"; 1 -> "3D"; else -> "N" },
+                                color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold,
                                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 1.dp))
                         }
                         Spacer(Modifier.height(18.dp))
@@ -1708,7 +1799,7 @@ fun NaviScreenInner() {
                                 val lat = Math.toRadians(cs.center.latitude())
                                 val current = 40075016.686 * kotlin.math.cos(lat) * (100.0 * density) /
                                     (512.0 * Math.pow(2.0, cs.zoom))
-                                val target = current + 300.0
+                                val target = current + 200.0
                                 val zoom = kotlin.math.ln((40075016.686 * kotlin.math.cos(lat) * (100.0 * density)) /
                                     (512.0 * target)) / kotlin.math.ln(2.0)
                                 m.setCamera(CameraOptions.Builder().zoom(zoom.coerceIn(1.0, 22.0)).build())
@@ -1752,7 +1843,7 @@ fun NaviScreenInner() {
                                 val lat = Math.toRadians(cs.center.latitude())
                                 val current = 40075016.686 * kotlin.math.cos(lat) * (100.0 * density) /
                                     (512.0 * Math.pow(2.0, cs.zoom))
-                                val target = (current - 300.0).coerceAtLeast(10.0)
+                                val target = (current - 200.0).coerceAtLeast(10.0)
                                 val zoom = kotlin.math.ln((40075016.686 * kotlin.math.cos(lat) * (100.0 * density)) /
                                     (512.0 * target)) / kotlin.math.ln(2.0)
                                 m.setCamera(CameraOptions.Builder().zoom(zoom.coerceIn(1.0, 22.0)).build())
@@ -2647,20 +2738,35 @@ private fun AlpineMainMenu(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ScaleMapButton(label: String, direction: Int, scaleMeters: Int, onStep: () -> Unit, onLongStep: () -> Unit = onStep) {
-    val interaction = remember { MutableInteractionSource() }
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
     val displayAspect = cfg.screenWidthDp.toFloat() / cfg.screenHeightDp.coerceAtLeast(1)
     val carHeadUnitDisplay = cfg.screenWidthDp >= 640 && cfg.screenHeightDp >= 360 &&
         displayAspect in 1.62f..1.95f
     val largeDisplay = cfg.smallestScreenWidthDp >= 600 || cfg.screenWidthDp >= 1000 || carHeadUnitDisplay
-    Box(Modifier.width(if (carHeadUnitDisplay) 104.dp else if (largeDisplay) 112.dp else 80.dp).background(Color(0xE018202B), RoundedCornerShape(5.dp))
+    Box(Modifier.width(if (carHeadUnitDisplay) 104.dp else if (largeDisplay) 112.dp else 80.dp)
+        .background(Color(0xE018202B), RoundedCornerShape(5.dp))
         .border(1.dp, Blue, RoundedCornerShape(5.dp))
-        .combinedClickable(interactionSource = interaction, indication = null,
-            onClick = { Sfx.play(Sfx.CLICK); onStep() },
-            onLongClick = { Sfx.play(Sfx.LONGPRESS); onLongStep() })
+        .pointerInput(onStep, onLongStep) {
+            androidx.compose.foundation.gestures.awaitEachGesture {
+                val down = androidx.compose.foundation.gestures.awaitFirstDown(requireUnconsumed = false)
+                val longPress = androidx.compose.foundation.gestures.awaitLongPressOrCancellation(down.id)
+                if (longPress == null) {
+                    Sfx.play(Sfx.CLICK)
+                    onStep()
+                } else {
+                    Sfx.play(Sfx.LONGPRESS)
+                    onLongStep()
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        if (event.changes.none { it.pressed }) break
+                        delay(180)
+                        onLongStep()
+                    }
+                }
+            }
+        }
         .padding(horizontal = 8.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
         Text(label, color = Color(0xFF4FD8FF), fontSize = if (carHeadUnitDisplay) 16.sp else 14.sp, fontWeight = FontWeight.Bold,
             maxLines = 1, softWrap = false)
@@ -2736,7 +2842,10 @@ fun HomeIcon(modifier: Modifier = Modifier) {
 
 // 地図のスタイルとルート線を先に用意してから、onReady で現在地マークなどを有効にする
 private fun applyStyle(m: MapView, night: Boolean, pts: List<Point>, lm: Set<String>? = null, hideTextLabels: Boolean = false, onReady: () -> Unit = {}) {
+    // スタイル再読込後にもMapbox標準コンパスを表示させない。
+    m.compass.enabled = false
     m.mapboxMap.loadStyle(Style.MAPBOX_STREETS) { st ->
+        m.compass.enabled = false
         Log.d("MapboxDebug", "Mapbox style loaded: ${Style.MAPBOX_STREETS}")
         colorize(st, night)
         // Commons掲載ロゴをブランド別に登録。未対応ブランドはMapbox標準Makiアイコンを使う。
@@ -2750,6 +2859,11 @@ private fun applyStyle(m: MapView, night: Boolean, pts: List<Point>, lm: Set<Str
         st.addSource(geoJsonSource("route") { if (pts.isNotEmpty()) geometry(LineString.fromLngLats(pts)) })
         st.addLayer(lineLayer("route-casing", "route") { lineColor("#0A3D91"); lineWidth(13.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND) })
         st.addLayer(lineLayer("route-line", "route") { lineColor("#1E9BFF"); lineWidth(8.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND) })
+        // 全画面地図用。現在地マークの先端付近から目的地へ細いピンク線を引く。
+        st.addSource(geoJsonSource("destination-guide") {})
+        st.addLayer(lineLayer("destination-guide-line", "destination-guide") {
+            lineColor("#FF4FA3"); lineWidth(2.5); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND)
+        })
         st.addSource(geoJsonSource("lm") {})
         st.addLayer(circleLayer("lm-c", "lm") { circleColor("#FFC107"); circleRadius(7.0); circleStrokeColor("#222222"); circleStrokeWidth(1.5) })
         st.addSource(geoJsonSource("nearby-poi") {})
