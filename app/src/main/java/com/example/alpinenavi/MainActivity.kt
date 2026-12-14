@@ -2168,7 +2168,7 @@ fun NaviScreenInner() {
         }
         if (portraitDisplay) {
             Row(
-                Modifier.align(Alignment.TopStart).fillMaxWidth().height(52.dp)
+                Modifier.align(Alignment.TopStart).zIndex(100f).fillMaxWidth().height(52.dp)
                     .background(Color.Transparent).padding(horizontal = 6.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -4414,7 +4414,7 @@ private fun AlpineSearchPanel(
             when (page) {
                 "menu" -> {
                     header("")
-                    Column(Modifier.weight(1f).fillMaxWidth().padding(6.dp)) {
+                    Column(Modifier.weight(1f).fillMaxWidth().padding(if (portraitDisplay) 0.dp else 6.dp)) {
                         Column(Modifier.weight(1f).fillMaxHeight().padding(0.dp)) {
                             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                                 val tileSize = minOf(maxWidth / if (portraitDisplay) 2f else 3f,
