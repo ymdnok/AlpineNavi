@@ -123,7 +123,7 @@ class AlpiCarUpdateWorker(context: android.content.Context, params: WorkerParame
     }
 
     companion object {
-        private const val RELEASE_API = "https://api.github.com/repos/ymdnok/AlpineNavi/releases/latest"
+        private const val RELEASE_API = "https://api.github.com/repos/ymdnok/AlpineNavi/releases?per_page=100"
         private const val APK_NAME = "ALPICar.apk"
         private const val CHANNEL_ID = "alpicar_updates"
         private const val NOTIFICATION_ID = 7402
