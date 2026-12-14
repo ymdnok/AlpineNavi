@@ -398,6 +398,7 @@ fun NaviScreenInner() {
     var route by remember { mutableStateOf<Route?>(null) }
     var stepIdx by remember { mutableIntStateOf(0) }
     var follow by remember { mutableStateOf(true) }
+    val currentFollow by rememberUpdatedState(follow)
     var mapBrowseMode by remember { mutableStateOf(false) }
     var mapBrowseMoving by remember { mutableStateOf(false) }
     var mapBrowseCenter by remember { mutableStateOf<Point?>(null) }
@@ -1144,7 +1145,8 @@ fun NaviScreenInner() {
             pos = np
             me = np
             heading = hd.toDouble()
-            if (follow) mv?.let { view ->
+            // デモ走行ループは開始時のfollow値を保持しない。地図操作で追従解除された状態を毎回参照する。
+            if (currentFollow) mv?.let { view ->
                 view.mapboxMap.setCamera(CameraOptions.Builder().center(np).bearing(hd.toDouble())
                     .padding(navigationMapPadding(view)).build())
             }
