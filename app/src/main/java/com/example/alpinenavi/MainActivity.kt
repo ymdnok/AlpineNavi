@@ -78,6 +78,7 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
@@ -2894,6 +2895,7 @@ fun TurnMap(
                 Text(countdownLabel,
                     color = Color.White,
                     fontSize = if (countdownLabel == "次") 64.sp else 84.sp,
+                    fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Black,
                     modifier = Modifier.align(Alignment.Center).offset(y = if (carHeadUnitDisplay) 66.dp else 58.dp)
                         .graphicsLayer {
@@ -2910,6 +2912,7 @@ fun TurnMap(
                 contentAlignment = Alignment.Center) {
                 Text(distanceLabel, color = Color.White,
                     fontSize = if (carHeadUnitDisplay) 32.sp else 29.sp,
+                    fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Bold, maxLines = 1)
             }
         }
