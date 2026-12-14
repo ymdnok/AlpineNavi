@@ -2616,8 +2616,11 @@ private fun AlpineMainMenu(
 fun ScaleMapButton(label: String, direction: Int, scaleMeters: Int, onStep: () -> Unit, onLongStep: () -> Unit = onStep) {
     val interaction = remember { MutableInteractionSource() }
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
-    val largeDisplay = cfg.smallestScreenWidthDp >= 600 || cfg.screenWidthDp >= 1000
-    Box(Modifier.width(if (largeDisplay) 112.dp else 80.dp).background(Color(0xE018202B), RoundedCornerShape(5.dp))
+    val displayAspect = cfg.screenWidthDp.toFloat() / cfg.screenHeightDp.coerceAtLeast(1)
+    val carHeadUnitDisplay = cfg.screenWidthDp >= 640 && cfg.screenHeightDp >= 360 &&
+        displayAspect in 1.62f..1.95f
+    val largeDisplay = cfg.smallestScreenWidthDp >= 600 || cfg.screenWidthDp >= 1000 || carHeadUnitDisplay
+    Box(Modifier.width(if (carHeadUnitDisplay) 104.dp else if (largeDisplay) 112.dp else 80.dp).background(Color(0xE018202B), RoundedCornerShape(5.dp))
         .border(1.dp, Blue, RoundedCornerShape(5.dp))
         .combinedClickable(interactionSource = interaction, indication = null,
             onClick = { Sfx.play(Sfx.CLICK); onStep() },
@@ -2647,8 +2650,12 @@ fun MapBtn(t: String, modifier: Modifier = Modifier, enabled: Boolean = true, on
 fun BarBtn(t: String, sound: Int = Sfx.CLICK, enabled: Boolean = true, onClick: () -> Unit) {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
+    val cfg = androidx.compose.ui.platform.LocalConfiguration.current
+    val displayAspect = cfg.screenWidthDp.toFloat() / cfg.screenHeightDp.coerceAtLeast(1)
+    val carHeadUnitDisplay = cfg.screenWidthDp >= 640 && cfg.screenHeightDp >= 360 &&
+        displayAspect in 1.62f..1.95f
     val bgColor = if (pressed) { if (enabled) Color(0xFFFFD700) else Color(0xFF555555) } else Color.Transparent
-    Box(Modifier.height(72.dp).background(bgColor).clickable(interactionSource = src, indication = null) {
+    Box(Modifier.height(if (carHeadUnitDisplay) 82.dp else 72.dp).background(bgColor).clickable(interactionSource = src, indication = null) {
         if (sound >= 0 && enabled) Sfx.play(sound)
         onClick()
     }.padding(horizontal = 14.dp), Alignment.Center) {
