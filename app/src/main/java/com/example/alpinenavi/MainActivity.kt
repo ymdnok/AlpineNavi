@@ -123,7 +123,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import java.text.SimpleDateFormat
 import java.net.URL
 import java.util.*
@@ -2755,25 +2754,34 @@ fun ScaleMapButton(label: String, direction: Int, scaleMeters: Int, onStep: () -
     val carHeadUnitDisplay = cfg.screenWidthDp >= 640 && cfg.screenHeightDp >= 360 &&
         displayAspect in 1.62f..1.95f
     val largeDisplay = cfg.smallestScreenWidthDp >= 600 || cfg.screenWidthDp >= 1000 || carHeadUnitDisplay
+    var isPressed by remember { mutableStateOf(false) }
+    var longPressConsumed by remember { mutableStateOf(false) }
+    // 0.5秒押し続けたら長押し開始。その後は指を離すまで200mずつ繰り返す。
+    LaunchedEffect(isPressed, onLongStep) {
+        if (!isPressed) return@LaunchedEffect
+        delay(500)
+        if (isPressed) {
+            longPressConsumed = true
+            Sfx.play(Sfx.LONGPRESS)
+            while (isPressed) {
+                onLongStep()
+                delay(180)
+            }
+        }
+    }
     Box(Modifier.width(if (carHeadUnitDisplay) 104.dp else if (largeDisplay) 112.dp else 80.dp)
         .background(Color(0xE018202B), RoundedCornerShape(5.dp))
         .border(1.dp, Blue, RoundedCornerShape(5.dp))
-        .pointerInput(onStep, onLongStep) {
+        .pointerInput(onStep) {
             androidx.compose.foundation.gestures.awaitEachGesture {
                 val down = androidx.compose.foundation.gestures.awaitFirstDown(requireUnconsumed = false)
-                val longPress = androidx.compose.foundation.gestures.awaitLongPressOrCancellation(down.id)
-                if (longPress == null) {
+                longPressConsumed = false
+                isPressed = true
+                val up = androidx.compose.foundation.gestures.waitForUpOrCancellation(down.id)
+                isPressed = false
+                if (up != null && !longPressConsumed) {
                     Sfx.play(Sfx.CLICK)
                     onStep()
-                } else {
-                    Sfx.play(Sfx.LONGPRESS)
-                    onLongStep()
-                    while (true) {
-                        // 指を止めたままでも一定間隔でズームを続け、離した瞬間だけ終了する。
-                        val event = withTimeoutOrNull(180L) { awaitPointerEvent() }
-                        if (event != null && event.changes.none { it.pressed }) break
-                        onLongStep()
-                    }
                 }
             }
         }
