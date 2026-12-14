@@ -234,18 +234,12 @@ private fun guideText(s: Step, remainingMeters: Double): String {
         val rounded = ((remainingMeters.coerceAtLeast(0.0) / 100.0).roundToInt() * 100).coerceAtLeast(100)
         return "${rounded}m先、目的地です。"
     }
-    val dir = when (s.modifier) {
-        "left" -> "左"; "right" -> "右"; "slight left" -> "斜め左"; "slight right" -> "斜め右"
-        "sharp left" -> "大きく左"; "sharp right" -> "大きく右"; "uturn" -> "${sideOnly(s.modifier)}斜め後方"
-        else -> ""
-    }
-    if (dir.isBlank()) return s.text
     val meters = remainingMeters.coerceAtLeast(0.0)
     val distanceText = if (meters >= 1000.0) {
         val km = meters / 1000.0
         if (km >= 10.0) "${km.toInt()}km" else "%.1fkm".format(km)
     } else "${((meters / 100.0).roundToInt() * 100).coerceAtLeast(100)}m"
-    return "${distanceText}先${dir}方向です"
+    return "${distanceText}先です"
 }
 
 private fun countdownGuideText(s: Step, remaining: Int): String {
@@ -265,9 +259,9 @@ private fun countdownGuideText(s: Step, remaining: Int): String {
         "sharp left" -> "大きく左です"
         "sharp right" -> "大きく右です"
         "uturn" -> "Uターンです。"
-        else -> "${dirWord(s.modifier)}方向です"
+        else -> ""
     }
-    return "${target}を${direction}"
+    return if (direction.isBlank()) "${target}です" else "${target}を${direction}"
 }
 
 private fun nextIntersectionGuideText(s: Step): String {
@@ -280,9 +274,9 @@ private fun nextIntersectionGuideText(s: Step): String {
         "sharp left" -> "大きく左です"
         "sharp right" -> "大きく右です"
         "uturn" -> "Uターンです"
-        else -> "${dirWord(s.modifier)}方向です"
+        else -> ""
     }
-    return "次の${place}を${direction}"
+    return if (direction.isBlank()) "次の${place}です" else "次の${place}を${direction}"
 }
 
 private fun currentIntersectionGuideText(s: Step): String {
