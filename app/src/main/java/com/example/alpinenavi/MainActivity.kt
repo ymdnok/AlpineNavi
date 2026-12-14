@@ -4353,6 +4353,7 @@ private fun AlpineSearchPanel(
                 }
                 "saved_keyboard" -> {
                     Column(Modifier.fillMaxSize().background(Color(0xFF111A25)).padding(12.dp)) {
+                        header("登録地点", back = true)
                         Box(Modifier.fillMaxWidth().padding(vertical = 12.dp).background(Color(0xFF263342), RoundedCornerShape(6.dp)).padding(14.dp)) {
                             Text(currentSavedKeyboardText().ifBlank { "入力してください" }, color = if (currentSavedKeyboardText().isBlank()) Color.LightGray else Color.White, fontSize = 22.sp)
                         }
