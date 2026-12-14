@@ -31,6 +31,10 @@ object PlaceSearch {
         .readTimeout(10, TimeUnit.SECONDS)
         .followRedirects(true)
         .build()
+    private val overpassClient = client.newBuilder()
+        .connectTimeout(12, TimeUnit.SECONDS)
+        .readTimeout(25, TimeUnit.SECONDS)
+        .build()
 
     /** Nearby car parks from OpenStreetMap, centred on the car's current map position. */
     suspend fun nearbyParking(): List<PlaceResult> = withContext(Dispatchers.IO) {
@@ -50,7 +54,7 @@ object PlaceSearch {
             .header("User-Agent", USER_AGENT)
             .post(body)
             .build()
-        client.newCall(request).execute().use { response ->
+        overpassClient.newCall(request).execute().use { response ->
             val payload = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
                 val detail = payload.take(180).replace(Regex("\\s+"), " ")
