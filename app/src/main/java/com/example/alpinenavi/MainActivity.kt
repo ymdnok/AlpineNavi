@@ -3567,7 +3567,7 @@ fun MapPinFlag(
     // カメラ移動(camTick)とGPS更新(tick2)の両方で座標を再計算する。
     val sc = remember(m, p, tick1, tick2) { runCatching { m.mapboxMap.pixelForCoordinate(p) }.getOrNull() } ?: return
     val w = with(LocalDensity.current) { 30.dp.roundToPx() }
-    val centerColor = if (selected) Color(0xFFE53935) else Color(0xFF424A54)
+    val pinColor = if (selected) Color(0xFFE53935) else Color(0xFF424A54)
     if (parking) {
         Box(
             Modifier.offset { IntOffset(sc.x.toInt() - w / 2, sc.y.toInt() - w / 2) }
@@ -3580,7 +3580,7 @@ fun MapPinFlag(
         }
     } else Box(Modifier.offset { IntOffset(sc.x.toInt() - w / 2, sc.y.toInt() - w) }) {
         Canvas(Modifier.size(30.dp)) {
-            val pin = Path().apply {
+            val pinOutline = Path().apply {
                 moveTo(size.width * .5f, size.height * .96f)
                 cubicTo(size.width * .42f, size.height * .78f, size.width * .12f, size.height * .51f,
                     size.width * .12f, size.height * .34f)
@@ -3590,10 +3590,17 @@ fun MapPinFlag(
                     size.width * .5f, size.height * .96f)
                 close()
             }
-            drawPath(pin, Color(0xFFE8EDF2))
-            drawPath(pin, Color(0xFF17212D), style = Stroke(width = size.minDimension * .055f))
-            drawCircle(centerColor, radius = size.minDimension * .145f,
-                center = Offset(size.width * .5f, size.height * .32f))
+            val pinWithTransparentHole = Path().apply {
+                fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
+                addPath(pinOutline)
+                addOval(androidx.compose.ui.geometry.Rect(
+                    size.width * .355f, size.height * .175f,
+                    size.width * .645f, size.height * .465f
+                ))
+            }
+            drawPath(pinWithTransparentHole, pinColor)
+            drawPath(pinOutline, Color(0xFF17212D),
+                style = Stroke(width = size.minDimension * .055f))
         }
     }
 }
