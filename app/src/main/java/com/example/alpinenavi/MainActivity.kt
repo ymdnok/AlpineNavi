@@ -2481,8 +2481,9 @@ private fun AlpineMainMenu(
                     scaleY = panelScale
                     transformOrigin = TransformOrigin(0f, 1f)
                 }
-                .background(Color(0xB81D2735), RoundedCornerShape(10.dp))
-                .border(2.dp, Color(0xFF667D91), RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(topStart = 0.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 0.dp))
+                .background(Color(0xB81D2735), RoundedCornerShape(topStart = 0.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 0.dp))
+                .border(2.dp, Color(0xFF667D91), RoundedCornerShape(topStart = 0.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 0.dp))
         ) {
             Row(
                 Modifier.fillMaxWidth().background(Color(0xB8202A38)).padding(horizontal = 10.dp, vertical = 4.dp),
@@ -2549,8 +2550,9 @@ private fun AlpineMainMenu(
                 scaleY = panelScale
                 transformOrigin = TransformOrigin(1f, 1f)
             }
-            .background(Color(0xA0182433), RoundedCornerShape(10.dp))
-            .border(2.dp, Color(0xFF667D91), RoundedCornerShape(10.dp)).padding(6.dp)) {
+            .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 0.dp, bottomEnd = 0.dp, bottomStart = 16.dp))
+            .background(Color(0xA0182433), RoundedCornerShape(topStart = 16.dp, topEnd = 0.dp, bottomEnd = 0.dp, bottomStart = 16.dp))
+            .border(2.dp, Color(0xFF667D91), RoundedCornerShape(topStart = 16.dp, topEnd = 0.dp, bottomEnd = 0.dp, bottomStart = 16.dp)).padding(6.dp)) {
             Text("MENU", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.fillMaxWidth().padding(8.dp))
             listOf("ソース", "アプリ").forEach { label ->
@@ -4148,6 +4150,10 @@ private fun AlpineSearchPanel(
         val panelX = if (animateEntrance) animateFloatAsState(if (entranceStage >= 2) 0f else startX, tween(375), label = "searchPanelX").value else 0f
         val panelY = if (animateEntrance) animateFloatAsState(if (entranceStage >= 1) 0f else startY, tween(375), label = "searchPanelY").value else 0f
         val panelScale = if (animateEntrance) animateFloatAsState(if (entranceStage >= 2) 1f else 0.10f, tween(375), label = "searchPanelScale").value else 1f
+        val isRightEdgePanel = page in setOf("results", "nearby_results", "menu", "search_history", "saved_places")
+        val searchPanelShape = if (isRightEdgePanel) {
+            RoundedCornerShape(topStart = 0.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 0.dp)
+        } else RoundedCornerShape(10.dp)
         Column(
             (if (page in setOf("results", "nearby_results")) {
                 Modifier.fillMaxWidth(0.50f).fillMaxHeight().align(Alignment.CenterEnd).clipToBounds()
@@ -4164,11 +4170,9 @@ private fun AlpineSearchPanel(
                 scaleY = panelScale
                 transformOrigin = TransformOrigin(1f, 1f)
             }
-            .background(
-                Color(0xB81D2735),
-                RoundedCornerShape(10.dp)
-            )
-            .border(2.dp, Color(0xFF667D91), RoundedCornerShape(10.dp))) {
+            .clip(searchPanelShape)
+            .background(Color(0xB81D2735), searchPanelShape)
+            .border(2.dp, Color(0xFF667D91), searchPanelShape)) {
             when (page) {
                 "menu" -> {
                     header("")
@@ -4615,8 +4619,9 @@ private fun AlpineSearchPanel(
                     // 独立パネルと同じ画面右下を拡大縮小の基準点にする
                     transformOrigin = TransformOrigin((maxWidth / 120.dp), 1f)
                 }
-                .background(Color(0xA0182433), RoundedCornerShape(10.dp))
-                .border(2.dp, Color(0xFF667D91), RoundedCornerShape(10.dp)).padding(6.dp)) {
+                .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 0.dp, bottomEnd = 0.dp, bottomStart = 16.dp))
+                .background(Color(0xA0182433), RoundedCornerShape(topStart = 16.dp, topEnd = 0.dp, bottomEnd = 0.dp, bottomStart = 16.dp))
+                .border(2.dp, Color(0xFF667D91), RoundedCornerShape(topStart = 16.dp, topEnd = 0.dp, bottomEnd = 0.dp, bottomStart = 16.dp)).padding(6.dp)) {
                 Text("目的地検索", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.fillMaxWidth().padding(8.dp))
                 listOf("検索", "履歴", "登録地点").forEachIndexed { index, label ->
