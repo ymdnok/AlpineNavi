@@ -6,6 +6,9 @@ plugins {
 
 // The one place for the version (scripts\release.ps1 reads it); the code follows it: 1.2.3 -> 10203
 val appVersion = "0.4.14"
+val carBuildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 415
+// Existing 0.4.14 (versionCode 414) can be upgraded in place.
+val carVersionCode = 100_000 + carBuildNumber
 
 // The phone's TLS identity: assets/ holds our public development pair and may hold one of your own (ignored by
 // git), and an APK must carry only one (AapTls refuses two). Yours is taken when it is there;
@@ -31,8 +34,8 @@ android {
         applicationId = "com.simoneluconi.betterauto"
         minSdk = 29
         targetSdk = 37
-        versionName = appVersion
-        versionCode = appVersion.split('.').map(String::toInt).let { (major, minor, patch) -> major * 10000 + minor * 100 + patch }
+        versionName = "$appVersion+car.$carBuildNumber"
+        versionCode = carVersionCode
         // Phones only: MapLibre's x86 libraries, for emulators, made up a third of the APK
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
