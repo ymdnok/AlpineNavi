@@ -9,6 +9,7 @@ import com.simoneluconi.betterauto.smarthome.SmartHome
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
@@ -30,6 +31,61 @@ object PlaceSearch {
         .readTimeout(10, TimeUnit.SECONDS)
         .followRedirects(true)
         .build()
+
+    /** Nearby car parks from OpenStreetMap, centred on the car's current map position. */
+    suspend fun nearbyParking(): List<PlaceResult> = withContext(Dispatchers.IO) {
+        val fix = MapLocation.fix.value ?: throw IllegalStateException("現在地を取得できません")
+        val query = """
+            [out:json][timeout:20];
+            (
+              node(around:500,${fix.latitude},${fix.longitude})["amenity"="parking"];
+              way(around:500,${fix.latitude},${fix.longitude})["amenity"="parking"];
+              relation(around:500,${fix.latitude},${fix.longitude})["amenity"="parking"];
+            );
+            out center tags;
+        """.trimIndent()
+        val body = FormBody.Builder().add("data", query).build()
+        val request = Request.Builder()
+            .url(OVERPASS_URL)
+            .header("User-Agent", USER_AGENT)
+            .post(body)
+            .build()
+        client.newCall(request).execute().use { response ->
+            val payload = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                val detail = payload.take(180).replace(Regex("\\s+"), " ")
+                throw java.io.IOException("Overpass HTTP ${response.code}${if (detail.isNotBlank()) ": $detail" else ""}")
+            }
+            val elements = JSONObject(payload).optJSONArray("elements") ?: return@withContext emptyList()
+            val found = ArrayList<PlaceResult>()
+            for (i in 0 until elements.length()) {
+                val element = elements.optJSONObject(i) ?: continue
+                val tags = element.optJSONObject("tags") ?: continue
+                val access = tags.optString("access").lowercase()
+                if (access == "private" || access == "no") continue
+                val center = element.optJSONObject("center")
+                val lat = element.optDouble("lat", Double.NaN).takeIf { it.isFinite() }
+                    ?: center?.optDouble("lat", Double.NaN)?.takeIf { it.isFinite() }
+                    ?: continue
+                val lon = element.optDouble("lon", Double.NaN).takeIf { it.isFinite() }
+                    ?: center?.optDouble("lon", Double.NaN)?.takeIf { it.isFinite() }
+                    ?: continue
+                val distance = distanceM(fix.latitude, fix.longitude, lat, lon)
+                if (distance > 500.0) continue
+                val name = tags.optString("name").trim()
+                    .ifBlank { tags.optString("operator").trim() }
+                    .ifBlank { "駐車場" }
+                val address = tags.optString("addr:full").takeIf { it.isNotBlank() }
+                    ?: listOf("addr:city", "addr:street", "addr:housenumber")
+                        .mapNotNull { key -> tags.optString(key).takeIf { it.isNotBlank() } }
+                        .joinToString(" ").ifBlank { null }
+                val destination = Destination(name, address, lat, lon)
+                found += PlaceResult(destination, distance)
+            }
+            found.distinctBy { "${it.destination.latitude},${it.destination.longitude}" }
+                .sortedBy { it.distanceM ?: Double.MAX_VALUE }
+        }
+    }
 
     /** Places matching [query], best first, near the car when its position is known. */
     suspend fun search(context: Context, query: String, limit: Int = 8): List<PlaceResult> = withContext(Dispatchers.IO) {
@@ -170,6 +226,7 @@ object PlaceSearch {
     }
 
     private const val PHOTON_URL = "https://photon.komoot.io/api/"
+    private const val OVERPASS_URL = "https://overpass.private.coffee/api/interpreter"
     private const val USER_AGENT = "BetterAuto (https://github.com/simoneluconi/BetterAuto)"
 
     /** What "home" is called in a voice command or a search, in the languages of the app. */
