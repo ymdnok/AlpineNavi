@@ -2792,6 +2792,29 @@ private fun AlpineMainMenu(
             .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 0.dp, bottomEnd = 0.dp, bottomStart = 16.dp))
             .background(Color(0xA0182433), RoundedCornerShape(topStart = 16.dp, topEnd = 0.dp, bottomEnd = 0.dp, bottomStart = 16.dp))
             .border(2.dp, Color(0xFF667D91), RoundedCornerShape(topStart = 16.dp, topEnd = 0.dp, bottomEnd = 0.dp, bottomStart = 16.dp)).padding(6.dp)) {
+            if (portraitDisplay) {
+                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    listOf("ソース", "アプリ").forEach { label ->
+                        val selected = category == label
+                        Column(Modifier.weight(1f).fillMaxHeight()
+                            .background(if (selected) Color(0xCC805800) else Color(0xA8303B49), RoundedCornerShape(5.dp))
+                            .border(1.dp, if (selected) Color(0xFFFFD36A) else Color(0xFF667D91), RoundedCornerShape(5.dp))
+                            .clickable { Sfx.play(Sfx.CLICK); category = label },
+                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            Text(if (label == "ソース") "♫" else "▦", color = Color.White, fontSize = 22.sp)
+                            Text(label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Column(Modifier.weight(1f).fillMaxHeight()
+                        .background(Color(0xA0182433), RoundedCornerShape(5.dp))
+                        .border(1.dp, Color.White, RoundedCornerShape(5.dp))
+                        .clickable { Sfx.play(Sfx.CLICK); onSettings() },
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                        Text("⚙", color = Color.White, fontSize = 22.sp)
+                        Text("設定", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            } else {
             Text("MENU", color = Color.White, fontSize = if (carHeadUnitDisplay) 20.sp else 18.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.fillMaxWidth().padding(8.dp))
             listOf("ソース", "アプリ").forEach { label ->
@@ -2818,6 +2841,7 @@ private fun AlpineMainMenu(
                 contentAlignment = Alignment.Center
             ) {
                 Text("⚙ 設定", color = Color.White, fontSize = if (carHeadUnitDisplay) 18.sp else 16.sp, fontWeight = FontWeight.Bold)
+            }
             }
         }
     }
