@@ -2,4 +2,5 @@
 <!-- Files other apps may read when the user shares them: only the diagnostic log (DiagnosticLog) -->
 <paths>
     <cache-path name="diagnostics" path="diagnostics/" />
+    <cache-path name="updates" path="updates/" />
 </paths>

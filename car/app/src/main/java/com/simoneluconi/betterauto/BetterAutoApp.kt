@@ -6,6 +6,7 @@ import android.app.ApplicationExitInfo
 import android.os.Build
 import androidx.core.content.edit
 import com.simoneluconi.betterauto.transport.wireless.WirelessResume
+import com.simoneluconi.betterauto.update.AlpiCarUpdateWorker
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -16,6 +17,7 @@ class BetterAutoApp : Application() {
     override fun onCreate() {
         super.onCreate()
         EventLog.init(this)
+        AlpiCarUpdateWorker.schedule(this)
         if (Build.VERSION.SDK_INT >= 30) thread(name = "exit-reason") { logLastExit() }
     }
 

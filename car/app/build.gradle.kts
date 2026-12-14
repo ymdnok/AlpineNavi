@@ -113,6 +113,7 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.core.ktx)
+    implementation(libs.work.runtime)
     implementation(libs.media3.session)
     implementation(libs.palette)
     // Optional: with Shizuku installed and allowed, audio is moved to the car instead of copied (Apache 2.0)
