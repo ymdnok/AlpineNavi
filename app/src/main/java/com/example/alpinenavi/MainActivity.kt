@@ -472,6 +472,7 @@ fun NaviScreen() {
 @Composable
 fun NaviScreenInner() {
     val displayConfig = LocalConfiguration.current
+    val portraitDisplay = displayConfig.screenHeightDp > displayConfig.screenWidthDp
     val displayAspect = displayConfig.screenWidthDp.toFloat() / displayConfig.screenHeightDp.coerceAtLeast(1)
     val carHeadUnitDisplay = displayConfig.screenWidthDp >= 640 &&
         displayConfig.screenHeightDp >= 360 && displayAspect in 1.62f..1.95f
