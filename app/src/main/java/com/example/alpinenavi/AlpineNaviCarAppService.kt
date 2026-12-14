@@ -5,6 +5,8 @@ import androidx.car.app.CarAppService
 import androidx.car.app.Screen
 import androidx.car.app.Session
 import androidx.car.app.SessionInfo
+import androidx.car.app.model.Action
+import androidx.car.app.model.ActionStrip
 import androidx.car.app.model.Template
 import androidx.car.app.navigation.model.NavigationTemplate
 import androidx.car.app.validation.HostValidator
@@ -29,6 +31,19 @@ private class AlpineNaviCarSession : Session() {
 }
 
 private class AlpineNaviCarScreen(carContext: androidx.car.app.CarContext) : Screen(carContext) {
-    override fun onGetTemplate(): Template =
-        NavigationTemplate.Builder().build()
+    override fun onGetTemplate(): Template {
+        // NavigationTemplate requires a non-empty ActionStrip; without it Android Auto
+        // throws IllegalStateException while creating the first car screen.
+        val actions = ActionStrip.Builder()
+            .addAction(
+                Action.Builder()
+                    .setTitle("終了")
+                    .setOnClickListener { finish() }
+                    .build()
+            )
+            .build()
+        return NavigationTemplate.Builder()
+            .setActionStrip(actions)
+            .build()
+    }
 }
