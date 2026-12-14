@@ -342,12 +342,15 @@ private fun cleanCurrentLocationAddress(raw: String): String {
         it == "北海道" || it.endsWith("都") || it.endsWith("道") ||
             it.endsWith("府") || it.endsWith("県")
     }
-    if (prefectureIndex < 0) return cleanAddress(raw)
-    val prefecture = parts[prefectureIndex]
-    val municipality = parts.drop(prefectureIndex + 1).firstOrNull {
+    val municipality = parts.firstOrNull {
         it.endsWith("市") || it.endsWith("区") || it.endsWith("町") || it.endsWith("村")
     }
-    return if (municipality != null) "$prefecture $municipality" else prefecture
+    if (prefectureIndex < 0) return municipality ?: cleanAddress(raw)
+    val prefecture = parts[prefectureIndex]
+    val resolvedMunicipality = parts.drop(prefectureIndex + 1).firstOrNull {
+        it.endsWith("市") || it.endsWith("区") || it.endsWith("町") || it.endsWith("村")
+    } ?: municipality
+    return if (resolvedMunicipality != null) "$prefecture $resolvedMunicipality" else prefecture
 }
 
 private fun midpoint(a: Point, b: Point) =
@@ -629,7 +632,9 @@ fun NaviScreenInner() {
                 Location.distanceBetween(cachedLat, cachedLon, p.latitude(), p.longitude(), result)
                 result[0]
             } else Float.MAX_VALUE
-            if (!cachedAddress.isNullOrBlank() && cacheAge in 0..(3L * 60L * 60L * 1000L) && cacheDistance <= 250f) {
+            val addressCacheVersion = prefs.getInt("reverse_geocode_address_version", 0)
+            if (!cachedAddress.isNullOrBlank() && addressCacheVersion == 2 &&
+                cacheAge in 0..(3L * 60L * 60L * 1000L) && cacheDistance <= 250f) {
                 currentAddress = cleanCurrentLocationAddress(cachedAddress)
                 currentRoadName = prefs.getString("reverse_geocode_road", "") ?: ""
             } else {
@@ -641,6 +646,7 @@ fun NaviScreenInner() {
                     currentRoadName = road
                     prefs.edit()
                         .putString("reverse_geocode_address", cleaned)
+                        .putInt("reverse_geocode_address_version", 2)
                         .putString("reverse_geocode_road", road)
                         .putLong("reverse_geocode_at", System.currentTimeMillis())
                         .putFloat("reverse_geocode_lat", p.latitude().toFloat())
