@@ -3991,7 +3991,7 @@ private fun AlpineSearchPanel(
             return
         }
         Box(
-            Modifier.size(58.dp)
+            Modifier.size(if (carHeadUnitDisplay) 66.dp else 58.dp)
                 .background(Color(0xFF07151D), RoundedCornerShape(11.dp))
                 .border(if (label == "ジャンル") 0.7.dp else 2.dp, edge, RoundedCornerShape(11.dp)),
             contentAlignment = Alignment.Center
@@ -4073,13 +4073,14 @@ private fun AlpineSearchPanel(
             square -> Modifier.fillMaxWidth().aspectRatio(1f)
             else -> Modifier.fillMaxWidth().height(100.dp)
         }
-        Column(tileModifier.padding(3.dp)
+        Column(tileModifier.padding(if (carHeadUnitDisplay) 4.dp else 3.dp)
             .background(Color(0xA0182433), RoundedCornerShape(7.dp))
             .border(1.dp, Color(0xFF4C718C), RoundedCornerShape(7.dp))
-            .clickable(onClick = { Sfx.play(Sfx.CLICK); action() }).padding(6.dp),
+            .clickable(onClick = { Sfx.play(Sfx.CLICK); action() })
+            .padding(if (carHeadUnitDisplay) 8.dp else 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             SearchMenuIcon(label, icon)
-            Text(label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text(label, color = Color.White, fontSize = if (carHeadUnitDisplay) 17.sp else 15.sp, fontWeight = FontWeight.Bold)
         }
     }
     @Composable
@@ -4246,7 +4247,7 @@ private fun AlpineSearchPanel(
                                     }
                                 }
                             }
-                            Row(Modifier.fillMaxWidth().height(40.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(Modifier.fillMaxWidth().height(if (carHeadUnitDisplay) 48.dp else 40.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 TextButton(
                                     onClick = {
                                         Sfx.play(Sfx.CLICK)
