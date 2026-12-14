@@ -423,7 +423,6 @@ fun NaviScreenInner() {
     val carHeadUnitDisplay = displayConfig.screenWidthDp >= 760 &&
         displayConfig.screenHeightDp >= 420 && displayAspect in 1.62f..1.95f
     val sideControlWidth = if (carHeadUnitDisplay) 92.dp else 80.dp
-    val menuSidebarWidth = if (carHeadUnitDisplay) 148.dp else 120.dp
     val ctx = LocalContext.current
     val token = remember { ctx.getString(R.string.mapbox_access_token) }
     val prefs = remember { ctx.getSharedPreferences("navi", Context.MODE_PRIVATE) }
