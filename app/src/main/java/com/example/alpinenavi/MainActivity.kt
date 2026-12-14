@@ -4166,6 +4166,7 @@ private fun AlpineSearchPanel(
                 scaleY = panelScale
                 transformOrigin = TransformOrigin(1f, 1f)
             }
+            .clip(RoundedCornerShape(16.dp))
             .background(
                 Color(0xB81D2735),
                 RoundedCornerShape(16.dp)
