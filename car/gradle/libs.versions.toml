@@ -1,6 +1,6 @@
 [versions]
-agp = "9.4.1"
-kotlin = "2.4.21"
+agp = "8.13.2"
+kotlin = "2.2.21"
 protobuf = "4.36.2"
 protobufPlugin = "0.10.0"
 composeBom = "2026.09.00"
@@ -39,5 +39,6 @@ maplibre-android = { module = "org.maplibre.gl:android-sdk", version.ref = "mapl
 [plugins]
 android-library = { id = "com.android.library", version.ref = "agp" }
 android-application = { id = "com.android.application", version.ref = "agp" }
+kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 protobuf = { id = "com.google.protobuf", version.ref = "protobufPlugin" }
