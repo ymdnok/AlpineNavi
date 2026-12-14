@@ -7,8 +7,8 @@ plugins {
 // The one place for the version (scripts\release.ps1 reads it); the code follows it: 1.2.3 -> 10203
 val appVersion = "0.4.14"
 val carBuildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 415
-// Existing 0.4.14 (versionCode 414) can be upgraded in place.
-val carVersionCode = 100_000 + carBuildNumber
+// Keep Android's versionCode above both older 100xxx builds and locally built fallback versions.
+val carVersionCode = 1_000_000 + carBuildNumber
 
 // The phone's TLS identity: assets/ holds our public development pair and may hold one of your own (ignored by
 // git), and an APK must carry only one (AapTls refuses two). Yours is taken when it is there;
