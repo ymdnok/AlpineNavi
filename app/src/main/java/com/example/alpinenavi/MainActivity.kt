@@ -4637,7 +4637,12 @@ private fun AlpineSearchPanel(
                 "results", "nearby_results" -> {
                     header(if (page == "results") "施設リスト" else nearbyCategory + "：施設リスト")
                     Row(Modifier.fillMaxWidth().padding(12.dp)) {
-                        Text(results.size.toString() + "件", color = Color.White, modifier = Modifier.weight(1f))
+                        Column(Modifier.weight(1f)) {
+                            Text(results.size.toString() + "件", color = Color.White)
+                            if (page == "nearby_results" && nearbyCategoryId == "parking") {
+                                Text("© OpenStreetMap contributors", color = Color.LightGray, fontSize = 9.sp)
+                            }
+                        }
                         Text("距離順", color = Color(0xFFFFD36A))
                     }
                     LazyColumn(
