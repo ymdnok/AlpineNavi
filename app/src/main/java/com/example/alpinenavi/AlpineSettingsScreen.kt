@@ -69,7 +69,7 @@ fun AlpineSettingsScreen(
                             val selected = dayMode == key
                             Surface(onClick = { onUiClick(); onDayModeChange(key) },
                                 color = if (selected) SettingsAccent.copy(alpha = .22f) else SettingsBg,
-                                shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, if (selected) SettingsAccent else SettingsLine),
+                                shape = RoundedCornerShape(7.dp), border = BorderStroke(1.dp, if (selected) SettingsAccent else SettingsLine),
                                 modifier = Modifier.weight(1f)) {
                                 Box(Modifier.padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
                                     Text(label, color = if (selected) SettingsAccent else Color.LightGray,
@@ -113,8 +113,8 @@ fun AlpineSettingsScreen(
 
 @Composable
 private fun SettingsCardBlock(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxWidth().background(SettingsCard, RoundedCornerShape(16.dp))
-        .border(1.dp, SettingsLine, RoundedCornerShape(16.dp)).padding(14.dp),
+    Column(modifier.fillMaxWidth().background(SettingsCard, RoundedCornerShape(10.dp))
+        .border(1.dp, SettingsLine, RoundedCornerShape(10.dp)).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Text(title, color = SettingsAccent, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         content()
@@ -123,7 +123,7 @@ private fun SettingsCardBlock(title: String, modifier: Modifier = Modifier, cont
 
 @Composable
 private fun SettingsActionRow(title: String, detail: String, onClick: () -> Unit) {
-    Surface(onClick = onClick, color = SettingsBg, shape = RoundedCornerShape(16.dp),
+    Surface(onClick = onClick, color = SettingsBg, shape = RoundedCornerShape(7.dp),
         border = BorderStroke(1.dp, SettingsLine), modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -180,8 +180,8 @@ private fun AlpineLandmarkSettingsScreen(
         Spacer(Modifier.height(12.dp))
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                .background(SettingsCard, RoundedCornerShape(16.dp))
-                .border(1.dp, SettingsLine, RoundedCornerShape(16.dp))
+                .background(SettingsCard, RoundedCornerShape(10.dp))
+                .border(1.dp, SettingsLine, RoundedCornerShape(10.dp))
                 .padding(horizontal = 16.dp)
         ) {
             landmarkOptions.forEachIndexed { index, (key, label) ->
