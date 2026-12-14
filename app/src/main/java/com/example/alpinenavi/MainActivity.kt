@@ -393,11 +393,23 @@ private fun SearchMenuIcon(label: String) {
 fun NaviScreen() {
     val cfg = LocalConfiguration.current
     val base = LocalDensity.current
-    // スマートフォンは倍率を一切変更しない。タブレット/外部投影など大画面だけ調節する。
-    val largeDisplay = cfg.smallestScreenWidthDp >= 600 || cfg.screenWidthDp >= 1000
+    // ATOTO等の9〜11インチ横長カーナビは、スマホより低いdp幅で報告される機種がある。
+    // 16:9前後かつ十分な横幅・高さがある画面を車載ディスプレイとして判定する。
+    // 20:9前後の一般的な横長スマートフォンはこの条件に入れず、従来表示を維持する。
+    val displayAspect = cfg.screenWidthDp.toFloat() / cfg.screenHeightDp.coerceAtLeast(1)
+    val carHeadUnitDisplay = cfg.screenWidthDp >= 760 &&
+        cfg.screenHeightDp >= 420 && displayAspect in 1.62f..1.95f
+    val largeDisplay = cfg.smallestScreenWidthDp >= 600 ||
+        cfg.screenWidthDp >= 1000 || carHeadUnitDisplay
     val widthScale = cfg.screenWidthDp / 850f
     val heightScale = cfg.screenHeightDp / 400f
-    val k = if (largeDisplay) kotlin.math.sqrt(widthScale * heightScale).coerceIn(0.85f, 1.65f) else 1f
+    val baseScale = kotlin.math.sqrt(widthScale * heightScale).coerceIn(0.85f, 1.65f)
+    // 車載16:9画面は操作部・文字を少し大きくしつつ、地図領域を圧迫しすぎない倍率に制限。
+    val k = when {
+        carHeadUnitDisplay -> baseScale.coerceIn(1.08f, 1.32f)
+        largeDisplay -> baseScale
+        else -> 1f
+    }
     CompositionLocalProvider(LocalDensity provides Density(base.density * k, base.fontScale)) {
         NaviScreenInner()
     }
