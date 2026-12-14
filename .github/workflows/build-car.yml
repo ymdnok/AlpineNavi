@@ -27,7 +27,8 @@ jobs:
         run: |
           test -n "$MAPBOX_TOKEN" || { echo "Missing MAPBOX_TOKEN"; exit 1; }
           test -n "$KEY" || { echo "Missing SIGNING_KEYSTORE_BASE64"; exit 1; }
-          printf '<resources><string name="mapbox_access_token" translatable="false">%s</string></resources>\\n' "$MAPBOX_TOKEN" > app/src/main/res/values/mapbox_access_token.xml
+          mkdir -p app/src/main/res/values
+          printf '<resources><string name="mapbox_access_token" translatable="false">%s</string></resources>\n' "$MAPBOX_TOKEN" > app/src/main/res/values/mapbox_access_token.xml
           python3 -c "import base64,os,re; s=re.sub('[^A-Za-z0-9+/]','',os.environ['KEY']); open('car/app/stable.jks','wb').write(base64.b64decode(s+'='*(-len(s)%4)))"
       - name: Build
         working-directory: car
