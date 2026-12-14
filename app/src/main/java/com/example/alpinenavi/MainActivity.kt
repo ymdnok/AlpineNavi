@@ -3071,6 +3071,13 @@ fun TurnMap(
     }
     val isLeft = step.modifier.contains("left")
     val isRight = step.modifier.contains("right")
+    // 左右画面端の従来グラデーションは維持し、矢印周囲の光だけを追加する。
+    val edgeBrush = Brush.horizontalGradient(
+        if (isLeft) listOf(guideColor.copy(alpha = 0.92f), guideColor.copy(alpha = 0.22f), Color.Transparent, Color.Transparent)
+        else if (isRight) listOf(Color.Transparent, Color.Transparent, guideColor.copy(alpha = 0.22f), guideColor.copy(alpha = 0.92f))
+        else if (step.modifier == "uturn") listOf(guideColor.copy(alpha = 0.55f), Color.Transparent, Color.Transparent, guideColor.copy(alpha = 0.55f))
+        else listOf(Color.Transparent, Color.Transparent)
+    )
     val arrowGlow = Brush.radialGradient(
         colors = listOf(guideColor.copy(alpha = 0.38f), guideColor.copy(alpha = 0.16f), Color.Transparent)
     )
@@ -3079,6 +3086,8 @@ fun TurnMap(
             .background(Color.Black)
             .clip(RoundedCornerShape(8.dp))
     ) {
+        // 既存の左右端グラデーション。中央の縦長長方形は追加しない。
+        Box(Modifier.fillMaxSize().background(edgeBrush))
         Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 7.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth().height(if (portraitDisplay) 28.dp else if (carHeadUnitDisplay) 42.dp else 38.dp),
