@@ -3510,16 +3510,16 @@ private fun MapCountdownNumberMarker(
     val screen = remember(mapView, point, number, tick, gpsPoint) {
         runCatching { mapView.mapboxMap.pixelForCoordinate(point) }.getOrNull()
     } ?: return
-    if (screen.x < -56.0 || screen.y < -56.0 ||
-        screen.x > mapView.width + 56.0 || screen.y > mapView.height + 56.0) return
+    if (screen.x < -48.0 || screen.y < -48.0 ||
+        screen.x > mapView.width + 48.0 || screen.y > mapView.height + 48.0) return
     Box(
-        Modifier.offset { IntOffset(screen.x.toInt() - 22, screen.y.toInt() - 22) }
-            .size(44.dp)
+        Modifier.offset { IntOffset(screen.x.toInt() - 18, screen.y.toInt() - 18) }
+            .size(36.dp)
             .background(Color(0xE91B2735), CircleShape)
             .border(2.dp, Color.White, CircleShape),
         contentAlignment = Alignment.Center
     ) {
-        Text(number.toString(), color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+        Text(number.toString(), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
     }
 }
 
