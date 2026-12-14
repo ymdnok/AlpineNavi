@@ -4888,6 +4888,43 @@ private fun AlpineSearchPanel(
                 .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 0.dp, bottomEnd = 0.dp, bottomStart = 16.dp))
                 .background(Color(0xA0182433), RoundedCornerShape(topStart = 16.dp, topEnd = 0.dp, bottomEnd = 0.dp, bottomStart = 16.dp))
                 .border(2.dp, Color(0xFF667D91), RoundedCornerShape(topStart = 16.dp, topEnd = 0.dp, bottomEnd = 0.dp, bottomStart = 16.dp)).padding(6.dp)) {
+                if (portraitDisplay) {
+                    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        listOf("検索", "履歴", "登録地点").forEach { label ->
+                            val selected = (label == "検索" && page == "menu") ||
+                                (label == "履歴" && page == "search_history") ||
+                                (label == "登録地点" && page == "saved_places")
+                            Column(Modifier.weight(1f).fillMaxHeight()
+                                .background(if (selected) Color(0xCC805800) else Color(0xA8303B49), RoundedCornerShape(5.dp))
+                                .clickable {
+                                    Sfx.play(Sfx.CLICK)
+                                    when (label) {
+                                        "検索" -> navigateTo("menu")
+                                        "履歴" -> {
+                                            searchHistory = runCatching {
+                                                val arr = org.json.JSONArray(savedPrefs.getString("destination_search_history", "[]") ?: "[]")
+                                                List(arr.length()) { arr.getString(it) }
+                                            }.getOrDefault(emptyList())
+                                            navigateTo("search_history")
+                                        }
+                                        "登録地点" -> { savedCategory = "特別"; navigateTo("saved_places") }
+                                    }
+                                }, horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center) {
+                                SearchMenuIcon(label, carHeadUnitDisplay)
+                                Text(label, color = Color.White, fontSize = 12.sp, maxLines = 1)
+                            }
+                        }
+                        Column(Modifier.weight(1f).fillMaxHeight()
+                            .background(Color(0xA0182433), RoundedCornerShape(5.dp))
+                            .border(1.dp, Color.White, RoundedCornerShape(5.dp))
+                            .clickable { Sfx.play(Sfx.CLICK); onSettings() },
+                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            Text("⚙", color = Color.White, fontSize = 22.sp)
+                            Text("設定", color = Color.White, fontSize = 12.sp)
+                        }
+                    }
+                } else {
                 Text("目的地検索", color = Color.White, fontSize = if (carHeadUnitDisplay) 20.sp else 18.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.fillMaxWidth().padding(8.dp))
                 listOf("検索", "履歴", "登録地点").forEachIndexed { index, label ->
@@ -4925,6 +4962,7 @@ private fun AlpineSearchPanel(
                     .border(1.dp, Color.White, RoundedCornerShape(4.dp))
                     .clickable { Sfx.play(Sfx.CLICK); onSettings() }, contentAlignment = Alignment.Center) {
                     Text("⚙ 設定", color = Color.White, fontSize = if (carHeadUnitDisplay) 17.sp else 15.sp)
+                }
                 }
             }
         }
