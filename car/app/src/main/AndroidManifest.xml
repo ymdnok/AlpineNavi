@@ -1,275 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- The head unit is reached by USB, or wirelessly (Bluetooth, then WiFi): neither is required alone -->
-    <uses-feature
-        android:name="android.hardware.usb.accessory"
-        android:required="false" />
-    <uses-feature
-        android:name="android.hardware.bluetooth"
-        android:required="false" />
-    <uses-feature
-        android:name="android.hardware.wifi"
-        android:required="false" />
-    <!-- Auto-connect to the wireless head unit goes through the companion device manager, when there -->
-    <uses-feature
-        android:name="android.software.companion_device_setup"
-        android:required="false" />
-
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
-    <!-- Satisfies the connectedDevice foreground service prerequisite on API 34+ -->
-    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Wireless Android Auto: Bluetooth to the paired head unit or dongle, then its WiFi -->
-    <uses-permission
-        android:name="android.permission.BLUETOOTH"
-        android:maxSdkVersion="30" />
-    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
-    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
-    <uses-permission
-        android:name="android.permission.NEARBY_WIFI_DEVICES"
-        android:usesPermissionFlags="neverForLocation" />
-    <!-- WiFi join before Android 13; arrival buttons (smart home) when the car shares no GPS:
-         only while a car session runs, never in the background otherwise -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
-    <!-- Arrival buttons: the session often starts by itself (wireless), with the app in the background -->
-    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
-    <!-- Head units reached over the network (TCP), besides the USB accessory -->
-    <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Android 17 drops traffic to the local network without it (bench head unit, wireless dongle) -->
-    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
-    <!-- Keeps the WiFi radio awake during a wireless session (low-latency WiFi lock) -->
-    <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <!-- Auto-connect: told when the head unit is in range, and allowed to start the session from the background -->
-    <uses-permission android:name="android.permission.REQUEST_OBSERVE_COMPANION_DEVICE_PRESENCE" />
-    <uses-permission android:name="android.permission.REQUEST_COMPANION_START_FOREGROUND_SERVICES_FROM_BACKGROUND" />
-    <uses-permission android:name="android.permission.REQUEST_COMPANION_RUN_IN_BACKGROUND" />
-    <!-- Car audio: phone playback capture is an AudioRecord tied to a media projection -->
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <!-- Phone section: contacts, call log, placing calls; companion access to calls in progress -->
-    <uses-permission android:name="android.permission.READ_CONTACTS" />
-    <uses-permission android:name="android.permission.READ_CALL_LOG" />
-    <uses-permission android:name="android.permission.CALL_PHONE" />
-    <!-- The mobile network type next to the signal in the car (5G, 4G+, H+...) -->
-    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
-    <uses-permission android:name="android.permission.CALL_COMPANION_APP" />
-    <!-- Where the call companion role is gone (Android 17), Android binds our in-call service only with this app op
-         allowed: given from the shell (Shizuku, or an adb command), see phone/CallAccess -->
-    <uses-permission
-        android:name="android.permission.MANAGE_ONGOING_CALLS"
-        tools:ignore="ProtectedPermissions" />
-    <!-- The car's phone key answers or hangs up through the system where Android never shows us the calls (a Xiaomi) -->
-    <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
-    <!-- Calendar home widget: asked only when the driver picks it -->
-    <uses-permission android:name="android.permission.READ_CALENDAR" />
-    <!-- After the phone restarts: says if Shizuku is not running, before the driver finds out in the car -->
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-
-    <!-- Media apps (for the app bar) are the ones exposing a MediaBrowserService -->
-    <queries>
-        <!-- Shizuku, optional: to tell the driver whether it is installed -->
-        <package android:name="moe.shizuku.privileged.api" />
-        <!-- Home Assistant's companion app: its icon in the app bar, and the phone app suggests linking -->
-        <package android:name="io.homeassistant.companion.android" />
-        <package android:name="io.homeassistant.companion.android.minimal" />
-        <intent>
-            <action android:name="android.media.browse.MediaBrowserService" />
-        </intent>
-        <!-- Name and icon of the apps whose notifications are shown in the car -->
-        <intent>
-            <action android:name="android.intent.action.MAIN" />
-            <category android:name="android.intent.category.LAUNCHER" />
-        </intent>
-        <!-- Apps offering widgets, to find a weather one for the home screen -->
-        <intent>
-            <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-        </intent>
-        <!-- Speech engines: the voice replies they speak go to the car with the music (Shizuku) -->
-        <intent>
-            <action android:name="android.intent.action.TTS_SERVICE" />
-        </intent>
-    </queries>
 
     <application
-        android:name=".BetterAutoApp"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
-        android:label="@string/app_name"
+        android:label="ALPINAV"
         android:supportsRtl="true"
-        android:usesCleartextTraffic="true"
-        android:theme="@style/Theme.BetterAuto">
+        android:theme="@android:style/Theme.Material.NoActionBar">
 
         <activity
-            android:name=".MainActivity"
+            android:name="com.example.alpinenavi.MainActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
             android:exported="true"
-            android:launchMode="singleTop">
+            android:launchMode="singleTask"
+            android:screenOrientation="landscape">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
 
-        <activity
-            android:name=".UsbAttachActivity"
-            android:excludeFromRecents="true"
-            android:exported="true"
-            android:noHistory="true"
-            android:taskAffinity=""
-            android:theme="@android:style/Theme.NoDisplay">
-            <!-- Same accessory the head unit announces to Android Auto -->
-            <intent-filter>
-                <action android:name="android.hardware.usb.action.USB_ACCESSORY_ATTACHED" />
-            </intent-filter>
-            <meta-data
-                android:name="android.hardware.usb.action.USB_ACCESSORY_ATTACHED"
-                android:resource="@xml/accessory_filter" />
-        </activity>
-
-        <!-- Smart-home sign-in: the browser comes back to betterauto://auth/<service> -->
-        <activity
-            android:name=".smarthome.SignInActivity"
-            android:excludeFromRecents="true"
-            android:exported="true"
-            android:launchMode="singleTask"
-            android:noHistory="true"
-            android:theme="@android:style/Theme.NoDisplay">
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data
-                    android:host="auth"
-                    android:scheme="betterauto" />
-            </intent-filter>
-        </activity>
-
-        <activity
-            android:name=".AudioConsentActivity"
-            android:excludeFromRecents="true"
-            android:exported="false"
-            android:taskAffinity=""
-            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
-
-        <!-- "Send to car": places, map links, addresses and contacts shared from any app, and the destination search.
-             Translucent: a share that finds its place just shows a toast over the app it came from. -->
-        <activity
-            android:name=".DestinationActivity"
-            android:exported="true"
-            android:label="@string/nav_send_to_car"
-            android:excludeFromRecents="true"
-            android:taskAffinity=""
-            android:windowSoftInputMode="adjustResize"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar">
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="text/plain" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="text/x-vcard" />
-                <data android:mimeType="text/vcard" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="geo" />
-                <data android:scheme="google.navigation" />
-            </intent-filter>
-        </activity>
-
-        <activity
-            android:name=".CarPreviewActivity"
-            android:exported="false"
-            android:screenOrientation="sensorLandscape"
-            android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen" />
-
-        <!-- Notification access lets us read and control the phone's media sessions -->
         <service
-            android:name=".media.MediaListenerService"
+            android:name="com.example.alpinenavi.MusicListener"
             android:exported="true"
-            android:label="@string/app_name"
+            android:label="ALPINAV"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
-
-        <service
-            android:name=".phone.CarInCallService"
-            android:exported="true"
-            android:permission="android.permission.BIND_INCALL_SERVICE">
-            <intent-filter>
-                <action android:name="android.telecom.InCallService" />
-            </intent-filter>
-        </service>
-
-        <!-- Lets Shizuku hand its binder to the app (optional audio routing, see audio/ShizukuAudio) -->
-        <provider
-            android:name="rikka.shizuku.ShizukuProvider"
-            android:authorities="${applicationId}.shizuku"
-            android:enabled="true"
-            android:exported="true"
-            android:multiprocess="false"
-            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
-
-        <!-- Where BetterAuto's own shell process hands its service over, on phones where Shizuku cannot start it
-             (audio/ShizukuShellProcess): the shell user only -->
-        <provider
-            android:name=".audio.ShellServiceProvider"
-            android:authorities="${applicationId}.shellservice"
-            android:exported="true"
-            android:multiprocess="false"
-            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
-
-        <!-- Auto-connect: the system binds it when the wireless head unit connects over Bluetooth (Android 12+) -->
-        <service
-            android:name=".transport.wireless.WirelessCompanionService"
-            android:exported="true"
-            android:permission="android.permission.BIND_COMPANION_DEVICE_SERVICE">
-            <intent-filter>
-                <action android:name="android.companion.CompanionDeviceService" />
-            </intent-filter>
-        </service>
-
-        <service
-            android:name=".AapService"
-            android:exported="false"
-            android:foregroundServiceType="connectedDevice|mediaProjection|microphone|location" />
-
-        <!-- A while after the phone restarts: is Shizuku running and allowed? (audio/ShizukuBootCheck) -->
-        <receiver
-            android:name=".audio.ShizukuBootReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-            </intent-filter>
-        </receiver>
-
-        <service
-            android:name=".audio.ShizukuCheckJob"
-            android:exported="false"
-            android:permission="android.permission.BIND_JOB_SERVICE" />
-
-        <!-- The diagnostic log, readable by the app the user shares it with (DiagnosticLog) -->
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.files"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/shared_files" />
-        </provider>
     </application>
 </manifest>
