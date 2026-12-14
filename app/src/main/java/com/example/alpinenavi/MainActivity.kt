@@ -332,6 +332,24 @@ private fun cleanAddress(raw: String): String {
     return s.ifBlank { raw }
 }
 
+/** 下部バー用。都道府県と市区町村だけを表示し、町名・丁目・番地は表示しない。 */
+private fun cleanCurrentLocationAddress(raw: String): String {
+    val parts = raw.replace("日本", "")
+        .split(",", "、", " ")
+        .map { it.trim() }
+        .filter { it.isNotEmpty() && !it.matches(Regex("〒?\\d{3}-?\\d{4}")) }
+    val prefectureIndex = parts.indexOfFirst {
+        it == "北海道" || it.endsWith("都") || it.endsWith("道") ||
+            it.endsWith("府") || it.endsWith("県")
+    }
+    if (prefectureIndex < 0) return cleanAddress(raw)
+    val prefecture = parts[prefectureIndex]
+    val municipality = parts.drop(prefectureIndex + 1).firstOrNull {
+        it.endsWith("市") || it.endsWith("区") || it.endsWith("町") || it.endsWith("村")
+    }
+    return if (municipality != null) "$prefecture $municipality" else prefecture
+}
+
 private fun midpoint(a: Point, b: Point) =
     Point.fromLngLat((a.longitude() + b.longitude()) / 2, (a.latitude() + b.latitude()) / 2)
 
@@ -595,12 +613,12 @@ fun NaviScreenInner() {
                 result[0]
             } else Float.MAX_VALUE
             if (!cachedAddress.isNullOrBlank() && cacheAge in 0..(3L * 60L * 60L * 1000L) && cacheDistance <= 250f) {
-                currentAddress = cachedAddress
+                currentAddress = cleanCurrentLocationAddress(cachedAddress)
                 currentRoadName = prefs.getString("reverse_geocode_road", "") ?: ""
             } else {
                 val raw = runCatching { reverseGeocode(p, token) }.getOrNull()
                 if (raw != null) {
-                    val cleaned = cleanAddress(raw)
+                    val cleaned = cleanCurrentLocationAddress(raw)
                     currentAddress = cleaned
                     val road = runCatching { reverseGeocodeRoadName(p, token) }.getOrNull().orEmpty()
                     currentRoadName = road
