@@ -5,6 +5,9 @@ plugins {
 }
 
 val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+// GitHub Actions run numbers were reset below the installed 0.1.479 build.
+// Keep the user-facing version monotonic and use a high Android versionCode for safe upgrades.
+val appVersionNumber = buildNumber + 247
 
 android {
     namespace = "com.example.alpinenavi"
@@ -13,8 +16,8 @@ android {
         applicationId = "com.example.alpinenavi"
         minSdk = 26
         targetSdk = 34
-        versionCode = buildNumber
-        versionName = "0.1.$buildNumber"
+        versionCode = 1_000_000 + appVersionNumber
+        versionName = "0.1.$appVersionNumber"
     }
     signingConfigs {
         create("stable") {
