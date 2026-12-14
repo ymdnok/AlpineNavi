@@ -475,6 +475,7 @@ fun NaviScreenInner() {
     val displayAspect = displayConfig.screenWidthDp.toFloat() / displayConfig.screenHeightDp.coerceAtLeast(1)
     val carHeadUnitDisplay = displayConfig.screenWidthDp >= 640 &&
         displayConfig.screenHeightDp >= 360 && displayAspect in 1.62f..1.95f
+    val portraitDisplay = displayConfig.screenHeightDp > displayConfig.screenWidthDp
     val sideControlWidth = if (carHeadUnitDisplay) 92.dp else 80.dp
     val ctx = LocalContext.current
     val token = remember { ctx.getString(R.string.mapbox_access_token) }
@@ -1342,7 +1343,8 @@ fun NaviScreenInner() {
     LaunchedEffect(navPanelShow, route) { if (navPanelShow) hwPage = 0 }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        Row(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().fillMaxHeight(if (portraitDisplay) 0.50f else 1f)
+            .padding(top = if (portraitDisplay) 52.dp else 0.dp)) {
             Box(Modifier.weight(if (carHeadUnitDisplay && navPanelShow) 1.55f else 1f).fillMaxHeight().clipToBounds()) {
                 AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
                     MapView(c).also { m ->
@@ -1580,7 +1582,7 @@ fun NaviScreenInner() {
                     .padding(start = 8.dp, top = if (showEntranceIcPanel) 112.dp else 8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     // 時計を隠しても同じ42dpの領域を確保し、案内中の到着時刻・距離を動かさない。
-                    if (!showRouteOptions && !showSearch && showClock && !mapBrowseMode) {
+                    if (!portraitDisplay && !showRouteOptions && !showSearch && showClock && !mapBrowseMode) {
                         Box(Modifier.width(if (carHeadUnitDisplay) 128.dp else 108.dp).height(if (carHeadUnitDisplay) 50.dp else 42.dp).background(Color(0xCC353535), RoundedCornerShape(7.dp))
                             .clickable { Sfx.play(Sfx.CLICK); showClock = false }
                             .padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
@@ -2106,7 +2108,7 @@ fun NaviScreenInner() {
                 }
             }
             Box(Modifier.width(1.dp).height(46.dp).background(Color(0xFFBFC3C7)))
-            run {
+            if (!portraitDisplay) run {
                 val barEnabled = nowPlaying.isNotEmpty()
                 Box(Modifier.weight(1f).height(34.dp).offset(y = (-12).dp)
                     .padding(horizontal = 18.dp)
@@ -2162,6 +2164,55 @@ fun NaviScreenInner() {
                     }
                 }
             }
+            }
+        }
+        if (portraitDisplay) {
+            Row(
+                Modifier.align(Alignment.TopStart).fillMaxWidth().height(52.dp)
+                    .background(Color.Transparent).padding(horizontal = 6.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    Modifier.width(108.dp).height(42.dp)
+                        .background(Color(0xCC353535), RoundedCornerShape(7.dp))
+                        .clickable { Sfx.play(Sfx.CLICK); showClock = !showClock },
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (showClock) {
+                        Text(clock.format(Date(now)), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                    } else {
+                        Text("時計", color = Color.White, fontSize = 16.sp)
+                    }
+                }
+                Spacer(Modifier.width(6.dp))
+                Box(
+                    Modifier.weight(1f).height(34.dp)
+                        .background(Color(0xE6292929), RoundedCornerShape(3.dp))
+                        .clickable { if (nowPlaying.isNotEmpty()) { Sfx.play(Sfx.CLICK); showSongOnBar = !showSongOnBar } }
+                        .padding(horizontal = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                        if (showSongOnBar && nowPlaying.isNotEmpty()) {
+                            NaviIcon(Modifier.size(15.dp))
+                            Spacer(Modifier.width(3.dp))
+                            Text("⇄", color = Color.White, fontSize = 12.sp)
+                            Spacer(Modifier.width(3.dp))
+                            Text("♪", color = Color.White, fontSize = 15.sp)
+                        } else {
+                            Text("♪", color = Color.White, fontSize = 15.sp)
+                            Spacer(Modifier.width(3.dp))
+                            Text("⇄", color = Color.White, fontSize = 12.sp)
+                            Spacer(Modifier.width(3.dp))
+                            NaviIcon(Modifier.size(15.dp))
+                        }
+                        Spacer(Modifier.width(6.dp))
+                        val barText = if (showSongOnBar && nowPlaying.isNotEmpty()) nowPlaying
+                            else currentRoadName.ifEmpty { currentAddress.ifEmpty { "現在地を取得中です" } }
+                        Text(barText, color = Color.White, fontSize = 15.sp, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                    }
+                }
             }
         }
         LaunchedEffect(floatingNotice) {
