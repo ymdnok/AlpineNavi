@@ -69,7 +69,7 @@ fun HighwayFacilityPanel(
 ) {
     val ordered = orderFacilitiesAlongRoute(facilities)
         .filter { it.type in setOf(HighwayFacilityType.IC, HighwayFacilityType.SMART_IC, HighwayFacilityType.JCT, HighwayFacilityType.SA, HighwayFacilityType.PA, HighwayFacilityType.REST_AREA) }
-        // SA/PAの種別が元データで確認できないREST_AREAは、合体表記を避けるためリストに出さない。
+        // 元データでSAかPAか確認できないREST_AREAは、種別を誤表示しないようリストに出さない。
         .filter { it.type != HighwayFacilityType.REST_AREA || restAreaTypeLabel(it.name) != null }
         .filter { currentProgressMeters == null || (it.routeProgressMeters ?: Double.MAX_VALUE) >= currentProgressMeters - 30.0 }
     val pageStart = if (ordered.isEmpty()) 0 else selectedIndex.coerceIn(0, ((ordered.lastIndex) / 3) * 3)
