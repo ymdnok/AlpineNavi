@@ -29,7 +29,7 @@ jobs:
           test -n "$MAPBOX_TOKEN" || { echo "Missing MAPBOX_TOKEN"; exit 1; }
           test -n "$KEY" || { echo "Missing SIGNING_KEYSTORE_BASE64"; exit 1; }
           mkdir -p app/src/main/res/values
-          printf '<resources><string name="mapbox_access_token" translatable="false">%s</string></resources>\\n' "$MAPBOX_TOKEN" > app/src/main/res/values/mapbox_access_token.xml
+          printf '%s\\n' "<resources><string name=\"mapbox_access_token\" translatable=\"false\">$MAPBOX_TOKEN</string></resources>" > app/src/main/res/values/mapbox_access_token.xml
           python3 -c "import base64,os,re; s=re.sub('[^A-Za-z0-9+/]','',os.environ['KEY']); open('car/app/stable.jks','wb').write(base64.b64decode(s+'='*(-len(s)%4)))"
       - name: Build Car APK from requested commit
         working-directory: car
