@@ -1216,7 +1216,11 @@ fun NaviScreenInner() {
         if (cur != null && cur.type == "arrive" && cur.leg >= r.vias.size) {
             val destinationRemaining = (cur.along - myAlong).coerceAtLeast(0.0)
             if (spoken.add("$stepIdx-destination-straight")) {
-                val initialMeters = ((destinationRemaining / 100.0).roundToInt() * 100).coerceAtLeast(0)
+                val initialMeters = if (destinationRemaining >= 100.0) {
+                    (destinationRemaining / 100.0).roundToInt() * 100
+                } else {
+                    ((destinationRemaining / 10.0).roundToInt() * 10).coerceAtLeast(10)
+                }
                 say("${initialMeters}m先、目的地です。", "destinationStraight$stepIdx")
                 intArrayOf(1000, 700, 500, 300, 200, 100).filter {
                     it.toDouble() >= destinationRemaining
@@ -1225,7 +1229,8 @@ fun NaviScreenInner() {
             for (stage in intArrayOf(1000, 700, 500, 300, 200, 100)) {
                 if (destinationRemaining <= stage && destinationRemaining > stage - 80.0 &&
                     spoken.add("$stepIdx-destination-$stage")) {
-                    say("${stage}m先、目的地です。", "destination$stepIdx-$stage")
+                    val distancePhrase = if (stage == 1000) "1キロ先" else "${stage}m先"
+                    say("${distancePhrase}、目的地です。", "destination$stepIdx-$stage")
                 }
             }
         }
