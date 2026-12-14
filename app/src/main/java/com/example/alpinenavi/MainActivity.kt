@@ -10,7 +10,9 @@ import kotlin.math.roundToInt
 import kotlin.math.abs
 import kotlin.math.atan2
 import android.content.ComponentName
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.location.Location
 import android.media.AudioAttributes
@@ -208,12 +210,13 @@ private fun midpoint(a: Point, b: Point) =
 
 @Composable
 fun NaviScreen() {
-    val cfg = LocalConfiguration.current
     val base = LocalDensity.current
-    // ミラーリングやAndroid Autoでの表示比率に合わせて、全体の大きさを自動調整する
-    val k = minOf(cfg.screenWidthDp / 800f, cfg.screenHeightDp / 400f).coerceIn(0.85f, 1.7f)
-    CompositionLocalProvider(LocalDensity provides Density(base.density * k, base.fontScale)) {
-        NaviScreenInner()
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // 表示している画面(スマホ・車)の大きさに合わせて全体を自動調整する
+        val k = minOf(maxWidth.value / 800f, maxHeight.value / 400f).coerceIn(0.85f, 1.7f)
+        CompositionLocalProvider(LocalDensity provides Density(base.density * k, base.fontScale)) {
+            Box(Modifier.fillMaxSize()) { NaviScreenInner() }
+        }
     }
 }
 
@@ -221,6 +224,8 @@ fun NaviScreen() {
 @Composable
 fun NaviScreenInner() {
     val ctx = LocalContext.current
+    // 車の画面(BetterAuto)ではActivityがないので、スマホの画面を開くボタンは出さない
+    val inCar = remember { generateSequence(ctx) { (it as? ContextWrapper)?.baseContext }.none { it is Activity } }
     val token = remember { ctx.getString(R.string.mapbox_access_token) }
     val prefs = remember { ctx.getSharedPreferences("navi", Context.MODE_PRIVATE) }
     remember { Sfx.init(ctx) }
@@ -323,7 +328,8 @@ fun NaviScreenInner() {
         while (true) {
             nowPlaying = runCatching {
                 val msm = ctx.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
-                val c = msm.getActiveSessions(ComponentName(ctx, MusicListener::class.java))
+                val c = msm.getActiveSessions(ComponentName(ctx.packageName,
+                    if (inCar) "com.simoneluconi.betterauto.media.MediaListenerService" else MusicListener::class.java.name))
                     .firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
                 val md = c?.metadata
                 val title = md?.getString(MediaMetadata.METADATA_KEY_TITLE)
@@ -893,19 +899,19 @@ fun NaviScreenInner() {
     }
 
     if (showMenu) {
-        AlertDialog(onDismissRequest = { showMenu = false },
+        CarAlert(onDismissRequest = { showMenu = false },
             title = { Text("MENU") },
             text = {
                 Column {
                     TextButton(onClick = { Sfx.play(Sfx.CLICK); showMenu = false; showSettings = true }) { Text("設定") }
-                    TextButton(onClick = { Sfx.play(Sfx.CLICK); showMenu = false; showApps = true }) { Text("アプリ一覧") }
+                    if (!inCar) TextButton(onClick = { Sfx.play(Sfx.CLICK); showMenu = false; showApps = true }) { Text("アプリ一覧") }
                 }
             },
             confirmButton = { TextButton(onClick = { Sfx.play(Sfx.CLICK); showMenu = false }) { Text("閉じる") } })
     }
 
     if (showSettings) {
-        AlertDialog(onDismissRequest = { showSettings = false },
+        CarAlert(onDismissRequest = { showSettings = false },
             title = { Text("設定") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -917,11 +923,13 @@ fun NaviScreenInner() {
                         })
                     }
                     TextButton(onClick = { Sfx.play(Sfx.CLICK); showSettings = false; showLm = true }) { Text("ランドマークの設定") }
-                    TextButton(onClick = { Sfx.play(Sfx.CLICK); runCatching { ctx.startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) } }) {
-                        Text("ホームアプリに設定する")
-                    }
-                    TextButton(onClick = { Sfx.play(Sfx.CLICK); ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }) {
-                        Text("曲名表示: 通知へのアクセスを許可する")
+                    if (!inCar) {
+                        TextButton(onClick = { Sfx.play(Sfx.CLICK); runCatching { ctx.startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) } }) {
+                            Text("ホームアプリに設定する")
+                        }
+                        TextButton(onClick = { Sfx.play(Sfx.CLICK); ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }) {
+                            Text("曲名表示: 通知へのアクセスを許可する")
+                        }
                     }
                     Spacer(Modifier.height(8.dp))
                     Text("昼夜モード", fontSize = 14.sp)
@@ -940,7 +948,7 @@ fun NaviScreenInner() {
     }
 
     if (showLm) {
-        AlertDialog(onDismissRequest = { showLm = false },
+        CarAlert(onDismissRequest = { showLm = false },
             title = { Text("ランドマークの設定") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -965,7 +973,7 @@ fun NaviScreenInner() {
                 .filter { it.activityInfo.packageName != ctx.packageName }
                 .sortedBy { it.loadLabel(pm).toString() }
         }
-        AlertDialog(onDismissRequest = { showApps = false },
+        CarAlert(onDismissRequest = { showApps = false },
             title = { Text("アプリ一覧") },
             text = {
                 LazyVerticalGrid(GridCells.Adaptive(84.dp), modifier = Modifier.heightIn(max = 260.dp)) {
@@ -1953,6 +1961,34 @@ private fun AlpineSearchPanel(
             if (busy) Text(message, color = Color(0xFF4FD8FF), modifier = Modifier.padding(8.dp))
             else if (message.isNotBlank() && page !in setOf("menu","address_input","name","phone")) {
                 Text(message, color = Color(0xFFFFD36A), modifier = Modifier.padding(8.dp))
+            }
+        }
+    }
+}
+
+// 車の画面ではタッチが別ウィンドウに届かないため、ダイアログは同じ画面の上に重ねて描く
+@Composable
+private fun CarAlert(
+    onDismissRequest: () -> Unit,
+    title: @Composable () -> Unit,
+    text: @Composable () -> Unit,
+    confirmButton: @Composable () -> Unit
+) {
+    Box(
+        Modifier.fillMaxSize().background(Color(0x99000000))
+            .clickable(remember { MutableInteractionSource() }, null) { onDismissRequest() },
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            Modifier.widthIn(max = 420.dp).padding(16.dp)
+                .clickable(remember { MutableInteractionSource() }, null) {},
+            shape = RoundedCornerShape(20.dp)
+        ) {
+            Column(Modifier.padding(20.dp)) {
+                ProvideTextStyle(MaterialTheme.typography.titleLarge) { title() }
+                Spacer(Modifier.height(12.dp))
+                Box(Modifier.weight(1f, fill = false)) { text() }
+                Box(Modifier.align(Alignment.End)) { confirmButton() }
             }
         }
     }
