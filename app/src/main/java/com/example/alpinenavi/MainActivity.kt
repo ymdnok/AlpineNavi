@@ -2481,6 +2481,7 @@ private fun AlpineMainMenu(
                     scaleY = panelScale
                     transformOrigin = TransformOrigin(0f, 1f)
                 }
+                .clip(RoundedCornerShape(16.dp))
                 .background(Color(0xB81D2735), RoundedCornerShape(16.dp))
                 .border(2.dp, Color(0xFF667D91), RoundedCornerShape(16.dp))
         ) {
@@ -2549,6 +2550,7 @@ private fun AlpineMainMenu(
                 scaleY = panelScale
                 transformOrigin = TransformOrigin(1f, 1f)
             }
+            .clip(RoundedCornerShape(16.dp))
             .background(Color(0xA0182433), RoundedCornerShape(16.dp))
             .border(2.dp, Color(0xFF667D91), RoundedCornerShape(16.dp)).padding(6.dp)) {
             Text("MENU", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
@@ -4076,7 +4078,7 @@ private fun AlpineSearchPanel(
                                 }
                             },
                             modifier = Modifier.weight(1f).fillMaxHeight().padding(1.dp)
-                                .background(if (numbers) Color(0xA8263342) else Color(0xA81B2735))
+                                .background(if (numbers) Color(0xA8263342) else Color(0xA81B2735), RoundedCornerShape(16.dp))
                         ) {
                             Text(key, color = Color.White, fontSize = if (numbers) 22.sp else 15.sp)
                         }
@@ -4091,12 +4093,12 @@ private fun AlpineSearchPanel(
                     Spacer(Modifier.weight(1f).fillMaxHeight())
                     TextButton(
                         onClick = { Sfx.play(Sfx.CLICK); search(query) },
-                        modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xCC805800))
+                        modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xCC805800), RoundedCornerShape(16.dp))
                     ) { Text("完了", color = Color.White) }
                 } else {
                     TextButton(
                         onClick = { Sfx.play(Sfx.CLICK); query = query.dropLast(1) },
-                        modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xA8303B49))
+                        modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xA8303B49), RoundedCornerShape(16.dp))
                     ) { Text("一文字削除", color = Color.White) }
                     Row(Modifier.weight(1f).fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         listOf("゜", "゛", "小").forEach { key ->
@@ -4115,7 +4117,7 @@ private fun AlpineSearchPanel(
                     }
                     TextButton(
                         onClick = { Sfx.play(Sfx.CLICK); search(if (page == "address_input") prefecture + query else query) },
-                        modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xCC805800))
+                        modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xCC805800), RoundedCornerShape(16.dp))
                     ) { Text("完了", color = Color.White) }
                 }
             }
