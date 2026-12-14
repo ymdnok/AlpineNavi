@@ -11,12 +11,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 6ec9450fdbe4176e7cb0bf6d4b98c2181c781a89
+          ref: 1cf5e53705a06f71bac770a4f9554fbb8378eadc
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
+      - name: Apply ALPINAVI source from commit 6ec9450
+        run: git checkout 6ec9450fdbe4176e7cb0bf6d4b98c2181c781a89 -- app/src/main/java app/src/main/res
       - name: Write token and signing key
         env:
           MAPBOX_TOKEN: ${{ secrets.MAPBOX_TOKEN }}
