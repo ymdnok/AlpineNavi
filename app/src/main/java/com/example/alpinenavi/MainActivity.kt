@@ -123,6 +123,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.text.SimpleDateFormat
 import java.net.URL
 import java.util.*
@@ -2763,9 +2764,9 @@ fun ScaleMapButton(label: String, direction: Int, scaleMeters: Int, onStep: () -
                     Sfx.play(Sfx.LONGPRESS)
                     onLongStep()
                     while (true) {
-                        val event = awaitPointerEvent()
-                        if (event.changes.none { it.pressed }) break
-                        delay(180)
+                        // 指を止めたままでも一定間隔でズームを続け、離した瞬間だけ終了する。
+                        val event = withTimeoutOrNull(180L) { awaitPointerEvent() }
+                        if (event != null && event.changes.none { it.pressed }) break
                         onLongStep()
                     }
                 }
