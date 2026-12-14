@@ -2752,6 +2752,10 @@ fun TurnMap(
     landmark: Point?, currentProgressMeters: Double, demoMode: Boolean, onCancel: () -> Unit
 ) {
     val ctx = LocalContext.current
+    val displayConfig = LocalConfiguration.current
+    val displayAspect = displayConfig.screenWidthDp.toFloat() / displayConfig.screenHeightDp.coerceAtLeast(1)
+    val carHeadUnitDisplay = displayConfig.screenWidthDp >= 640 &&
+        displayConfig.screenHeightDp >= 360 && displayAspect in 1.62f..1.95f
     val demoLocationProvider = remember { DemoLocationProvider() }
     var activeDemoProvider by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(me, heading, demoMode) {
@@ -2890,7 +2894,7 @@ fun TurnMap(
             contentAlignment = Alignment.Center
         ) {
             Text(step.label.ifBlank { "交差点" },
-                color = Color.White, fontSize = 20.sp,
+                color = Color.White, fontSize = if (carHeadUnitDisplay) 22.sp else 20.sp,
                 fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         // 左側・全画面地図と同じ曲がる地点マークを、地図上の実座標に同じ22dpで表示。
@@ -2914,16 +2918,16 @@ fun TurnMap(
         val stageDistance = "約 ${roundedMeters}m"
         // 地図表示単体の右下に、従来と同じ dismissedIdx 更新動作のキャンセルを配置。
         Box(
-            Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 104.dp)
+            Modifier.align(Alignment.BottomEnd).padding(end = if (carHeadUnitDisplay) 14.dp else 12.dp, bottom = if (carHeadUnitDisplay) 112.dp else 104.dp)
                 .background(Color(0xE9161B20), RoundedCornerShape(8.dp))
                 .border(1.5.dp, Color(0xFF16A8FF), RoundedCornerShape(8.dp))
                 .clickable { Sfx.play(Sfx.CLICK); onCancel() }
                 .padding(horizontal = 16.dp, vertical = 10.dp)
         ) {
-            Text("キャンセル", color = Color(0xFF4FD8FF), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text("キャンセル", color = Color(0xFF4FD8FF), fontSize = if (carHeadUnitDisplay) 19.sp else 17.sp, fontWeight = FontWeight.Bold)
         }
         Row(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(76.dp)
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(if (carHeadUnitDisplay) 84.dp else 76.dp)
                 .background(
                     androidx.compose.ui.graphics.Brush.horizontalGradient(
                         listOf(guideColor.copy(alpha = 0.72f), Color(0xFF10171D), Color(0xFF05080C))
@@ -2947,7 +2951,7 @@ fun TurnMap(
             ) {
                 // 背景には太めの半透明方向矢印、手前にカウントダウンを重ねる。
                 Text(direction, color = guideColor.copy(alpha = 0.38f),
-                    fontSize = 148.sp, fontWeight = FontWeight.Black,
+                    fontSize = if (carHeadUnitDisplay) 156.sp else 148.sp, fontWeight = FontWeight.Black,
                     modifier = Modifier.align(Alignment.Center)
                         .wrapContentWidth(unbounded = true)
                         .offset(y = (-29).dp)
@@ -2955,7 +2959,7 @@ fun TurnMap(
                     maxLines = 1, softWrap = false)
                 if (step.turnSignal) {
                     Text("🚥", modifier = Modifier.align(Alignment.TopCenter).padding(top = 1.dp),
-                        fontSize = 19.sp)
+                        fontSize = if (carHeadUnitDisplay) 21.sp else 19.sp)
                 }
                 // 数字・「次」は距離では切り替えず、通過したカウント対象道路の数に連動させる。
                 // 3以上は「3」、2は「2」、残り1以下は次の案内地点として「次」。
@@ -2967,7 +2971,7 @@ fun TurnMap(
                 }
                 if (countdownLabel.isNotEmpty()) {
                     Text(countdownLabel, color = Color.White.copy(alpha = 0.86f),
-                        fontSize = if (countdownLabel == "次") 48.sp else 58.sp,
+                        fontSize = if (countdownLabel == "次") { if (carHeadUnitDisplay) 52.sp else 48.sp } else { if (carHeadUnitDisplay) 62.sp else 58.sp },
                         fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.Center))
                 }
             }
@@ -2979,24 +2983,24 @@ fun TurnMap(
             ) {
                 if (guideStage == 3) {
                     Text("ここです",
-                        color = guideColor, fontSize = 36.sp, fontWeight = FontWeight.Bold,
+                        color = guideColor, fontSize = if (carHeadUnitDisplay) 38.sp else 36.sp, fontWeight = FontWeight.Bold,
                         maxLines = 1)
                 } else {
                     TurnPointMarker(Modifier.size(44.dp))
                     Spacer(Modifier.width(12.dp))
                     if (distNow < 30f) {
-                        Text("ここです", color = Color.White, fontSize = 42.sp,
+                        Text("ここです", color = Color.White, fontSize = if (carHeadUnitDisplay) 44.sp else 42.sp,
                             fontWeight = FontWeight.Bold, maxLines = 1)
                     } else if (distNow < 100f) {
-                        Text("約", color = Color.White, fontSize = 22.sp)
+                        Text("約", color = Color.White, fontSize = if (carHeadUnitDisplay) 24.sp else 22.sp)
                         Spacer(Modifier.width(8.dp))
-                        Text("$countdownMeters", color = Color.White, fontSize = 60.sp,
+                        Text("$countdownMeters", color = Color.White, fontSize = if (carHeadUnitDisplay) 64.sp else 60.sp,
                             fontWeight = FontWeight.Normal, maxLines = 1)
-                        Text("m", color = Color.White, fontSize = 25.sp)
+                        Text("m", color = Color.White, fontSize = if (carHeadUnitDisplay) 27.sp else 25.sp)
                     } else {
                         Text("約", color = Color.White, fontSize = 22.sp)
                         Spacer(Modifier.width(8.dp))
-                        Text("$roundedMeters", color = Color.White, fontSize = 60.sp,
+                        Text("$roundedMeters", color = Color.White, fontSize = if (carHeadUnitDisplay) 64.sp else 60.sp,
                             fontWeight = FontWeight.Normal, maxLines = 1)
                         Text("m", color = Color.White, fontSize = 25.sp)
                     }                }
