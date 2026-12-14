@@ -3612,7 +3612,7 @@ private fun MapCountdownNumberMarker(
             .border(2.dp, Color.White, CircleShape),
         contentAlignment = Alignment.Center
     ) {
-        Text(number.toString(), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text(number.toString(), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
     }
 }
 
