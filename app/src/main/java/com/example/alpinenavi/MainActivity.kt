@@ -1407,8 +1407,8 @@ fun NaviScreenInner() {
                 } else null
                 if (showEntranceIcPanel) {
                     Column(Modifier.align(Alignment.TopStart).zIndex(2f).padding(start = 8.dp, top = 8.dp)
-                        .widthIn(min = 220.dp, max = 340.dp).background(Color(0xFF078C32), RoundedCornerShape(16.dp))
-                        .border(2.dp, Color.White, RoundedCornerShape(16.dp)).padding(horizontal = 18.dp, vertical = 11.dp),
+                        .widthIn(min = 220.dp, max = 340.dp).background(Color(0xFF078C32), RoundedCornerShape(5.dp))
+                        .border(2.dp, Color.White, RoundedCornerShape(5.dp)).padding(horizontal = 18.dp, vertical = 11.dp),
                         horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(Modifier.background(Color.White).padding(horizontal = 18.dp, vertical = 1.dp)) {
                             Text("入口", color = Color(0xFF075B25), fontSize = 15.sp, fontWeight = FontWeight.Bold)
@@ -1426,7 +1426,7 @@ fun NaviScreenInner() {
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     // 時計を隠しても同じ42dpの領域を確保し、案内中の到着時刻・距離を動かさない。
                     if (!showRouteOptions && !showSearch && showClock && !mapBrowseMode) {
-                        Box(Modifier.width(108.dp).height(42.dp).background(Color(0xCC353535), RoundedCornerShape(16.dp))
+                        Box(Modifier.width(108.dp).height(42.dp).background(Color(0xCC353535), RoundedCornerShape(7.dp))
                             .clickable { Sfx.play(Sfx.CLICK); showClock = false }
                             .padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
                             Text(clock.format(Date(now)), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
@@ -1450,7 +1450,7 @@ fun NaviScreenInner() {
                             else (r.meters - myAlong).coerceAtLeast(0.0)
                         val remSToStop = if (toVia) { if (legLenHere > 0) legSecHere * remToStop / legLenHere else 0.0 }
                             else { if (r.meters > 0) r.sec * remToStop / r.meters else 0.0 }
-                        Column(Modifier.background(Navy, RoundedCornerShape(16.dp))
+                        Column(Modifier.background(Navy, RoundedCornerShape(6.dp))
                             .clickable { if (hasVia) { Sfx.play(Sfx.CLICK); showDest = !showDest } }.padding(8.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 FlagIcon(if (toVia) Color(0xFFFFC107) else Color(0xFFE53935), 22.dp)
@@ -1488,8 +1488,8 @@ fun NaviScreenInner() {
                             Row(
                                 Modifier.widthIn(min = if (isNext) 174.dp else 154.dp)
                                     .height(54.dp)
-                                    .background(Navy, RoundedCornerShape(16.dp))
-                                    .border(2.dp, Color(0xFF73899B), RoundedCornerShape(16.dp))
+                                    .background(Navy, RoundedCornerShape(5.dp))
+                                    .border(2.dp, Color(0xFF73899B), RoundedCornerShape(5.dp))
                                     .clickable { Sfx.play(Sfx.CLICK); dismissedIdx = -1 }
                                     .padding(horizontal = if (isNext) 16.dp else 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -1529,7 +1529,7 @@ fun NaviScreenInner() {
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("現在地から $offsetLabel", color = Color.White, fontSize = 13.sp,
-                                modifier = Modifier.background(Color(0xCC182536), RoundedCornerShape(16.dp)).padding(horizontal = 8.dp, vertical = 4.dp))
+                                modifier = Modifier.background(Color(0xCC182536), RoundedCornerShape(5.dp)).padding(horizontal = 8.dp, vertical = 4.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
                                 BrowseActionButton("登録", Color(0xFF7956B8), true) {
                                     browseSavePoint = center
@@ -1557,8 +1557,8 @@ fun NaviScreenInner() {
                     Box(
                         Modifier.align(Alignment.TopEnd).padding(10.dp)
                             .size(width = 54.dp, height = 46.dp)
-                            .background(Color(0xDD263548), RoundedCornerShape(16.dp))
-                            .border(1.dp, Color.White, RoundedCornerShape(16.dp))
+                            .background(Color(0xDD263548), RoundedCornerShape(7.dp))
+                            .border(1.dp, Color.White, RoundedCornerShape(7.dp))
                             .clickable {
                                 Sfx.play(Sfx.CLICK)
                                 // ↩ボタンでも施設用十字と地図閲覧状態をまとめて解除する。
@@ -1587,15 +1587,15 @@ fun NaviScreenInner() {
                         verticalArrangement = Arrangement.spacedBy(0.dp)
                     ) {
                         // 渋滞情報はAPI接続前のUI。通常時・案内時とも同じ位置に表示.
-                        Column(Modifier.width(80.dp).background(Color(0xE018202B), RoundedCornerShape(16.dp))
-                            .border(1.dp, Blue, RoundedCornerShape(16.dp)).padding(horizontal = 8.dp, vertical = 5.dp)) {
+                        Column(Modifier.width(80.dp).background(Color(0xE018202B), RoundedCornerShape(5.dp))
+                            .border(1.dp, Blue, RoundedCornerShape(5.dp)).padding(horizontal = 8.dp, vertical = 5.dp)) {
                             Text("渋滞情報", color = Color(0xFF4FD8FF), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                             Text("情報なし", color = Color.LightGray, fontSize = 11.sp)
                         }
                         Spacer(Modifier.height(12.dp))
                         // 横長の長方形ベゼルと楕円形ダイヤルを採用した方位コンパス
                         Box(Modifier.width(80.dp).height(30.dp)
-                            .background(Color(0xE018202B), RoundedCornerShape(16.dp))
+                            .background(Color(0xE018202B), RoundedCornerShape(3.dp))
                             .clickable {
                                 Sfx.play(Sfx.CLICK)
                                 mv?.mapboxMap?.setCamera(CameraOptions.Builder().bearing(0.0).build())
@@ -1666,8 +1666,8 @@ fun NaviScreenInner() {
                         })
                         Spacer(Modifier.height(3.dp))
                         Box(Modifier.width(80.dp), contentAlignment = Alignment.Center) {
-                            Box(Modifier.width(68.dp).background(Color(0xD91A2029), RoundedCornerShape(16.dp))
-                                .border(1.dp, Color(0xFF8B9AA8), RoundedCornerShape(16.dp)).padding(horizontal = 6.dp, vertical = 4.dp),
+                            Box(Modifier.width(68.dp).background(Color(0xD91A2029), RoundedCornerShape(4.dp))
+                                .border(1.dp, Color(0xFF8B9AA8), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 4.dp),
                                 contentAlignment = Alignment.Center) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text(scaleText, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
@@ -1775,7 +1775,7 @@ fun NaviScreenInner() {
                         }
                         Box(
                             Modifier.fillMaxWidth().padding(top = 18.dp)
-                                .background(Color(0xCC8A5B00), RoundedCornerShape(16.dp))
+                                .background(Color(0xCC8A5B00), RoundedCornerShape(6.dp))
                                 .clickable {
                                     Sfx.play(Sfx.CLICK)
                                     preview?.let {
@@ -1804,14 +1804,14 @@ fun NaviScreenInner() {
                         Row(
                             Modifier.fillMaxWidth().padding(vertical = 4.dp)
                                 .background(if (isSelected) Color(0xCC66501B) else Color(0xA8303946),
-                                    RoundedCornerShape(16.dp))
+                                    RoundedCornerShape(5.dp))
                                 .border(if (isSelected) 2.dp else 1.dp,
-                                    if (isSelected) color else Color(0xFF657080), RoundedCornerShape(16.dp))
+                                    if (isSelected) color else Color(0xFF657080), RoundedCornerShape(5.dp))
                                 .clickable { Sfx.play(Sfx.CLICK); selectedRoute = r2 }
                                 .padding(9.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(Modifier.width(8.dp).height(48.dp).background(color, RoundedCornerShape(16.dp)))
+                            Box(Modifier.width(8.dp).height(48.dp).background(color, RoundedCornerShape(4.dp)))
                             Spacer(Modifier.width(9.dp))
                             val usesHighway = r2.steps.any {
                                 it.highway || it.type == "on ramp" || it.type == "off ramp"
@@ -1830,7 +1830,7 @@ fun NaviScreenInner() {
                     Spacer(Modifier.weight(1f))
                                         Box(
                         Modifier.fillMaxWidth().padding(top = 6.dp)
-                            .background(Color(0xCC8A5B00), RoundedCornerShape(16.dp))
+                            .background(Color(0xCC8A5B00), RoundedCornerShape(6.dp))
                             .clickable {
                                 Sfx.play(Sfx.CLICK)
                                 chosen?.let { chooseRoute(it) }
@@ -2001,8 +2001,8 @@ fun NaviScreenInner() {
         }
         if (showDisplayPicker) {
             Box(Modifier.fillMaxSize().background(Color(0x99000000)), contentAlignment = Alignment.Center) {
-                Column(Modifier.fillMaxWidth(0.90f).background(Color(0xE91A2634), RoundedCornerShape(16.dp))
-                    .border(1.5.dp, Color(0xFF8EA4B8), RoundedCornerShape(16.dp)).padding(14.dp)) {
+                Column(Modifier.fillMaxWidth(0.90f).background(Color(0xE91A2634), RoundedCornerShape(12.dp))
+                    .border(1.5.dp, Color(0xFF8EA4B8), RoundedCornerShape(12.dp)).padding(14.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("画面表示", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.weight(1f))
@@ -2012,8 +2012,8 @@ fun NaviScreenInner() {
                     Spacer(Modifier.height(12.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         listOf(Triple("map", "地図表示", "通常の地図"), Triple("highway", "ハイウェイモード", "高速道路専用")).forEach { item ->
-                            Column(Modifier.weight(1f).background(Color(0xCC0B1420), RoundedCornerShape(16.dp))
-                                .border(1.dp, if (mapDisplayMode == item.first) Color(0xFF4FD8FF) else Color(0xFF526477), RoundedCornerShape(16.dp))
+                            Column(Modifier.weight(1f).background(Color(0xCC0B1420), RoundedCornerShape(8.dp))
+                                .border(1.dp, if (mapDisplayMode == item.first) Color(0xFF4FD8FF) else Color(0xFF526477), RoundedCornerShape(8.dp))
                                 .clickable {
                                     when (item.first) {
                                         "map" -> { mapDisplayMode = "map"; showDisplayPicker = false }
@@ -2039,8 +2039,8 @@ fun NaviScreenInner() {
             BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 Column(
                     Modifier.padding(top = maxHeight * 0.12f).fillMaxWidth(0.78f)
-                        .background(Color(0xFF34434E), RoundedCornerShape(16.dp))
-                        .border(1.dp, Color(0xFF6C7C87), RoundedCornerShape(16.dp))
+                        .background(Color(0xFF34434E), RoundedCornerShape(8.dp))
+                        .border(1.dp, Color(0xFF6C7C87), RoundedCornerShape(8.dp))
                         .padding(horizontal = 22.dp, vertical = 18.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -2269,7 +2269,7 @@ fun NaviScreenInner() {
                         browseSavePoint = null
                         floatingNotice = "特別地点に登録しました"
                     }, colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
-                        modifier = Modifier.background(Color(0xFFB78A35), RoundedCornerShape(16.dp))) { Text("特別地点") }
+                        modifier = Modifier.background(Color(0xFFB78A35), RoundedCornerShape(4.dp))) { Text("特別地点") }
                     TextButton(onClick = {
                         Sfx.play(Sfx.CLICK)
                         browseSavePoint?.let { p ->
@@ -2296,7 +2296,7 @@ fun NaviScreenInner() {
                         browseSavePoint = null
                         floatingNotice = "その他に登録しました"
                     }, colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
-                        modifier = Modifier.background(Color(0xFF40566D), RoundedCornerShape(16.dp))) { Text("その他") }
+                        modifier = Modifier.background(Color(0xFF40566D), RoundedCornerShape(4.dp))) { Text("その他") }
                 }
             },
             dismissButton = { TextButton(onClick = { Sfx.play(Sfx.CLICK); showBrowseSaveDialog = false; browseSavePoint = null }) { Text("キャンセル", color = Color.LightGray) } }
@@ -2481,9 +2481,8 @@ private fun AlpineMainMenu(
                     scaleY = panelScale
                     transformOrigin = TransformOrigin(0f, 1f)
                 }
-                .clip(RoundedCornerShape(16.dp))
-                .background(Color(0xB81D2735), RoundedCornerShape(16.dp))
-                .border(2.dp, Color(0xFF667D91), RoundedCornerShape(16.dp))
+                .background(Color(0xB81D2735), RoundedCornerShape(10.dp))
+                .border(2.dp, Color(0xFF667D91), RoundedCornerShape(10.dp))
         ) {
             Row(
                 Modifier.fillMaxWidth().background(Color(0xB8202A38)).padding(horizontal = 10.dp, vertical = 4.dp),
@@ -2492,7 +2491,7 @@ private fun AlpineMainMenu(
                 Spacer(Modifier.weight(1f))
                 Box(
                     Modifier.width(72.dp).height(34.dp)
-                        .border(1.dp, Color.White, RoundedCornerShape(16.dp))
+                        .border(1.dp, Color.White, RoundedCornerShape(4.dp))
                         .clickable { Sfx.play(Sfx.CLICK); onClose() },
                     contentAlignment = Alignment.Center
                 ) {
@@ -2520,8 +2519,8 @@ private fun AlpineMainMenu(
                                     Box(Modifier.fillMaxWidth().height(tileSize), contentAlignment = Alignment.Center) {
                                         Column(
                                             Modifier.size(tileSize).padding(3.dp)
-                                                .background(Color(0xA0182433), RoundedCornerShape(16.dp))
-                                                .border(1.dp, Color(0xFF4C718C), RoundedCornerShape(16.dp))
+                                                .background(Color(0xA0182433), RoundedCornerShape(7.dp))
+                                                .border(1.dp, Color(0xFF4C718C), RoundedCornerShape(7.dp))
                                                 .clickable {
                                                     Sfx.play(Sfx.CLICK)
                                                     pm.getLaunchIntentForPackage(app.activityInfo.packageName)?.let { ctx.startActivity(it) }
@@ -2550,17 +2549,16 @@ private fun AlpineMainMenu(
                 scaleY = panelScale
                 transformOrigin = TransformOrigin(1f, 1f)
             }
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xA0182433), RoundedCornerShape(16.dp))
-            .border(2.dp, Color(0xFF667D91), RoundedCornerShape(16.dp)).padding(6.dp)) {
+            .background(Color(0xA0182433), RoundedCornerShape(10.dp))
+            .border(2.dp, Color(0xFF667D91), RoundedCornerShape(10.dp)).padding(6.dp)) {
             Text("MENU", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.fillMaxWidth().padding(8.dp))
             listOf("ソース", "アプリ").forEach { label ->
                 val selected = category == label
                 Column(
                     Modifier.fillMaxWidth().weight(1f)
-                        .background(if (selected) Color(0xCC805800) else Color(0xA8303B49), RoundedCornerShape(16.dp))
-                        .border(1.dp, if (selected) Color(0xFFFFD36A) else Color(0xFF667D91), RoundedCornerShape(16.dp))
+                        .background(if (selected) Color(0xCC805800) else Color(0xA8303B49), RoundedCornerShape(6.dp))
+                        .border(1.dp, if (selected) Color(0xFFFFD36A) else Color(0xFF667D91), RoundedCornerShape(6.dp))
                         .clickable { Sfx.play(Sfx.CLICK); category = label }
                         .padding(8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -2574,7 +2572,7 @@ private fun AlpineMainMenu(
             Spacer(Modifier.height(6.dp))
             Box(
                 Modifier.fillMaxWidth().height(44.dp)
-                    .border(1.dp, Color.White, RoundedCornerShape(16.dp))
+                    .border(1.dp, Color.White, RoundedCornerShape(4.dp))
                     .clickable { Sfx.play(Sfx.CLICK); onSettings() },
                 contentAlignment = Alignment.Center
             ) {
@@ -2590,8 +2588,8 @@ fun ScaleMapButton(label: String, direction: Int, scaleMeters: Int, onStep: () -
     val interaction = remember { MutableInteractionSource() }
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
     val largeDisplay = cfg.smallestScreenWidthDp >= 600 || cfg.screenWidthDp >= 1000
-    Box(Modifier.width(if (largeDisplay) 112.dp else 80.dp).background(Color(0xE018202B), RoundedCornerShape(16.dp))
-        .border(1.dp, Blue, RoundedCornerShape(16.dp))
+    Box(Modifier.width(if (largeDisplay) 112.dp else 80.dp).background(Color(0xE018202B), RoundedCornerShape(5.dp))
+        .border(1.dp, Blue, RoundedCornerShape(5.dp))
         .combinedClickable(interactionSource = interaction, indication = null,
             onClick = { Sfx.play(Sfx.CLICK); onStep() },
             onLongClick = { Sfx.play(Sfx.LONGPRESS); onLongStep() })
@@ -2607,7 +2605,7 @@ fun MapBtn(t: String, modifier: Modifier = Modifier, enabled: Boolean = true, on
     val pressed by src.collectIsPressedAsState()
     val txtColor = if (pressed) { if (enabled) Color.White else Color(0xFF777777) } else Color(0xFF4FD8FF)
     val bgColor = if (pressed && enabled) Color(0xFF7A5A00) else Navy
-    Box(modifier.background(bgColor, RoundedCornerShape(16.dp)).border(1.dp, Blue, RoundedCornerShape(16.dp))
+    Box(modifier.background(bgColor, RoundedCornerShape(6.dp)).border(1.dp, Blue, RoundedCornerShape(6.dp))
         .clickable(interactionSource = src, indication = null) {
             if (enabled) Sfx.play(Sfx.CLICK)
             onClick()
@@ -2847,8 +2845,8 @@ fun TurnMap(
         // 曲がる地点の交差点名・道路名。APIから名称が得られない場合は案内文を使う。
         Box(
             Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)
-                .background(Color(0xE910171F), RoundedCornerShape(16.dp))
-                .border(1.dp, Color.White, RoundedCornerShape(16.dp)).padding(8.dp),
+                .background(Color(0xE910171F), RoundedCornerShape(6.dp))
+                .border(1.dp, Color.White, RoundedCornerShape(6.dp)).padding(8.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(step.label.ifBlank { "交差点" },
@@ -2877,8 +2875,8 @@ fun TurnMap(
         // 地図表示単体の右下に、従来と同じ dismissedIdx 更新動作のキャンセルを配置。
         Box(
             Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 104.dp)
-                .background(Color(0xE9161B20), RoundedCornerShape(16.dp))
-                .border(1.5.dp, Color(0xFF16A8FF), RoundedCornerShape(16.dp))
+                .background(Color(0xE9161B20), RoundedCornerShape(8.dp))
+                .border(1.5.dp, Color(0xFF16A8FF), RoundedCornerShape(8.dp))
                 .clickable { Sfx.play(Sfx.CLICK); onCancel() }
                 .padding(horizontal = 16.dp, vertical = 10.dp)
         ) {
@@ -2890,9 +2888,9 @@ fun TurnMap(
                     androidx.compose.ui.graphics.Brush.horizontalGradient(
                         listOf(guideColor.copy(alpha = 0.72f), Color(0xFF10171D), Color(0xFF05080C))
                     ),
-                    RoundedCornerShape(16.dp)
+                    RoundedCornerShape(5.dp)
                 )
-                .border(3.dp, guideColor, RoundedCornerShape(16.dp)),
+                .border(3.dp, guideColor, RoundedCornerShape(5.dp)),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // 左側: 曲がる方向と信号の有無。信号アイコンは案内地点に信号がある場合だけ表示。
@@ -2902,9 +2900,9 @@ fun TurnMap(
                         androidx.compose.ui.graphics.Brush.horizontalGradient(
                             listOf(guideColor.copy(alpha = 0.78f), Color(0xFF10171D))
                         ),
-                        RoundedCornerShape(16.dp)
+                        RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp)
                     )
-                    .border(2.dp, guideColor, RoundedCornerShape(16.dp)),
+                    .border(2.dp, guideColor, RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 // 背景には太めの半透明方向矢印、手前にカウントダウンを重ねる。
@@ -3349,7 +3347,7 @@ fun HighwayList(r: Route, idx: Int, myAlong: Double, page: Int, onPage: (Int) ->
             val min = (d / avg / 60).roundToInt()
             val name = st.label.ifEmpty { st.text }
             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)
-                .background(Color(0xFF138A3D), RoundedCornerShape(16.dp)).padding(6.dp),
+                .background(Color(0xFF138A3D), RoundedCornerShape(4.dp)).padding(6.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Text(name, color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 1)
                 Text("${min}分 " + "%.1f".format(d / 1000) + "km", color = Color.White, fontSize = 12.sp)
@@ -3369,8 +3367,8 @@ fun HighwayList(r: Route, idx: Int, myAlong: Double, page: Int, onPage: (Int) ->
 private fun BrowseActionButton(label: String, color: Color, enabled: Boolean, onClick: () -> Unit) {
     Column(
         Modifier.width(76.dp).height(64.dp)
-            .background(if (enabled) Color(0xE51C2B3D) else Color(0xAA555B63), RoundedCornerShape(16.dp))
-            .border(2.dp, if (enabled) color else Color(0xFF777777), RoundedCornerShape(16.dp))
+            .background(if (enabled) Color(0xE51C2B3D) else Color(0xAA555B63), RoundedCornerShape(6.dp))
+            .border(2.dp, if (enabled) color else Color(0xFF777777), RoundedCornerShape(6.dp))
             .clickable(enabled = enabled, onClick = { Sfx.play(Sfx.CLICK); onClick() })
             .padding(5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -3393,11 +3391,11 @@ private fun previewColor(kind: String) = when (kind) {
 @Composable
 fun RouteOptionRow(r: Route, lineColor: Color, onClick: () -> Unit, onLongClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)
-        .background(Color(0xFF1C2838), RoundedCornerShape(16.dp))
+        .background(Color(0xFF1C2838), RoundedCornerShape(6.dp))
         .combinedClickable(onClick = { Sfx.play(Sfx.CLICK); onClick() }, onLongClick = { Sfx.play(Sfx.CLICK); onLongClick() })
         .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(14.dp).background(lineColor, RoundedCornerShape(16.dp)))
+        Box(Modifier.size(14.dp).background(lineColor, RoundedCornerShape(3.dp)))
         Spacer(Modifier.width(8.dp))
         Text(r.kind, color = Color(0xFF4FD8FF), fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
         Column(horizontalAlignment = Alignment.End) {
@@ -3428,7 +3426,7 @@ fun JunctionIllust(step: Step) {
     }
     Column(Modifier.fillMaxSize().background(Color(0xFF1A1F29))) {
         Box(Modifier.fillMaxWidth().padding(6.dp)
-            .background(Color(0xFF0E7A3A), RoundedCornerShape(16.dp)).padding(8.dp), Alignment.Center) {
+            .background(Color(0xFF0E7A3A), RoundedCornerShape(4.dp)).padding(8.dp), Alignment.Center) {
             Text(step.label.ifEmpty { step.text }, color = Color.White, fontSize = 18.sp,
                 fontWeight = FontWeight.Bold, maxLines = 2)
         }
@@ -3623,8 +3621,8 @@ private fun MapHighwayFacilityMarker(
         }
             .widthIn(max = 150.dp)
             .clickable(onClick = onClick)
-            .background(if (selected) Color(0xFF06451B) else Color(0xE91A2635), RoundedCornerShape(16.dp))
-            .border(1.dp, if (selected) Color.White else color, RoundedCornerShape(16.dp))
+            .background(if (selected) Color(0xFF06451B) else Color(0xE91A2635), RoundedCornerShape(5.dp))
+            .border(1.dp, if (selected) Color.White else color, RoundedCornerShape(5.dp))
             .padding(horizontal = 5.dp, vertical = 3.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -3668,7 +3666,7 @@ fun TurnChip(st: Step, meters: Double, big: Boolean, onClick: () -> Unit) {
     }
     val d = meters.coerceAtLeast(0.0)
     val txt = if (d >= 1000) "%.1fkm".format(d / 1000) else "${((d + 5) / 10).toInt() * 10}m"
-    Row(Modifier.background(Color(0xFFB5B5B5), RoundedCornerShape(16.dp)).clickable { onClick() }
+    Row(Modifier.background(Color(0xFFB5B5B5), RoundedCornerShape(6.dp)).clickable { onClick() }
         .padding(horizontal = 8.dp, vertical = if (big) 6.dp else 3.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(arrow, color = Teal, fontSize = if (big) 28.sp else 18.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.width(6.dp))
@@ -3887,7 +3885,7 @@ private fun AlpineSearchPanel(
             if (back) {
                 Box(
                     Modifier.width(64.dp).height(34.dp)
-                        .border(1.dp, Color.White, RoundedCornerShape(16.dp))
+                        .border(1.dp, Color.White, RoundedCornerShape(4.dp))
                         .clickable {
                             Sfx.play(Sfx.CLICK)
                             if (page in setOf("results", "nearby_results", "search_history", "saved_places")) {
@@ -3908,7 +3906,7 @@ private fun AlpineSearchPanel(
             if (label.isNotEmpty()) Text(label, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
             Box(
                 Modifier.width(72.dp).height(34.dp)
-                    .border(1.dp, Color.White, RoundedCornerShape(16.dp))
+                    .border(1.dp, Color.White, RoundedCornerShape(4.dp))
                     .clickable { Sfx.play(Sfx.CLICK); onClose() },
                 contentAlignment = Alignment.Center
             ) {
@@ -3951,8 +3949,8 @@ private fun AlpineSearchPanel(
         }
         Box(
             Modifier.size(58.dp)
-                .background(Color(0xFF07151D), RoundedCornerShape(16.dp))
-                .border(if (label == "ジャンル") 0.7.dp else 2.dp, edge, RoundedCornerShape(16.dp)),
+                .background(Color(0xFF07151D), RoundedCornerShape(11.dp))
+                .border(if (label == "ジャンル") 0.7.dp else 2.dp, edge, RoundedCornerShape(11.dp)),
             contentAlignment = Alignment.Center
         ) {
             when (label) {
@@ -4005,18 +4003,18 @@ private fun AlpineSearchPanel(
                 )
                 "ジャンル" -> Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Box(Modifier.size(22.dp, 20.dp).background(Color(0xFF087F4C), RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(22.dp, 20.dp).background(Color(0xFF087F4C), RoundedCornerShape(3.dp)), contentAlignment = Alignment.Center) {
                             Text("24", color = Color(0xFF42F59B), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
-                        Box(Modifier.size(22.dp, 20.dp).background(Color(0xFF44321B), RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(22.dp, 20.dp).background(Color(0xFF44321B), RoundedCornerShape(3.dp)), contentAlignment = Alignment.Center) {
                             Text("🍴", fontSize = 13.sp)
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Box(Modifier.size(22.dp, 20.dp).background(Color(0xFF501326), RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(22.dp, 20.dp).background(Color(0xFF501326), RoundedCornerShape(3.dp)), contentAlignment = Alignment.Center) {
                             Text("⛽", fontSize = 13.sp)
                         }
-                        Box(Modifier.size(22.dp, 20.dp).background(Color(0xFF102F58), RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(22.dp, 20.dp).background(Color(0xFF102F58), RoundedCornerShape(3.dp)), contentAlignment = Alignment.Center) {
                             Text("P", color = Color(0xFF31B8FF), fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         }
                     }
@@ -4033,8 +4031,8 @@ private fun AlpineSearchPanel(
             else -> Modifier.fillMaxWidth().height(100.dp)
         }
         Column(tileModifier.padding(3.dp)
-            .background(Color(0xA0182433), RoundedCornerShape(16.dp))
-            .border(1.dp, Color(0xFF4C718C), RoundedCornerShape(16.dp))
+            .background(Color(0xA0182433), RoundedCornerShape(7.dp))
+            .border(1.dp, Color(0xFF4C718C), RoundedCornerShape(7.dp))
             .clickable(onClick = { Sfx.play(Sfx.CLICK); action() }).padding(6.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             SearchMenuIcon(label, icon)
@@ -4078,7 +4076,7 @@ private fun AlpineSearchPanel(
                                 }
                             },
                             modifier = Modifier.weight(1f).fillMaxHeight().padding(1.dp)
-                                .background(if (numbers) Color(0xA8263342) else Color(0xA81B2735), RoundedCornerShape(16.dp))
+                                .background(if (numbers) Color(0xA8263342) else Color(0xA81B2735))
                         ) {
                             Text(key, color = Color.White, fontSize = if (numbers) 22.sp else 15.sp)
                         }
@@ -4093,12 +4091,12 @@ private fun AlpineSearchPanel(
                     Spacer(Modifier.weight(1f).fillMaxHeight())
                     TextButton(
                         onClick = { Sfx.play(Sfx.CLICK); search(query) },
-                        modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xCC805800), RoundedCornerShape(16.dp))
+                        modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xCC805800))
                     ) { Text("完了", color = Color.White) }
                 } else {
                     TextButton(
                         onClick = { Sfx.play(Sfx.CLICK); query = query.dropLast(1) },
-                        modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xA8303B49), RoundedCornerShape(16.dp))
+                        modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xA8303B49))
                     ) { Text("一文字削除", color = Color.White) }
                     Row(Modifier.weight(1f).fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         listOf("゜", "゛", "小").forEach { key ->
@@ -4117,7 +4115,7 @@ private fun AlpineSearchPanel(
                     }
                     TextButton(
                         onClick = { Sfx.play(Sfx.CLICK); search(if (page == "address_input") prefecture + query else query) },
-                        modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xCC805800), RoundedCornerShape(16.dp))
+                        modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xCC805800))
                     ) { Text("完了", color = Color.White) }
                 }
             }
@@ -4166,12 +4164,11 @@ private fun AlpineSearchPanel(
                 scaleY = panelScale
                 transformOrigin = TransformOrigin(1f, 1f)
             }
-            .clip(RoundedCornerShape(16.dp))
             .background(
                 Color(0xB81D2735),
-                RoundedCornerShape(16.dp)
+                RoundedCornerShape(10.dp)
             )
-            .border(2.dp, Color(0xFF667D91), RoundedCornerShape(16.dp))) {
+            .border(2.dp, Color(0xFF667D91), RoundedCornerShape(10.dp))) {
             when (page) {
                 "menu" -> {
                     header("")
@@ -4211,16 +4208,16 @@ private fun AlpineSearchPanel(
                                         if (canClearRoute) onGuidanceSettings() else message = "その他検索は準備中です"
                                     },
                                     modifier = Modifier.weight(1f).fillMaxHeight()
-                                        .background(Color(0xA8303B49), RoundedCornerShape(16.dp))
-                                        .border(1.dp, Color(0xFF667D91), RoundedCornerShape(16.dp))) {
+                                        .background(Color(0xA8303B49), RoundedCornerShape(5.dp))
+                                        .border(1.dp, Color(0xFF667D91), RoundedCornerShape(5.dp))) {
                                     Text(if (canClearRoute) "案内設定" else "その他検索", color = Color.White, maxLines = 1)
                                 }
                                 TextButton(
                                     onClick = { if (canClearRoute) { Sfx.play(Sfx.CLICK); onClearRoute() } },
                                     enabled = canClearRoute,
                                     modifier = Modifier.weight(1f).fillMaxHeight()
-                                        .background(if (canClearRoute) Color(0xCC805800) else Color(0x66303B49), RoundedCornerShape(16.dp))
-                                        .border(1.dp, if (canClearRoute) Color(0xFFFFD36A) else Color(0xFF59616A), RoundedCornerShape(16.dp))
+                                        .background(if (canClearRoute) Color(0xCC805800) else Color(0x66303B49), RoundedCornerShape(5.dp))
+                                        .border(1.dp, if (canClearRoute) Color(0xFFFFD36A) else Color(0xFF59616A), RoundedCornerShape(5.dp))
                                 ) {
                                     Text("ルート消去", color = if (canClearRoute) Color.White else Color(0xFF858B92), maxLines = 1)
                                 }
@@ -4246,7 +4243,7 @@ private fun AlpineSearchPanel(
                         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
                             searchHistory.forEachIndexed { index, term ->
                                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)
-                                    .background(Color(0xB8303B49), RoundedCornerShape(16.dp))
+                                    .background(Color(0xB8303B49), RoundedCornerShape(5.dp))
                                     .clickable { Sfx.play(Sfx.CLICK); query = term; search(term) }
                                     .padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text("⌕", color = Color(0xFF4FD8FF), fontSize = 22.sp)
@@ -4268,11 +4265,11 @@ private fun AlpineSearchPanel(
                     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         for (category in listOf("特別", "その他")) {
                             TextButton(onClick = { Sfx.play(Sfx.CLICK); savedCategory = category },
-                                modifier = Modifier.weight(1f).background(if (savedCategory == category) Color(0xCC246A9B) else Color(0xA8303B49), RoundedCornerShape(16.dp))) {
+                                modifier = Modifier.weight(1f).background(if (savedCategory == category) Color(0xCC246A9B) else Color(0xA8303B49), RoundedCornerShape(5.dp))) {
                                 Text(category, color = Color.White)
                             }
                         }
-                        TextButton(onClick = { Sfx.play(Sfx.CLICK) }, modifier = Modifier.background(Color(0xA8303B49), RoundedCornerShape(16.dp))) {
+                        TextButton(onClick = { Sfx.play(Sfx.CLICK) }, modifier = Modifier.background(Color(0xA8303B49), RoundedCornerShape(5.dp))) {
                             Text("登録順▼", color = Color.White)
                         }
                     }
@@ -4292,7 +4289,7 @@ private fun AlpineSearchPanel(
                         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
                             savedItems.forEach { item ->
                                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)
-                                    .background(Color(0xB8303B49), RoundedCornerShape(16.dp))
+                                    .background(Color(0xB8303B49), RoundedCornerShape(5.dp))
                                     .clickable {
                                         Sfx.play(Sfx.CLICK)
                                         selectedSavedIndex = item.first
@@ -4343,7 +4340,7 @@ private fun AlpineSearchPanel(
                 }
                 "saved_keyboard" -> {
                     Column(Modifier.fillMaxSize().background(Color(0xFF111A25)).padding(12.dp)) {
-                        Box(Modifier.fillMaxWidth().padding(vertical = 12.dp).background(Color(0xFF263342), RoundedCornerShape(16.dp)).padding(14.dp)) {
+                        Box(Modifier.fillMaxWidth().padding(vertical = 12.dp).background(Color(0xFF263342), RoundedCornerShape(6.dp)).padding(14.dp)) {
                             Text(currentSavedKeyboardText().ifBlank { "入力してください" }, color = if (currentSavedKeyboardText().isBlank()) Color.LightGray else Color.White, fontSize = 22.sp)
                         }
                         if (savedKeyboardTarget == "TEL") {
@@ -4351,7 +4348,7 @@ private fun AlpineSearchPanel(
                             LazyVerticalGrid(columns = GridCells.Fixed(3), modifier = Modifier.weight(1f).fillMaxWidth()) {
                                 items(phoneKeys) { key ->
                                     TextButton(onClick = { Sfx.play(Sfx.CLICK); appendSavedNumber(key) },
-                                        modifier = Modifier.padding(3.dp).fillMaxWidth().height(64.dp).background(Color(0xFF253447), RoundedCornerShape(16.dp))) {
+                                        modifier = Modifier.padding(3.dp).fillMaxWidth().height(64.dp).background(Color(0xFF253447), RoundedCornerShape(5.dp))) {
                                         Text(key, color = Color.White, fontSize = if (key == "クリア") 16.sp else 25.sp)
                                     }
                                 }
@@ -4360,7 +4357,7 @@ private fun AlpineSearchPanel(
                             LazyVerticalGrid(columns = GridCells.Fixed(10), modifier = Modifier.weight(1f).fillMaxWidth()) {
                                 items(kanaGrid) { key ->
                                     TextButton(onClick = { Sfx.play(Sfx.CLICK); if (key.isNotEmpty()) appendSavedKana(key) },
-                                        modifier = Modifier.padding(2.dp).fillMaxWidth().height(42.dp).background(Color(0xFF253447), RoundedCornerShape(16.dp))) {
+                                        modifier = Modifier.padding(2.dp).fillMaxWidth().height(42.dp).background(Color(0xFF253447), RoundedCornerShape(5.dp))) {
                                         Text(key, color = Color.White, fontSize = 18.sp)
                                     }
                                 }
@@ -4375,7 +4372,7 @@ private fun AlpineSearchPanel(
                                         .distinct().take(6)
                                 }
                             }
-                            Row(Modifier.fillMaxWidth().height(48.dp).background(Color(0xFF202A38), RoundedCornerShape(16.dp))
+                            Row(Modifier.fillMaxWidth().height(48.dp).background(Color(0xFF202A38), RoundedCornerShape(5.dp))
                                 .padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 if (conversionCandidates.isEmpty()) {
@@ -4394,21 +4391,21 @@ private fun AlpineSearchPanel(
                         }
                         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             TextButton(onClick = { Sfx.play(Sfx.CLICK); if (savedKeyboardTarget == "TEL") appendSavedNumber("⌫") else appendSavedKana("⌫") },
-                                modifier = Modifier.weight(1f).height(54.dp).background(Color(0xFF3A4655), RoundedCornerShape(16.dp))) { Text("一文字削除", color = Color.White, fontSize = 16.sp) }
+                                modifier = Modifier.weight(1f).height(54.dp).background(Color(0xFF3A4655), RoundedCornerShape(5.dp))) { Text("一文字削除", color = Color.White, fontSize = 16.sp) }
                             if (savedKeyboardTarget == "TEL") {
                                 TextButton(onClick = { Sfx.play(Sfx.CLICK); goBack() },
-                                    modifier = Modifier.weight(1f).height(54.dp).background(Color(0xFF805800), RoundedCornerShape(16.dp))) { Text("完了", color = Color.White, fontSize = 16.sp) }
+                                    modifier = Modifier.weight(1f).height(54.dp).background(Color(0xFF805800), RoundedCornerShape(5.dp))) { Text("完了", color = Color.White, fontSize = 16.sp) }
                             } else {
                                 Row(Modifier.weight(1f).height(54.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                                     listOf("゜", "゛", "小").forEach { key ->
                                         TextButton(onClick = { Sfx.play(Sfx.CLICK); appendSavedKana(key) },
-                                            modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xFF3A4655), RoundedCornerShape(16.dp))) {
+                                            modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xFF3A4655), RoundedCornerShape(5.dp))) {
                                             Text(key, color = Color.White, fontSize = 18.sp)
                                         }
                                     }
                                 }
                                 TextButton(onClick = { Sfx.play(Sfx.CLICK); navigateTo("saved_detail") },
-                                    modifier = Modifier.weight(1f).height(54.dp).background(Color(0xFF805800), RoundedCornerShape(16.dp))) { Text("完了", color = Color.White, fontSize = 16.sp) }
+                                    modifier = Modifier.weight(1f).height(54.dp).background(Color(0xFF805800), RoundedCornerShape(5.dp))) { Text("完了", color = Color.White, fontSize = 16.sp) }
                             }
                         }
                     }
@@ -4417,7 +4414,7 @@ private fun AlpineSearchPanel(
                     header("登録地点")
                     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                         listOf("基本情報", "マーク情報", "位置情報", "詳細情報").forEachIndexed { index, label ->
-                            Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+                            Column(Modifier.weight(1f).clip(RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp))
                                 .background(if (savedDetailTab == index) Color(0xFFB78A35) else Color(0xFF303B49))
                                 .clickable { Sfx.play(Sfx.CLICK); savedDetailTab = index }
                                 .padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -4434,7 +4431,7 @@ private fun AlpineSearchPanel(
                                         .border(width = 0.5.dp, color = if (appKeyboard && savedKeyboardTarget == label) Color(0xFFFFD36A) else Color(0xFF536273))
                                         .clickable(enabled = appKeyboard) { savedKeyboardTarget = label; navigateTo("saved_keyboard"); Sfx.play(Sfx.CLICK) }
                                         .padding(horizontal = 7.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Box(Modifier.width(76.dp).background(Color(0xFF52677D), RoundedCornerShape(16.dp)).padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                                        Box(Modifier.width(76.dp).background(Color(0xFF52677D), RoundedCornerShape(3.dp)).padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
                                             Text(label, color = Color.White, fontSize = 14.sp)
                                         }
                                         BasicTextField(
@@ -4469,8 +4466,8 @@ private fun AlpineSearchPanel(
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         row.forEach { (symbol, label) ->
                                             Column(Modifier.weight(1f).padding(vertical = 5.dp)
-                                                .background(if (savedMarker == symbol) Color(0xFF315D7B) else Color(0xFF263342), RoundedCornerShape(16.dp))
-                                                .border(1.dp, if (savedMarker == symbol) Color(0xFFFFC45C) else Color(0xFF536273), RoundedCornerShape(16.dp))
+                                                .background(if (savedMarker == symbol) Color(0xFF315D7B) else Color(0xFF263342), RoundedCornerShape(7.dp))
+                                                .border(1.dp, if (savedMarker == symbol) Color(0xFFFFC45C) else Color(0xFF536273), RoundedCornerShape(7.dp))
                                                 .clickable { Sfx.play(Sfx.CLICK); savedMarker = symbol }.padding(10.dp),
                                                 horizontalAlignment = Alignment.CenterHorizontally) {
                                                 Text(symbol, fontSize = 30.sp)
@@ -4530,7 +4527,7 @@ private fun AlpineSearchPanel(
                 }
                 "address_input", "name", "phone" -> {
                     header(if (page == "address_input") prefecture + "：住所入力" else if (page == "phone") "電話番号で探す" else "名称で探す")
-                    Box(Modifier.fillMaxWidth().padding(10.dp).background(Color(0xB8111A25), RoundedCornerShape(16.dp)).padding(12.dp)) {
+                    Box(Modifier.fillMaxWidth().padding(10.dp).background(Color(0xB8111A25), RoundedCornerShape(4.dp)).padding(12.dp)) {
                         Text(if (query.isBlank()) "入力してください" else query,
                             color = if (query.isBlank()) Color.LightGray else Color.White, fontSize = 20.sp)
                     }
@@ -4572,8 +4569,8 @@ private fun AlpineSearchPanel(
                             val compass = listOf("↑","↗","→","↘","↓","↙","←","↖")[
                                 (((bearing / 45.0).roundToInt() % 8) + 8) % 8]
                             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)
-                                .background(if (isFocused) Color(0xCC66501B) else Color(0xB8303B49), RoundedCornerShape(16.dp))
-                                .border(if (isFocused) 2.dp else 1.dp, if (isFocused) Color(0xFFFFD36A) else Color(0xFF536273), RoundedCornerShape(16.dp))
+                                .background(if (isFocused) Color(0xCC66501B) else Color(0xB8303B49), RoundedCornerShape(5.dp))
+                                .border(if (isFocused) 2.dp else 1.dp, if (isFocused) Color(0xFFFFD36A) else Color(0xFF536273), RoundedCornerShape(5.dp))
                                 .clickable {
                                     Sfx.play(Sfx.CLICK)
                                     if (focusedResultKey == candidateKey) {
@@ -4587,7 +4584,7 @@ private fun AlpineSearchPanel(
                                 }.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Box(
                                     Modifier.width(46.dp).height(26.dp)
-                                        .background(Color(0xFF172633), RoundedCornerShape(16.dp)),
+                                        .background(Color(0xFF172633), RoundedCornerShape(5.dp)),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(compass, color = Color(0xFF4FD8FF), fontSize = 23.sp)
@@ -4618,8 +4615,8 @@ private fun AlpineSearchPanel(
                     // 独立パネルと同じ画面右下を拡大縮小の基準点にする
                     transformOrigin = TransformOrigin((maxWidth / 120.dp), 1f)
                 }
-                .background(Color(0xA0182433), RoundedCornerShape(16.dp))
-                .border(2.dp, Color(0xFF667D91), RoundedCornerShape(16.dp)).padding(6.dp)) {
+                .background(Color(0xA0182433), RoundedCornerShape(10.dp))
+                .border(2.dp, Color(0xFF667D91), RoundedCornerShape(10.dp)).padding(6.dp)) {
                 Text("目的地検索", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.fillMaxWidth().padding(8.dp))
                 listOf("検索", "履歴", "登録地点").forEachIndexed { index, label ->
@@ -4653,8 +4650,8 @@ private fun AlpineSearchPanel(
                         if (index < 2) Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF89929C)))
                     }
                 }
-                Box(Modifier.fillMaxWidth().height(44.dp).background(Color(0xA0182433), RoundedCornerShape(16.dp))
-                    .border(1.dp, Color.White, RoundedCornerShape(16.dp))
+                Box(Modifier.fillMaxWidth().height(44.dp).background(Color(0xA0182433), RoundedCornerShape(4.dp))
+                    .border(1.dp, Color.White, RoundedCornerShape(4.dp))
                     .clickable { Sfx.play(Sfx.CLICK); onSettings() }, contentAlignment = Alignment.Center) {
                     Text("⚙ 設定", color = Color.White, fontSize = 15.sp)
                 }
@@ -4677,8 +4674,8 @@ private fun AlpineSearchPanel(
             ) {
                 Column(
                     Modifier.fillMaxWidth(0.78f)
-                        .background(Color(0xFF34434E), RoundedCornerShape(16.dp))
-                        .border(1.dp, Color(0xFF6C7C87), RoundedCornerShape(16.dp))
+                        .background(Color(0xFF34434E), RoundedCornerShape(8.dp))
+                        .border(1.dp, Color(0xFF6C7C87), RoundedCornerShape(8.dp))
                         .padding(horizontal = 22.dp, vertical = 18.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -4706,7 +4703,7 @@ private fun AlpineSearchPanel(
 
 @Composable
 private fun DisplayModePreview(mode: String) {
-    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(76.dp).clip(RoundedCornerShape(16.dp))) {
+    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(76.dp).clip(RoundedCornerShape(5.dp))) {
         val w = size.width; val h = size.height
         drawRect(Color(0xFF10283A))
         for (i in 1..5) {
@@ -4734,15 +4731,15 @@ private fun GuidanceSettingsScreen(onClose: () -> Unit, onDemo: () -> Unit, onIc
     Box(Modifier.fillMaxSize().background(Color(0xB8000000)), contentAlignment = Alignment.Center) {
         Column(
             Modifier.fillMaxWidth(0.96f).fillMaxHeight(0.94f)
-                .background(Color(0xB81D2735), RoundedCornerShape(16.dp))
-                .border(2.dp, Color(0xFF667D91), RoundedCornerShape(16.dp)).padding(14.dp)
+                .background(Color(0xB81D2735), RoundedCornerShape(10.dp))
+                .border(2.dp, Color(0xFF667D91), RoundedCornerShape(10.dp)).padding(14.dp)
         ) {
             Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("案内設定", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
                 Box(
                     Modifier.size(width = 48.dp, height = 36.dp)
-                        .border(1.dp, Color.White, RoundedCornerShape(16.dp))
+                        .border(1.dp, Color.White, RoundedCornerShape(4.dp))
                         .clickable { Sfx.play(Sfx.CLICK); onClose() },
                     contentAlignment = Alignment.Center
                 ) {
@@ -4757,15 +4754,15 @@ private fun GuidanceSettingsScreen(onClose: () -> Unit, onDemo: () -> Unit, onIc
             ) {
                 Column(
                     Modifier.weight(1f).fillMaxHeight(0.78f)
-                        .background(Color(0xCC263545), RoundedCornerShape(16.dp))
-                        .border(1.dp, Color(0xFF8196AA), RoundedCornerShape(16.dp))
+                        .background(Color(0xCC263545), RoundedCornerShape(8.dp))
+                        .border(1.dp, Color(0xFF8196AA), RoundedCornerShape(8.dp))
                         .clickable { Sfx.play(Sfx.CLICK); onDemo() }.padding(12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
                     Box(Modifier.size(width = 88.dp, height = 54.dp)
-                        .background(Color.Black, RoundedCornerShape(16.dp))
-                        .border(2.dp, Color.White, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+                        .background(Color.Black, RoundedCornerShape(3.dp))
+                        .border(2.dp, Color.White, RoundedCornerShape(3.dp)), contentAlignment = Alignment.Center) {
                         Text("DEMO", color = Color(0xFF4FD8FF), fontSize = 23.sp, fontWeight = FontWeight.Black)
                     }
                     Spacer(Modifier.height(12.dp))
@@ -4773,15 +4770,15 @@ private fun GuidanceSettingsScreen(onClose: () -> Unit, onDemo: () -> Unit, onIc
                 }
                 Column(
                     Modifier.weight(1f).fillMaxHeight(0.78f)
-                        .background(Color(0xCC263545), RoundedCornerShape(16.dp))
-                        .border(1.dp, Color(0xFF8196AA), RoundedCornerShape(16.dp))
+                        .background(Color(0xCC263545), RoundedCornerShape(8.dp))
+                        .border(1.dp, Color(0xFF8196AA), RoundedCornerShape(8.dp))
                         .clickable { Sfx.play(Sfx.CLICK); onIcSettings() }.padding(12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
                     Box(Modifier.size(width = 88.dp, height = 54.dp)
-                        .background(Color(0xFF202B3B), RoundedCornerShape(16.dp))
-                        .border(2.dp, Color.White, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+                        .background(Color(0xFF202B3B), RoundedCornerShape(3.dp))
+                        .border(2.dp, Color.White, RoundedCornerShape(3.dp)), contentAlignment = Alignment.Center) {
                         Text("IC", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Black)
                     }
                     Spacer(Modifier.height(12.dp))
@@ -4840,7 +4837,7 @@ private fun IcSelectionScreen(
                     visible.forEach { facility ->
                         val active = selected?.facilityId == facility.facilityId
                         Box(Modifier.fillMaxWidth().weight(1f).padding(vertical = 2.dp)
-                            .background(if (active) Color(0xFF68737F) else muted, RoundedCornerShape(16.dp))
+                            .background(if (active) Color(0xFF68737F) else muted, RoundedCornerShape(2.dp))
                             .border(if (active) 2.dp else 1.dp, if (active) Color.White else line)
                             .clickable { Sfx.play(Sfx.CLICK); onSelect(facility) }.padding(horizontal = 9.dp),
                             contentAlignment = Alignment.CenterStart) {
@@ -4885,8 +4882,8 @@ private fun IcSelectionScreen(
 private fun IcChoiceCard(kind: String, name: String, selected: Boolean) {
     Row(
         Modifier.fillMaxWidth().height(78.dp)
-            .background(Color(0xFF263545), RoundedCornerShape(16.dp))
-            .border(1.dp, if (selected) Color(0xFFFFD36A) else Color(0xFF71869A), RoundedCornerShape(16.dp))
+            .background(Color(0xFF263545), RoundedCornerShape(6.dp))
+            .border(1.dp, if (selected) Color(0xFFFFD36A) else Color(0xFF71869A), RoundedCornerShape(6.dp))
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
