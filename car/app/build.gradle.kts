@@ -21,7 +21,7 @@ android {
     // Do not compile or package BetterAuto's original app sources/resources.
     sourceSets {
         getByName("main") {
-            java.exclude("com/simoneluconi/betterauto/**")
+            java.setSrcDirs(emptyList<String>())
             res.setSrcDirs(emptyList<String>())
             assets.setSrcDirs(emptyList<String>())
         }
