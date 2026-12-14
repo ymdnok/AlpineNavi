@@ -155,8 +155,9 @@ private suspend fun searchNearbyOsmParking(near: Point): List<DestinationCandida
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             val response = stream?.bufferedReader()?.use { it.readText() } ?: ""
             if (code !in 200..299) {
-                android.util.Log.e("DestinationSearch", "OpenStreetMap Overpass HTTP $code: $response")
-                throw IllegalStateException("OpenStreetMap Overpass HTTP $code")
+                val detail = response.take(240).replace(Regex("\\s+"), " ")
+                android.util.Log.e("DestinationSearch", "OpenStreetMap Overpass HTTP $code: $detail")
+                throw IllegalStateException("Overpass HTTP $code${if (detail.isNotBlank()) ": $detail" else ""}")
             }
             val elements = JSONObject(response).optJSONArray("elements") ?: return@withContext emptyList()
             val results = ArrayList<DestinationCandidate>()
