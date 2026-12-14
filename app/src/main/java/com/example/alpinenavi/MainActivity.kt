@@ -778,17 +778,21 @@ fun NaviScreenInner() {
                 val spanY = (bottom - top).coerceAtLeast(1e-7)
                 val density = ctx.resources.displayMetrics.density.toDouble()
                 // MapView自体が左側地図の全表示領域。右パネル分をさらに半分にしない。
-                val safeRight = 16.0 * density
-                // 入口ICパネルと左上表示は上側余白で避け、左下の交通/コンパス表示分だけ横を空ける。
-                val safeTop = (132.0 * density).coerceAtMost(m.height * 0.30)
-                val safeBottom = 52.0 * density
-                val safeLeft = (112.0 * density).coerceAtMost(m.width * 0.42)
+                // 車載16:9は左側地図の実寸に合わせ、左操作列・入口IC表示を避けつつ縦方向を広く使う。
+                // スマートフォン側の従来余白・縮尺は変更しない。
+                val safeRight = (if (carHeadUnitDisplay) 18.0 else 16.0) * density
+                val safeTopDp = if (carHeadUnitDisplay) 140.0 else 132.0
+                val safeBottomDp = if (carHeadUnitDisplay) 28.0 else 52.0
+                val safeLeftDp = if (carHeadUnitDisplay) 108.0 else 112.0
+                val safeTop = (safeTopDp * density).coerceAtMost(m.height * 0.30)
+                val safeBottom = safeBottomDp * density
+                val safeLeft = (safeLeftDp * density).coerceAtMost(m.width * 0.42)
                 val availableWidth = (m.width - safeLeft - safeRight).coerceAtLeast(120.0)
                 val availableHeight = (m.height - safeTop - safeBottom).coerceAtLeast(120.0)
-                // 端点マーカーが表示領域の端に触れないよう、範囲に余裕を残す。
-                // 端点マーカーが右端や四隅に寄っても画面内に残るよう、前回より広めに表示する。
-                val zoomX = kotlin.math.ln((availableWidth * 0.78 / 1.40) / (512.0 * spanX)) / kotlin.math.ln(2.0)
-                val zoomY = kotlin.math.ln((availableHeight * 0.78 / 1.40) / (512.0 * spanY)) / kotlin.math.ln(2.0)
+                // 端点マーカーの安全余白。車載16:9では地図の縦横比に合わせて表示範囲を少し広く使う。
+                val fitScale = if (carHeadUnitDisplay) 0.82 / 1.32 else 0.78 / 1.40
+                val zoomX = kotlin.math.ln((availableWidth * fitScale) / (512.0 * spanX)) / kotlin.math.ln(2.0)
+                val zoomY = kotlin.math.ln((availableHeight * fitScale) / (512.0 * spanY)) / kotlin.math.ln(2.0)
                 val zoom = (minOf(zoomX, zoomY) - 0.12).coerceIn(0.0, 17.0)
                 val worldScale = 512.0 * Math.pow(2.0, zoom)
                 // ルート全体の外接範囲の中心を安全表示領域の中心へ合わせる。
