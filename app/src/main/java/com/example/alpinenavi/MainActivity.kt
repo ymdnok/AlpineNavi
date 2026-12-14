@@ -2776,12 +2776,14 @@ fun ScaleMapButton(label: String, direction: Int, scaleMeters: Int, onStep: () -
     val carHeadUnitDisplay = cfg.screenWidthDp >= 640 && cfg.screenHeightDp >= 360 &&
         displayAspect in 1.62f..1.95f
     val largeDisplay = cfg.smallestScreenWidthDp >= 600 || cfg.screenWidthDp >= 1000 || carHeadUnitDisplay
-    var isPressed by remember { mutableStateOf(false) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
     var longPressConsumed by remember { mutableStateOf(false) }
     val currentOnLongStep by rememberUpdatedState(onLongStep)
-    // 0.5秒押し続けたら長押し開始。その後は指を離すまで200mずつ繰り返す。
+    // 0.5秒押し続けたら長押し開始。その後は指を離すまで180ms間隔で繰り返す。
     LaunchedEffect(isPressed) {
         if (!isPressed) return@LaunchedEffect
+        longPressConsumed = false
         delay(500)
         if (isPressed) {
             longPressConsumed = true
@@ -2795,19 +2797,14 @@ fun ScaleMapButton(label: String, direction: Int, scaleMeters: Int, onStep: () -
     Box(Modifier.width(if (carHeadUnitDisplay) 104.dp else if (largeDisplay) 112.dp else 80.dp)
         .background(Color(0xE018202B), RoundedCornerShape(5.dp))
         .border(1.dp, Blue, RoundedCornerShape(5.dp))
-        .pointerInput(onStep) {
-            androidx.compose.foundation.gestures.detectTapGestures(
-                onPress = {
-                    longPressConsumed = false
-                    isPressed = true
-                    val released = tryAwaitRelease()
-                    isPressed = false
-                    if (released && !longPressConsumed) {
-                        Sfx.play(Sfx.CLICK)
-                        onStep()
-                    }
-                }
-            )
+        .clickable(
+            interactionSource = interactionSource,
+            indication = null
+        ) {
+            if (!longPressConsumed) {
+                Sfx.play(Sfx.CLICK)
+                onStep()
+            }
         }
         .padding(horizontal = 8.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
         Text(label, color = Color(0xFF4FD8FF), fontSize = if (carHeadUnitDisplay) 16.sp else 14.sp, fontWeight = FontWeight.Bold,
