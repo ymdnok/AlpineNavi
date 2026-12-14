@@ -354,8 +354,8 @@ private fun midpoint(a: Point, b: Point) =
     Point.fromLngLat((a.longitude() + b.longitude()) / 2, (a.latitude() + b.latitude()) / 2)
 
 @Composable
-private fun SearchMenuIcon(label: String) {
-    Canvas(Modifier.size(32.dp)) {
+private fun SearchMenuIcon(label: String, carHeadUnitDisplay: Boolean = false) {
+    Canvas(Modifier.size(if (carHeadUnitDisplay) 38.dp else 32.dp)) {
         val cx = size.width / 2f
         val cy = size.height / 2f
         val stroke = 2.8.dp.toPx()
@@ -2443,8 +2443,8 @@ private fun AlpineMainMenu(
     val displayAspect = displayConfig.screenWidthDp.toFloat() / displayConfig.screenHeightDp.coerceAtLeast(1)
     val carHeadUnitDisplay = displayConfig.screenWidthDp >= 640 &&
         displayConfig.screenHeightDp >= 360 && displayAspect in 1.62f..1.95f
-    val sidebarWidth = if (carHeadUnitDisplay) 148.dp else 120.dp
-    val mainPanelGap = if (carHeadUnitDisplay) 154.dp else 126.dp
+    val sidebarWidth = if (carHeadUnitDisplay) 160.dp else 120.dp
+    val mainPanelGap = if (carHeadUnitDisplay) 166.dp else 126.dp
     val pm = ctx.packageManager
     var category by remember { mutableStateOf("ソース") }
     var entranceStage by remember { mutableIntStateOf(0) }
@@ -2518,12 +2518,12 @@ private fun AlpineMainMenu(
             ) {
                 Spacer(Modifier.weight(1f))
                 Box(
-                    Modifier.width(72.dp).height(34.dp)
+                    Modifier.width(if (carHeadUnitDisplay) 84.dp else 72.dp).height(if (carHeadUnitDisplay) 40.dp else 34.dp)
                         .border(1.dp, Color.White, RoundedCornerShape(4.dp))
                         .clickable { Sfx.play(Sfx.CLICK); onClose() },
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("閉じる", color = Color.White, fontSize = 15.sp)
+                    Text("閉じる", color = Color.White, fontSize = if (carHeadUnitDisplay) 17.sp else 15.sp)
                 }
             }
             Row(Modifier.weight(1f).fillMaxWidth()) {
@@ -2580,7 +2580,7 @@ private fun AlpineMainMenu(
             .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 0.dp, bottomEnd = 0.dp, bottomStart = 16.dp))
             .background(Color(0xA0182433), RoundedCornerShape(topStart = 16.dp, topEnd = 0.dp, bottomEnd = 0.dp, bottomStart = 16.dp))
             .border(2.dp, Color(0xFF667D91), RoundedCornerShape(topStart = 16.dp, topEnd = 0.dp, bottomEnd = 0.dp, bottomStart = 16.dp)).padding(6.dp)) {
-            Text("MENU", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+            Text("MENU", color = Color.White, fontSize = if (carHeadUnitDisplay) 20.sp else 18.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.fillMaxWidth().padding(8.dp))
             listOf("ソース", "アプリ").forEach { label ->
                 val selected = category == label
@@ -2594,18 +2594,18 @@ private fun AlpineMainMenu(
                     verticalArrangement = Arrangement.Center
                 ) {
                     Text(if (label == "ソース") "♫" else "▦",
-                        color = if (selected) Color.White else Color(0xFFB8C8D8), fontSize = 34.sp)
-                    Text(label, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        color = if (selected) Color.White else Color(0xFFB8C8D8), fontSize = if (carHeadUnitDisplay) 40.sp else 34.sp)
+                    Text(label, color = Color.White, fontSize = if (carHeadUnitDisplay) 20.sp else 18.sp, fontWeight = FontWeight.Bold)
                 }
             }
             Spacer(Modifier.height(6.dp))
             Box(
-                Modifier.fillMaxWidth().height(44.dp)
+                Modifier.fillMaxWidth().height(if (carHeadUnitDisplay) 48.dp else 44.dp)
                     .border(1.dp, Color.White, RoundedCornerShape(4.dp))
                     .clickable { Sfx.play(Sfx.CLICK); onSettings() },
                 contentAlignment = Alignment.Center
             ) {
-                Text("⚙ 設定", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("⚙ 設定", color = Color.White, fontSize = if (carHeadUnitDisplay) 18.sp else 16.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -4665,7 +4665,7 @@ private fun AlpineSearchPanel(
                 .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 0.dp, bottomEnd = 0.dp, bottomStart = 16.dp))
                 .background(Color(0xA0182433), RoundedCornerShape(topStart = 16.dp, topEnd = 0.dp, bottomEnd = 0.dp, bottomStart = 16.dp))
                 .border(2.dp, Color(0xFF667D91), RoundedCornerShape(topStart = 16.dp, topEnd = 0.dp, bottomEnd = 0.dp, bottomStart = 16.dp)).padding(6.dp)) {
-                Text("目的地検索", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                Text("目的地検索", color = Color.White, fontSize = if (carHeadUnitDisplay) 20.sp else 18.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.fillMaxWidth().padding(8.dp))
                 listOf("検索", "履歴", "登録地点").forEachIndexed { index, label ->
                     val selected = (label == "検索" && page == "menu") ||
@@ -4691,17 +4691,17 @@ private fun AlpineSearchPanel(
                             },
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center) {
-                            SearchMenuIcon(label)
+                            SearchMenuIcon(label, carHeadUnitDisplay)
                             Spacer(Modifier.height(3.dp))
-                            Text(label, color = Color.White, fontSize = 13.sp, maxLines = 1)
+                            Text(label, color = Color.White, fontSize = if (carHeadUnitDisplay) 15.sp else 13.sp, maxLines = 1)
                         }
                         if (index < 2) Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF89929C)))
                     }
                 }
-                Box(Modifier.fillMaxWidth().height(44.dp).background(Color(0xA0182433), RoundedCornerShape(4.dp))
+                Box(Modifier.fillMaxWidth().height(if (carHeadUnitDisplay) 48.dp else 44.dp).background(Color(0xA0182433), RoundedCornerShape(4.dp))
                     .border(1.dp, Color.White, RoundedCornerShape(4.dp))
                     .clickable { Sfx.play(Sfx.CLICK); onSettings() }, contentAlignment = Alignment.Center) {
-                    Text("⚙ 設定", color = Color.White, fontSize = 15.sp)
+                    Text("⚙ 設定", color = Color.White, fontSize = if (carHeadUnitDisplay) 17.sp else 15.sp)
                 }
             }
         }
