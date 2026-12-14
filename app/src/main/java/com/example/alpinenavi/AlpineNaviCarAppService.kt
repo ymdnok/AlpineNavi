@@ -31,19 +31,14 @@ private class AlpineNaviCarSession : Session() {
 }
 
 private class AlpineNaviCarScreen(carContext: androidx.car.app.CarContext) : Screen(carContext) {
-    override fun onGetTemplate(): Template {
-        // NavigationTemplate requires a non-empty ActionStrip; without it Android Auto
-        // throws IllegalStateException while creating the first car screen.
-        val actions = ActionStrip.Builder()
+    override fun onGetTemplate(): Template =
+        MessageTemplate.Builder("Android Autoとの接続を確認しています。")
+            .setTitle("ALPINAV")
             .addAction(
                 Action.Builder()
-                    .setTitle("終了")
+                    .setTitle("閉じる")
                     .setOnClickListener { finish() }
                     .build()
             )
             .build()
-        return NavigationTemplate.Builder()
-            .setActionStrip(actions)
-            .build()
-    }
 }
