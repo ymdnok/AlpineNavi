@@ -3896,28 +3896,6 @@ private fun AlpineSearchPanel(
         }
     }
     LaunchedEffect(page) { onResultsVisibility(page in setOf("results", "nearby_results")) }
-    LaunchedEffect(page, results, searchOriginPage) {
-        if (page != "results" || searchOriginPage != "name" || results.isEmpty()) {
-            if (page != "results") {
-                parkingByFacility = emptyMap()
-                parkingLookupBusy = false
-            }
-            return@LaunchedEffect
-        }
-        val facilities = results
-        parkingLookupBusy = true
-        val parking = runCatching { searchOsmParkingNearFacilities(facilities) }
-            .onFailure { android.util.Log.e("DestinationSearch", "Nearby parking lookup failed", it) }
-            .getOrDefault(emptyList())
-        parkingByFacility = facilities.associate { facility ->
-            val key = resultKey(facility)
-            key to parking.filter { dm(facility.point, it.point) <= 500.0 }
-                .sortedBy { dm(facility.point, it.point) }.take(2)
-        }
-        // 施設ピンは維持し、駐車場だけを追加して地図上にも同時表示する。
-        onNearby(facilities + parking)
-        parkingLookupBusy = false
-    }
     var query by remember { mutableStateOf("") }
     var searchHistory by remember { mutableStateOf(runCatching {
         val raw = savedPrefs.getString("destination_search_history", "[]") ?: "[]"
@@ -3940,6 +3918,28 @@ private fun AlpineSearchPanel(
     var parkingLookupBusy by remember { mutableStateOf(false) }
     fun resultKey(candidate: DestinationCandidate) =
         "${candidate.point.longitude()},${candidate.point.latitude()}"
+    LaunchedEffect(page, results, searchOriginPage) {
+        if (page != "results" || searchOriginPage != "name" || results.isEmpty()) {
+            if (page != "results") {
+                parkingByFacility = emptyMap()
+                parkingLookupBusy = false
+            }
+            return@LaunchedEffect
+        }
+        val facilities = results
+        parkingLookupBusy = true
+        val parking = runCatching { searchOsmParkingNearFacilities(facilities) }
+            .onFailure { android.util.Log.e("DestinationSearch", "Nearby parking lookup failed", it) }
+            .getOrDefault(emptyList())
+        parkingByFacility = facilities.associate { facility ->
+            val key = resultKey(facility)
+            key to parking.filter { dm(facility.point, it.point) <= 500.0 }
+                .sortedBy { dm(facility.point, it.point) }.take(2)
+        }
+        // 施設ピンは維持し、駐車場だけを追加して地図上にも同時表示する。
+        onNearby(facilities + parking)
+        parkingLookupBusy = false
+    }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var nearbyCategory by remember { mutableStateOf("") }
