@@ -20,7 +20,7 @@ import androidx.work.WorkerParameters
 import com.simoneluconi.betterauto.InstallUpdateActivity
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import org.json.JSONObject
+import org.json.JSONArray
 import java.io.File
 import java.util.concurrent.TimeUnit
 
@@ -43,7 +43,12 @@ class AlpiCarUpdateWorker(context: android.content.Context, params: WorkerParame
             .build()
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) error("GitHub release check failed: " + response.code)
-            val release = JSONObject(response.body?.string() ?: error("Empty release response"))
+            val releases = JSONArray(response.body?.string() ?: error("Empty release response"))
+            val release = (0 until releases.length()).asSequence()
+                .map { releases.getJSONObject(it) }
+                .filter { it.optString("tag_name").startsWith("car-") }
+                .maxByOrNull { it.optString("tag_name").substringAfterLast('-').toLongOrNull() ?: -1L }
+                ?: return
             val runNumber = release.getString("tag_name").substringAfterLast('-').toLongOrNull() ?: return
             val latestVersionCode = 100_000L + runNumber
             val installedVersionCode = applicationContext.packageManager
