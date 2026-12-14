@@ -2999,6 +2999,7 @@ fun TurnMap(
     val displayAspect = displayConfig.screenWidthDp.toFloat() / displayConfig.screenHeightDp.coerceAtLeast(1)
     val carHeadUnitDisplay = displayConfig.screenWidthDp >= 640 &&
         displayConfig.screenHeightDp >= 360 && displayAspect in 1.62f..1.95f
+    val portraitDisplay = displayConfig.screenHeightDp > displayConfig.screenWidthDp
     val distNow = if (me != null) dist(me, step.loc) else 80f
     val guideColor = when {
         distNow >= 110f -> Color(0xFF20DCC0)
@@ -3060,14 +3061,14 @@ fun TurnMap(
         Box(Modifier.fillMaxSize().background(edgeBrush))
         Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 7.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(Modifier.fillMaxWidth().height(if (carHeadUnitDisplay) 42.dp else 38.dp),
+            Row(Modifier.fillMaxWidth().height(if (portraitDisplay) 28.dp else if (carHeadUnitDisplay) 42.dp else 38.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f).fillMaxHeight()
                     .background(Color(0xE9101B2A), RoundedCornerShape(5.dp))
                     .border(1.dp, Color.White.copy(alpha = 0.75f), RoundedCornerShape(5.dp))
                     .padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
                     Text(currentAddress.ifBlank { "住所を取得中です" },
-                        color = Color.White, fontSize = if (carHeadUnitDisplay) 25.sp else 21.sp,
+                        color = Color.White, fontSize = if (portraitDisplay) 10.sp else if (carHeadUnitDisplay) 25.sp else 21.sp,
                         fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                 }
                 Spacer(Modifier.width(8.dp))
@@ -3075,18 +3076,18 @@ fun TurnMap(
                     .border(1.dp, Color.White.copy(alpha = 0.7f), RoundedCornerShape(4.dp))
                     .clickable { Sfx.play(Sfx.CLICK); onCancel() }
                     .padding(horizontal = 9.dp, vertical = 4.dp)) {
-                    Text("キャンセル", color = Color.White, fontSize = 12.sp, maxLines = 1)
+                    Text("キャンセル", color = Color.White, fontSize = if (portraitDisplay) 8.sp else 12.sp, maxLines = 1)
                 }
             }
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 if (step.turnSignal) {
-                    Text("🚥", fontSize = if (carHeadUnitDisplay) 46.sp else 40.sp,
+                    Text("🚥", fontSize = if (portraitDisplay) 24.sp else if (carHeadUnitDisplay) 46.sp else 40.sp,
                         modifier = Modifier.align(Alignment.TopCenter).padding(top = 2.dp))
                 }
                 // 背景は黒に統一し、左右端の方向連動グラデーションだけを残す。
                 Text(direction,
                     color = guideColor,
-                    fontSize = if (carHeadUnitDisplay) 390.sp else 350.sp,
+                    fontSize = if (portraitDisplay) 112.sp else if (carHeadUnitDisplay) 390.sp else 350.sp,
                     fontWeight = FontWeight.Black,
                     maxLines = 1,
                     softWrap = false,
@@ -3099,11 +3100,11 @@ fun TurnMap(
                 )
                 Text(countdownLabel,
                     color = Color.White,
-                    fontSize = if (countdownLabel == "次") 145.sp else 165.sp,
+                    fontSize = if (portraitDisplay) { if (countdownLabel == "次") 48.sp else 58.sp } else if (countdownLabel == "次") 145.sp else 165.sp,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Black,
                     modifier = Modifier.align(Alignment.Center)
-                        .offset(y = if (carHeadUnitDisplay) 132.dp else 120.dp)
+                        .offset(y = if (portraitDisplay) 38.dp else if (carHeadUnitDisplay) 132.dp else 120.dp)
                         .graphicsLayer {
                             shadowElevation = 8.dp.toPx()
                             ambientShadowColor = Color.Black
@@ -3112,12 +3113,12 @@ fun TurnMap(
                 )
             }
             // 下段の帯は距離表示専用。カウントダウンは矢印上に集約する。
-            Box(Modifier.fillMaxWidth().height(if (carHeadUnitDisplay) 82.dp else 72.dp)
+            Box(Modifier.fillMaxWidth().height(if (portraitDisplay) 42.dp else if (carHeadUnitDisplay) 82.dp else 72.dp)
                 .background(Color(0xE9101B2A), RoundedCornerShape(6.dp))
                 .border(1.5.dp, guideColor, RoundedCornerShape(6.dp)),
                 contentAlignment = Alignment.Center) {
                 Text(distanceLabel, color = Color.White,
-                    fontSize = if (carHeadUnitDisplay) 42.sp else 38.sp,
+                    fontSize = if (portraitDisplay) 17.sp else if (carHeadUnitDisplay) 42.sp else 38.sp,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Bold, maxLines = 1)
             }
