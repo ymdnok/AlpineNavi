@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">BetterAuto</string>
+    <string name="app_name">ALPICar</string>
     <string name="notification_channel">Head unit connection</string>
     <string name="notification_text">Android Auto session active</string>
     <string name="problem_channel">Connection problems</string>
