@@ -78,7 +78,7 @@ object PlaceSearch {
                 val address = tags.optString("addr:full").takeIf { it.isNotBlank() }
                     ?: listOf("addr:city", "addr:street", "addr:housenumber")
                         .mapNotNull { key -> tags.optString(key).takeIf { it.isNotBlank() } }
-                        .joinToString(" ").ifBlank { null }
+                        .joinToString(" ").takeIf { it.isNotBlank() }
                 val destination = Destination(name, address, lat, lon)
                 found += PlaceResult(destination, distance)
             }
