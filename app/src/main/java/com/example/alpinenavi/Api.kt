@@ -191,6 +191,74 @@ private suspend fun searchNearbyOsmParking(near: Point): List<DestinationCandida
         }
     }
 
+/** 複数の検索施設を中心に、周辺500mの駐車場をOverpassへ一括問い合わせする。 */
+suspend fun searchOsmParkingNearFacilities(facilities: List<DestinationCandidate>): List<DestinationCandidate> =
+    withContext(Dispatchers.IO) {
+        val centers = facilities.take(10).distinctBy {
+            "${it.point.longitude()},${it.point.latitude()}"
+        }
+        if (centers.isEmpty()) return@withContext emptyList()
+        val aroundQueries = centers.joinToString("\n") { facility ->
+            val lat = facility.point.latitude()
+            val lon = facility.point.longitude()
+            """
+              node(around:500,$lat,$lon)["amenity"="parking"];
+              way(around:500,$lat,$lon)["amenity"="parking"];
+              relation(around:500,$lat,$lon)["amenity"="parking"];
+            """.trimIndent()
+        }
+        val query = "[out:json][timeout:25];(\n$aroundQueries\n);out center tags;"
+        val connection = (URL("https://overpass.private.coffee/api/interpreter").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 12000
+            readTimeout = 30000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
+            setRequestProperty("User-Agent", "ALPINAVI/0.1 (OpenStreetMap parking search)")
+        }
+        try {
+            val body = "data=" + URLEncoder.encode(query, "UTF-8")
+            connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val response = stream?.bufferedReader()?.use { it.readText() } ?: ""
+            if (code !in 200..299) {
+                val detail = response.take(240).replace(Regex("\\s+"), " ")
+                android.util.Log.e("DestinationSearch", "OpenStreetMap parking batch HTTP $code: $detail")
+                throw IllegalStateException("Overpass HTTP $code${if (detail.isNotBlank()) ": $detail" else ""}")
+            }
+            val elements = JSONObject(response).optJSONArray("elements") ?: return@withContext emptyList()
+            val results = ArrayList<DestinationCandidate>()
+            for (i in 0 until elements.length()) {
+                val element = elements.optJSONObject(i) ?: continue
+                val tags = element.optJSONObject("tags") ?: continue
+                val access = tags.optString("access").lowercase()
+                if (access == "private" || access == "no") continue
+                val center = element.optJSONObject("center")
+                val lat = element.optDouble("lat", Double.NaN).takeIf { it.isFinite() }
+                    ?: center?.optDouble("lat", Double.NaN)?.takeIf { it.isFinite() }
+                    ?: continue
+                val lon = element.optDouble("lon", Double.NaN).takeIf { it.isFinite() }
+                    ?: center?.optDouble("lon", Double.NaN)?.takeIf { it.isFinite() }
+                    ?: continue
+                val point = Point.fromLngLat(lon, lat)
+                if (centers.none { dm(it.point, point) <= 500.0 }) continue
+                val name = tags.optString("name").trim()
+                    .ifBlank { tags.optString("operator").trim() }
+                    .ifBlank { "駐車場" }
+                val address = tags.optString("addr:full").takeIf { it.isNotBlank() }
+                    ?: listOf("addr:prefecture", "addr:city", "addr:street", "addr:housenumber")
+                        .mapNotNull { key -> tags.optString(key).takeIf { it.isNotBlank() } }
+                        .joinToString("")
+                results.add(DestinationCandidate(point, name, address, "osm_parking"))
+            }
+            results.distinctBy { "${it.point.longitude()},${it.point.latitude()}" }
+                .sortedBy { parking -> centers.minOf { dm(it.point, parking.point) } }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
 /** Search Boxカテゴリ検索。駐車場だけはOpenStreetMapを検索元にする。 */
 suspend fun searchNearbyDestinations(categoryId: String, near: Point, token: String): List<DestinationCandidate> {
     if (categoryId == "parking") return searchNearbyOsmParking(near)
