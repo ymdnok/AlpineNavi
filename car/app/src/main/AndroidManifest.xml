@@ -102,7 +102,7 @@
         android:name=".BetterAutoApp"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
-        android:label="ALPINAV"
+        android:label="ALPICar"
         android:supportsRtl="true"
         android:usesCleartextTraffic="true"
         android:theme="@style/Theme.BetterAuto">
@@ -281,7 +281,7 @@
         <service
             android:name="com.example.alpinenavi.MusicListener"
             android:exported="true"
-            android:label="ALPINAV"
+            android:label="ALPICar"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
