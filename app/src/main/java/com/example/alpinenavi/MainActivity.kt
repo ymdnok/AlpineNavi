@@ -397,8 +397,8 @@ fun NaviScreen() {
     // 16:9前後かつ十分な横幅・高さがある画面を車載ディスプレイとして判定する。
     // 20:9前後の一般的な横長スマートフォンはこの条件に入れず、従来表示を維持する。
     val displayAspect = cfg.screenWidthDp.toFloat() / cfg.screenHeightDp.coerceAtLeast(1)
-    val carHeadUnitDisplay = cfg.screenWidthDp >= 760 &&
-        cfg.screenHeightDp >= 420 && displayAspect in 1.62f..1.95f
+    val carHeadUnitDisplay = cfg.screenWidthDp >= 640 &&
+        cfg.screenHeightDp >= 360 && displayAspect in 1.62f..1.95f
     val largeDisplay = cfg.smallestScreenWidthDp >= 600 ||
         cfg.screenWidthDp >= 1000 || carHeadUnitDisplay
     val widthScale = cfg.screenWidthDp / 850f
@@ -420,8 +420,8 @@ fun NaviScreen() {
 fun NaviScreenInner() {
     val displayConfig = LocalConfiguration.current
     val displayAspect = displayConfig.screenWidthDp.toFloat() / displayConfig.screenHeightDp.coerceAtLeast(1)
-    val carHeadUnitDisplay = displayConfig.screenWidthDp >= 760 &&
-        displayConfig.screenHeightDp >= 420 && displayAspect in 1.62f..1.95f
+    val carHeadUnitDisplay = displayConfig.screenWidthDp >= 640 &&
+        displayConfig.screenHeightDp >= 360 && displayAspect in 1.62f..1.95f
     val sideControlWidth = if (carHeadUnitDisplay) 92.dp else 80.dp
     val ctx = LocalContext.current
     val token = remember { ctx.getString(R.string.mapbox_access_token) }
@@ -2437,8 +2437,8 @@ private fun AlpineMainMenu(
     val ctx = LocalContext.current
     val displayConfig = LocalConfiguration.current
     val displayAspect = displayConfig.screenWidthDp.toFloat() / displayConfig.screenHeightDp.coerceAtLeast(1)
-    val carHeadUnitDisplay = displayConfig.screenWidthDp >= 760 &&
-        displayConfig.screenHeightDp >= 420 && displayAspect in 1.62f..1.95f
+    val carHeadUnitDisplay = displayConfig.screenWidthDp >= 640 &&
+        displayConfig.screenHeightDp >= 360 && displayAspect in 1.62f..1.95f
     val sidebarWidth = if (carHeadUnitDisplay) 148.dp else 120.dp
     val mainPanelGap = if (carHeadUnitDisplay) 154.dp else 126.dp
     val pm = ctx.packageManager
@@ -3760,8 +3760,8 @@ private fun AlpineSearchPanel(
     val ctx = LocalContext.current
     val displayConfig = LocalConfiguration.current
     val displayAspect = displayConfig.screenWidthDp.toFloat() / displayConfig.screenHeightDp.coerceAtLeast(1)
-    val carHeadUnitDisplay = displayConfig.screenWidthDp >= 760 &&
-        displayConfig.screenHeightDp >= 420 && displayAspect in 1.62f..1.95f
+    val carHeadUnitDisplay = displayConfig.screenWidthDp >= 640 &&
+        displayConfig.screenHeightDp >= 360 && displayAspect in 1.62f..1.95f
     val sidebarWidth = if (carHeadUnitDisplay) 148.dp else 120.dp
     val mainPanelGap = if (carHeadUnitDisplay) 154.dp else 126.dp
     val savedPrefs = remember { ctx.getSharedPreferences("navi", Context.MODE_PRIVATE) }
