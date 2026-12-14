@@ -120,10 +120,10 @@ class AlpiCarUpdateWorker(context: android.content.Context, params: WorkerParame
     companion object {
         private const val RELEASE_API = "https://api.github.com/repos/ymdnok/AlpineNavi/releases/latest"
         private const val APK_NAME = "ALPICar.apk"
-        private const val CHANNEL_ID = "alpic ar_updates"
+        private const val CHANNEL_ID = "alpicar_updates"
         private const val NOTIFICATION_ID = 7402
-        private const val PERIODIC_NAME = "alpic ar_daily_update_check"
-        private const val IMMEDIATE_NAME = "alpic ar_initial_update_check"
+        private const val PERIODIC_NAME = "alpicar_daily_update_check"
+        private const val IMMEDIATE_NAME = "alpicar_initial_update_check"
 
         fun schedule(context: android.content.Context) {
             val constraints = Constraints.Builder()

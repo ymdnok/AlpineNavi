@@ -139,7 +139,8 @@ private fun alpineLocationPuck(ctx: Context): LocationPuck2D {
     )
 }
 
-class MainActivity : ComponentActivity() {\n    // Keeps the phone notification permission available for ALPICar's update-ready alerts.
+class MainActivity : ComponentActivity() {
+    // Keeps the phone notification permission available for ALPICar's update-ready alerts.
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         installRouteCrashDiagnostics()
@@ -167,8 +168,8 @@ class MainActivity : ComponentActivity() {\n    // Keeps the phone notification 
                     checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
                 ) {
                     val prefs = getSharedPreferences("navi", MODE_PRIVATE)
-                    if (!prefs.getBoolean("alpic ar_notification_permission_asked", false)) {
-                        prefs.edit().putBoolean("alpic ar_notification_permission_asked", true).apply()
+                    if (!prefs.getBoolean("alpicar_notification_permission_asked", false)) {
+                        prefs.edit().putBoolean("alpicar_notification_permission_asked", true).apply()
                         permissions += Manifest.permission.POST_NOTIFICATIONS
                     }
                 }
