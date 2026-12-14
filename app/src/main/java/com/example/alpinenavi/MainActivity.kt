@@ -1189,19 +1189,24 @@ fun NaviScreenInner() {
                 }
             }
         }
-        // 出口料金所の案内は出口ランプまでのルート残距離で固定し、5km・1km・300mだけ発話する。
-        if (cur != null && cur.highway && cur.type == "off ramp") {
-            val tollRemaining = (cur.along - myAlong).coerceAtLeast(0.0)
-            val fare = etcFare(highwayMeters(r))
-            for (stage in intArrayOf(5000, 1000, 300)) {
-                if (tollRemaining <= stage && tollRemaining > stage - 100.0 &&
-                    spoken.add("$stepIdx-toll-$stage")) {
-                    val phrase = if (stage == 5000) {
-                        "この先、料金所です。料金は、${fare}円です。"
-                    } else {
-                        "まもなく料金所です。料金はおよそ、${fare}円です。"
+        // 高速道路走行中に次の出口ランプを先読みし、料金所案内を5km・1km・300mに固定する。
+        if (cur?.highway == true || cur?.type == "on ramp") {
+            val nextExit = r.steps.withIndex().firstOrNull { (index, step) ->
+                index >= stepIdx && step.highway && step.type == "off ramp"
+            }
+            if (nextExit != null) {
+                val tollRemaining = (nextExit.value.along - myAlong).coerceAtLeast(0.0)
+                val fare = etcFare(highwayMeters(r))
+                for (stage in intArrayOf(5000, 1000, 300)) {
+                    if (tollRemaining <= stage && tollRemaining > stage - 100.0 &&
+                        spoken.add("exit-${nextExit.index}-toll-$stage")) {
+                        val phrase = if (stage == 5000) {
+                            "この先、料金所です。料金は、${fare}円です。"
+                        } else {
+                            "まもなく料金所です。料金はおよそ、${fare}円です。"
+                        }
+                        say(phrase, "toll${nextExit.index}-$stage")
                     }
-                    say(phrase, "toll$stepIdx-$stage")
                 }
             }
         }
