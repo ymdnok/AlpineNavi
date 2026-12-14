@@ -5,6 +5,8 @@ on:
     workflows: ["Build APK"]
     types: [completed]
     branches: [main]
+permissions:
+  contents: write
 jobs:
   build:
     # Build the Car APK only after the phone APK succeeds, using that exact source commit.
@@ -40,8 +42,19 @@ jobs:
         run: |
           bash ./gradlew :app:assembleDebug --no-daemon
           cp app/build/outputs/apk/debug/app-debug.apk "app/build/outputs/apk/debug/ALPINA car.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "app/build/outputs/apk/debug/ALPICar.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: ALPINA car
           path: car/app/build/outputs/apk/debug/ALPINA car.apk
           retention-days: 90
+
+      - name: Publish ALPICar update for the in-app updater
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: car-${{ github.run_number }}
+          name: ALPICar build #${{ github.run_number }}
+          target_commitish: ${{ github.event.workflow_run.head_sha || github.sha }}
+          files: car/app/build/outputs/apk/debug/ALPICar.apk
+          make_latest: true
+          generate_release_notes: false
