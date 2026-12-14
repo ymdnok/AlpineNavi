@@ -68,6 +68,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -1262,7 +1263,9 @@ fun NaviScreenInner() {
             heading = hd.toDouble()
             // デモ走行ループは開始時のfollow値を保持しない。地図操作で追従解除された状態を毎回参照する。
             if (currentFollow) mv?.let { view ->
-                view.mapboxMap.setCamera(CameraOptions.Builder().center(np).bearing(hd.toDouble())
+                view.mapboxMap.setCamera(CameraOptions.Builder().center(np)
+                    .bearing(if (mapOrientationMode == 2) 0.0 else hd.toDouble())
+                    .pitch(if (mapOrientationMode == 1) 55.0 else 0.0)
                     .padding(navigationMapPadding(view)).build())
             }
             if (idx >= r.pts.lastIndex && dist(np, r.pts.last()) < 15f) {
@@ -2738,6 +2741,7 @@ private fun AlpineMainMenu(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ScaleMapButton(label: String, direction: Int, scaleMeters: Int, onStep: () -> Unit, onLongStep: () -> Unit = onStep) {
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
