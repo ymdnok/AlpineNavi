@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -68,6 +69,8 @@ fun HighwayFacilityPanel(
 ) {
     val ordered = orderFacilitiesAlongRoute(facilities)
         .filter { it.type in setOf(HighwayFacilityType.IC, HighwayFacilityType.SMART_IC, HighwayFacilityType.JCT, HighwayFacilityType.SA, HighwayFacilityType.PA, HighwayFacilityType.REST_AREA) }
+        // SA/PAの種別が元データで確認できないREST_AREAは、合体表記を避けるためリストに出さない。
+        .filter { it.type != HighwayFacilityType.REST_AREA || restAreaTypeLabel(it.name) != null }
         .filter { currentProgressMeters == null || (it.routeProgressMeters ?: Double.MAX_VALUE) >= currentProgressMeters - 30.0 }
     val pageStart = if (ordered.isEmpty()) 0 else selectedIndex.coerceIn(0, ((ordered.lastIndex) / 3) * 3)
     val page = ordered.drop(pageStart).take(3)
@@ -144,7 +147,7 @@ fun HighwayFacilityPanel(
                         drawLine(
                             color = Color(0xFF1688FF),
                             start = Offset(x, 8.dp.toPx()),
-                            end = Offset(x, size.height - 19.dp.toPx()),
+                            end = Offset(x, size.height - 38.dp.toPx()),
                             strokeWidth = 4.dp.toPx(),
                             cap = androidx.compose.ui.graphics.StrokeCap.Round
                         )
@@ -179,7 +182,7 @@ fun HighwayFacilityPanel(
                     }
                     // リスト最下部に地図の現在地パックと同じ赤い進行方向マークを表示。外周リングは描かない。
                     Row(
-                        modifier = Modifier.align(Alignment.BottomStart).padding(start = 42.dp, bottom = 1.dp),
+                        modifier = Modifier.align(Alignment.BottomStart).padding(start = 42.dp, bottom = 1.dp).offset(y = 18.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         androidx.compose.foundation.Canvas(Modifier.size(width = 48.dp, height = 66.dp)) {
@@ -264,6 +267,12 @@ fun HighwayFacilityPanel(
     }
 }
 
+private fun restAreaTypeLabel(name: String): String? = when {
+    Regex("(?i)(?:\\bSA\\b|サービスエリア)\\s*$").containsMatchIn(name.trim()) -> "SA"
+    Regex("(?i)(?:\\bPA\\b|パーキングエリア)\\s*$").containsMatchIn(name.trim()) -> "PA"
+    else -> null
+}
+
 @Composable
 private fun HighwayFacilityRow(
     facility: HighwayFacility,
@@ -274,16 +283,16 @@ private fun HighwayFacilityRow(
     val isRest = facility.type in setOf(HighwayFacilityType.SA, HighwayFacilityType.PA, HighwayFacilityType.REST_AREA)
     val displayName = facility.name
         .replace(Regex("(?i)\\bJC\\b"), "JCT")
-        .replace(Regex("(?i)\\s*(?:(?:PA|SA)(?:\\s*/\\s*SIC)?|SIC)\\s*$"), "")
+        .replace(Regex("(?i)\\s*(?:パーキングエリア|サービスエリア|PA|SA|SIC)\\s*$"), "")
         .trim()
         .ifBlank { facility.name }
     val typeLabel = when (facility.type) {
         HighwayFacilityType.IC -> "IC"
-        HighwayFacilityType.SMART_IC -> "スマートIC"
+        HighwayFacilityType.SMART_IC -> "SIC"
         HighwayFacilityType.JCT -> "JCT"
         HighwayFacilityType.SA -> "SA"
         HighwayFacilityType.PA -> "PA"
-        HighwayFacilityType.REST_AREA -> "SA/PA"
+        HighwayFacilityType.REST_AREA -> restAreaTypeLabel(facility.name) ?: return
     }
     // 種別・名称は色付きの帯を敷かず、施設リストの緑背景に白文字で直接表示する。
     Row(
