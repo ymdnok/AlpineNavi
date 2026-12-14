@@ -1610,8 +1610,8 @@ fun NaviScreenInner() {
                         // 渋滞情報はAPI接続前のUI。通常時・案内時とも同じ位置に表示.
                         Column(Modifier.width(sideControlWidth).background(Color(0xE018202B), RoundedCornerShape(5.dp))
                             .border(1.dp, Blue, RoundedCornerShape(5.dp)).padding(horizontal = 8.dp, vertical = 5.dp)) {
-                            Text("渋滞情報", color = Color(0xFF4FD8FF), fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                            Text("情報なし", color = Color.LightGray, fontSize = 11.sp)
+                            Text("渋滞情報", color = Color(0xFF4FD8FF), fontSize = if (carHeadUnitDisplay) 15.sp else 13.sp, fontWeight = FontWeight.Bold)
+                            Text("情報なし", color = Color.LightGray, fontSize = if (carHeadUnitDisplay) 13.sp else 11.sp)
                         }
                         Spacer(Modifier.height(12.dp))
                         // 横長の長方形ベゼルと楕円形ダイヤルを採用した方位コンパス
@@ -1623,7 +1623,7 @@ fun NaviScreenInner() {
                                 camTick++
                             },
                             contentAlignment = Alignment.Center) {
-                            androidx.compose.foundation.Canvas(Modifier.width(66.dp).height(22.dp)) {
+                            androidx.compose.foundation.Canvas(Modifier.width(if (carHeadUnitDisplay) 74.dp else 66.dp).height(if (carHeadUnitDisplay) 24.dp else 22.dp)) {
                                 val cx = size.width / 2f
                                 val cy = size.height / 2f
                                 val rx = size.width * 0.43f
@@ -1691,7 +1691,7 @@ fun NaviScreenInner() {
                                 .border(1.dp, Color(0xFF8B9AA8), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 4.dp),
                                 contentAlignment = Alignment.Center) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(scaleText, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                                    Text(scaleText, color = Color.White, fontSize = if (carHeadUnitDisplay) 17.sp else 15.sp, fontWeight = FontWeight.Medium)
                                     androidx.compose.foundation.Canvas(Modifier.width(54.dp).height(7.dp)) {
                                     val y = size.height / 2f
                                     drawLine(Color.White, Offset(2.dp.toPx(), y), Offset(size.width - 2.dp.toPx(), y), 2.dp.toPx())
@@ -2626,7 +2626,7 @@ fun ScaleMapButton(label: String, direction: Int, scaleMeters: Int, onStep: () -
             onClick = { Sfx.play(Sfx.CLICK); onStep() },
             onLongClick = { Sfx.play(Sfx.LONGPRESS); onLongStep() })
         .padding(horizontal = 8.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
-        Text(label, color = Color(0xFF4FD8FF), fontSize = 14.sp, fontWeight = FontWeight.Bold,
+        Text(label, color = Color(0xFF4FD8FF), fontSize = if (carHeadUnitDisplay) 16.sp else 14.sp, fontWeight = FontWeight.Bold,
             maxLines = 1, softWrap = false)
     }
 }
@@ -2634,6 +2634,10 @@ fun ScaleMapButton(label: String, direction: Int, scaleMeters: Int, onStep: () -
 @Composable
 fun MapBtn(t: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val src = remember { MutableInteractionSource() }
+    val cfg = androidx.compose.ui.platform.LocalConfiguration.current
+    val displayAspect = cfg.screenWidthDp.toFloat() / cfg.screenHeightDp.coerceAtLeast(1)
+    val carHeadUnitDisplay = cfg.screenWidthDp >= 640 && cfg.screenHeightDp >= 360 &&
+        displayAspect in 1.62f..1.95f
     val pressed by src.collectIsPressedAsState()
     val txtColor = if (pressed) { if (enabled) Color.White else Color(0xFF777777) } else Color(0xFF4FD8FF)
     val bgColor = if (pressed && enabled) Color(0xFF7A5A00) else Navy
@@ -2641,8 +2645,8 @@ fun MapBtn(t: String, modifier: Modifier = Modifier, enabled: Boolean = true, on
         .clickable(interactionSource = src, indication = null) {
             if (enabled) Sfx.play(Sfx.CLICK)
             onClick()
-        }.padding(horizontal = 10.dp, vertical = 8.dp), Alignment.Center) {
-        Text(t, color = txtColor, fontSize = 14.sp)
+        }.padding(horizontal = if (carHeadUnitDisplay) 12.dp else 10.dp, vertical = if (carHeadUnitDisplay) 9.dp else 8.dp), Alignment.Center) {
+        Text(t, color = txtColor, fontSize = if (carHeadUnitDisplay) 16.sp else 14.sp)
     }
 }
 
@@ -2659,7 +2663,7 @@ fun BarBtn(t: String, sound: Int = Sfx.CLICK, enabled: Boolean = true, onClick: 
         if (sound >= 0 && enabled) Sfx.play(sound)
         onClick()
     }.padding(horizontal = 14.dp), Alignment.Center) {
-        Text(t, color = Color.White, fontSize = 15.sp)
+        Text(t, color = Color.White, fontSize = if (carHeadUnitDisplay) 17.sp else 15.sp)
     }
 }
 
