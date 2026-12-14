@@ -53,7 +53,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: car-${{ github.run_number }}
-          name: ALPICar build #${{ github.run_number }}
+          name: "ALPICar build #${{ github.run_number }}"
           target_commitish: ${{ github.event.workflow_run.head_sha || github.sha }}
           files: car/app/build/outputs/apk/debug/ALPICar.apk
           make_latest: true

@@ -25,6 +25,8 @@ import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.provider.Settings
 import android.os.Bundle
+import android.os.Build
+import android.content.pm.PackageManager
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.widget.Toast
@@ -137,7 +139,7 @@ private fun alpineLocationPuck(ctx: Context): LocationPuck2D {
     )
 }
 
-class MainActivity : ComponentActivity() {
+class MainActivity : ComponentActivity() {\n    // Keeps the phone notification permission available for ALPICar's update-ready alerts.
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         installRouteCrashDiagnostics()
@@ -159,7 +161,19 @@ class MainActivity : ComponentActivity() {
             val req = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
                 ok = it[Manifest.permission.ACCESS_FINE_LOCATION] == true
             }
-            LaunchedEffect(Unit) { req.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }
+            LaunchedEffect(Unit) {
+                val permissions = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+                if (Build.VERSION.SDK_INT >= 33 &&
+                    checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    val prefs = getSharedPreferences("navi", MODE_PRIVATE)
+                    if (!prefs.getBoolean("alpic ar_notification_permission_asked", false)) {
+                        prefs.edit().putBoolean("alpic ar_notification_permission_asked", true).apply()
+                        permissions += Manifest.permission.POST_NOTIFICATIONS
+                    }
+                }
+                req.launch(permissions.toTypedArray())
+            }
             if (ok) NaviScreen() else Box(Modifier.fillMaxSize().background(Color.Black), Alignment.Center) {
                 Text("位置情報を許可してください", color = Color.White)
             }
