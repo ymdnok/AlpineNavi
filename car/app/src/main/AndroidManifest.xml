@@ -101,7 +101,8 @@
     <application
         android:name=".BetterAutoApp"
         android:allowBackup="false"
-        android:icon="@mipmap/ic_launcher"
+        android:icon="@drawable/alpicar_icon"
+        android:roundIcon="@drawable/alpicar_icon"
         android:label="ALPICar"
         android:supportsRtl="true"
         android:usesCleartextTraffic="true"
