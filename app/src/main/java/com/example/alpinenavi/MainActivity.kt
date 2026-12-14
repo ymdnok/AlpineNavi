@@ -2908,9 +2908,9 @@ fun TurnMap(
                 }
                 Box(Modifier.width(1.5.dp).fillMaxHeight(0.65f).background(guideColor.copy(alpha = 0.8f)))
                 Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                    Text(directionLabel, color = guideColor,
-                        fontSize = if (carHeadUnitDisplay) 27.sp else 24.sp,
-                        fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(countdownLabel, color = Color.White,
+                        fontSize = if (countdownLabel == "次") 30.sp else 38.sp,
+                        fontWeight = FontWeight.Black, maxLines = 1)
                 }
             }
         }
