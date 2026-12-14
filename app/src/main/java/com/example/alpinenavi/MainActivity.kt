@@ -418,6 +418,12 @@ fun NaviScreen() {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun NaviScreenInner() {
+    val displayConfig = LocalConfiguration.current
+    val displayAspect = displayConfig.screenWidthDp.toFloat() / displayConfig.screenHeightDp.coerceAtLeast(1)
+    val carHeadUnitDisplay = displayConfig.screenWidthDp >= 760 &&
+        displayConfig.screenHeightDp >= 420 && displayAspect in 1.62f..1.95f
+    val sideControlWidth = if (carHeadUnitDisplay) 92.dp else 80.dp
+    val menuSidebarWidth = if (carHeadUnitDisplay) 148.dp else 120.dp
     val ctx = LocalContext.current
     val token = remember { ctx.getString(R.string.mapbox_access_token) }
     val prefs = remember { ctx.getSharedPreferences("navi", Context.MODE_PRIVATE) }
@@ -1209,7 +1215,7 @@ fun NaviScreenInner() {
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         Row(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
+            Box(Modifier.weight(if (carHeadUnitDisplay && navPanelShow) 1.55f else 1f).fillMaxHeight().clipToBounds()) {
                 AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
                     MapView(c).also { m ->
                         mv = m
@@ -1438,14 +1444,14 @@ fun NaviScreenInner() {
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     // 時計を隠しても同じ42dpの領域を確保し、案内中の到着時刻・距離を動かさない。
                     if (!showRouteOptions && !showSearch && showClock && !mapBrowseMode) {
-                        Box(Modifier.width(108.dp).height(42.dp).background(Color(0xCC353535), RoundedCornerShape(7.dp))
+                        Box(Modifier.width(if (carHeadUnitDisplay) 128.dp else 108.dp).height(if (carHeadUnitDisplay) 50.dp else 42.dp).background(Color(0xCC353535), RoundedCornerShape(7.dp))
                             .clickable { Sfx.play(Sfx.CLICK); showClock = false }
                             .padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
-                            Text(clock.format(Date(now)), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                            Text(clock.format(Date(now)), color = Color.White, fontSize = if (carHeadUnitDisplay) 34.sp else 30.sp, fontWeight = FontWeight.Bold)
                         }
                     } else {
                         // 時計非表示中も、時計と同じサイズの空き領域を維持する。
-                        Box(Modifier.width(108.dp).height(42.dp).clickable(enabled = !showClock && !showSearch && !showRouteOptions && !mapBrowseMode) {
+                        Box(Modifier.width(if (carHeadUnitDisplay) 128.dp else 108.dp).height(if (carHeadUnitDisplay) 50.dp else 42.dp).clickable(enabled = !showClock && !showSearch && !showRouteOptions && !mapBrowseMode) {
                             Sfx.play(Sfx.CLICK); showClock = true
                         })
                     }
@@ -1599,14 +1605,14 @@ fun NaviScreenInner() {
                         verticalArrangement = Arrangement.spacedBy(0.dp)
                     ) {
                         // 渋滞情報はAPI接続前のUI。通常時・案内時とも同じ位置に表示.
-                        Column(Modifier.width(80.dp).background(Color(0xE018202B), RoundedCornerShape(5.dp))
+                        Column(Modifier.width(sideControlWidth).background(Color(0xE018202B), RoundedCornerShape(5.dp))
                             .border(1.dp, Blue, RoundedCornerShape(5.dp)).padding(horizontal = 8.dp, vertical = 5.dp)) {
                             Text("渋滞情報", color = Color(0xFF4FD8FF), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                             Text("情報なし", color = Color.LightGray, fontSize = 11.sp)
                         }
                         Spacer(Modifier.height(12.dp))
                         // 横長の長方形ベゼルと楕円形ダイヤルを採用した方位コンパス
-                        Box(Modifier.width(80.dp).height(30.dp)
+                        Box(Modifier.width(sideControlWidth).height(30.dp)
                             .background(Color(0xE018202B), RoundedCornerShape(3.dp))
                             .clickable {
                                 Sfx.play(Sfx.CLICK)
@@ -1677,7 +1683,7 @@ fun NaviScreenInner() {
                             }
                         })
                         Spacer(Modifier.height(3.dp))
-                        Box(Modifier.width(80.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.width(sideControlWidth), contentAlignment = Alignment.Center) {
                             Box(Modifier.width(68.dp).background(Color(0xD91A2029), RoundedCornerShape(4.dp))
                                 .border(1.dp, Color(0xFF8B9AA8), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 4.dp),
                                 contentAlignment = Alignment.Center) {
@@ -1759,7 +1765,7 @@ fun NaviScreenInner() {
 
                 }
             } else if (showRouteOptions) {
-                Column(Modifier.width(300.dp).fillMaxHeight().padding(bottom = if (showRouteOptions) 0.dp else 56.dp).background(Color(0xB8222935)).padding(10.dp)) {
+                Column(Modifier.width(if (carHeadUnitDisplay) 340.dp else 300.dp).fillMaxHeight().padding(bottom = if (showRouteOptions) 0.dp else 56.dp).background(Color(0xB8222935)).padding(10.dp)) {
                     if (icRoutePreview) {
                         val preview = selectedRoute ?: routeOptions.firstOrNull()
                         Text("乗り降りIC変更", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
@@ -1867,7 +1873,7 @@ fun NaviScreenInner() {
         if (!mapBrowseMoving && !showRouteOptions && !mapBrowseMode && !showSearch) Row(
             Modifier.align(Alignment.BottomStart)
                 .fillMaxWidth(if (navPanelShow) 0.18f else 1f)
-                .height(72.dp).background(Brush.verticalGradient(listOf(Color(0xFF858585), Color(0xFF353535)))),
+                .height(if (carHeadUnitDisplay) 82.dp else 72.dp).background(Brush.verticalGradient(listOf(Color(0xFF858585), Color(0xFF353535)))),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (navPanelShow) {
@@ -1878,7 +1884,7 @@ fun NaviScreenInner() {
                         val homeSrc = remember { MutableInteractionSource() }
                         val homePressed by homeSrc.collectIsPressedAsState()
                         val hasHome = prefs.getString("home_lat", null) != null
-                        Box(Modifier.width(80.dp).height(72.dp)
+                        Box(Modifier.width(if (carHeadUnitDisplay) 92.dp else 80.dp).height(if (carHeadUnitDisplay) 82.dp else 72.dp)
                             .background(if (homePressed) Color(0xFFFFD700) else Color.Transparent)
                             .combinedClickable(interactionSource = homeSrc, indication = null,
                                 onClick = {
@@ -1902,7 +1908,7 @@ fun NaviScreenInner() {
                     2 -> run {
                         val naviPatternSrc = remember { MutableInteractionSource() }
                         val naviPatternPressed by naviPatternSrc.collectIsPressedAsState()
-                        Box(Modifier.width(80.dp).height(72.dp)
+                        Box(Modifier.width(if (carHeadUnitDisplay) 92.dp else 80.dp).height(if (carHeadUnitDisplay) 82.dp else 72.dp)
                             .background(if (naviPatternPressed) Color(0xFFFFD700) else Color.Transparent)
                             .clickable(interactionSource = naviPatternSrc, indication = null) {
                                 if (demoMode) openMenuAndStopDemo(openNavi = true)
@@ -1926,7 +1932,7 @@ fun NaviScreenInner() {
                 val homePressed by homeSrc.collectIsPressedAsState()
                 val hasHome = prefs.getString("home_lat", null) != null
                 val homeBg = if (homePressed) { if (hasHome) Color(0xFFFFD700) else Color(0xFF555555) } else Color.Transparent
-                Box(Modifier.width(80.dp).height(72.dp).background(homeBg).combinedClickable(
+                Box(Modifier.width(if (carHeadUnitDisplay) 92.dp else 80.dp).height(if (carHeadUnitDisplay) 82.dp else 72.dp).background(homeBg).combinedClickable(
                     interactionSource = homeSrc, indication = null,
                     onClick = {
                         val la = prefs.getString("home_lat", null)?.toDoubleOrNull(); val lo = prefs.getString("home_lng", null)?.toDoubleOrNull()
@@ -1992,7 +1998,7 @@ fun NaviScreenInner() {
                 val naviSrc = remember { MutableInteractionSource() }
                 val naviPressed by naviSrc.collectIsPressedAsState()
                 val naviBg = if (naviPressed) Color(0xFFFFD700) else Color.Transparent
-                Box(Modifier.width(80.dp).height(72.dp).background(naviBg).clickable(interactionSource = naviSrc, indication = null) {
+                Box(Modifier.width(if (carHeadUnitDisplay) 92.dp else 80.dp).height(if (carHeadUnitDisplay) 82.dp else 72.dp).background(naviBg).clickable(interactionSource = naviSrc, indication = null) {
                     if (demoMode) openMenuAndStopDemo(openNavi = true)
                     else { Sfx.play(Sfx.MENU); showSearch = true }
                 }, Alignment.Center) {
@@ -2430,6 +2436,12 @@ private fun AlpineMainMenu(
     animateEntrance: Boolean = true
 ) {
     val ctx = LocalContext.current
+    val displayConfig = LocalConfiguration.current
+    val displayAspect = displayConfig.screenWidthDp.toFloat() / displayConfig.screenHeightDp.coerceAtLeast(1)
+    val carHeadUnitDisplay = displayConfig.screenWidthDp >= 760 &&
+        displayConfig.screenHeightDp >= 420 && displayAspect in 1.62f..1.95f
+    val sidebarWidth = if (carHeadUnitDisplay) 148.dp else 120.dp
+    val mainPanelGap = if (carHeadUnitDisplay) 154.dp else 126.dp
     val pm = ctx.packageManager
     var category by remember { mutableStateOf("ソース") }
     var entranceStage by remember { mutableIntStateOf(0) }
@@ -2485,7 +2497,7 @@ private fun AlpineMainMenu(
         val panelScale = if (animateEntrance) animateFloatAsState(if (entranceStage >= 2) 1f else 0.10f, tween(375), label = "mainMenuPanelScale").value else 1f
 
         Column(
-            Modifier.width(maxWidth - 126.dp).fillMaxHeight(0.94f).align(Alignment.CenterEnd)
+            Modifier.width(maxWidth - mainPanelGap).fillMaxHeight(0.94f).align(Alignment.CenterEnd)
                 .graphicsLayer {
                     translationX = panelX
                     translationY = panelY
@@ -2554,7 +2566,7 @@ private fun AlpineMainMenu(
                 }
             }
         }
-        Column(Modifier.align(Alignment.CenterStart).width(120.dp).fillMaxHeight(0.94f)
+        Column(Modifier.align(Alignment.CenterStart).width(sidebarWidth).fillMaxHeight(0.94f)
             .graphicsLayer {
                 translationX = panelX
                 translationY = panelY
@@ -3747,6 +3759,11 @@ private fun AlpineSearchPanel(
 ) {
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
+    val displayConfig = LocalConfiguration.current
+    val displayAspect = displayConfig.screenWidthDp.toFloat() / displayConfig.screenHeightDp.coerceAtLeast(1)
+    val carHeadUnitDisplay = displayConfig.screenWidthDp >= 760 &&
+        displayConfig.screenHeightDp >= 420 && displayAspect in 1.62f..1.95f
+    val sidebarWidth = if (carHeadUnitDisplay) 148.dp else 120.dp
     val savedPrefs = remember { ctx.getSharedPreferences("navi", Context.MODE_PRIVATE) }
     var savedCategory by remember { mutableStateOf("特別") }
     var selectedSavedIndex by remember { mutableIntStateOf(-1) }
@@ -4631,14 +4648,14 @@ private fun AlpineSearchPanel(
             }
         }
         if (page in setOf("menu", "search_history", "saved_places")) {
-            Column(Modifier.align(Alignment.CenterStart).width(120.dp).fillMaxHeight(0.94f)
+            Column(Modifier.align(Alignment.CenterStart).width(sidebarWidth).fillMaxHeight(0.94f)
                 .graphicsLayer {
                     translationX = panelX
                     translationY = panelY
                     scaleX = panelScale
                     scaleY = panelScale
                     // 独立パネルと同じ画面右下を拡大縮小の基準点にする
-                    transformOrigin = TransformOrigin((maxWidth / 120.dp), 1f)
+                    transformOrigin = TransformOrigin((maxWidth / sidebarWidth), 1f)
                 }
                 .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 0.dp, bottomEnd = 0.dp, bottomStart = 16.dp))
                 .background(Color(0xA0182433), RoundedCornerShape(topStart = 16.dp, topEnd = 0.dp, bottomEnd = 0.dp, bottomStart = 16.dp))
