@@ -2998,11 +2998,11 @@ fun TurnMap(
                             fontWeight = FontWeight.Normal, maxLines = 1)
                         Text("m", color = Color.White, fontSize = if (carHeadUnitDisplay) 27.sp else 25.sp)
                     } else {
-                        Text("約", color = Color.White, fontSize = 22.sp)
+                        Text("約", color = Color.White, fontSize = if (carHeadUnitDisplay) 24.sp else 22.sp)
                         Spacer(Modifier.width(8.dp))
                         Text("$roundedMeters", color = Color.White, fontSize = if (carHeadUnitDisplay) 64.sp else 60.sp,
                             fontWeight = FontWeight.Normal, maxLines = 1)
-                        Text("m", color = Color.White, fontSize = 25.sp)
+                        Text("m", color = Color.White, fontSize = if (carHeadUnitDisplay) 27.sp else 25.sp)
                     }                }
             }
         }
