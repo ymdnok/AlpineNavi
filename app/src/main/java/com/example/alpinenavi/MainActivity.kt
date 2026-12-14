@@ -1327,8 +1327,8 @@ fun NaviScreenInner() {
             ?: return@LaunchedEffect
         val activeRoute = route
         val current = me
-        val shouldShow = activeRoute != null && current != null && !navPanelShow &&
-            mapDisplayMode != "highway" && !showRouteOptions && !showSearch && !showMenu &&
+        // 右パネル・ハイウェイモード表示中も、地図上の目的地ガイド線は継続表示する。
+        val shouldShow = activeRoute != null && current != null && !showRouteOptions && !showSearch && !showMenu &&
             !showSettings && !showGuidanceSettings && !showIcSettings && !showDest
         if (shouldShow && activeRoute != null && current != null) {
             val course = heading.takeIf { it >= 0.0 } ?: bearingDeg(current, activeRoute.pts.last())
@@ -3031,32 +3031,41 @@ fun TurnMap(
                 }
             }
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                // 矢印とカウントダウンを拡大。カウント値は矢印の中央より少し下へ重ねる。
-                Text(direction,
-                    color = guideColor,
-                    fontSize = if (carHeadUnitDisplay) 286.sp else 258.sp,
-                    fontWeight = FontWeight.Black,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.align(Alignment.Center)
-                        .graphicsLayer {
-                            shadowElevation = 18.dp.toPx()
-                            ambientShadowColor = guideColor
-                            spotShadowColor = guideColor
-                        }
-                )
-                Text(countdownLabel,
-                    color = Color.White,
-                    fontSize = if (countdownLabel == "次") 92.sp else 112.sp,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
-                    modifier = Modifier.align(Alignment.Center).offset(y = if (carHeadUnitDisplay) 88.dp else 78.dp)
-                        .graphicsLayer {
-                            shadowElevation = 8.dp.toPx()
-                            ambientShadowColor = Color.Black
-                            spotShadowColor = Color.Black
-                        }
-                )
+                // 中央の縦長ガイド枠に矢印を合わせ、枠いっぱいに大きく表示する。
+                Box(
+                    Modifier.fillMaxHeight(0.96f)
+                        .fillMaxWidth(0.86f)
+                        .background(Color(0xCC050B14), RoundedCornerShape(8.dp))
+                        .border(1.5.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(8.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(direction,
+                        color = guideColor,
+                        fontSize = if (carHeadUnitDisplay) 330.sp else 300.sp,
+                        fontWeight = FontWeight.Black,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.align(Alignment.Center)
+                            .graphicsLayer {
+                                shadowElevation = 18.dp.toPx()
+                                ambientShadowColor = guideColor
+                                spotShadowColor = guideColor
+                            }
+                    )
+                    Text(countdownLabel,
+                        color = Color.White,
+                        fontSize = if (countdownLabel == "次") 122.sp else 142.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Black,
+                        modifier = Modifier.align(Alignment.Center)
+                            .offset(y = if (carHeadUnitDisplay) 112.dp else 102.dp)
+                            .graphicsLayer {
+                                shadowElevation = 8.dp.toPx()
+                                ambientShadowColor = Color.Black
+                                spotShadowColor = Color.Black
+                            }
+                    )
+                }
             }
             // 下段の帯は距離表示専用。カウントダウンは矢印上に集約する。
             Box(Modifier.fillMaxWidth().height(if (carHeadUnitDisplay) 62.dp else 56.dp)
