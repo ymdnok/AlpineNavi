@@ -503,7 +503,10 @@ fun NaviScreenInner() {
     var showSongOnBar by remember { mutableStateOf(false) }
     var showClock by remember { mutableStateOf(true) }
     var dayMode by remember { mutableStateOf(prefs.getString("daynight", "auto") ?: "auto") }
-    var autoNight by remember { mutableStateOf(false) }
+    // 初回の地図スタイル読込より先に現在時刻から夜判定を初期化する。
+    var autoNight by remember {
+        mutableStateOf(isNightNow(me?.latitude() ?: 35.68, me?.longitude() ?: 139.77))
+    }
     // トンネル内は昼モードでも夜配色へ切り替える。夜モードは夜配色のまま維持。
     val baseNight = when (dayMode) { "day" -> false; "night" -> true; else -> autoNight }
     val isNight = baseNight || inTunnel
@@ -630,7 +633,11 @@ fun NaviScreenInner() {
             delay(10_000)
         }
     }
-    LaunchedEffect(me == null, now / 60000) {
+    LaunchedEffect(
+        me?.latitude()?.let { (it * 100.0).toInt() },
+        me?.longitude()?.let { (it * 100.0).toInt() },
+        now / 60000
+    ) {
         autoNight = isNightNow(me?.latitude() ?: 35.68, me?.longitude() ?: 139.77)
     }
     LaunchedEffect(now / 10000) {
@@ -984,9 +991,8 @@ fun NaviScreenInner() {
         estimating = false
     }
 
-    // デモ中のMENU/NAVIは押された側の画面だけを開く。
-    fun openMenuAndStopDemo(openNavi: Boolean = false) {
-        stopDemo()
+    // MENU/NAVIはデモ走行を終了させず、押された側のパネルだけを開く。
+    fun openMenuOrNavi(openNavi: Boolean = false) {
         showMenu = !openNavi
         showSearch = openNavi
     }
@@ -1524,7 +1530,7 @@ fun NaviScreenInner() {
                                 "uturn" -> "↶"
                                 "sharp left" -> "↙"; "sharp right" -> "↘"
                                 "slight left" -> "↖"; "slight right" -> "↗"
-                                "left" -> "←"; "right" -> "→"
+                                "left" -> "↰"; "right" -> "↱"
                                 else -> "↑"
                             }
                             Row(
@@ -1935,7 +1941,7 @@ fun NaviScreenInner() {
                         Box(Modifier.width(if (carHeadUnitDisplay) 92.dp else 80.dp).height(if (carHeadUnitDisplay) 82.dp else 72.dp)
                             .background(if (naviPatternPressed) Color(0xFFFFD700) else Color.Transparent)
                             .clickable(interactionSource = naviPatternSrc, indication = null) {
-                                if (demoMode) openMenuAndStopDemo(openNavi = true)
+                                if (demoMode) openMenuOrNavi(openNavi = true)
                                 else { Sfx.play(Sfx.CLICK); showSearch = true }
                             }, Alignment.Center) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1944,11 +1950,11 @@ fun NaviScreenInner() {
                             }
                         }
                     }
-                    3 -> BarBtn("MENU", sound = Sfx.CLICK) { openMenuAndStopDemo() }
+                    3 -> BarBtn("MENU", sound = Sfx.CLICK) { openMenuOrNavi() }
                 }
             } else {
                 BarBtn("MENU", sound = Sfx.MENU) {
-                openMenuAndStopDemo()
+                openMenuOrNavi()
             }
             Box(Modifier.width(1.dp).height(46.dp).background(Color(0xFFBFC3C7)))
             run {
@@ -2023,7 +2029,7 @@ fun NaviScreenInner() {
                 val naviPressed by naviSrc.collectIsPressedAsState()
                 val naviBg = if (naviPressed) Color(0xFFFFD700) else Color.Transparent
                 Box(Modifier.width(if (carHeadUnitDisplay) 92.dp else 80.dp).height(if (carHeadUnitDisplay) 82.dp else 72.dp).background(naviBg).clickable(interactionSource = naviSrc, indication = null) {
-                    if (demoMode) openMenuAndStopDemo(openNavi = true)
+                    if (demoMode) openMenuOrNavi(openNavi = true)
                     else { Sfx.play(Sfx.MENU); showSearch = true }
                 }, Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -2105,13 +2111,19 @@ fun NaviScreenInner() {
 
     if (showGuidanceSettings) {
         GuidanceSettingsScreen(
+            isDemoMode = demoMode,
             onClose = { showGuidanceSettings = false },
             onDemo = {
-                if (route != null) {
+                if (demoMode) {
+                    // デモだけ停止。ルートと案内地点は保持して通常GPS案内へ戻す。
+                    stopDemo()
+                    floatingNotice = "デモ走行を終了しました"
+                    showGuidanceSettings = false
+                } else if (route != null) {
                     resetRouteState()
                     demoMode = true
                     estimating = true
-                    floatingNotice = "デモ走行を開始します\nメニュー画面を表示するスイッチを押すと終了します"
+                    floatingNotice = "デモ走行を開始します\n案内設定から終了できます"
                     mv?.location?.updateSettings { enabled = false }
                     showGuidanceSettings = false
                 } else floatingNotice = "案内中のルートがありません"
@@ -3603,16 +3615,16 @@ private fun MapCountdownNumberMarker(
     val screen = remember(mapView, point, number, tick, gpsPoint) {
         runCatching { mapView.mapboxMap.pixelForCoordinate(point) }.getOrNull()
     } ?: return
-    if (screen.x < -48.0 || screen.y < -48.0 ||
-        screen.x > mapView.width + 48.0 || screen.y > mapView.height + 48.0) return
+    if (screen.x < -56.0 || screen.y < -56.0 ||
+        screen.x > mapView.width + 56.0 || screen.y > mapView.height + 56.0) return
     Box(
-        Modifier.offset { IntOffset(screen.x.toInt() - 18, screen.y.toInt() - 18) }
-            .size(36.dp)
+        Modifier.offset { IntOffset(screen.x.toInt() - 22, screen.y.toInt() - 22) }
+            .size(44.dp)
             .background(Color(0xE91B2735), CircleShape)
             .border(2.dp, Color.White, CircleShape),
         contentAlignment = Alignment.Center
     ) {
-        Text(number.toString(), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text(number.toString(), color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -4045,12 +4057,11 @@ private fun AlpineSearchPanel(
         }
         Box(
             Modifier.size(if (carHeadUnitDisplay) 66.dp else 58.dp)
-                .background(Color(0xFF07151D), RoundedCornerShape(11.dp))
-                .border(if (label == "ジャンル") 0.7.dp else 2.dp, edge, RoundedCornerShape(11.dp)),
+                .background(Color(0xFF07151D), RoundedCornerShape(8.dp)),
             contentAlignment = Alignment.Center
         ) {
             when (label) {
-                "住所" -> Canvas(Modifier.size(40.dp)) {
+                "住所" -> Canvas(Modifier.size(if (carHeadUnitDisplay) 50.dp else 46.dp)) {
                     val w = size.width; val h = size.height
                     val pin = Path().apply {
                         moveTo(w * .5f, h * .96f)
@@ -4063,8 +4074,8 @@ private fun AlpineSearchPanel(
                     drawCircle(Color(0xFF07151D), radius = size.minDimension * .105f,
                         center = Offset(w * .5f, h * .32f))
                 }
-                "名称" -> Text("あ", color = Color(0xFFE66BFF), fontSize = 39.sp, fontWeight = FontWeight.Bold)
-                "電話番号" -> Canvas(Modifier.size(40.dp).graphicsLayer(scaleX = -1f)) {
+                "名称" -> Text("あ", color = Color(0xFFE66BFF), fontSize = if (carHeadUnitDisplay) 48.sp else 44.sp, fontWeight = FontWeight.Bold)
+                "電話番号" -> Canvas(Modifier.size(if (carHeadUnitDisplay) 50.dp else 46.dp).graphicsLayer(scaleX = -1f)) {
                     // 受話器のスピーカー・マイク側が左に来るよう左右反転。緑の配色と40dpサイズはタイルに合わせる。
                     val handset = Path().apply {
                         moveTo(size.width * .20f, size.height * .13f)
@@ -4094,7 +4105,7 @@ private fun AlpineSearchPanel(
                 "周辺" -> Image(
                     painter = painterResource(R.drawable.alpine_puck),
                     contentDescription = null,
-                    modifier = Modifier.size(42.dp),
+                    modifier = Modifier.size(if (carHeadUnitDisplay) 52.dp else 48.dp),
                     colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color(0xFFFF3030))
                 )
                 "ジャンル" -> Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
@@ -4121,6 +4132,15 @@ private fun AlpineSearchPanel(
     }
     @Composable
     fun tile(label: String, icon: String, square: Boolean = false, tileSize: Dp? = null, action: () -> Unit) {
+        val tileEdge = when (label) {
+            "住所" -> Color(0xFF42E6D2)
+            "名称" -> Color(0xFFD77BFF)
+            "自宅" -> Color(0xFF167BFF)
+            "電話番号" -> Color(0xFF36D66B)
+            "周辺" -> Color(0xFFFF4545)
+            "ジャンル" -> Color.White
+            else -> Color(0xFF6BCBFF)
+        }
         val tileModifier = when {
             tileSize != null -> Modifier.size(tileSize)
             square -> Modifier.fillMaxWidth().aspectRatio(1f)
@@ -4128,7 +4148,7 @@ private fun AlpineSearchPanel(
         }
         Column(tileModifier.padding(if (carHeadUnitDisplay) 4.dp else 3.dp)
             .background(Color(0xA0182433), RoundedCornerShape(7.dp))
-            .border(1.dp, Color(0xFF4C718C), RoundedCornerShape(7.dp))
+            .border(2.dp, tileEdge, RoundedCornerShape(7.dp))
             .clickable(onClick = { Sfx.play(Sfx.CLICK); action() })
             .padding(if (carHeadUnitDisplay) 8.dp else 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -4834,7 +4854,9 @@ private fun DisplayModePreview(mode: String) {
 
 
 @Composable
-private fun GuidanceSettingsScreen(onClose: () -> Unit, onDemo: () -> Unit, onIcSettings: () -> Unit) {
+private fun GuidanceSettingsScreen(
+    isDemoMode: Boolean, onClose: () -> Unit, onDemo: () -> Unit, onIcSettings: () -> Unit
+) {
     Box(Modifier.fillMaxSize().background(Color(0xB8000000)), contentAlignment = Alignment.Center) {
         Column(
             Modifier.fillMaxWidth(0.96f).fillMaxHeight(0.94f)
@@ -4873,7 +4895,8 @@ private fun GuidanceSettingsScreen(onClose: () -> Unit, onDemo: () -> Unit, onIc
                         Text("DEMO", color = Color(0xFF4FD8FF), fontSize = 23.sp, fontWeight = FontWeight.Black)
                     }
                     Spacer(Modifier.height(12.dp))
-                    Text("デモ走行", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(if (isDemoMode) "デモ走行終了" else "デモ走行",
+                        color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 }
                 Column(
                     Modifier.weight(1f).fillMaxHeight(0.78f)
