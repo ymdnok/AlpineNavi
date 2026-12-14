@@ -4024,15 +4024,6 @@ private fun AlpineSearchPanel(
     }
     @Composable
     fun SearchMenuIcon(label: String, fallback: String) {
-        val edge = when (label) {
-            "住所" -> Color(0xFF42E6D2)
-            "名称" -> Color(0xFFD77BFF)
-            "自宅" -> Color.Transparent
-            "電話番号" -> Color(0xFF36D66B)
-            "周辺" -> Color(0xFFFF4545)
-            "ジャンル" -> Color.White
-            else -> Color(0xFF6BCBFF)
-        }
         if (label == "自宅") {
             Canvas(Modifier.size(58.dp)) {
                 val w = size.width
@@ -4076,7 +4067,7 @@ private fun AlpineSearchPanel(
                 }
                 "名称" -> Text("あ", color = Color(0xFFE66BFF), fontSize = if (carHeadUnitDisplay) 48.sp else 44.sp, fontWeight = FontWeight.Bold)
                 "電話番号" -> Canvas(Modifier.size(if (carHeadUnitDisplay) 50.dp else 46.dp).graphicsLayer(scaleX = -1f)) {
-                    // 受話器のスピーカー・マイク側が左に来るよう左右反転。緑の配色と40dpサイズはタイルに合わせる。
+                    // 受話器のスピーカー・マイク側が左に来るよう左右反転。緑の配色と拡大後のサイズを維持する。
                     val handset = Path().apply {
                         moveTo(size.width * .20f, size.height * .13f)
                         cubicTo(size.width * .10f, size.height * .22f, size.width * .12f, size.height * .43f,
