@@ -1,0 +1,421 @@
+package com.example.alpinenavi
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+/**
+ * OpenStreetMap / Overpass provider for route-related motorway facilities.
+ *
+ * OSM is community-maintained. It does not consistently distinguish Japanese
+ * SA from PA, so services/rest areas are intentionally labelled REST_AREA.
+ * Direction and amenities remain unknown unless explicitly tagged on the feature.
+ */
+class OpenStreetMapHighwayProvider(
+    private val endpoint: String = "https://overpass-api.de/api/interpreter"
+) : HighwayFacilityProvider {
+
+    override suspend fun findAlongRoute(route: Route): HighwayFacilityLookup =
+        withContext(Dispatchers.IO) {
+            if (route.pts.size < 2) {
+                return@withContext HighwayFacilityLookup(
+                    FacilityLookupStatus.AVAILABLE,
+                    message = "ルート形状がありません"
+                )
+            }
+            try {
+                val cumulative = if (route.cum.size == route.pts.size &&
+                    route.cum.firstOrNull()?.let { it.isFinite() && it >= 0.0 } == true &&
+                    route.cum.zipWithNext().all { it.second.isFinite() && it.second >= it.first }
+                ) route.cum else buildList {
+                    add(0.0)
+                    for (i in 1 until route.pts.size) add(last() + dm(route.pts[i - 1], route.pts[i]))
+                }
+                val sampleIndices = buildList {
+                    add(0)
+                    var lastAdded = 0
+                    for (i in 1 until route.pts.lastIndex) {
+                        if (cumulative[i] - cumulative[lastAdded] >= SAMPLE_SPACING_METERS) {
+                            add(i)
+                            lastAdded = i
+                        }
+                    }
+                    if (last() != route.pts.lastIndex) add(route.pts.lastIndex)
+                }.distinct()
+
+                val elements = LinkedHashMap<String, JSONObject>()
+                for (batch in sampleIndices.chunked(MAX_SAMPLES_PER_REQUEST)) {
+                    val query = buildString {
+                        append("[out:json][timeout:25];(")
+                        for (index in batch) {
+                            val point = route.pts[index]
+                            val lat = point.latitude()
+                            val lon = point.longitude()
+                            append("nwr(around:$SEARCH_RADIUS_METERS,$lat,$lon)[highway=motorway_junction];")
+                            append("nwr(around:$SEARCH_RADIUS_METERS,$lat,$lon)[highway=services];")
+                            append("nwr(around:$SEARCH_RADIUS_METERS,$lat,$lon)[highway=rest_area];")
+                            append("nwr(around:$SEARCH_RADIUS_METERS,$lat,$lon)[amenity=rest_area];")
+                            append("nwr(around:$SEARCH_RADIUS_METERS,$lat,$lon)[amenity=parking][parking=services];")
+                            // Some Japanese SA/PA objects are mapped as named POIs
+                            // without highway=services / amenity=rest_area tags.
+                            append("nwr(around:$SEARCH_RADIUS_METERS,$lat,$lon)[name~\"サービスエリア|パーキングエリア|ＳＡ|ＰＡ|\\bSA\\b|\\bPA\\b\",i];")
+                            append("nwr(around:$SEARCH_RADIUS_METERS,$lat,$lon)[name:ja~\"サービスエリア|パーキングエリア|ＳＡ|ＰＡ|\\bSA\\b|\\bPA\\b\",i];")
+                            append("nwr(around:$SEARCH_RADIUS_METERS,$lat,$lon)[official_name~\"サービスエリア|パーキングエリア|ＳＡ|ＰＡ|\\bSA\\b|\\bPA\\b\",i];")
+                            append("nwr(around:$SEARCH_RADIUS_METERS,$lat,$lon)[short_name~\"サービスエリア|パーキングエリア|ＳＡ|ＰＡ|\\bSA\\b|\\bPA\\b\",i];")
+                        }
+                        append(");out center tags;")
+                    }
+                    val response = postQuery(query)
+                    val array = response.optJSONArray("elements") ?: continue
+                    for (i in 0 until array.length()) {
+                        val element = array.optJSONObject(i) ?: continue
+                        val type = element.optString("type")
+                        val id = element.optLong("id", -1L)
+                        if (id > 0 && type.isNotBlank()) elements["$type/$id"] = element
+                    }
+                }
+
+                val candidateElementCount = elements.size
+                val facilities = elements.mapNotNull { (osmId, element) ->
+                    val tags = element.optJSONObject("tags") ?: return@mapNotNull null
+                    val highwayTag = tags.optString("highway")
+                    val amenityTag = tags.optString("amenity")
+                    val parkingTag = tags.optString("parking")
+                    val taggedName = sequenceOf("name:ja", "name", "official_name", "short_name", "alt_name", "ref")
+                        .map { tags.optString(it).trim() }
+                        .firstOrNull { it.isNotBlank() }
+                    val facilityType = when {
+                        highwayTag == "motorway_junction" -> if (
+                            Regex("(JCT|ジャンクション)", RegexOption.IGNORE_CASE)
+                                .containsMatchIn(taggedName.orEmpty())
+                        ) HighwayFacilityType.JCT else HighwayFacilityType.IC
+                        highwayTag == "services" || highwayTag == "rest_area" ||
+                            amenityTag == "rest_area" ||
+                            (amenityTag == "parking" && parkingTag == "services") ||
+                            isJapaneseRestAreaName(taggedName.orEmpty()) ->
+                            classifyRestAreaType(taggedName.orEmpty())
+                        else -> return@mapNotNull null
+                    }
+                    // OSMの休憩施設ポリゴンには名称が付いていない場合がある。
+                    // 名前がないことだけを理由に施設レコードを捨てない。
+                    val name = taggedName ?: when (facilityType) {
+                        HighwayFacilityType.SA -> "SA（名称未登録）"
+                        HighwayFacilityType.PA -> "PA（名称未登録）"
+                        HighwayFacilityType.REST_AREA -> "休憩施設（名称未登録）"
+                        else -> return@mapNotNull null
+                    }
+                    val center = element.optJSONObject("center")
+                    val lat = if (element.has("lat")) element.optDouble("lat", Double.NaN)
+                        else center?.optDouble("lat", Double.NaN) ?: Double.NaN
+                    val lon = if (element.has("lon")) element.optDouble("lon", Double.NaN)
+                        else center?.optDouble("lon", Double.NaN) ?: Double.NaN
+                    if (!lat.isFinite() || !lon.isFinite()) return@mapNotNull null
+
+                    val amenities = buildList {
+                        val sourceUrl = "https://www.openstreetmap.org/$osmId"
+                        fun record(amenity: HighwayAmenity, presence: FacilityPresence) {
+                            add(
+                                HighwayAmenityInfo(
+                                    amenity = amenity,
+                                    presence = presence,
+                                    sourceName = "OpenStreetMap",
+                                    sourceUrl = sourceUrl
+                                )
+                            )
+                        }
+                        fun yesNoTag(amenity: HighwayAmenity, key: String) {
+                            when (tags.optString(key).lowercase()) {
+                                "yes" -> record(amenity, FacilityPresence.PRESENT)
+                                "no" -> record(amenity, FacilityPresence.ABSENT)
+                            }
+                        }
+
+                        val amenityTag = tags.optString("amenity")
+                        val shopTag = tags.optString("shop")
+                        if (amenityTag == "fuel") {
+                            record(HighwayAmenity.GAS_STATION, FacilityPresence.PRESENT)
+                        } else yesNoTag(HighwayAmenity.GAS_STATION, "fuel")
+
+                        if (amenityTag == "restaurant" || amenityTag == "fast_food") {
+                            record(HighwayAmenity.RESTAURANT, FacilityPresence.PRESENT)
+                        } else yesNoTag(HighwayAmenity.RESTAURANT, "restaurant")
+
+                        when {
+                            shopTag == "convenience" ->
+                                record(HighwayAmenity.CONVENIENCE_STORE, FacilityPresence.PRESENT)
+                            shopTag.isNotBlank() && shopTag != "no" ->
+                                record(HighwayAmenity.SHOP, FacilityPresence.PRESENT)
+                            shopTag == "no" ->
+                                record(HighwayAmenity.SHOP, FacilityPresence.ABSENT)
+                        }
+                        yesNoTag(HighwayAmenity.PARK_AND_REST, "picnic_table")
+                        yesNoTag(HighwayAmenity.RESTROOM, "toilets")
+                        yesNoTag(HighwayAmenity.SHOWER, "shower")
+                        yesNoTag(HighwayAmenity.DRINKING_WATER, "drinking_water")
+                        if (amenityTag == "atm") {
+                            record(HighwayAmenity.ATM, FacilityPresence.PRESENT)
+                        } else yesNoTag(HighwayAmenity.ATM, "atm")
+                        if (amenityTag == "vending_machine") {
+                            record(HighwayAmenity.VENDING_MACHINE, FacilityPresence.PRESENT)
+                        } else yesNoTag(HighwayAmenity.VENDING_MACHINE, "vending_machine")
+
+                        // Explicit yes/no tags are authoritative; untagged items stay UNKNOWN.
+                        HighwayAmenity.entries
+                            .filter { amenity -> none { it.amenity == amenity } }
+                            .forEach { amenity -> record(amenity, FacilityPresence.UNKNOWN) }
+                    }
+
+                    HighwayFacility(
+                        facilityId = osmId,
+                        sourceName = "OpenStreetMap",
+                        name = name,
+                        roadName = tags.optString("ref").takeIf { it.isNotBlank() },
+                        direction = tags.optString("direction:ja").takeIf { it.isNotBlank() }
+                            ?: tags.optString("direction").takeIf { it.isNotBlank() }
+                            ?: directionFromName(name),
+                        type = facilityType,
+                        latitude = lat,
+                        longitude = lon,
+                        amenities = amenities,
+                        sourceUrl = "https://www.openstreetmap.org/$osmId"
+                    )
+                }.distinctBy { it.facilityId }
+
+                val facilitiesWithNearbyAmenities = attachNearbyAmenities(facilities)
+
+                // OSM service/rest areas are often mapped as building/site
+                // polygons. "out center" returns their centroid, which can sit
+                // farther from the carriageway than an IC/JCT point. Give only
+                // these facilities a modestly wider tolerance; the shared matcher
+                // still rejects clearly opposite-side facilities on Japanese roads.
+                val routeJoints = matchFacilitiesToRoute(
+                    facilitiesWithNearbyAmenities.filter {
+                        it.type == HighwayFacilityType.IC || it.type == HighwayFacilityType.JCT
+                    },
+                    route,
+                    MAX_JOINT_DISTANCE_METERS
+                )
+                val routeRestAreas = matchFacilitiesToRoute(
+                    facilitiesWithNearbyAmenities.filter {
+                        it.type == HighwayFacilityType.SA ||
+                            it.type == HighwayFacilityType.PA ||
+                            it.type == HighwayFacilityType.REST_AREA
+                    },
+                    route,
+                    MAX_REST_AREA_DISTANCE_METERS
+                )
+                val matched = (routeJoints + routeRestAreas)
+                    .distinctBy { it.sourceName to it.facilityId }
+                    .sortedBy { it.routeProgressMeters }
+
+                HighwayFacilityLookup(
+                    status = FacilityLookupStatus.AVAILABLE,
+                    facilities = matched,
+                    message = "OSM候補 ${candidateElementCount}件 / 施設判定 ${facilities.size}件 / ルート照合 ${matched.size}件 / © OpenStreetMap contributors"
+                )
+            } catch (error: Exception) {
+                HighwayFacilityLookup(
+                    status = FacilityLookupStatus.FAILED,
+                    message = error.message ?: "OpenStreetMapデータを取得できませんでした"
+                )
+            }
+        }
+
+
+    /**
+     * Japanese OSM often maps toilets, shops and vending machines as separate
+     * POIs inside a service-area site instead of putting their tags on the
+     * highway=services polygon. Query a small radius around each known facility
+     * and attach a POI only when one facility is clearly its nearest candidate.
+     * This adds confirmed PRESENT data only; it never infers ABSENT.
+     */
+    private fun attachNearbyAmenities(
+        facilities: List<HighwayFacility>
+    ): List<HighwayFacility> {
+        if (facilities.isEmpty()) return facilities
+        // Nearby amenities belong to SA/PA/rest areas, never to an IC or JCT.
+        val serviceAreaIndices = facilities.indices.filter { index ->
+            facilities[index].type in setOf(
+                HighwayFacilityType.SA,
+                HighwayFacilityType.PA,
+                HighwayFacilityType.REST_AREA
+            )
+        }
+        if (serviceAreaIndices.isEmpty()) return facilities
+
+        data class PoiAmenity(
+            val id: String,
+            val latitude: Double,
+            val longitude: Double,
+            val amenity: HighwayAmenity
+        )
+
+        val pois = LinkedHashMap<String, PoiAmenity>()
+        for (batch in serviceAreaIndices.chunked(12)) {
+            val query = buildString {
+                append("[out:json][timeout:25];(")
+                for (index in batch) {
+                    val facility = facilities[index]
+                    val lat = facility.latitude ?: continue
+                    val lon = facility.longitude ?: continue
+                    append("nwr(around:300,$lat,$lon)[amenity~\"^(fuel|restaurant|fast_food|toilets|atm|vending_machine|drinking_water|shower)$\"];")
+                    append("nwr(around:300,$lat,$lon)[shop];")
+                    append("nwr(around:300,$lat,$lon)[drinking_water=yes];")
+                    append("nwr(around:300,$lat,$lon)[shower=yes];")
+                    append("nwr(around:300,$lat,$lon)[picnic_table=yes];")
+                }
+                append(");out center tags;")
+            }
+            val array = postQuery(query).optJSONArray("elements") ?: continue
+            for (i in 0 until array.length()) {
+                val element = array.optJSONObject(i) ?: continue
+                val id = "${element.optString("type")}/${element.optLong("id", -1L)}"
+                val tags = element.optJSONObject("tags") ?: continue
+                val amenityTag = tags.optString("amenity")
+                val shopTag = tags.optString("shop")
+                val amenity = when {
+                    amenityTag == "fuel" || tags.optString("fuel") == "yes" ->
+                        HighwayAmenity.GAS_STATION
+                    amenityTag == "restaurant" || amenityTag == "fast_food" ->
+                        HighwayAmenity.RESTAURANT
+                    amenityTag == "toilets" || tags.optString("toilets") == "yes" ->
+                        HighwayAmenity.RESTROOM
+                    amenityTag == "atm" || tags.optString("atm") == "yes" ->
+                        HighwayAmenity.ATM
+                    amenityTag == "vending_machine" ->
+                        HighwayAmenity.VENDING_MACHINE
+                    amenityTag == "drinking_water" || tags.optString("drinking_water") == "yes" ->
+                        HighwayAmenity.DRINKING_WATER
+                    amenityTag == "shower" || tags.optString("shower") == "yes" ->
+                        HighwayAmenity.SHOWER
+                    tags.optString("picnic_table") == "yes" ->
+                        HighwayAmenity.PARK_AND_REST
+                    shopTag == "convenience" ->
+                        HighwayAmenity.CONVENIENCE_STORE
+                    shopTag.isNotBlank() && shopTag != "no" ->
+                        HighwayAmenity.SHOP
+                    else -> null
+                } ?: continue
+                val center = element.optJSONObject("center")
+                val lat = if (element.has("lat")) element.optDouble("lat", Double.NaN)
+                    else center?.optDouble("lat", Double.NaN) ?: Double.NaN
+                val lon = if (element.has("lon")) element.optDouble("lon", Double.NaN)
+                    else center?.optDouble("lon", Double.NaN) ?: Double.NaN
+                if (id.endsWith("/-1") || !lat.isFinite() || !lon.isFinite()) continue
+                pois[id] = PoiAmenity(id, lat, lon, amenity)
+            }
+        }
+
+        val additions = Array(facilities.size) { mutableListOf<HighwayAmenityInfo>() }
+        for (poi in pois.values) {
+            val ranked = serviceAreaIndices.mapNotNull { index ->
+                val facility = facilities[index]
+                val lat = facility.latitude ?: return@mapNotNull null
+                val lon = facility.longitude ?: return@mapNotNull null
+                index to distanceMeters(lat, lon, poi.latitude, poi.longitude)
+            }.sortedBy { it.second }
+            val nearest = ranked.firstOrNull() ?: continue
+            if (nearest.second > 300.0) continue
+            // If another SA/PA is almost equally close, do not guess which site owns it.
+            if (ranked.getOrNull(1)?.let { it.second - nearest.second < 60.0 } == true) continue
+            additions[nearest.first] += HighwayAmenityInfo(
+                amenity = poi.amenity,
+                presence = FacilityPresence.PRESENT,
+                sourceName = "OpenStreetMap",
+                sourceUrl = "https://www.openstreetmap.org/${poi.id}"
+            )
+        }
+
+        return facilities.mapIndexed { index, facility ->
+            if (additions[index].isEmpty()) facility
+            else {
+                val merged = (facility.amenities + additions[index])
+                    .groupBy { it.amenity }
+                    .map { (_, entries) ->
+                        entries.firstOrNull { it.presence == FacilityPresence.PRESENT }
+                            ?: entries.first()
+                    }
+                facility.copy(amenities = merged)
+            }
+        }
+    }
+
+    private fun distanceMeters(
+        lat1: Double,
+        lon1: Double,
+        lat2: Double,
+        lon2: Double
+    ): Double {
+        val earthRadius = 6371000.0
+        val dLat = Math.toRadians(lat2 - lat1)
+        val dLon = Math.toRadians(lon2 - lon1)
+        val a = kotlin.math.sin(dLat / 2.0) * kotlin.math.sin(dLat / 2.0) +
+            kotlin.math.cos(Math.toRadians(lat1)) * kotlin.math.cos(Math.toRadians(lat2)) *
+            kotlin.math.sin(dLon / 2.0) * kotlin.math.sin(dLon / 2.0)
+        return earthRadius * 2.0 * kotlin.math.atan2(kotlin.math.sqrt(a), kotlin.math.sqrt(1.0 - a))
+    }
+
+    private fun postQuery(query: String): JSONObject {
+        val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 15000
+            readTimeout = 35000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
+            setRequestProperty("User-Agent", "AlpineNavi/0.1 (Android highway facility lookup)")
+        }
+        try {
+            val payload = "data=" + URLEncoder.encode(query, "UTF-8")
+            connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) {
+                throw IllegalStateException("Overpass HTTP $code: ${body.take(300)}")
+            }
+            return JSONObject(body)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private companion object {
+        const val SAMPLE_SPACING_METERS = 3000.0
+        const val SEARCH_RADIUS_METERS = 3500
+        const val MAX_SAMPLES_PER_REQUEST = 16
+        const val MAX_JOINT_DISTANCE_METERS = 250.0
+        const val MAX_REST_AREA_DISTANCE_METERS = 5000.0
+    }
+}
+
+/**
+ * Japanese OSM SA/PA mapping may use one shared services polygon for both
+ * directions. Classify SA vs PA only when the feature name says so; otherwise
+ * keep the generic type instead of assuming every services polygon is an SA.
+ */
+private fun isJapaneseRestAreaName(name: String): Boolean {
+    val normalized = name.replace(" ", "").replace("　", "")
+    return Regex("サービスエリア|パーキングエリア|ＳＡ|ＰＡ|(?:^|[^A-Za-z])SA(?:$|[^A-Za-z])|(?:^|[^A-Za-z])PA(?:$|[^A-Za-z])",
+        RegexOption.IGNORE_CASE).containsMatchIn(normalized)
+}
+
+private fun classifyRestAreaType(name: String): HighwayFacilityType {
+    val normalized = name.replace(" ", "").replace("　", "")
+    return when {
+        Regex("(?:^|[^A-Za-z])PA(?:$|[^A-Za-z])|パーキングエリア|ＰＡ", RegexOption.IGNORE_CASE)
+            .containsMatchIn(normalized) -> HighwayFacilityType.PA
+        Regex("(?:^|[^A-Za-z])SA(?:$|[^A-Za-z])|サービスエリア|ＳＡ", RegexOption.IGNORE_CASE)
+            .containsMatchIn(normalized) -> HighwayFacilityType.SA
+        else -> HighwayFacilityType.REST_AREA
+    }
+}
+
+/** Use only an explicit up/down marker present in the OSM feature name. */
+private fun directionFromName(name: String): String? = when {
+    Regex("[（(]下り(?:線)?[）)]|下り線?$").containsMatchIn(name) -> "下り"
+    Regex("[（(]上り(?:線)?[）)]|上り線?$").containsMatchIn(name) -> "上り"
+    else -> null
+}

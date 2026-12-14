@@ -1,0 +1,212 @@
+package com.example.alpinenavi
+
+/**
+ * Highway facility data contract.
+ *
+ * A facility is identified by a stable source-specific ID. Amenities belong to that
+ * facility record; callers must never merge amenities by display name or proximity.
+ * No hours-of-operation data is stored because the highway UI does not need it.
+ */
+enum class HighwayFacilityType {
+    IC,
+    SMART_IC,
+    JCT,
+    SA,
+    PA,
+    /** OSM service/rest area where SA vs PA is not explicitly verified. */
+    REST_AREA
+}
+
+enum class HighwayAmenity {
+    GAS_STATION,
+    RESTAURANT,
+    SHOP,
+    CONVENIENCE_STORE,
+    PARK_AND_REST,
+    RESTROOM,
+    SHOWER,
+    DRINKING_WATER,
+    ATM,
+    VENDING_MACHINE
+}
+
+/**
+ * PRESENT and ABSENT must only be emitted when supported by the source.
+ * UNKNOWN means the source did not provide enough information; it is not absence.
+ */
+enum class FacilityPresence {
+    PRESENT,
+    ABSENT,
+    UNKNOWN
+}
+
+data class HighwayAmenityInfo(
+    val amenity: HighwayAmenity,
+    val presence: FacilityPresence,
+    val sourceName: String? = null,
+    val sourceUrl: String? = null,
+    val verifiedAtEpochMillis: Long? = null
+)
+
+data class HighwayFacility(
+    /** Stable ID from the source/provider, unique at least within sourceName. */
+    val facilityId: String,
+    val sourceName: String,
+    val name: String,
+    val roadName: String? = null,
+    /** Examples: UP, DOWN, INBOUND, OUTBOUND. Keep null when not verified. */
+    val direction: String? = null,
+    val type: HighwayFacilityType,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    /** Distance along the selected route, populated only after route matching. */
+    val routeProgressMeters: Double? = null,
+    val amenities: List<HighwayAmenityInfo> = emptyList(),
+    val sourceUrl: String? = null
+) {
+    init {
+        require(facilityId.isNotBlank()) { "facilityId must not be blank" }
+        require(sourceName.isNotBlank()) { "sourceName must not be blank" }
+        require(name.isNotBlank()) { "name must not be blank" }
+        require((latitude == null) == (longitude == null)) {
+            "latitude and longitude must either both be set or both be null"
+        }
+        require(latitude == null || latitude in -90.0..90.0) { "invalid latitude" }
+        require(longitude == null || longitude in -180.0..180.0) { "invalid longitude" }
+        require(routeProgressMeters == null || (routeProgressMeters.isFinite() && routeProgressMeters >= 0.0)) {
+            "routeProgressMeters must be finite and not negative"
+        }
+        require(amenities.map { it.amenity }.distinct().size == amenities.size) {
+            "each amenity may only appear once per facility"
+        }
+    }
+}
+
+enum class FacilityLookupStatus {
+    /** A source returned data; the list may legitimately be empty. */
+    AVAILABLE,
+    /** No approved/implemented data provider is configured. */
+    NOT_CONFIGURED,
+    /** A configured provider failed. */
+    FAILED
+}
+
+data class HighwayFacilityLookup(
+    val status: FacilityLookupStatus,
+    val facilities: List<HighwayFacility> = emptyList(),
+    val message: String? = null
+) {
+    init {
+        require(status == FacilityLookupStatus.AVAILABLE || facilities.isEmpty()) {
+            "Facilities must not be shown when lookup did not succeed"
+        }
+        require(facilities.map { it.sourceName to it.facilityId }.distinct().size == facilities.size) {
+            "Duplicate facility IDs from the same source"
+        }
+    }
+}
+
+/**
+ * Provider boundary for route-matched highway facility datasets, including OpenStreetMap.
+ *
+ * Implementations must return only facilities confirmed to lie on the selected route.
+ * They must not infer missing amenities or use opening hours as a display dependency.
+ */
+interface HighwayFacilityProvider {
+    suspend fun findAlongRoute(route: Route): HighwayFacilityLookup
+}
+
+/** Only confirmed PRESENT amenities should produce an icon in the highway UI. */
+fun HighwayFacility.visibleAmenities(): List<HighwayAmenity> =
+    amenities.filter { it.presence == FacilityPresence.PRESENT }.map { it.amenity }
+
+/**
+ * Stable route ordering for facilities already matched by a provider.
+ * Unknown route positions are excluded rather than guessed from list order.
+ */
+fun orderFacilitiesAlongRoute(facilities: List<HighwayFacility>): List<HighwayFacility> =
+    facilities.filter { it.routeProgressMeters != null }
+        .sortedBy { it.routeProgressMeters }
+
+/**
+ * Attach route progress to source-verified facilities using their coordinates.
+ *
+ * Each facility is projected onto the nearest segment of the selected route.
+ * Facilities farther than maxDistanceMeters are excluded, rather than being
+ * assigned an approximate position. The route's own cumulative distances are
+ * used when available; otherwise they are calculated from its geometry.
+ */
+fun matchFacilitiesToRoute(
+    facilities: List<HighwayFacility>,
+    route: Route,
+    maxDistanceMeters: Double = 250.0
+): List<HighwayFacility> {
+    require(maxDistanceMeters.isFinite() && maxDistanceMeters >= 0.0) {
+        "maxDistanceMeters must be finite and not negative"
+    }
+    if (route.pts.size < 2) return emptyList()
+
+    // Reject malformed cumulative distances; recompute them from route geometry.
+    val suppliedCumulativeIsValid = route.cum.size == route.pts.size &&
+        route.cum.firstOrNull()?.let { it.isFinite() && it >= 0.0 } == true &&
+        route.cum.zipWithNext().all { pair ->
+            val previous = pair.first
+            val current = pair.second
+            current.isFinite() && current >= previous
+        }
+
+    val cumulative = if (suppliedCumulativeIsValid) {
+        route.cum
+    } else {
+        buildList {
+            add(0.0)
+            for (i in 1 until route.pts.size) {
+                add(last() + dm(route.pts[i - 1], route.pts[i]))
+            }
+        }
+    }
+
+    return facilities.mapNotNull { facility ->
+        val lat = facility.latitude ?: return@mapNotNull null
+        val lon = facility.longitude ?: return@mapNotNull null
+        var bestDistance = Double.POSITIVE_INFINITY
+        var bestProgress: Double? = null
+        var bestSignedSideMeters = 0.0
+
+        for (i in 0 until route.pts.lastIndex) {
+            val a = route.pts[i]
+            val b = route.pts[i + 1]
+            // Local equirectangular projection in meters; adequate for short
+            // route segments and avoids treating latitude/longitude as meters.
+            val meanLatRad = Math.toRadians((a.latitude() + b.latitude() + lat) / 3.0)
+            val metersPerLon = 111_320.0 * kotlin.math.cos(meanLatRad)
+            val metersPerLat = 110_540.0
+            val bx = (b.longitude() - a.longitude()) * metersPerLon
+            val by = (b.latitude() - a.latitude()) * metersPerLat
+            val px = (lon - a.longitude()) * metersPerLon
+            val py = (lat - a.latitude()) * metersPerLat
+            val lengthSquared = bx * bx + by * by
+            val segmentLength = kotlin.math.sqrt(lengthSquared)
+            if (segmentLength < 0.01) continue
+            val t = ((px * bx + py * by) / lengthSquared).coerceIn(0.0, 1.0)
+            val dx = px - t * bx
+            val dy = py - t * by
+            val distance = kotlin.math.sqrt(dx * dx + dy * dy)
+
+            if (distance < bestDistance) {
+                bestDistance = distance
+                bestProgress = cumulative[i] + (cumulative[i + 1] - cumulative[i]) * t
+                // Positive is left of the route direction; negative is right.
+                bestSignedSideMeters = (bx * py - by * px) / segmentLength
+            }
+        }
+
+        // 日本のSA/PAは上下線で敷地ポリゴンを共有する場合がある。
+        // ポリゴン中心が走行車線の右側に出ても、反対車線専用とは限らないため
+        // 左右位置だけで除外せず、ルートからの距離で判定する。
+        if (!bestDistance.isFinite() ||
+            bestDistance > maxDistanceMeters || bestProgress == null || !bestProgress.isFinite()
+        ) null else facility.copy(routeProgressMeters = bestProgress)
+    }.sortedBy { it.routeProgressMeters }
+}
+

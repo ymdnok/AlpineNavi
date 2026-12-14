@@ -14,8 +14,26 @@ data class Step(
     val signals: Int = 0, val corners: Int = 0, val turnSignal: Boolean = false,
     val lanes: Int = 0, val highway: Boolean = false,
     val label: String = "", val exits: String = "", val along: Double = 0.0, val leg: Int = 0,
-    val interAlongs: List<Double> = emptyList()
+    val interAlongs: List<Double> = emptyList(),
+    val signalAlongs: List<Double> = emptyList(),
+    val cornerAlongs: List<Double> = emptyList()
 )
+
+// 音声案内と右パネルで同じ交差点列を参照する。
+// 信号のある交差点と、進入可能な枝道(entry=true)がある交差点を統合する。
+// 片方だけを選ぶと「信号がある案内地点では枝道を無視」してしまうため、
+// 同じ地点を距離20m以内で重複排除してから残数を数える。
+// 鉄道線路はDirectionsの自動車用intersections/entryに道路枝として含まれないため対象外。
+fun Step.countdownIntersectionCount(progressMeters: Double): Int {
+    val junctions = (signalAlongs + cornerAlongs)
+        .filter { it.isFinite() && it >= 0.0 }
+        .sorted()
+        .fold(mutableListOf<Double>()) { unique, along ->
+            if (unique.isEmpty() || along - unique.last() > 20.0) unique.add(along)
+            unique
+        }
+    return junctions.count { it > progressMeters + 5.0 }
+}
 
 data class Route(
     val pts: List<Point>, val sec: Double, val meters: Double, val steps: List<Step>, val dest: String,
@@ -93,7 +111,9 @@ suspend fun searchDestinations(q: String, near: Point?, token: String): List<Des
                 val lat = coordinates.optDouble(1, Double.NaN)
                 if (!lon.isFinite() || !lat.isFinite()) continue
                 val properties = feature.optJSONObject("properties") ?: continue
-                val name = properties.optString("name").takeIf { it.isNotBlank() } ?: q.trim()
+                // 実在名が返っていない候補は表示しない。検索語を施設名として捏造しない。
+                val name = properties.optString("name").trim()
+                if (name.isBlank()) continue
                 val address = properties.optString("full_address").takeIf { it.isNotBlank() }
                     ?: properties.optString("place_formatted").takeIf { it.isNotBlank() }.orEmpty()
                 val type = properties.optString("feature_type")
@@ -136,8 +156,10 @@ suspend fun searchNearbyDestinations(categoryId: String, near: Point, token: Str
                 val lat = coordinates.optDouble(1, Double.NaN)
                 if (!lon.isFinite() || !lat.isFinite()) continue
                 val properties = feature.optJSONObject("properties") ?: continue
-                val name = properties.optString("name_preferred")
-                    .takeIf { it.isNotBlank() } ?: properties.optString("name").ifBlank { "施設" }
+                // 名称がないPOIは候補に出さない(「施設」などの仮名を表示しない)。
+                val name = properties.optString("name_preferred").takeIf { it.isNotBlank() }
+                    ?: properties.optString("name").takeIf { it.isNotBlank() }
+                    ?: continue
                 val address = properties.optString("full_address").ifBlank {
                     properties.optString("place_formatted")
                 }
@@ -145,22 +167,90 @@ suspend fun searchNearbyDestinations(categoryId: String, near: Point, token: Str
                     properties.optString("feature_type", "poi")))
             }
             results.distinctBy { "${it.name}|${it.point.longitude()}|${it.point.latitude()}" }
+                .filter { dm(near, it.point) <= 500.0 }
                 .sortedBy { dm(near, it.point) }
         } finally {
             connection.disconnect()
         }
     }
 
-private class Ix(val loc: Point, val signal: Boolean, val tunnel: Boolean, val lanes: Int = 0, val motorway: Boolean = false)
+private class Ix(val loc: Point, val signal: Boolean, val tunnel: Boolean, val lanes: Int = 0, val motorway: Boolean = false, val hasCrossRoad: Boolean = false)
 
-private fun nearestIdx(pts: List<Point>, p: Point): Int {
-    var best = 0; var bd = Double.MAX_VALUE
-    for (i in pts.indices) {
-        val dx = pts[i].longitude() - p.longitude(); val dy = pts[i].latitude() - p.latitude()
-        val d = dx * dx + dy * dy
-        if (d < bd) { bd = d; best = i }
+private class RoutePointIndex(private val pts: List<Point>) {
+    private val cellSize = 0.002
+    private val buckets = HashMap<Long, MutableList<Int>>()
+    private var minX = 0
+    private var maxX = 0
+    private var minY = 0
+    private var maxY = 0
+    private fun cellX(lon: Double) = kotlin.math.floor((lon + 180.0) / cellSize).toInt()
+    private fun cellY(lat: Double) = kotlin.math.floor((lat + 90.0) / cellSize).toInt()
+    private fun key(x: Int, y: Int) = (x.toLong() shl 32) xor (y.toLong() and 0xffffffffL)
+
+    init {
+        if (pts.isNotEmpty()) {
+            minX = pts.minOf { cellX(it.longitude()) }
+            maxX = pts.maxOf { cellX(it.longitude()) }
+            minY = pts.minOf { cellY(it.latitude()) }
+            maxY = pts.maxOf { cellY(it.latitude()) }
+        }
+        pts.forEachIndexed { i, point ->
+            buckets.getOrPut(key(cellX(point.longitude()), cellY(point.latitude()))) { ArrayList() }.add(i)
+        }
     }
-    return best
+
+    // 近傍セルだけを探索し、探索範囲の外側が現在の最短距離より遠くなった時点で終了する。
+    // 長距離ルートでも、案内地点ごとに全ルート座標を走査しない。
+    fun nearest(p: Point): Int {
+        if (pts.isEmpty()) return 0
+        val qx = p.longitude()
+        val qy = p.latitude()
+        val cx = cellX(qx)
+        val cy = cellY(qy)
+        val cosLat = kotlin.math.cos(Math.toRadians(qy)).coerceAtLeast(0.01)
+        var best = 0
+        var bestD2 = Double.POSITIVE_INFINITY
+        val maxRing = maxOf(
+            kotlin.math.abs(minX - cx), kotlin.math.abs(maxX - cx),
+            kotlin.math.abs(minY - cy), kotlin.math.abs(maxY - cy)
+        )
+        for (ring in 0..maxRing) {
+            fun inspect(x: Int, y: Int) {
+                buckets[key(x, y)]?.forEach { i ->
+                    val point = pts[i]
+                    val dx = (point.longitude() - qx) * 111320.0 * cosLat
+                    val dy = (point.latitude() - qy) * 110540.0
+                    val d2 = dx * dx + dy * dy
+                    if (d2 < bestD2) { bestD2 = d2; best = i }
+                }
+            }
+            if (ring == 0) {
+                inspect(cx, cy)
+            } else {
+                val left = cx - ring
+                val right = cx + ring
+                val bottom = cy - ring
+                val top = cy + ring
+                for (x in left..right) {
+                    inspect(x, bottom)
+                    inspect(x, top)
+                }
+                for (y in (bottom + 1) until top) {
+                    inspect(left, y)
+                    inspect(right, y)
+                }
+            }
+            if (bestD2.isFinite()) {
+                val leftGap = (qx - ((cx - ring) * cellSize - 180.0)).coerceAtLeast(0.0) * 111320.0 * cosLat
+                val rightGap = (((cx + ring + 1) * cellSize - 180.0) - qx).coerceAtLeast(0.0) * 111320.0 * cosLat
+                val bottomGap = (qy - ((cy - ring) * cellSize - 90.0)).coerceAtLeast(0.0) * 110540.0
+                val topGap = (((cy + ring + 1) * cellSize - 90.0) - qy).coerceAtLeast(0.0) * 110540.0
+                val outsideD2 = minOf(leftGap * leftGap, rightGap * rightGap, bottomGap * bottomGap, topGap * topGap)
+                if (bestD2 <= outsideD2) return best
+            }
+        }
+        return best
+    }
 }
 
 private suspend fun fetchRouteRaw(
@@ -169,16 +259,33 @@ private suspend fun fetchRouteRaw(
 ): Route? {
     val mid = vias.joinToString("") { "${it.first.longitude()},${it.first.latitude()};" }
     val ex = if (exclude != null) "&exclude=$exclude" else ""
-    val j = JSONObject(getRouteResponse("https://api.mapbox.com/directions/v5/mapbox/driving/" +
+    val response = getRouteResponse("https://api.mapbox.com/directions/v5/mapbox/driving/" +
         "${from.longitude()},${from.latitude()};$mid${to.longitude()},${to.latitude()}" +
-        "?geometries=geojson&overview=full&steps=true&language=ja$ex$bq&access_token=$token"))
+        "?geometries=geojson&overview=full&steps=true&language=ja$ex$bq&access_token=$token")
+    // 長距離ルートは座標・交差点データが大きくなるため、JSON解析と距離計算をUIスレッドで実行しない。
+    return withContext(Dispatchers.Default) {
+    val j = JSONObject(response)
     val routes = j.optJSONArray("routes")
     val r = routes?.optJSONObject(0) ?: run {
         android.util.Log.e("RouteDebug", "Mapbox returned no routes: ${j.optString("message", "unknown error")}")
-        return null
+        return@withContext null
     }
     val co = r.getJSONObject("geometry").getJSONArray("coordinates")
-    val pts = List(co.length()) { Point.fromLngLat(co.getJSONArray(it).getDouble(0), co.getJSONArray(it).getDouble(1)) }
+    // ルート選択画面へ渡す前に、空・不正なGeometryを除外する。
+    if (co.length() < 2) {
+        android.util.Log.e("RouteDebug", "Mapbox returned an incomplete route geometry")
+        return@withContext null
+    }
+    val pts = List(co.length()) {
+        val coordinate = co.getJSONArray(it)
+        val lon = coordinate.getDouble(0)
+        val lat = coordinate.getDouble(1)
+        require(lon.isFinite() && lat.isFinite() && lon in -180.0..180.0 && lat in -90.0..90.0) {
+            "Invalid route coordinate at index $it"
+        }
+        Point.fromLngLat(lon, lat)
+    }
+    val pointIndex = RoutePointIndex(pts)
     val legs = r.getJSONArray("legs")
     val stepObjs = ArrayList<Pair<Int, JSONObject>>()
     for (lg in 0 until legs.length()) {
@@ -199,8 +306,16 @@ private suspend fun fetchRouteRaw(
                 if (cl.getString(c) == "tunnel") tun = true
                 if (cl.getString(c) == "motorway") mot = true
             }
+            // 「角」として数えるのは、進入・退出方向以外に進入可能な枝道がある交差点だけ。
+            // access制限で進入不可の枝道(entry=false)はカウントしない。
+            val entry = o.optJSONArray("entry")
+            val inIndex = o.optInt("in", -1)
+            val outIndex = o.optInt("out", -1)
+            val hasCrossRoad = entry != null && (0 until entry.length()).any { roadIndex ->
+                entry.optBoolean(roadIndex, false) && roadIndex != inIndex && roadIndex != outIndex
+            }
             Ix(Point.fromLngLat(l.getDouble(0), l.getDouble(1)), o.optBoolean("traffic_signal", false), tun,
-                o.optJSONArray("lanes")?.length() ?: 0, mot)
+                o.optJSONArray("lanes")?.length() ?: 0, mot, hasCrossRoad)
         }
     }
 
@@ -209,11 +324,18 @@ private suspend fun fetchRouteRaw(
     cum.add(0.0)
     for (k in 1 until pts.size) { acc += dm(pts[k - 1], pts[k]); cum.add(acc) }
 
+    // 自動車用ルートに通行不能と返されたステップが混在する場合は案内に使わない。
+    if (stepObjs.any { it.second.optString("mode") == "unaccessible" }) {
+        android.util.Log.e("RouteDebug", "Rejected route containing an unaccessible driving step")
+        return@withContext null
+    }
+
     val steps = List(stepObjs.size) { i ->
         val so = stepObjs[i].second
         val m = so.getJSONObject("maneuver")
         val l = m.getJSONArray("location")
-        val prev = if (i > 0) ixs[i - 1].drop(1) else emptyList()
+        val prevAll = if (i > 0) ixs[i - 1].drop(1) else emptyList()
+        val prevCorners = prevAll.filter { it.hasCrossRoad }
         val turnSig = ixs[i].firstOrNull()?.signal == true
         val leg = stepObjs[i].first
         val viaName = vias.getOrNull(leg)?.second ?: ""
@@ -221,13 +343,17 @@ private suspend fun fetchRouteRaw(
             if (leg < vias.size && m.optString("type") == "arrive") "${viaName}に到着しました".let { if (viaName.isEmpty()) "経由地に到着しました" else it } else m.getString("instruction"),
             Point.fromLngLat(l.getDouble(0), l.getDouble(1)),
             m.optString("type"), m.optString("modifier"),
-            prev.count { it.signal } + (if (turnSig) 1 else 0), prev.size + 1, turnSig,
-            ixs[i].firstOrNull()?.lanes ?: 0, i > 0 && ixs[i - 1].any { it.motorway },
+            prevAll.count { it.signal } + (if (turnSig) 1 else 0), prevCorners.size + 1, turnSig,
+            ixs[i].firstOrNull()?.lanes ?: 0,
+            // 高速道路クラスは当該ステップの交差点属性を優先し、境界で前後ステップも確認する。
+            ixs[i].any { it.motorway } || (i > 0 && ixs[i - 1].any { it.motorway }),
             leg = leg,
             label = so.optString("destinations").ifEmpty { so.optString("name") },
             exits = so.optString("exits"),
-            along = cum[nearestIdx(pts, Point.fromLngLat(l.getDouble(0), l.getDouble(1)))],
-            interAlongs = prev.map { cum[nearestIdx(pts, it.loc)] }
+            along = cum[pointIndex.nearest(Point.fromLngLat(l.getDouble(0), l.getDouble(1)))],
+            interAlongs = prevCorners.map { cum[pointIndex.nearest(it.loc)] },
+            signalAlongs = prevAll.filter { it.signal }.map { cum[pointIndex.nearest(it.loc)] },
+            cornerAlongs = prevCorners.map { cum[pointIndex.nearest(it.loc)] }
         )
     }
 
@@ -235,7 +361,7 @@ private suspend fun fetchRouteRaw(
     val tunnels = ArrayList<IntRange>()
     var start = -1
     for (list in ixs) for (x in list) {
-        val idx = nearestIdx(pts, x.loc)
+        val idx = pointIndex.nearest(x.loc)
         if (x.tunnel && start < 0) start = idx
         else if (!x.tunnel && start >= 0) { if (idx > start) tunnels.add(start..idx); start = -1 }
     }
@@ -244,8 +370,9 @@ private suspend fun fetchRouteRaw(
     val legMeters = (0 until legs.length()).map { legs.getJSONObject(it).getDouble("distance") }
     val legSec = (0 until legs.length()).map { legs.getJSONObject(it).getDouble("duration") }
 
-    return Route(pts, r.getDouble("duration"), r.getDouble("distance"), steps, name, tunnels, cum,
+    Route(pts, r.getDouble("duration"), r.getDouble("distance"), steps, name, tunnels, cum,
         vias, legMeters, legSec)
+    }
 }
 
 /** 進行方向(bearing)を渡すと、今走っている道と同じ向きの道を優先して探す。失敗したら向きなしでやり直す */
@@ -261,14 +388,275 @@ suspend fun fetchRoute(
     return fetchRouteRaw(from, to, name, token, "", vias, exclude)
 }
 
+
+/** 選択した入口ICから、元ルートの同じ進行方向の区間へ接続する。 */
+private fun routePointAtProgress(route: Route, progressMeters: Double): Pair<Point, Int>? {
+    if (route.pts.size < 2) return null
+    val cumulative = if (route.cum.size == route.pts.size &&
+        route.cum.firstOrNull()?.let { it.isFinite() && it >= 0.0 } == true &&
+        route.cum.zipWithNext().all { it.first.isFinite() && it.second.isFinite() && it.second >= it.first }
+    ) route.cum else buildList {
+        add(0.0)
+        for (i in 1 until route.pts.size) add(last() + dm(route.pts[i - 1], route.pts[i]))
+    }
+    val progress = progressMeters.coerceIn(0.0, cumulative.last())
+    val segment = (0 until route.pts.lastIndex).firstOrNull { cumulative[it + 1] >= progress }
+        ?: route.pts.lastIndex - 1
+    val span = cumulative[segment + 1] - cumulative[segment]
+    val fraction = if (span > 0.0) ((progress - cumulative[segment]) / span).coerceIn(0.0, 1.0) else 0.0
+    val a = route.pts[segment]
+    val b = route.pts[segment + 1]
+    return Point.fromLngLat(
+        a.longitude() + (b.longitude() - a.longitude()) * fraction,
+        a.latitude() + (b.latitude() - a.latitude()) * fraction
+    ) to segment
+}
+
+private fun routeProgressForPoint(route: Route, point: Point): Double? {
+    if (route.pts.size < 2) return null
+    val cumulative = if (route.cum.size == route.pts.size) route.cum else buildList {
+        add(0.0)
+        for (i in 1 until route.pts.size) add(last() + dm(route.pts[i - 1], route.pts[i]))
+    }
+    var bestDistance = Double.POSITIVE_INFINITY
+    var bestProgress: Double? = null
+    for (i in 0 until route.pts.lastIndex) {
+        val a = route.pts[i]
+        val b = route.pts[i + 1]
+        val meanLat = Math.toRadians((a.latitude() + b.latitude() + point.latitude()) / 3.0)
+        val mx = 111320.0 * kotlin.math.cos(meanLat)
+        val my = 110540.0
+        val bx = (b.longitude() - a.longitude()) * mx
+        val by = (b.latitude() - a.latitude()) * my
+        val px = (point.longitude() - a.longitude()) * mx
+        val py = (point.latitude() - a.latitude()) * my
+        val len2 = bx * bx + by * by
+        if (len2 < 0.01) continue
+        val t = ((px * bx + py * by) / len2).coerceIn(0.0, 1.0)
+        val dx = px - t * bx
+        val dy = py - t * by
+        val distance = kotlin.math.sqrt(dx * dx + dy * dy)
+        if (distance < bestDistance) {
+            bestDistance = distance
+            bestProgress = cumulative[i] + (cumulative[i + 1] - cumulative[i]) * t
+        }
+    }
+    return bestProgress?.takeIf { bestDistance <= 300.0 }
+}
+
+/**
+ * 入口ICまでは一般道で接続し、入口IC以降は選択元ルートの形状を維持する。
+ * 入口ICから目的地を再検索しないことで、反対方向の車線や別ICへの迂回を防ぐ。
+ */
+suspend fun fetchRouteViaEntranceIc(
+    from: Point,
+    entrance: Point,
+    baseRoute: Route,
+    entranceProgressMeters: Double,
+    entranceName: String,
+    token: String,
+    remainingVias: List<Pair<Point, String>> = emptyList()
+): Route? {
+    // IC施設の代表座標ではなく、選択方向の元ルート上にある「入口ランプ」開始点へ接続する。
+    // 施設代表点を目的地にすると、反対側車線や次のICで折り返す経路になり得る。
+    val facilityProgress = entranceProgressMeters.coerceIn(0.0, baseRoute.cum.lastOrNull() ?: baseRoute.meters)
+    val rampStep = baseRoute.steps
+        .filter { it.type == "on ramp" && it.along <= facilityProgress + 100.0 }
+        .filter { facilityProgress - it.along <= 5000.0 }
+        .minByOrNull { kotlin.math.abs(facilityProgress - it.along) }
+        ?: run {
+            android.util.Log.e("RouteDebug", "No matching on-ramp maneuver found near selected entrance IC")
+            return null
+        }
+    val progress = rampStep.along.coerceIn(0.0, baseRoute.cum.lastOrNull() ?: baseRoute.meters)
+    val routeStart = routePointAtProgress(baseRoute, progress) ?: return null
+    val entrancePoint = routeStart.first
+    // ランプ開始点へ一般道だけで直接接続。選択ICの先のICを経由する経路は採用しない。
+    val roadLeg = fetchRoute(from, entrancePoint, "入口IC", token, vias = emptyList(), exclude = "motorway")
+        ?: return null
+    if (roadLeg.pts.size < 2 || dm(roadLeg.pts.last(), entrancePoint) > 120.0) {
+        android.util.Log.e("RouteDebug", "Approach route did not reach the selected entrance ramp")
+        return null
+    }
+
+    val cumulative = if (baseRoute.cum.size == baseRoute.pts.size) baseRoute.cum else buildList {
+        add(0.0)
+        for (i in 1 until baseRoute.pts.size) add(last() + dm(baseRoute.pts[i - 1], baseRoute.pts[i]))
+    }
+    val segment = routeStart.second
+    val suffixPoints = listOf(entrancePoint) + baseRoute.pts.drop(segment + 1)
+    if (suffixPoints.size < 2) return null
+    val suffixCum = listOf(0.0) + cumulative.drop(segment + 1).map { (it - progress).coerceAtLeast(0.0) }
+    val suffixMeters = suffixCum.lastOrNull() ?: 0.0
+    if (suffixMeters <= 1.0) return null
+    val suffixSec = if (baseRoute.meters > 0.0) baseRoute.sec * suffixMeters / baseRoute.meters else 0.0
+
+    val mappedViaProgresses = remainingVias.map { (point, _) ->
+        routeProgressForPoint(baseRoute, point)
+            ?.takeIf { it > progress + 20.0 && it < cumulative.last() - 20.0 }
+            ?: return null
+    }
+    val viaProgresses = mappedViaProgresses.sorted()
+    val legBoundaries = listOf(progress) + viaProgresses + listOf(cumulative.last())
+    val highwayLegMeters = legBoundaries.zipWithNext().map { (a, b) -> (b - a).coerceAtLeast(0.0) }
+    val secondsPerMeter = if (baseRoute.meters > 0.0) baseRoute.sec / baseRoute.meters else 0.0
+    val highwayLegSeconds = highwayLegMeters.map { it * secondsPerMeter }
+
+    val connectorMeters = dm(roadLeg.pts.last(), entrancePoint)
+    val connectorSeconds = if (baseRoute.meters > 0.0) baseRoute.sec * connectorMeters / baseRoute.meters else 0.0
+    val routeOffsetMeters = roadLeg.meters + connectorMeters
+    val indexOffset = roadLeg.pts.lastIndex + 1
+    val suffixSteps = baseRoute.steps.filter { it.along >= progress - 1.0 }.map { step ->
+        val shiftedIntersections = step.interAlongs.filter { it >= progress }.map { it - progress + routeOffsetMeters }
+        val shiftedSignals = step.signalAlongs.filter { it >= progress }.map { it - progress + routeOffsetMeters }
+        val shiftedCorners = step.cornerAlongs.filter { it >= progress }.map { it - progress + routeOffsetMeters }
+        step.copy(
+            along = (step.along - progress).coerceAtLeast(0.0) + routeOffsetMeters,
+            leg = 1 + viaProgresses.count { it <= step.along },
+            interAlongs = shiftedIntersections,
+            signalAlongs = shiftedSignals,
+            cornerAlongs = shiftedCorners
+        )
+    }
+    val steps = roadLeg.steps + suffixSteps
+    val tunnels = roadLeg.tunnels + baseRoute.tunnels.mapNotNull { range ->
+        if (range.last < segment) null
+        else (maxOf(0, range.first - segment) + indexOffset)..(range.last - segment + indexOffset)
+    }
+    // 入口施設座標から元ルート上の正しい進行方向へ接続する点も、経路形状に含める。
+    val combinedPoints = roadLeg.pts + suffixPoints
+    val combinedCum = roadLeg.cum + listOf(routeOffsetMeters) +
+        suffixCum.drop(1).map { routeOffsetMeters + it }
+    val vias = listOf(entrancePoint to entranceName) + remainingVias.filterIndexed { index, _ -> index < viaProgresses.size }
+
+    return Route(
+        pts = combinedPoints,
+        sec = roadLeg.sec + connectorSeconds + suffixSec,
+        meters = routeOffsetMeters + suffixMeters,
+        steps = steps,
+        dest = baseRoute.dest,
+        tunnels = tunnels,
+        cum = combinedCum,
+        vias = vias,
+        legMeters = roadLeg.legMeters + highwayLegMeters,
+        legSec = roadLeg.legSec + highwayLegSeconds,
+        kind = "推奨"
+    )
+}
+
 /** 推奨ルートと、高速を使わない一般道ルートの両方を取る(目的地検索後の候補用) */
-suspend fun fetchRouteOptions(from: Point, to: Point, name: String, token: String): List<Route> {
-    val rec = runCatching { fetchRoute(from, to, name, token) }.getOrNull()
-    val gen = runCatching { fetchRoute(from, to, name, token, exclude = "motorway") }.getOrNull()
+suspend fun fetchRouteOptions(
+    from: Point, to: Point, name: String, token: String,
+    vias: List<Pair<Point, String>> = emptyList()
+): List<Route> {
+    val rec = runCatching { fetchRoute(from, to, name, token, vias = vias) }.getOrNull()
+    val gen = runCatching { fetchRoute(from, to, name, token, vias = vias, exclude = "motorway") }.getOrNull()
     val out = ArrayList<Route>()
     if (rec != null) out.add(rec.copy(kind = "推奨"))
     if (gen != null && (rec == null || gen.meters != rec.meters)) out.add(gen.copy(kind = "一般道"))
     return out
+}
+
+/**
+ * Route-matched, source-verified highway entrance names.
+ * Coordinates identify the entrance ramps, not the town/IC center.
+ * Extend from licensed/official facility data; never infer from town names.
+ */
+/**
+ * National highway junction dataset lookup.
+ * The current source data is built from MLIT National Land Numerical Information
+ * N06 (highway network junction points). A route match is accepted only when
+ * the route passes close to the junction and approaches it before entering
+ * motorway-classified steps. No city-name or instruction-text guessing.
+ */
+private data class KnownHighwayEntrance(val name: String, val point: Point, val type: String)
+@Volatile
+private var cachedHighwayEntrances: List<KnownHighwayEntrance>? = null
+
+private fun loadVerifiedHighwayEntrances(context: android.content.Context): List<KnownHighwayEntrance> {
+    cachedHighwayEntrances?.let { return it }
+    return synchronized(KnownHighwayEntrance::class.java) {
+        cachedHighwayEntrances?.let { return@synchronized it }
+        val loaded = runCatching {
+            val root = org.json.JSONObject(context.assets.open("highway_joints.json").bufferedReader(Charsets.UTF_8).use { it.readText() })
+            val array = root.getJSONArray("entries")
+            buildList {
+                for (i in 0 until array.length()) {
+                    val item = array.getJSONObject(i)
+                    val name = item.getString("name").trim()
+                    val type = item.optString("type", "IC")
+                    val lon = item.getDouble("lon")
+                    val lat = item.getDouble("lat")
+                    if (type in setOf("IC", "SMART_IC") && name.isNotBlank() && lon.isFinite() && lat.isFinite() && lon in -180.0..180.0 && lat in -90.0..90.0) {
+                        add(KnownHighwayEntrance(name, Point.fromLngLat(lon, lat), type))
+                    }
+                }
+            }
+        }.getOrDefault(emptyList())
+        // アセット読み込み失敗や一時的な空データを空キャッシュとして固定しない。
+        if (loaded.isNotEmpty()) cachedHighwayEntrances = loaded
+        loaded
+    }
+}
+
+/**
+ * Read the nationwide, current-status MLIT N06 IC point asset generated by
+ * tools/import_n06_highway_joints.py during the release build.
+ * No regional seed/fallback is allowed: a missing asset means "unknown".
+ */
+fun findVerifiedEntranceIc(context: android.content.Context, route: Route): String? {
+    if (route.pts.size < 2) return null
+    val entrances = loadVerifiedHighwayEntrances(context)
+    if (entrances.isEmpty()) return null
+    val minLon = route.pts.minOf { it.longitude() } - 0.04
+    val maxLon = route.pts.maxOf { it.longitude() } + 0.04
+    val minLat = route.pts.minOf { it.latitude() } - 0.04
+    val maxLat = route.pts.maxOf { it.latitude() } + 0.04
+    val routeEntrances = entrances.filter { entrance ->
+        entrance.point.longitude() in minLon..maxLon && entrance.point.latitude() in minLat..maxLat
+    }
+    if (routeEntrances.isEmpty()) return null
+
+    val firstMotorwayStep = route.steps.firstOrNull {
+        it.highway || it.type == "on ramp" || it.type == "off ramp"
+    } ?: return null
+    val motorwayStart = firstMotorwayStep.along
+    val candidates = routeEntrances.mapNotNull { entrance ->
+        var bestDistance = Double.POSITIVE_INFINITY
+        var bestProgress = 0.0
+        var travelled = 0.0
+        for (i in 0 until route.pts.lastIndex) {
+            val a = route.pts[i]
+            val b = route.pts[i + 1]
+            val segmentLength = dm(a, b)
+            val dA = dm(a, entrance.point)
+            val dB = dm(b, entrance.point)
+            val t = if (dA + dB == 0.0) 0.0 else
+                ((dA - dB + segmentLength) / (2.0 * segmentLength.coerceAtLeast(0.001))).coerceIn(0.0, 1.0)
+            val projected = Point.fromLngLat(
+                a.longitude() + (b.longitude() - a.longitude()) * t,
+                a.latitude() + (b.latitude() - a.latitude()) * t
+            )
+            val distance = dm(projected, entrance.point)
+            if (distance < bestDistance) {
+                bestDistance = distance
+                bestProgress = travelled + segmentLength * t
+            }
+            travelled += segmentLength
+        }
+        val gap = motorwayStart - bestProgress
+        // N06の接合部座標はIC入口ランプの道路線形そのものとは限らないため、
+        // 本線への接続位置のずれを考慮しつつ、進入直前の範囲に限定する。
+        // N06の接合部点と実際の入口ランプは数百m以上ずれることがある。
+        // ルート上の進入地点に近い候補を、距離と進行位置の両方で評価する。
+        if (bestDistance <= 1500.0 && gap in -2000.0..12000.0) {
+            Triple(entrance.name, bestDistance, gap)
+        } else null
+    }
+    return candidates.minWithOrNull(
+        compareBy<Triple<String, Double, Double>> { kotlin.math.abs(it.third) }
+            .thenBy { it.second }
+    )?.first
 }
 
 /** 曲がる地点の近くにある目印(ガソリンスタンド・コンビニなど)の名前と位置 */
@@ -294,10 +682,37 @@ suspend fun nearbyLandmark(p: Point, token: String): Pair<String, Point>? {
     return name to (bestPt ?: p)
 }
 
-/** 現在地の緯度経度から、住所らしき文字列を1つ取る */
+/** 現在地の道路名を取得する。道路名が得られない場合は null。 */
+suspend fun reverseGeocodeRoadName(p: Point, token: String): String? {
+    val j = JSONObject(get("https://api.mapbox.com/geocoding/v5/mapbox.places/" +
+        "${p.longitude()},${p.latitude()}.json?types=address&language=ja&limit=1&access_token=$token"))
+    val f = j.optJSONArray("features")?.optJSONObject(0) ?: return null
+    return f.optString("text").takeIf { it.isNotBlank() }
+}
+
+/** 現在地の緯度経度から、都道府県＋市区町村を優先して取得する。 */
 suspend fun reverseGeocode(p: Point, token: String): String? {
     val j = JSONObject(get("https://api.mapbox.com/geocoding/v5/mapbox.places/" +
         "${p.longitude()},${p.latitude()}.json?language=ja&limit=1&access_token=$token"))
     val f = j.optJSONArray("features")?.optJSONObject(0) ?: return null
+    val context = f.optJSONArray("context")
+    var region: String? = null
+    var municipality: String? = null
+    if (context != null) {
+        for (i in 0 until context.length()) {
+            val item = context.optJSONObject(i) ?: continue
+            val id = item.optString("id")
+            val name = item.optString("text").takeIf { it.isNotBlank() } ?: continue
+            when {
+                id.startsWith("region.") -> region = name
+                id.startsWith("place.") -> municipality = name
+                id.startsWith("locality.") && municipality == null -> municipality = name
+                id.startsWith("district.") && municipality == null -> municipality = name
+            }
+        }
+    }
+    if (!municipality.isNullOrBlank()) {
+        return listOfNotNull(region, municipality).joinToString(" ").ifBlank { municipality }
+    }
     return f.optString("place_name").takeIf { it.isNotBlank() }
 }
