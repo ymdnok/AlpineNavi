@@ -3948,15 +3948,32 @@ private fun AlpineSearchPanel(
         val origin = nearbyCenter ?: return@LaunchedEffect
         busy = true
         message = "周辺500mの施設を検索中…"
-        val found = runCatching { searchNearbyDestinations(nearbyCategoryId, origin, token) }
-            .onFailure { android.util.Log.e("DestinationSearch", "Nearby search failed", it) }
-            .getOrDefault(emptyList())
+        val attempt = runCatching { searchNearbyDestinations(nearbyCategoryId, origin, token) }
+        val failure = attempt.exceptionOrNull()
+        if (failure != null) {
+            android.util.Log.e("DestinationSearch", "Nearby search failed category=$nearbyCategoryId center=${origin.latitude()},${origin.longitude()}", failure)
+            results = emptyList()
+            onNearby(emptyList())
+            busy = false
+            val detail = generateSequence(failure as Throwable?) { it.cause }
+                .mapNotNull { it.message?.takeIf(String::isNotBlank) }
+                .firstOrNull()
+            message = if (nearbyCategoryId == "parking") {
+                "駐車場データの取得に失敗しました${detail?.let { "：$it" } ?: ""}"
+            } else {
+                "周辺検索に失敗しました${detail?.let { "：$it" } ?: ""}"
+            }
+            return@LaunchedEffect
+        }
+        val found = attempt.getOrDefault(emptyList())
             .filter { dm(origin, it.point) <= 500.0 }
             .sortedBy { dm(origin, it.point) }
         results = found
         onNearby(found)
         busy = false
-        message = if (found.isEmpty()) "半径500m以内に施設がありません" else ""
+        message = if (found.isEmpty()) {
+            if (nearbyCategoryId == "parking") "OSMに登録された駐車場が半径500m以内にありません" else "半径500m以内に施設がありません"
+        } else ""
     }
     @Composable
     fun header(label: String, back: Boolean = page != rootSearchPage && page !in setOf("search_history", "saved_places")) {
