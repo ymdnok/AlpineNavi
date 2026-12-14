@@ -2651,6 +2651,7 @@ private fun AlpineMainMenu(
     val displayAspect = displayConfig.screenWidthDp.toFloat() / displayConfig.screenHeightDp.coerceAtLeast(1)
     val carHeadUnitDisplay = displayConfig.screenWidthDp >= 640 &&
         displayConfig.screenHeightDp >= 360 && displayAspect in 1.62f..1.95f
+    val portraitDisplay = displayConfig.screenHeightDp > displayConfig.screenWidthDp
     val sidebarWidth = if (carHeadUnitDisplay) 160.dp else 120.dp
     val mainPanelGap = if (carHeadUnitDisplay) 166.dp else 126.dp
     val pm = ctx.packageManager
@@ -4393,7 +4394,8 @@ private fun AlpineSearchPanel(
             } else if (page == "saved_keyboard") {
                 Modifier.fillMaxSize()
             } else if (page in setOf("menu", "search_history", "saved_places")) {
-                Modifier.width(maxWidth - mainPanelGap).fillMaxHeight(0.94f).align(Alignment.CenterEnd)
+                if (portraitDisplay) Modifier.fillMaxWidth().fillMaxHeight(0.76f).align(Alignment.TopCenter)
+                else Modifier.width(maxWidth - mainPanelGap).fillMaxHeight(0.94f).align(Alignment.CenterEnd)
             } else {
                 Modifier.fillMaxWidth(0.96f).fillMaxHeight(if (page in setOf("address_input", "name", "phone")) 0.99f else 0.94f)
             }).graphicsLayer {
@@ -4412,9 +4414,10 @@ private fun AlpineSearchPanel(
                     Column(Modifier.weight(1f).fillMaxWidth().padding(6.dp)) {
                         Column(Modifier.weight(1f).fillMaxHeight().padding(0.dp)) {
                             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                                val tileSize = minOf(maxWidth / 3f, maxHeight / 2f)
+                                val tileSize = minOf(maxWidth / if (portraitDisplay) 2f else 3f,
+                                    maxHeight / if (portraitDisplay) 3f else 2f)
                                 LazyVerticalGrid(
-                                    columns = GridCells.Fixed(3),
+                                    columns = GridCells.Fixed(if (portraitDisplay) 2 else 3),
                                     modifier = Modifier.fillMaxSize(),
                                     verticalArrangement = Arrangement.spacedBy(0.dp),
                                     horizontalArrangement = Arrangement.Center
@@ -4868,7 +4871,8 @@ private fun AlpineSearchPanel(
             }
         }
         if (page in setOf("menu", "search_history", "saved_places")) {
-            Column(Modifier.align(Alignment.CenterStart).width(sidebarWidth).fillMaxHeight(0.94f)
+            Column((if (portraitDisplay) Modifier.fillMaxWidth().fillMaxHeight(0.22f).align(Alignment.BottomStart)
+                else Modifier.align(Alignment.CenterStart).width(sidebarWidth).fillMaxHeight(0.94f))
                 .graphicsLayer {
                     translationX = panelX
                     translationY = panelY
