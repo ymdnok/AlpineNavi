@@ -1871,7 +1871,7 @@ fun NaviScreenInner() {
         }
         if (!mapBrowseMoving && !showRouteOptions && !mapBrowseMode && !showSearch) Row(
             Modifier.align(Alignment.BottomStart)
-                .fillMaxWidth(if (navPanelShow) 0.18f else 1f)
+                .fillMaxWidth(if (navPanelShow) { if (carHeadUnitDisplay) 0.61f else 0.18f } else 1f)
                 .height(if (carHeadUnitDisplay) 82.dp else 72.dp).background(Brush.verticalGradient(listOf(Color(0xFF858585), Color(0xFF353535)))),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -3763,6 +3763,7 @@ private fun AlpineSearchPanel(
     val carHeadUnitDisplay = displayConfig.screenWidthDp >= 760 &&
         displayConfig.screenHeightDp >= 420 && displayAspect in 1.62f..1.95f
     val sidebarWidth = if (carHeadUnitDisplay) 148.dp else 120.dp
+    val mainPanelGap = if (carHeadUnitDisplay) 154.dp else 126.dp
     val savedPrefs = remember { ctx.getSharedPreferences("navi", Context.MODE_PRIVATE) }
     var savedCategory by remember { mutableStateOf("特別") }
     var selectedSavedIndex by remember { mutableIntStateOf(-1) }
@@ -4192,11 +4193,11 @@ private fun AlpineSearchPanel(
         } else RoundedCornerShape(10.dp)
         Column(
             (if (page in setOf("results", "nearby_results")) {
-                Modifier.fillMaxWidth(0.50f).fillMaxHeight().align(Alignment.CenterEnd).clipToBounds()
+                Modifier.fillMaxWidth(if (carHeadUnitDisplay) 0.44f else 0.50f).fillMaxHeight().align(Alignment.CenterEnd).clipToBounds()
             } else if (page == "saved_keyboard") {
                 Modifier.fillMaxSize()
             } else if (page in setOf("menu", "search_history", "saved_places")) {
-                Modifier.width(maxWidth - 126.dp).fillMaxHeight(0.94f).align(Alignment.CenterEnd)
+                Modifier.width(maxWidth - mainPanelGap).fillMaxHeight(0.94f).align(Alignment.CenterEnd)
             } else {
                 Modifier.fillMaxWidth(0.96f).fillMaxHeight(if (page in setOf("address_input", "name", "phone")) 0.99f else 0.94f)
             }).graphicsLayer {
