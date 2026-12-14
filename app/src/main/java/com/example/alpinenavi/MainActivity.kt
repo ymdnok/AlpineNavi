@@ -1370,7 +1370,9 @@ fun NaviScreenInner() {
                     // 大量の施設検索結果を一度にMapboxへ渡してUIが詰まるのを防ぐ。
                     nearbyPins.take(40).forEach { candidate ->
                         val candidateKey = "${candidate.point.longitude()},${candidate.point.latitude()}"
-                        MapPinFlag(mv, candidate.point, camTick, me, candidateKey == focusedNearbyPinKey)
+                        MapPinFlag(mv, candidate.point, camTick, me,
+                            selected = candidateKey == focusedNearbyPinKey,
+                            parking = candidate.featureType == "osm_parking")
                     }
                 } else if (showRouteOptions) {
                     // ルート選択・乗り降りIC変更後プレビューでは、表示対象ルートの終点に目的地の旗を表示する。
@@ -3557,13 +3559,26 @@ fun FlagIcon(color: Color, dp: Dp = 22.dp, number: String? = null) {
 
 // 検索結果の地図ピン。📍と同じピン形状を描き、中心の丸だけ選択状態で色分けする。
 @Composable
-fun MapPinFlag(mv: MapView?, p: Point, tick1: Int, tick2: Point?, selected: Boolean = false) {
+fun MapPinFlag(
+    mv: MapView?, p: Point, tick1: Int, tick2: Point?,
+    selected: Boolean = false, parking: Boolean = false
+) {
     val m = mv ?: return
     // カメラ移動(camTick)とGPS更新(tick2)の両方で座標を再計算する。
     val sc = remember(m, p, tick1, tick2) { runCatching { m.mapboxMap.pixelForCoordinate(p) }.getOrNull() } ?: return
     val w = with(LocalDensity.current) { 30.dp.roundToPx() }
     val centerColor = if (selected) Color(0xFFE53935) else Color(0xFF424A54)
-    Box(Modifier.offset { IntOffset(sc.x.toInt() - w / 2, sc.y.toInt() - w) }) {
+    if (parking) {
+        Box(
+            Modifier.offset { IntOffset(sc.x.toInt() - w / 2, sc.y.toInt() - w / 2) }
+                .size(30.dp)
+                .background(Color(0xFF176DB5), RoundedCornerShape(6.dp))
+                .border(2.dp, Color.White, RoundedCornerShape(6.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("P", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black)
+        }
+    } else Box(Modifier.offset { IntOffset(sc.x.toInt() - w / 2, sc.y.toInt() - w) }) {
         Canvas(Modifier.size(30.dp)) {
             val pin = Path().apply {
                 moveTo(size.width * .5f, size.height * .96f)
@@ -3881,6 +3896,28 @@ private fun AlpineSearchPanel(
         }
     }
     LaunchedEffect(page) { onResultsVisibility(page in setOf("results", "nearby_results")) }
+    LaunchedEffect(page, results, searchOriginPage) {
+        if (page != "results" || searchOriginPage != "name" || results.isEmpty()) {
+            if (page != "results") {
+                parkingByFacility = emptyMap()
+                parkingLookupBusy = false
+            }
+            return@LaunchedEffect
+        }
+        val facilities = results
+        parkingLookupBusy = true
+        val parking = runCatching { searchOsmParkingNearFacilities(facilities) }
+            .onFailure { android.util.Log.e("DestinationSearch", "Nearby parking lookup failed", it) }
+            .getOrDefault(emptyList())
+        parkingByFacility = facilities.associate { facility ->
+            val key = resultKey(facility)
+            key to parking.filter { dm(facility.point, it.point) <= 500.0 }
+                .sortedBy { dm(facility.point, it.point) }.take(2)
+        }
+        // 施設ピンは維持し、駐車場だけを追加して地図上にも同時表示する。
+        onNearby(facilities + parking)
+        parkingLookupBusy = false
+    }
     var query by remember { mutableStateOf("") }
     var searchHistory by remember { mutableStateOf(runCatching {
         val raw = savedPrefs.getString("destination_search_history", "[]") ?: "[]"
@@ -3898,6 +3935,9 @@ private fun AlpineSearchPanel(
     var prefecture by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<DestinationCandidate>>(emptyList()) }
     var focusedResultKey by remember { mutableStateOf<String?>(null) }
+    var searchOriginPage by remember { mutableStateOf("") }
+    var parkingByFacility by remember { mutableStateOf<Map<String, List<DestinationCandidate>>>(emptyMap()) }
+    var parkingLookupBusy by remember { mutableStateOf(false) }
     fun resultKey(candidate: DestinationCandidate) =
         "${candidate.point.longitude()},${candidate.point.latitude()}"
     var busy by remember { mutableStateOf(false) }
@@ -3931,6 +3971,9 @@ private fun AlpineSearchPanel(
     fun search(text: String) {
         if (text.isBlank()) return
         focusedResultKey = null
+        searchOriginPage = page
+        parkingByFacility = emptyMap()
+        parkingLookupBusy = false
         addSearchHistory(text)
         scope.launch {
             busy = true
@@ -4667,7 +4710,9 @@ private fun AlpineSearchPanel(
                     Row(Modifier.fillMaxWidth().padding(12.dp)) {
                         Column(Modifier.weight(1f)) {
                             Text(results.size.toString() + "件", color = Color.White)
-                            if (page == "nearby_results" && nearbyCategoryId == "parking") {
+                            if ((page == "nearby_results" && nearbyCategoryId == "parking") ||
+                                (page == "results" && searchOriginPage == "name" &&
+                                    (parkingLookupBusy || parkingByFacility.isNotEmpty()))) {
                                 Text("© OpenStreetMap contributors", color = Color.LightGray, fontSize = 9.sp)
                             }
                         }
@@ -4680,6 +4725,7 @@ private fun AlpineSearchPanel(
                         itemsIndexed(results, key = { index, candidate -> "$index:${resultKey(candidate)}" }) { _, candidate ->
                             val candidateKey = resultKey(candidate)
                             val isFocused = focusedResultKey == candidateKey
+                            val parkingForFacility = parkingByFacility[candidateKey].orEmpty()
                             val measureOrigin = if (page == "nearby_results") nearbyCenter else me
                             val meters = measureOrigin?.let { dm(it, candidate.point) } ?: 0.0
                             val bearing = measureOrigin?.let { bearingDeg(it, candidate.point) } ?: 0.0
@@ -4710,6 +4756,21 @@ private fun AlpineSearchPanel(
                                 Column(Modifier.weight(1f)) {
                                     Text(candidate.name, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                     if (candidate.address.isNotBlank()) Text(candidate.address, color = Color.LightGray, fontSize = 10.sp, maxLines = 2)
+                                    if (page == "results" && searchOriginPage == "name") {
+                                        when {
+                                            parkingLookupBusy -> Text("近くの駐車場を検索中…",
+                                                color = Color(0xFF9CCBFF), fontSize = 10.sp, maxLines = 1)
+                                            parkingForFacility.isNotEmpty() -> Text(
+                                                "🅿 " + parkingForFacility.joinToString(" ・ ") {
+                                                    "${it.name}（${dm(candidate.point, it.point).roundToInt()}m）"
+                                                },
+                                                color = Color(0xFF9CCBFF), fontSize = 10.sp, maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            else -> Text("近くの駐車場データなし",
+                                                color = Color.LightGray, fontSize = 10.sp, maxLines = 1)
+                                        }
+                                    }
                                 }
                                 Text(if (meters >= 1000) "%.1fkm".format(meters/1000) else meters.toInt().toString()+"m",
                                     color = Color(0xFFFFD36A), fontSize = 12.sp)
