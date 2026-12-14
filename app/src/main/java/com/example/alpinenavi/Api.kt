@@ -690,10 +690,29 @@ suspend fun reverseGeocodeRoadName(p: Point, token: String): String? {
     return f.optString("text").takeIf { it.isNotBlank() }
 }
 
-/** 現在地の緯度経度から、住所らしき文字列を1つ取る */
+/** 現在地の緯度経度から、都道府県＋市区町村を優先して取得する。 */
 suspend fun reverseGeocode(p: Point, token: String): String? {
     val j = JSONObject(get("https://api.mapbox.com/geocoding/v5/mapbox.places/" +
         "${p.longitude()},${p.latitude()}.json?language=ja&limit=1&access_token=$token"))
     val f = j.optJSONArray("features")?.optJSONObject(0) ?: return null
+    val context = f.optJSONArray("context")
+    var region: String? = null
+    var municipality: String? = null
+    if (context != null) {
+        for (i in 0 until context.length()) {
+            val item = context.optJSONObject(i) ?: continue
+            val id = item.optString("id")
+            val name = item.optString("text").takeIf { it.isNotBlank() } ?: continue
+            when {
+                id.startsWith("region.") -> region = name
+                id.startsWith("place.") -> municipality = name
+                id.startsWith("locality.") && municipality == null -> municipality = name
+                id.startsWith("district.") && municipality == null -> municipality = name
+            }
+        }
+    }
+    if (!municipality.isNullOrBlank()) {
+        return listOfNotNull(region, municipality).joinToString(" ").ifBlank { municipality }
+    }
     return f.optString("place_name").takeIf { it.isNotBlank() }
 }
