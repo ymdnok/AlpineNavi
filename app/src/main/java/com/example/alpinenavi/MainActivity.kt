@@ -3766,8 +3766,8 @@ private fun AlpineSearchPanel(
     val displayAspect = displayConfig.screenWidthDp.toFloat() / displayConfig.screenHeightDp.coerceAtLeast(1)
     val carHeadUnitDisplay = displayConfig.screenWidthDp >= 640 &&
         displayConfig.screenHeightDp >= 360 && displayAspect in 1.62f..1.95f
-    val sidebarWidth = if (carHeadUnitDisplay) 148.dp else 120.dp
-    val mainPanelGap = if (carHeadUnitDisplay) 154.dp else 126.dp
+    val sidebarWidth = if (carHeadUnitDisplay) 160.dp else 120.dp
+    val mainPanelGap = if (carHeadUnitDisplay) 166.dp else 126.dp
     val savedPrefs = remember { ctx.getSharedPreferences("navi", Context.MODE_PRIVATE) }
     var savedCategory by remember { mutableStateOf("特別") }
     var selectedSavedIndex by remember { mutableIntStateOf(-1) }
@@ -3946,14 +3946,14 @@ private fun AlpineSearchPanel(
                 }
                 Spacer(Modifier.width(6.dp))
             }
-            if (label.isNotEmpty()) Text(label, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
+            if (label.isNotEmpty()) Text(label, color = Color.White, fontSize = if (carHeadUnitDisplay) 20.sp else 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
             Box(
-                Modifier.width(72.dp).height(34.dp)
+                Modifier.width(if (carHeadUnitDisplay) 84.dp else 72.dp).height(if (carHeadUnitDisplay) 40.dp else 34.dp)
                     .border(1.dp, Color.White, RoundedCornerShape(4.dp))
                     .clickable { Sfx.play(Sfx.CLICK); onClose() },
                 contentAlignment = Alignment.Center
             ) {
-                Text("閉じる", color = Color.White, fontSize = 14.sp)
+                Text("閉じる", color = Color.White, fontSize = if (carHeadUnitDisplay) 16.sp else 14.sp)
             }
         }
     }
