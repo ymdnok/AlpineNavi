@@ -472,7 +472,6 @@ fun NaviScreen() {
 @Composable
 fun NaviScreenInner() {
     val displayConfig = LocalConfiguration.current
-    val portraitDisplay = displayConfig.screenHeightDp > displayConfig.screenWidthDp
     val displayAspect = displayConfig.screenWidthDp.toFloat() / displayConfig.screenHeightDp.coerceAtLeast(1)
     val carHeadUnitDisplay = displayConfig.screenWidthDp >= 640 &&
         displayConfig.screenHeightDp >= 360 && displayAspect in 1.62f..1.95f
@@ -3072,20 +3071,14 @@ fun TurnMap(
     }
     val isLeft = step.modifier.contains("left")
     val isRight = step.modifier.contains("right")
-    val edgeBrush = Brush.horizontalGradient(
-        if (isLeft) listOf(guideColor.copy(alpha = 0.92f), guideColor.copy(alpha = 0.22f), Color.Transparent, Color.Transparent)
-        else if (isRight) listOf(Color.Transparent, Color.Transparent, guideColor.copy(alpha = 0.22f), guideColor.copy(alpha = 0.92f))
-        else if (step.modifier == "uturn") listOf(guideColor.copy(alpha = 0.55f), Color.Transparent, Color.Transparent, guideColor.copy(alpha = 0.55f))
-        else listOf(Color.Transparent, Color.Transparent)
+    val arrowGlow = Brush.radialGradient(
+        colors = listOf(guideColor.copy(alpha = 0.38f), guideColor.copy(alpha = 0.16f), Color.Transparent)
     )
-    val panelBorder = guideColor.copy(alpha = 0.9f)
     Box(
         Modifier.fillMaxSize()
             .background(Color.Black)
             .clip(RoundedCornerShape(8.dp))
     ) {
-        // ALPINEビッグアロー風の方向連動フェード。曲がる側の画面端だけを発光させる。
-        Box(Modifier.fillMaxSize().background(edgeBrush))
         Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 7.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth().height(if (portraitDisplay) 28.dp else if (carHeadUnitDisplay) 42.dp else 38.dp),
@@ -3107,37 +3100,50 @@ fun TurnMap(
                 }
             }
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                if (step.turnSignal) {
-                    Text("🚥", fontSize = if (portraitDisplay) 24.sp else if (carHeadUnitDisplay) 46.sp else 40.sp,
-                        modifier = Modifier.align(Alignment.TopCenter).padding(top = 2.dp))
+                // 矢印とカウントダウンを一体で上へ移動。相互の重なり方は維持する。
+                Box(Modifier.fillMaxSize().offset(y = if (portraitDisplay) (-18).dp else (-48).dp),
+                    contentAlignment = Alignment.Center) {
+                    Box(Modifier.align(Alignment.Center)
+                        .size(if (portraitDisplay) 220.dp else if (carHeadUnitDisplay) 560.dp else 500.dp)
+                        .background(arrowGlow))
+                    if (step.turnSignal) {
+                        Text("🚥", fontSize = if (portraitDisplay) 24.sp else if (carHeadUnitDisplay) 46.sp else 40.sp,
+                            modifier = Modifier.align(Alignment.TopCenter).padding(top = 2.dp))
+                    }
+                    Text(direction,
+                        color = guideColor,
+                        fontSize = if (portraitDisplay) 112.sp else if (carHeadUnitDisplay) 390.sp else 350.sp,
+                        fontWeight = FontWeight.Black,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.align(Alignment.Center)
+                            .graphicsLayer {
+                                shadowElevation = 18.dp.toPx()
+                                ambientShadowColor = guideColor
+                                spotShadowColor = guideColor
+                            }
+                    )
+                    // 文字の塗りは背景になじむ暗い色、縁取りは距離に応じた案内色。
+                    Text(countdownLabel,
+                        style = androidx.compose.ui.text.TextStyle(
+                            drawStyle = Stroke(width = 4.dp.toPx())
+                        ),
+                        color = guideColor,
+                        fontSize = if (portraitDisplay) { if (countdownLabel == "次") 48.sp else 58.sp } else if (countdownLabel == "次") 145.sp else 165.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Black,
+                        modifier = Modifier.align(Alignment.Center)
+                            .offset(y = if (portraitDisplay) 38.dp else if (carHeadUnitDisplay) 132.dp else 120.dp)
+                    )
+                    Text(countdownLabel,
+                        color = Color(0xFF17212B),
+                        fontSize = if (portraitDisplay) { if (countdownLabel == "次") 48.sp else 58.sp } else if (countdownLabel == "次") 145.sp else 165.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Black,
+                        modifier = Modifier.align(Alignment.Center)
+                            .offset(y = if (portraitDisplay) 38.dp else if (carHeadUnitDisplay) 132.dp else 120.dp)
+                    )
                 }
-                // 背景は黒に統一し、左右端の方向連動グラデーションだけを残す。
-                Text(direction,
-                    color = guideColor,
-                    fontSize = if (portraitDisplay) 112.sp else if (carHeadUnitDisplay) 390.sp else 350.sp,
-                    fontWeight = FontWeight.Black,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.align(Alignment.Center)
-                        .graphicsLayer {
-                            shadowElevation = 18.dp.toPx()
-                            ambientShadowColor = guideColor
-                            spotShadowColor = guideColor
-                        }
-                )
-                Text(countdownLabel,
-                    color = Color.White,
-                    fontSize = if (portraitDisplay) { if (countdownLabel == "次") 48.sp else 58.sp } else if (countdownLabel == "次") 145.sp else 165.sp,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
-                    modifier = Modifier.align(Alignment.Center)
-                        .offset(y = if (portraitDisplay) 38.dp else if (carHeadUnitDisplay) 132.dp else 120.dp)
-                        .graphicsLayer {
-                            shadowElevation = 8.dp.toPx()
-                            ambientShadowColor = Color.Black
-                            spotShadowColor = Color.Black
-                        }
-                )
             }
             // 下段の帯は距離表示専用。カウントダウンは矢印上に集約する。
             Box(Modifier.fillMaxWidth().height(if (portraitDisplay) 42.dp else if (carHeadUnitDisplay) 82.dp else 72.dp)
@@ -3942,6 +3948,7 @@ private fun AlpineSearchPanel(
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
     val displayConfig = LocalConfiguration.current
+    val portraitDisplay = displayConfig.screenHeightDp > displayConfig.screenWidthDp
     val displayAspect = displayConfig.screenWidthDp.toFloat() / displayConfig.screenHeightDp.coerceAtLeast(1)
     val carHeadUnitDisplay = displayConfig.screenWidthDp >= 640 &&
         displayConfig.screenHeightDp >= 360 && displayAspect in 1.62f..1.95f
