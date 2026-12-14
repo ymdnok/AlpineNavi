@@ -218,7 +218,10 @@ private fun attachMapDebugLogging(m: MapView, onMessage: (String) -> Unit = {}) 
 }
 
 private fun guideText(s: Step, remainingMeters: Double): String {
-    if (s.type == "arrive") return s.text
+    if (s.type == "arrive") {
+        val rounded = ((remainingMeters.coerceAtLeast(0.0) / 100.0).roundToInt() * 100).coerceAtLeast(100)
+        return "${rounded}m先、目的地です。"
+    }
     val dir = when (s.modifier) {
         "left" -> "左"; "right" -> "右"; "slight left" -> "斜め左"; "slight right" -> "斜め右"
         "sharp left" -> "大きく左"; "sharp right" -> "大きく右"; "uturn" -> "${sideOnly(s.modifier)}斜め後方"
@@ -1210,7 +1213,7 @@ fun NaviScreenInner() {
             }
         }
         // 最後の曲がり角を越えて到着区間が直進になった時点で最初の目的地案内。
-        if (cur != null && cur.type == "arrive") {
+        if (cur != null && cur.type == "arrive" && cur.leg >= r.vias.size) {
             val destinationRemaining = (cur.along - myAlong).coerceAtLeast(0.0)
             if (spoken.add("$stepIdx-destination-straight")) {
                 val initialMeters = ((destinationRemaining / 100.0).roundToInt() * 100).coerceAtLeast(0)
@@ -1286,7 +1289,9 @@ fun NaviScreenInner() {
         route?.steps?.getOrNull(stepIdx)?.let { st ->
             if (st.highway) return@let
             val dd = me?.let { dist(it, st.loc) } ?: Float.MAX_VALUE
-            if (dd > 150f) say(guideText(st, (st.along - myAlong).coerceAtLeast(0.0)), "s$stepIdx")
+            if (dd > 150f && st.type != "arrive") {
+                say(guideText(st, (st.along - myAlong).coerceAtLeast(0.0)), "s$stepIdx")
+            }
         }
     }
 
