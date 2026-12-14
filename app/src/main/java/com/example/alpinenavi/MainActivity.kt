@@ -3060,7 +3060,7 @@ fun TurnMap(
                 )
             }
             // 下段の帯は距離表示専用。カウントダウンは矢印上に集約する。
-            Box(Modifier.fillMaxWidth().height(if (carHeadUnitDisplay) 62.dp else 56.dp)
+            Box(Modifier.fillMaxWidth().height(if (carHeadUnitDisplay) 82.dp else 72.dp)
                 .background(Color(0xE9101B2A), RoundedCornerShape(6.dp))
                 .border(1.5.dp, guideColor, RoundedCornerShape(6.dp)),
                 contentAlignment = Alignment.Center) {
