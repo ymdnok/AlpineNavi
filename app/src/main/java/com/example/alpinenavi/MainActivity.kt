@@ -217,6 +217,18 @@ private fun attachMapDebugLogging(m: MapView, onMessage: (String) -> Unit = {}) 
     }
 }
 
+// 右パネル上部は案内方向の文章を付けず、交差点名・住所・道路名だけを表示する。
+private fun turnPanelPlaceLabel(step: Step): String {
+    val raw = step.label.trim().ifBlank { step.text.trim() }
+    val placeOnly = raw
+        .replace(Regex("""を(?:大きく)?(?:斜め)?(?:左|右)方向です。?$"""), "")
+        .replace(Regex("""を(?:直進|Uターン)方向です。?$"""), "")
+        .replace(Regex("""(?:大きく)?(?:斜め)?(?:左|右|直進|Uターン)方向です。?$"""), "")
+        .trim()
+        .trimEnd('。')
+    return placeOnly.ifBlank { raw.trimEnd('。') }
+}
+
 private fun guideText(s: Step, remainingMeters: Double): String {
     if (s.type == "arrive") {
         val rounded = ((remainingMeters.coerceAtLeast(0.0) / 100.0).roundToInt() * 100).coerceAtLeast(100)
@@ -3002,7 +3014,7 @@ fun TurnMap(
                     .background(Color(0xE9101B2A), RoundedCornerShape(5.dp))
                     .border(1.dp, Color.White.copy(alpha = 0.75f), RoundedCornerShape(5.dp))
                     .padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
-                    Text(step.label.trim().ifBlank { step.text },
+                    Text(turnPanelPlaceLabel(step),
                         color = Color.White, fontSize = if (carHeadUnitDisplay) 21.sp else 18.sp,
                         fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                 }
@@ -3024,7 +3036,7 @@ fun TurnMap(
                 // 矢印とカウントダウンを拡大。カウント値は矢印の中央より少し下へ重ねる。
                 Text(direction,
                     color = guideColor,
-                    fontSize = if (carHeadUnitDisplay) 220.sp else 198.sp,
+                    fontSize = if (carHeadUnitDisplay) 286.sp else 258.sp,
                     fontWeight = FontWeight.Black,
                     maxLines = 1,
                     softWrap = false,
@@ -3037,10 +3049,10 @@ fun TurnMap(
                 )
                 Text(countdownLabel,
                     color = Color.White,
-                    fontSize = if (countdownLabel == "次") 64.sp else 84.sp,
+                    fontSize = if (countdownLabel == "次") 92.sp else 112.sp,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Black,
-                    modifier = Modifier.align(Alignment.Center).offset(y = if (carHeadUnitDisplay) 66.dp else 58.dp)
+                    modifier = Modifier.align(Alignment.Center).offset(y = if (carHeadUnitDisplay) 88.dp else 78.dp)
                         .graphicsLayer {
                             shadowElevation = 8.dp.toPx()
                             ambientShadowColor = Color.Black
@@ -3054,7 +3066,7 @@ fun TurnMap(
                 .border(1.5.dp, guideColor, RoundedCornerShape(6.dp)),
                 contentAlignment = Alignment.Center) {
                 Text(distanceLabel, color = Color.White,
-                    fontSize = if (carHeadUnitDisplay) 32.sp else 29.sp,
+                    fontSize = if (carHeadUnitDisplay) 42.sp else 38.sp,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Bold, maxLines = 1)
             }
