@@ -2709,7 +2709,8 @@ private fun AlpineMainMenu(
         val panelScale = if (animateEntrance) animateFloatAsState(if (entranceStage >= 2) 1f else 0.10f, tween(375), label = "mainMenuPanelScale").value else 1f
 
         Column(
-            Modifier.width(maxWidth - mainPanelGap).fillMaxHeight(0.94f).align(Alignment.CenterEnd)
+            (if (portraitDisplay) Modifier.fillMaxWidth().fillMaxHeight(0.76f).align(Alignment.TopCenter)
+             else Modifier.width(maxWidth - mainPanelGap).fillMaxHeight(0.94f).align(Alignment.CenterEnd))
                 .graphicsLayer {
                     translationX = panelX
                     translationY = panelY
@@ -2743,9 +2744,10 @@ private fun AlpineMainMenu(
                         }
                     } else {
                         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                            val tileSize = minOf(maxWidth / 3f, maxHeight / 2f)
+                            val tileSize = minOf(maxWidth / if (portraitDisplay) 2f else 3f,
+                                maxHeight / if (portraitDisplay) 3f else 2f)
                             LazyVerticalGrid(
-                                columns = GridCells.Fixed(3),
+                                columns = GridCells.Fixed(if (portraitDisplay) 2 else 3),
                                 modifier = Modifier.fillMaxSize(),
                                 verticalArrangement = Arrangement.spacedBy(0.dp),
                                 horizontalArrangement = Arrangement.Center
@@ -2778,7 +2780,8 @@ private fun AlpineMainMenu(
                 }
             }
         }
-        Column(Modifier.align(Alignment.CenterStart).width(sidebarWidth).fillMaxHeight(0.94f)
+        Column((if (portraitDisplay) Modifier.fillMaxWidth().fillMaxHeight(0.22f).align(Alignment.BottomStart)
+            else Modifier.align(Alignment.CenterStart).width(sidebarWidth).fillMaxHeight(0.94f))
             .graphicsLayer {
                 translationX = panelX
                 translationY = panelY
