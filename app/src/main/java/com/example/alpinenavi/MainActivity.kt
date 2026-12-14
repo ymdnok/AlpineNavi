@@ -2756,15 +2756,16 @@ fun ScaleMapButton(label: String, direction: Int, scaleMeters: Int, onStep: () -
     val largeDisplay = cfg.smallestScreenWidthDp >= 600 || cfg.screenWidthDp >= 1000 || carHeadUnitDisplay
     var isPressed by remember { mutableStateOf(false) }
     var longPressConsumed by remember { mutableStateOf(false) }
+    val currentOnLongStep by rememberUpdatedState(onLongStep)
     // 0.5秒押し続けたら長押し開始。その後は指を離すまで200mずつ繰り返す。
-    LaunchedEffect(isPressed, onLongStep) {
+    LaunchedEffect(isPressed) {
         if (!isPressed) return@LaunchedEffect
         delay(500)
         if (isPressed) {
             longPressConsumed = true
             Sfx.play(Sfx.LONGPRESS)
             while (isPressed) {
-                onLongStep()
+                currentOnLongStep()
                 delay(180)
             }
         }
