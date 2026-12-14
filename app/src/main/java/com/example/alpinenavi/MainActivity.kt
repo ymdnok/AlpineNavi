@@ -3779,17 +3779,26 @@ private fun AlpineSearchPanel(
     var savedLat by remember { mutableStateOf("") }
     var savedLon by remember { mutableStateOf("") }
     var page by remember { mutableStateOf(initialPage) }
-    val pageHistory = remember { mutableStateListOf<String>() }
+    // 通常の「戻る」は画面遷移履歴をたどらず、NAVIを開いた直後の検索画面へ戻す。
+    // 登録地点の専用キーボードだけは、開いた元のフルスクリーン編集画面へ戻す。
+    val rootSearchPage = initialPage
+    var savedKeyboardReturnPage by remember { mutableStateOf("saved_detail") }
     fun navigateTo(nextPage: String) {
         if (page != nextPage) {
-            pageHistory.add(page)
+            if (nextPage == "saved_keyboard") savedKeyboardReturnPage = page
             page = nextPage
         }
     }
+    fun returnFromSavedKeyboard() {
+        page = savedKeyboardReturnPage
+    }
     fun goBack() {
-        if (pageHistory.isNotEmpty()) {
-            page = pageHistory.removeAt(pageHistory.lastIndex)
+        if (page == "saved_keyboard") {
+            returnFromSavedKeyboard()
+        } else {
+            page = rootSearchPage
         }
+        message = ""
     }
     LaunchedEffect(page) { onResultsVisibility(page in setOf("results", "nearby_results")) }
     var query by remember { mutableStateOf("") }
@@ -3882,7 +3891,7 @@ private fun AlpineSearchPanel(
         message = if (found.isEmpty()) "半径500m以内に施設がありません" else ""
     }
     @Composable
-    fun header(label: String, back: Boolean = pageHistory.isNotEmpty() && page !in setOf("search_history", "saved_places")) {
+    fun header(label: String, back: Boolean = page != rootSearchPage && page !in setOf("search_history", "saved_places")) {
         Row(Modifier.fillMaxWidth().background(Color(0xB8202A38)).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (back) {
                 Box(
@@ -4397,7 +4406,7 @@ private fun AlpineSearchPanel(
                             TextButton(onClick = { Sfx.play(Sfx.CLICK); if (savedKeyboardTarget == "TEL") appendSavedNumber("⌫") else appendSavedKana("⌫") },
                                 modifier = Modifier.weight(1f).height(54.dp).background(Color(0xFF3A4655), RoundedCornerShape(5.dp))) { Text("一文字削除", color = Color.White, fontSize = 16.sp) }
                             if (savedKeyboardTarget == "TEL") {
-                                TextButton(onClick = { Sfx.play(Sfx.CLICK); goBack() },
+                                TextButton(onClick = { Sfx.play(Sfx.CLICK); returnFromSavedKeyboard() },
                                     modifier = Modifier.weight(1f).height(54.dp).background(Color(0xFF805800), RoundedCornerShape(5.dp))) { Text("完了", color = Color.White, fontSize = 16.sp) }
                             } else {
                                 Row(Modifier.weight(1f).height(54.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -4507,7 +4516,7 @@ private fun AlpineSearchPanel(
                                 .putString("map_saved_place_${selectedSavedIndex}_memo", savedMemo)
                                 .putString("map_saved_place_${selectedSavedIndex}_marker", savedMarker)
                                 .apply()
-                            goBack()
+                            page = "saved_places"
                             message = "登録地点を保存しました"
                         }) { Text("保存", color = Color(0xFFFFD36A)) }
                         TextButton(onClick = {
