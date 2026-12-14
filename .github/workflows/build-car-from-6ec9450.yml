@@ -11,12 +11,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 6ec9450fdbe4176e7cb0bf6d4b98c2181c781a89
+          ref: 1cf5e53705a06f71bac770a4f9554fbb8378eadc
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
+      - name: Apply ALPINAVI source from commit 6ec9450
+        run: git checkout 6ec9450fdbe4176e7cb0bf6d4b98c2181c781a89 -- app/src/main/java app/src/main/res
       - name: Write token and signing key
         env:
           MAPBOX_TOKEN: ${{ secrets.MAPBOX_TOKEN }}
@@ -25,7 +27,7 @@ jobs:
           test -n "$MAPBOX_TOKEN" || { echo "Missing MAPBOX_TOKEN"; exit 1; }
           test -n "$KEY" || { echo "Missing SIGNING_KEYSTORE_BASE64"; exit 1; }
           mkdir -p app/src/main/res/values
-          printf '<resources><string name="mapbox_access_token" translatable="false">%s</string></\\n' "$MAPBOX_TOKEN" > app/src/main/res/values/mapbox_access_token.xml
+          printf '<resources><string name="mapbox_access_token" translatable="false">%s</string></resources>\\n' "$MAPBOX_TOKEN" > app/src/main/res/values/mapbox_access_token.xml
           python3 -c "import base64,os,re; s=re.sub('[^A-Za-z0-9+/]','',os.environ['KEY']); open('car/app/stable.jks','wb').write(base64.b64decode(s+'='*(-len(s)%4)))"
       - name: Build Car APK from requested commit
         working-directory: car
