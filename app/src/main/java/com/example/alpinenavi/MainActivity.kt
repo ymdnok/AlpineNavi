@@ -3798,7 +3798,6 @@ private fun AlpineSearchPanel(
         } else {
             page = rootSearchPage
         }
-        message = ""
     }
     LaunchedEffect(page) { onResultsVisibility(page in setOf("results", "nearby_results")) }
     var query by remember { mutableStateOf("") }
