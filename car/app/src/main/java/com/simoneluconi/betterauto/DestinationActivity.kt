@@ -36,6 +36,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,6 +69,7 @@ import com.simoneluconi.betterauto.ui.theme.CarTheme
 import com.simoneluconi.betterauto.ui.theme.LocalCarColors
 import com.simoneluconi.betterauto.ui.vehicle.rememberUnits
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.launch
 
 /**
@@ -225,6 +227,9 @@ private fun TripPage(query: String, onQuery: (String) -> Unit, onBack: () -> Uni
     val context = LocalContext.current
     var results by remember { mutableStateOf<List<PlaceResult>?>(null) }
     var searching by remember { mutableStateOf(false) }
+    var showingNearbyParking by remember { mutableStateOf(false) }
+    var searchError by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
     val recents by Destinations.recents.collectAsStateWithLifecycle()
     val places by Trip.places.collectAsStateWithLifecycle()
 
@@ -233,8 +238,12 @@ private fun TripPage(query: String, onQuery: (String) -> Unit, onBack: () -> Uni
         if (query.isBlank()) {
             results = null
             searching = false
+            showingNearbyParking = false
+            searchError = null
             return@LaunchedEffect
         }
+        showingNearbyParking = false
+        searchError = null
         delay(SEARCH_DELAY_MS)
         searching = true
         // Typing on (or clearing the field) cancels it: never left "searching" for a search nobody waits for
@@ -260,11 +269,32 @@ private fun TripPage(query: String, onQuery: (String) -> Unit, onBack: () -> Uni
             CarLabel(stringResource(R.string.nav_card_title), 26.sp, colors.text, Modifier.weight(1f), weight = FontWeight.ExtraBold, shrinkToFit = true)
         }
         PhoneTextField(query, onQuery, stringResource(R.string.nav_search_hint), keyboard = KeyboardType.Text)
+        Box(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(colors.surface)
+                .clickable {
+                    showingNearbyParking = true
+                    searchError = null
+                    searching = true
+                    scope.launch {
+                        val attempt = runCatching { PlaceSearch.nearbyParking() }
+                        results = attempt.getOrNull() ?: emptyList()
+                        searchError = attempt.exceptionOrNull()?.message
+                        searching = false
+                    }
+                }.padding(vertical = 14.dp, horizontal = 16.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            CarLabel("周辺の駐車場を検索", 16.sp, colors.text, weight = FontWeight.Bold)
+        }
         val shown = results
-        // The places found are OpenStreetMap's, through Photon: credited as the licence asks
-        if (shown != null) CarLabel(stringResource(R.string.nav_search_attribution), 12.sp, colors.text2, maxLines = 1)
+        // OpenStreetMap attribution: Photon for text search, Overpass for nearby car parks
+        if (shown != null) CarLabel(
+            if (showingNearbyParking) "© OpenStreetMap contributors" else stringResource(R.string.nav_search_attribution),
+            12.sp, colors.text2, maxLines = 1
+        )
         when {
-            searching && shown == null -> CarLabel(stringResource(R.string.nav_searching), 16.sp, colors.text2)
+            searching -> CarLabel(stringResource(R.string.nav_searching), 16.sp, colors.text2)
+            searchError != null -> CarLabel("駐車場検索に失敗しました：${searchError}", 15.sp, colors.text2, maxLines = 4)
             shown != null && shown.isEmpty() -> CarLabel(stringResource(R.string.nav_search_none), 16.sp, colors.text2)
             shown != null -> PlaceList(shown.map { it.destination to it.distanceM }, onChoose)
             else -> PlaceList(
