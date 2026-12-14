@@ -2852,16 +2852,17 @@ fun TurnMap(
         Box(Modifier.fillMaxSize().background(edgeBrush))
         Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 7.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(Modifier.fillMaxWidth().height(if (carHeadUnitDisplay) 34.dp else 30.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                if (step.turnSignal) {
-                    Text("🚥", fontSize = if (carHeadUnitDisplay) 25.sp else 22.sp)
-                    Spacer(Modifier.width(8.dp))
+            Row(Modifier.fillMaxWidth().height(if (carHeadUnitDisplay) 42.dp else 38.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f).fillMaxHeight()
+                    .background(Color(0xE9101B2A), RoundedCornerShape(5.dp))
+                    .border(1.dp, Color.White.copy(alpha = 0.75f), RoundedCornerShape(5.dp))
+                    .padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+                    Text(step.label.trim().ifBlank { step.text },
+                        color = Color.White, fontSize = if (carHeadUnitDisplay) 21.sp else 18.sp,
+                        fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                 }
-                Text(if (step.turnSignal) "次の信号" else "次の交差点",
-                    color = Color.White, fontSize = if (carHeadUnitDisplay) 21.sp else 19.sp,
-                    fontWeight = FontWeight.Bold, maxLines = 1)
-                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.width(8.dp))
                 Box(Modifier.background(Color(0xCC111C2A), RoundedCornerShape(4.dp))
                     .border(1.dp, Color.White.copy(alpha = 0.7f), RoundedCornerShape(4.dp))
                     .clickable { Sfx.play(Sfx.CLICK); onCancel() }
@@ -2869,11 +2870,17 @@ fun TurnMap(
                     Text("キャンセル", color = Color.White, fontSize = 12.sp, maxLines = 1)
                 }
             }
+            if (step.turnSignal) {
+                Box(Modifier.fillMaxWidth().height(if (carHeadUnitDisplay) 36.dp else 32.dp),
+                    contentAlignment = Alignment.Center) {
+                    Text("🚥", fontSize = if (carHeadUnitDisplay) 29.sp else 26.sp)
+                }
+            }
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                // 太い立体感のある矢印を大きく配置。カウント値は矢印の中央より下へ重ねる。
+                // 矢印とカウントダウンを拡大。カウント値は矢印の中央より少し下へ重ねる。
                 Text(direction,
                     color = guideColor,
-                    fontSize = if (carHeadUnitDisplay) 178.sp else 158.sp,
+                    fontSize = if (carHeadUnitDisplay) 220.sp else 198.sp,
                     fontWeight = FontWeight.Black,
                     maxLines = 1,
                     softWrap = false,
@@ -2886,9 +2893,9 @@ fun TurnMap(
                 )
                 Text(countdownLabel,
                     color = Color.White,
-                    fontSize = if (countdownLabel == "次") 50.sp else 66.sp,
+                    fontSize = if (countdownLabel == "次") 64.sp else 84.sp,
                     fontWeight = FontWeight.Black,
-                    modifier = Modifier.align(Alignment.Center).offset(y = if (carHeadUnitDisplay) 54.dp else 48.dp)
+                    modifier = Modifier.align(Alignment.Center).offset(y = if (carHeadUnitDisplay) 66.dp else 58.dp)
                         .graphicsLayer {
                             shadowElevation = 8.dp.toPx()
                             ambientShadowColor = Color.Black
@@ -2896,22 +2903,14 @@ fun TurnMap(
                         }
                 )
             }
-            // 下段は既存の下帯の情報を整理。左に距離、右に案内方向を表示する。
-            Row(Modifier.fillMaxWidth().height(if (carHeadUnitDisplay) 62.dp else 56.dp)
+            // 下段の帯は距離表示専用。カウントダウンは矢印上に集約する。
+            Box(Modifier.fillMaxWidth().height(if (carHeadUnitDisplay) 62.dp else 56.dp)
                 .background(Color(0xE9101B2A), RoundedCornerShape(6.dp))
                 .border(1.5.dp, guideColor, RoundedCornerShape(6.dp)),
-                verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                    Text(distanceLabel, color = Color.White,
-                        fontSize = if (carHeadUnitDisplay) 30.sp else 27.sp,
-                        fontWeight = FontWeight.Bold, maxLines = 1)
-                }
-                Box(Modifier.width(1.5.dp).fillMaxHeight(0.65f).background(guideColor.copy(alpha = 0.8f)))
-                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                    Text(countdownLabel, color = Color.White,
-                        fontSize = if (countdownLabel == "次") 30.sp else 38.sp,
-                        fontWeight = FontWeight.Black, maxLines = 1)
-                }
+                contentAlignment = Alignment.Center) {
+                Text(distanceLabel, color = Color.White,
+                    fontSize = if (carHeadUnitDisplay) 32.sp else 29.sp,
+                    fontWeight = FontWeight.Bold, maxLines = 1)
             }
         }
     }
