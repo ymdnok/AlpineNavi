@@ -2001,8 +2001,8 @@ fun NaviScreenInner() {
         }
         if (showDisplayPicker) {
             Box(Modifier.fillMaxSize().background(Color(0x99000000)), contentAlignment = Alignment.Center) {
-                Column(Modifier.fillMaxWidth(0.90f).background(Color(0xE91A2634), RoundedCornerShape(12.dp))
-                    .border(1.5.dp, Color(0xFF8EA4B8), RoundedCornerShape(12.dp)).padding(14.dp)) {
+                Column(Modifier.fillMaxWidth(0.90f).background(Color(0xE91A2634), RoundedCornerShape(16.dp))
+                    .border(1.5.dp, Color(0xFF8EA4B8), RoundedCornerShape(16.dp)).padding(14.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("画面表示", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.weight(1f))
@@ -2012,8 +2012,8 @@ fun NaviScreenInner() {
                     Spacer(Modifier.height(12.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         listOf(Triple("map", "地図表示", "通常の地図"), Triple("highway", "ハイウェイモード", "高速道路専用")).forEach { item ->
-                            Column(Modifier.weight(1f).background(Color(0xCC0B1420), RoundedCornerShape(8.dp))
-                                .border(1.dp, if (mapDisplayMode == item.first) Color(0xFF4FD8FF) else Color(0xFF526477), RoundedCornerShape(8.dp))
+                            Column(Modifier.weight(1f).background(Color(0xCC0B1420), RoundedCornerShape(16.dp))
+                                .border(1.dp, if (mapDisplayMode == item.first) Color(0xFF4FD8FF) else Color(0xFF526477), RoundedCornerShape(16.dp))
                                 .clickable {
                                     when (item.first) {
                                         "map" -> { mapDisplayMode = "map"; showDisplayPicker = false }
@@ -2039,8 +2039,8 @@ fun NaviScreenInner() {
             BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 Column(
                     Modifier.padding(top = maxHeight * 0.12f).fillMaxWidth(0.78f)
-                        .background(Color(0xFF34434E), RoundedCornerShape(8.dp))
-                        .border(1.dp, Color(0xFF6C7C87), RoundedCornerShape(8.dp))
+                        .background(Color(0xFF34434E), RoundedCornerShape(16.dp))
+                        .border(1.dp, Color(0xFF6C7C87), RoundedCornerShape(16.dp))
                         .padding(horizontal = 22.dp, vertical = 18.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
