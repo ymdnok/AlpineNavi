@@ -39,9 +39,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -2799,17 +2796,18 @@ fun ScaleMapButton(label: String, direction: Int, scaleMeters: Int, onStep: () -
         .background(Color(0xE018202B), RoundedCornerShape(5.dp))
         .border(1.dp, Blue, RoundedCornerShape(5.dp))
         .pointerInput(onStep) {
-            androidx.compose.foundation.gestures.awaitEachGesture {
-                val down = androidx.compose.foundation.gestures.awaitFirstDown(requireUnconsumed = false)
-                longPressConsumed = false
-                isPressed = true
-                val up = androidx.compose.foundation.gestures.waitForUpOrCancellation(down.id)
-                isPressed = false
-                if (up != null && !longPressConsumed) {
-                    Sfx.play(Sfx.CLICK)
-                    onStep()
+            androidx.compose.foundation.gestures.detectTapGestures(
+                onPress = {
+                    longPressConsumed = false
+                    isPressed = true
+                    val released = tryAwaitRelease()
+                    isPressed = false
+                    if (released && !longPressConsumed) {
+                        Sfx.play(Sfx.CLICK)
+                        onStep()
+                    }
                 }
-            }
+            )
         }
         .padding(horizontal = 8.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
         Text(label, color = Color(0xFF4FD8FF), fontSize = if (carHeadUnitDisplay) 16.sp else 14.sp, fontWeight = FontWeight.Bold,
