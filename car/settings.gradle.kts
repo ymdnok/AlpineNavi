@@ -15,5 +15,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "BetterAAuto"
+rootProject.name = "ALPINAV-Car"
 include(":app", ":alpinavi")
