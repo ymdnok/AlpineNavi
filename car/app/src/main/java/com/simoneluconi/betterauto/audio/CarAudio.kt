@@ -243,6 +243,24 @@ object CarAudio {
      * The car's guidance stream (navigation prompts), when it offers one. It comes right after the media
      * one: only the prompts' part changes, the music keeps going.
      */
+    /** The negotiated AAP guidance format, available independently of Shizuku. */
+    @Synchronized
+    fun guidanceFormat(): PcmFormat? = guidanceSink?.format
+
+    /** Sends one already-converted PCM chunk to the car's navigation channel. */
+    @Synchronized
+    fun sendGuidancePcm(data: ByteArray, timestampUs: Long, silent: Boolean): Boolean {
+        val target = guidanceSink ?: return false
+        target.onPcm(data, timestampUs, silent)
+        return true
+    }
+
+    /** Ends a synthesized prompt cleanly and releases the temporary guidance focus. */
+    @Synchronized
+    fun finishGuidancePcm() {
+        (guidanceSink as? AudioSinkChannel)?.finishAudio()
+    }
+
     @Synchronized
     fun setGuidanceSink(value: AudioSink?) {
         guidanceSink = value

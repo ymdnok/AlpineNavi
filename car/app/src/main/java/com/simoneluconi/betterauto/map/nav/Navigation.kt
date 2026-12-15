@@ -1,9 +1,18 @@
 package com.simoneluconi.betterauto.map.nav
 
 import android.content.Context
-import android.media.AudioAttributes
 import android.os.SystemClock
+import android.os.Bundle
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import com.simoneluconi.betterauto.audio.CarAudio
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.LinkedBlockingDeque
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.concurrent.thread
 import com.simoneluconi.betterauto.EventLog
 import com.simoneluconi.betterauto.R
 import com.simoneluconi.betterauto.map.MapFix
@@ -879,10 +888,17 @@ internal class RouteProgress(
  * Safe from any thread: the engine reports ready on its own thread.
  */
 internal class NavVoice(private val context: Context) {
+    private data class PendingVoice(val text: String, val generation: Long)
+
     private val lock = Any()
-    private var ready = false
-    private var closed = false
-    private val pending = ArrayList<String>()
+    @Volatile private var ready = false
+    @Volatile private var closed = false
+    private val pending = ArrayList<PendingVoice>()
+    private val queue = LinkedBlockingDeque<PendingVoice>()
+    private val generation = AtomicLong(0)
+    private val callbacks = ConcurrentHashMap<String, CountDownLatch>()
+    @Volatile private var worker: Thread? = null
+
     private val tts: TextToSpeech = TextToSpeech(context) { status ->
         if (status != TextToSpeech.SUCCESS) {
             EventLog.log("Navigation: no text-to-speech ($status)")
@@ -890,57 +906,143 @@ internal class NavVoice(private val context: Context) {
         }
         synchronized(lock) {
             if (closed) return@TextToSpeech
-            ready = true
             configure()
-            pending.forEach { speakNow(it, queue = true) }
+            ready = true
+            pending.forEach { queue.offerLast(it) }
             pending.clear()
+            startWorker()
         }
     }
 
     private fun configure() {
         tts.language = AppLocales.voice(context)
         tts.setAudioAttributes(
-            AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+            android.media.AudioAttributes.Builder()
+                .setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
                 .build(),
         )
+        tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String) = Unit
+            override fun onDone(utteranceId: String) {
+                callbacks.remove(utteranceId)?.countDown()
+            }
+            @Deprecated("Deprecated in Java")
+            override fun onError(utteranceId: String) {
+                callbacks.remove(utteranceId)?.countDown()
+            }
+            override fun onError(utteranceId: String, errorCode: Int) {
+                callbacks.remove(utteranceId)?.countDown()
+            }
+        })
+    }
+
+    private fun startWorker() {
+        if (worker?.isAlive == true) return
+        worker = thread(name = "nav-voice-output") {
+            while (!closed && !Thread.currentThread().isInterrupted) {
+                val item = try { queue.takeFirst() } catch (_: InterruptedException) { break }
+                if (!closed && item.generation == generation.get()) play(item.text, item.generation)
+            }
+        }
     }
 
     /** Says [text], over what was being said unless [queue]. */
     fun say(text: String, queue: Boolean = false) {
         synchronized(lock) {
             if (closed) return
-            if (ready) return speakNow(text, queue)
-            if (!queue) pending.clear()
-            pending.add(text)
+            if (!queue) {
+                generation.incrementAndGet()
+                this.queue.clear()
+                pending.clear()
+                if (ready) {
+                    tts.stop()
+                    callbacks.values.forEach { it.countDown() }
+                }
+            }
+            val item = PendingVoice(text, generation.get())
+            if (ready) this.queue.offerLast(item) else pending.add(item)
         }
     }
 
-    private fun speakNow(text: String, queue: Boolean) {
-        EventLog.log("Navigation: speaking")
-        tts.speak(text, if (queue) TextToSpeech.QUEUE_ADD else TextToSpeech.QUEUE_FLUSH, null, "nav")
+    private fun speakOnPhone(text: String) {
+        val id = "nav-phone-${System.nanoTime()}"
+        val latch = CountDownLatch(1)
+        callbacks[id] = latch
+        try {
+            if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id) == TextToSpeech.SUCCESS) {
+                latch.await(60, TimeUnit.SECONDS)
+            }
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+        } finally {
+            callbacks.remove(id)
+        }
+    }
+
+    private fun play(text: String, version: Long) {
+        if (closed || version != generation.get()) return
+        // No AAP guidance stream: preserve the existing Android audio route.
+        val format = CarAudio.guidanceFormat()
+        if (format == null) {
+            speakOnPhone(text)
+            return
+        }
+
+        val id = "nav-pcm-${System.nanoTime()}"
+        val file = File(context.cacheDir, "$id.wav")
+        val latch = CountDownLatch(1)
+        callbacks[id] = latch
+        try {
+            val result = tts.synthesizeToFile(text, Bundle(), file, id)
+            if (result != TextToSpeech.SUCCESS) {
+                callbacks.remove(id)
+                if (version == generation.get()) speakOnPhone(text)
+                return
+            }
+            if (!latch.await(30, TimeUnit.SECONDS) || version != generation.get() || closed) return
+            if (!NavPcmOutput.play(file, format) && version == generation.get() && !closed) {
+                EventLog.log("Navigation: PCM output unavailable, using Android audio route")
+                speakOnPhone(text)
+            }
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+        } catch (e: Exception) {
+            EventLog.log("Navigation: PCM synthesis failed ($e)")
+            if (version == generation.get() && !closed) speakOnPhone(text)
+        } finally {
+            callbacks.remove(id)
+            file.delete()
+        }
     }
 
     fun silence() {
         synchronized(lock) {
+            generation.incrementAndGet()
             pending.clear()
-            if (ready && !closed) tts.stop()
+            queue.clear()
+            if (ready && !closed) {
+                tts.stop()
+                callbacks.values.forEach { it.countDown() }
+            }
         }
     }
 
     fun shutdown() {
         synchronized(lock) {
             closed = true
+            generation.incrementAndGet()
             pending.clear()
+            queue.clear()
+            callbacks.values.forEach { it.countDown() }
         }
+        worker?.interrupt()
         tts.shutdown()
     }
 
     companion object {
         /**
-         * "In 300 metres, [maneuver]" in the voice language (which may not be the app's), the distance rounded as a
-         * driver hears it: 50 m steps near, 100 m farther, tenths of a km beyond.
+         * "In 300 metres, [maneuver]" in the voice language, with driver-friendly distance rounding.
          */
         fun aheadPhrase(context: Context, metres: Double, maneuver: String): String {
             val locale = AppLocales.voice(context)
