@@ -56,10 +56,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simoneluconi.betterauto.R
-import com.simoneluconi.betterauto.audio.ShizukuAudio
-import com.simoneluconi.betterauto.projection.PhoneAppChoices
-import com.simoneluconi.betterauto.projection.PhoneAppDisplay
-import com.simoneluconi.betterauto.ui.apps.AppIcon
 import com.simoneluconi.betterauto.media.MediaApps
 import com.simoneluconi.betterauto.media.NowPlaying
 import com.simoneluconi.betterauto.settings.LauncherSettings
@@ -113,16 +109,6 @@ fun AppRail(
     // Linked smart-home services sit with the apps, each with its own icon
     val homes by SmartHome.linked.collectAsStateWithLifecycle()
     val screenHome by SmartHome.screenProvider.collectAsStateWithLifecycle()
-    // Then the phone's apps chosen for the car, while they can be shown
-    val chosenPhoneApps by settings.phoneApps.collectAsStateWithLifecycle()
-    val shizuku by ShizukuAudio.changes.collectAsStateWithLifecycle()
-    val openPhoneApp by PhoneAppDisplay.open.collectAsStateWithLifecycle()
-    // Package queries and icons off the main thread: the bar draws without them for a moment at most
-    val phoneApps by produceState(emptyList<MediaApps.App>(), chosenPhoneApps, shizuku) {
-        value = withContext(Dispatchers.IO) {
-            if (PhoneAppDisplay.supported(context)) PhoneAppChoices.available(context, chosenPhoneApps).mapNotNull { MediaApps.info(context, it) } else emptyList()
-        }
-    }
     val appsPlaced = layout.any { it.item == RailItem.APPS && it.slot != RailSlot.HIDDEN }
 
     val surface = Modifier
@@ -135,31 +121,22 @@ fun AppRail(
         }
         .padding(16.dp)
     BoxWithConstraints(if (vertical) surface.fillMaxHeight().width(RAIL_WIDTH) else surface.fillMaxWidth().height(RAIL_HEIGHT)) {
-        // Media apps, then phone apps, take the room left by the sections, never pushing Settings out of the screen;
-        // phone apps left out bring the Apps button
-        val length = if (vertical) maxHeight else maxWidth
-        val free = ((length - SLOT * (buttons.size + 1 + homes.size) - DIVIDER) / SLOT).toInt()
-        // An app chosen as a phone app gets that button only, not a media one too
-        val mediaApps by produceState(emptyList<MediaApps.App>(), pinned, recent, followed, phoneApps) {
+        // Only car-side media shortcuts are shown here; installed phone apps stay off the rail.
+        val mediaApps by produceState(emptyList<MediaApps.App>(), pinned, recent, followed) {
             value = withContext(Dispatchers.IO) {
                 RailLayout.mediaApps(pinned, recent, followed) { MediaApps.suggested(context) }
-                    .filter { p -> phoneApps.none { it.packageName == p } }
                     .mapNotNull { MediaApps.info(context, it) }.take(MAX_APPS)
             }
         }
-        val room = RailLayout.phoneAppsRoom(free, mediaApps.size, phoneApps.size, appsPlaced)
+        val room = RailLayout.phoneAppsRoom(free, mediaApps.size, 0, appsPlaced)
         val apps = mediaApps.take(room.media)
-        val shownPhoneApps = phoneApps.take(room.phone)
-        // The phone app on screen lights its own button, else the Apps button
-        val appOnBar = section == Section.PHONE_APP && shownPhoneApps.any { it.packageName == openPhoneApp }
-        fun RailItem.lit() = section == this.section || (this == RailItem.APPS && section == Section.PHONE_APP && !appOnBar)
-        // The knob starts from the current section's button (or its group), else from the first one
+        fun RailItem.lit() = section == this.section
         val focused = buttons.firstOrNull { b ->
             when (b) {
                 is RailButtonSpec.Single -> b.item.lit()
                 is RailButtonSpec.Group -> b.items.any { it.lit() }
             }
-        } ?: buttons.firstOrNull().takeIf { section != Section.SETTINGS && !appOnBar && !(room.appsButton && RailItem.APPS.lit()) }
+        } ?: buttons.firstOrNull().takeIf { section != Section.SETTINGS && !(room.appsButton && RailItem.APPS.lit()) }
         val items: @Composable (spacerModifier: Modifier) -> Unit = { spacerModifier ->
             for (button in buttons) {
                 val mod = if (button == focused) Modifier.focusRequester(firstFocus) else Modifier
@@ -179,7 +156,7 @@ fun AppRail(
                     }
                 }
             }
-            if (apps.isNotEmpty() || homes.isNotEmpty() || shownPhoneApps.isNotEmpty() || room.appsButton) RailDivider(vertical)
+            if (apps.isNotEmpty() || homes.isNotEmpty() || room.appsButton) RailDivider(vertical)
             for (home in homes) {
                 SmartHomeRailButton(home, selected = section == Section.SMART_HOME && home.id == (screenHome ?: homes.first().id)) {
                     settings.setSection(Section.SMART_HOME)
@@ -212,24 +189,6 @@ fun AppRail(
                     }
                 }
             }
-            // The phone's apps: a rounded square with the phone badge, as in the Apps screen
-            for (app in shownPhoneApps) {
-                val shape = RoundedCornerShape(22.dp)
-                val selected = section == Section.PHONE_APP && app.packageName == openPhoneApp
-                Box(
-                    Modifier
-                        .then(if (selected) Modifier.focusRequester(firstFocus) else Modifier)
-                        .carClickable(shape, stringResource(R.string.app_from_phone, app.label)) {
-                            PhoneAppDisplay.open(app.packageName)
-                            settings.setSection(Section.PHONE_APP)
-                        }
-                        .background(if (selected) colors.focus.copy(alpha = 0.2f) else colors.surface, shape)
-                        .size(72.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    AppIcon(app.icon, phone = true, size = 48)
-                }
-            }
             if (room.appsButton) {
                 val lit = RailItem.APPS.lit()
                 RailButton(
@@ -241,7 +200,7 @@ fun AppRail(
             Spacer(spacerModifier)
             RailButton(
                 CarIcons.Settings, stringResource(R.string.nav_settings), section == Section.SETTINGS,
-                modifier = if (focused == null && !appOnBar && !(room.appsButton && RailItem.APPS.lit())) Modifier.focusRequester(firstFocus) else Modifier,
+                modifier = if (focused == null && !(room.appsButton && RailItem.APPS.lit())) Modifier.focusRequester(firstFocus) else Modifier,
                 onLongClick = { BarEditor.open(null) },
             ) { settings.setSection(Section.SETTINGS) }
         }
