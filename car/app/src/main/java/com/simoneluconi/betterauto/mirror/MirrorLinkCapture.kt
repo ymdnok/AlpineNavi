@@ -36,6 +36,7 @@ object MirrorLinkCapture {
     }
 
     internal fun active() { _phase.value = "active" }
+    fun stop(context: Context) { context.startService(Intent(context, MirrorLinkCaptureService::class.java).setAction(MirrorLinkCaptureService.ACTION_STOP)) }
     internal fun stopped() { _phase.value = "stopped"; _frame.value = null }
     internal fun publish(bitmap: Bitmap) { _frame.value = bitmap }
 }
@@ -75,6 +76,7 @@ class MirrorLinkCaptureService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) { stopSelf(); return START_NOT_STICKY }
         val notification = notification()
         if (Build.VERSION.SDK_INT >= 34) {
             startForeground(NOTIFICATION_ID, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
@@ -163,6 +165,7 @@ class MirrorLinkCaptureService : Service() {
     }
 
     companion object {
+        const val ACTION_STOP = "com.simoneluconi.betterauto.mirror.STOP"
         const val EXTRA_RESULT_CODE = "mirror_result_code"
         const val EXTRA_RESULT_DATA = "mirror_result_data"
         private const val CHANNEL_ID = "mirror_link_capture"
