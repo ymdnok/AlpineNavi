@@ -21,7 +21,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.material3.Text
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -29,12 +28,15 @@ import java.util.Locale
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import com.simoneluconi.betterauto.mirror.MirrorLinkCapture
+import com.simoneluconi.betterauto.ui.CarLabel
+import com.simoneluconi.betterauto.ui.theme.LocalCarColors
 import com.simoneluconi.betterauto.settings.LauncherSettings
 import com.simoneluconi.betterauto.settings.Section
 
 @Composable
 fun MirrorLinkScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val colors = LocalCarColors.current
     var showClock by remember { mutableStateOf(true) }
     var now by remember { mutableStateOf(SimpleDateFormat("H:mm", Locale.getDefault()).format(Date())) }
     LaunchedEffect(Unit) { while (true) { now = SimpleDateFormat("H:mm", Locale.getDefault()).format(Date()); delay(1000) } }
@@ -56,12 +58,12 @@ fun MirrorLinkScreen(settings: LauncherSettings, modifier: Modifier = Modifier) 
                 contentScale = ContentScale.Fit,
             )
         }
-        Text(
+        CarLabel(
             if (showClock) now else "時計",
+            18.sp,
+            Color.White,
             modifier = Modifier.align(Alignment.TopStart).clickable { showClock = !showClock }.padding(18.dp),
-            color = Color.White,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Medium,
+            weight = FontWeight.Medium,
         )
     }
 }
