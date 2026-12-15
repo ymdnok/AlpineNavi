@@ -126,13 +126,13 @@ class MirrorLinkCaptureService : Service() {
                     image.close()
                 }
             }, handler)
+            projection!!.registerCallback(object : MediaProjection.Callback() {
+                override fun onStop() { stopSelf() }
+            }, handler)
             display = projection!!.createVirtualDisplay(
                 "ALPICar-MirrorLink", width, height, density,
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader!!.surface, null, handler
             )
-            projection!!.registerCallback(object : MediaProjection.Callback() {
-                override fun onStop() { stopSelf() }
-            }, handler)
             MirrorLinkCapture.active()
         } catch (_: Exception) {
             stopSelf()
