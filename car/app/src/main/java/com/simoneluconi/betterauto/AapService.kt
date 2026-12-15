@@ -584,7 +584,7 @@ class AapService : Service() {
          */
         fun showShizukuAfterBoot(context: Context, running: Boolean) =
             if (running) {
-                showAudioProblem(context, SHIZUKU_STOPPED_NOTIFICATION_ID, R.string.problem_shizuku_not_allowed_title, R.string.problem_shizuku_not_allowed_text, consent = false)
+                showAudioProblem(context, SHIZUKU_STOPPED_NOTIFICATION_ID, R.string.problem_shizuku_not_allowed_title, R.string.problem_shizuku_not_allowed_text)
             } else {
                 showAudioProblem(
                     context, SHIZUKU_STOPPED_NOTIFICATION_ID, R.string.problem_shizuku_boot_title, R.string.problem_shizuku_boot_text,
@@ -597,7 +597,7 @@ class AapService : Service() {
             context.getSystemService(NotificationManager::class.java).cancel(SHIZUKU_STOPPED_NOTIFICATION_ID)
         }
 
-        /** A car is connected and the music stays on the phone: neither Shizuku nor the capture consent. */
+        /** A car is connected, but system audio routing is unavailable and music stays on the phone. */
         fun showAudioOnPhone(context: Context) {
             showAudioProblem(context, AUDIO_PROBLEM_NOTIFICATION_ID, R.string.problem_audio_phone_title, R.string.problem_audio_phone_text)
         }
