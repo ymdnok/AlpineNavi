@@ -78,6 +78,8 @@ object Calls {
     private var lastShown: CallInfo? = null
     /** Resume media after an incoming call only when it was playing before the phone rang. */
     private var resumeMediaAfterCall = false
+    private var bluetoothRouteRequested = false
+    private var currentEndpointType: Int? = null
 
     private val callback = object : Call.Callback() {
         override fun onStateChanged(call: Call, state: Int) {
@@ -92,12 +94,16 @@ object Calls {
         this.service = service
         appContext = service.applicationContext
         serviceBound.value = true
+        bluetoothRouteRequested = false
+        currentEndpointType = null
         EventLog.log("Calls: in-call service bound")
     }
 
     internal fun onServiceUnbound() {
         service = null
         serviceBound.value = false
+        bluetoothRouteRequested = false
+        currentEndpointType = null
         EventLog.log("Calls: in-call service unbound")
         // Android unbinds once no call is left: nothing of them may stay on screen (a pretend call aside)
         calls.forEach { it.unregisterCallback(callback) }
@@ -141,7 +147,23 @@ object Calls {
     internal fun onAudioState(state: CallAudioState?) {
         muted = state?.isMuted == true
         EventLog.log("Calls: audio route ${state?.route?.let(CallAudioState::audioRouteToString)}, muted $muted")
+        if (state != null && state.supportedRouteMask and CallAudioState.ROUTE_BLUETOOTH != 0 &&
+            state.route != CallAudioState.ROUTE_BLUETOOTH && !bluetoothRouteRequested
+        ) {
+            bluetoothRouteRequested = true
+            EventLog.log("Calls: requesting Bluetooth audio for the car")
+            service?.setAudioRoute(CallAudioState.ROUTE_BLUETOOTH)
+        }
         publish()
+    }
+
+    @RequiresApi(34)
+    internal fun onAvailableEndpoints(endpoints: List<CallEndpoint>) {
+        val bluetooth = endpoints.firstOrNull { it.endpointType == CallEndpoint.TYPE_BLUETOOTH } ?: return
+        if (currentEndpointType == CallEndpoint.TYPE_BLUETOOTH || bluetoothRouteRequested) return
+        bluetoothRouteRequested = true
+        EventLog.log("Calls: requesting Bluetooth call endpoint (${bluetooth.endpointName})")
+        service?.preferBluetooth(bluetooth)
     }
 
     @RequiresApi(34)
@@ -154,7 +176,9 @@ object Calls {
             CallEndpoint.TYPE_STREAMING -> "streaming"
             else -> "unknown"
         }
-        EventLog.log("Calls: audio endpoint $type")
+        currentEndpointType = endpoint.endpointType
+        if (endpoint.endpointType == CallEndpoint.TYPE_BLUETOOTH) bluetoothRouteRequested = true
+        EventLog.log("Calls: audio endpoint $type (${endpoint.endpointName})")
     }
 
     internal fun onMuted(value: Boolean) {
