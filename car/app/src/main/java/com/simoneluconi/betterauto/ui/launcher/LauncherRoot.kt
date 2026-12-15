@@ -86,6 +86,7 @@ import com.simoneluconi.betterauto.ui.LocalFormatLocale
 import com.simoneluconi.betterauto.ui.theme.CarTheme
 import com.simoneluconi.betterauto.ui.theme.LocalCarColors
 import com.simoneluconi.betterauto.ui.widgets.MusicScreen
+import com.simoneluconi.betterauto.ui.apps.SdAudioScreen
 import com.simoneluconi.betterauto.ui.map.MapScreen
 import com.simoneluconi.betterauto.ui.map.NavOverlayShown
 import com.simoneluconi.betterauto.map.nav.Navigation
@@ -548,6 +549,7 @@ private fun MainArea(section: Section, settings: LauncherSettings, modifier: Mod
             when (current) {
                 Section.HOME -> WidgetArea(settings, Modifier.fillMaxSize())
                 Section.MUSIC -> MusicScreen(settings, Modifier.fillMaxSize())
+                Section.SD -> SdAudioScreen(Modifier.fillMaxSize())
                 Section.MAP -> MapScreen(settings, Modifier.fillMaxSize())
                 Section.PHONE -> PhoneScreen(settings, Modifier.fillMaxSize())
                 Section.VEHICLE -> VehicleScreen(Modifier.fillMaxSize())
