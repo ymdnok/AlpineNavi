@@ -1935,7 +1935,8 @@ fun NaviScreenInner() {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         BoxWithConstraints(Modifier.fillMaxWidth().fillMaxHeight(1f)) {
             val portraitPanelHeight = maxHeight * 0.50f
-            val landscapeMapFraction = if (carHeadUnitDisplay && navPanelShow) 1.55f / 2.55f else 0.50f
+            val landscapePanelVisible = navPanelShow || highwayModeActive
+            val landscapeMapFraction = if (carHeadUnitDisplay && landscapePanelVisible) 1.55f / 2.55f else 0.50f
             NavigationMapArea(
                 if (portraitDisplay) {
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth()
@@ -1965,7 +1966,7 @@ fun NaviScreenInner() {
                             .height(portraitPanelHeight)
                     } else {
                         Modifier.align(Alignment.CenterEnd)
-                            .width(if (navPanelShow) maxWidth * (1f - landscapeMapFraction) else 0.dp)
+                            .width(if (landscapePanelVisible) maxWidth * (1f - landscapeMapFraction) else 0.dp)
                             .fillMaxHeight()
                     }).background(if (navPanelShow) Color(0xE0080C11) else Color.Transparent)
                         .padding(bottom = 0.dp)
