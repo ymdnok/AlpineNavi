@@ -2,6 +2,7 @@ package com.simoneluconi.betterauto.ui.phone
 
 import com.simoneluconi.betterauto.ui.LazyVerticalGridWithBar
 import com.simoneluconi.betterauto.ui.LazyColumnWithBar
+import android.Manifest
 import android.net.Uri
 import android.provider.CallLog
 import android.text.format.DateUtils
@@ -30,6 +31,8 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -104,6 +107,24 @@ fun PhoneScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
     val tab = PhoneTab.entries.firstOrNull { it.name == savedTab } ?: PhoneTab.FAVORITES
     // Contact whose numbers are being chosen
     var picking by remember { mutableStateOf<Contact?>(null) }
+    var pendingCall by remember { mutableStateOf<String?>(null) }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { granted ->
+        pendingCall?.let { number ->
+            if (granted[Manifest.permission.CALL_PHONE] == true || PhoneBook.canCall(context)) {
+                Calls.place(context, number)
+            }
+            pendingCall = null
+        }
+    }
+    val requestCall: (String) -> Unit = { number ->
+        if (PhoneBook.canCall(context)) Calls.place(context, number)
+        else {
+            pendingCall = number
+            permissionLauncher.launch(arrayOf(Manifest.permission.CALL_PHONE))
+        }
+    }
 
     Column(
         modifier
@@ -139,9 +160,31 @@ fun PhoneScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
             val contact = picking
             when {
                 contact != null -> NumberPicker(contact, onClose = { picking = null })
-                tab == PhoneTab.KEYPAD -> Keypad(onCall = { Calls.place(context, it) })
-                !PhoneBook.canRead(context) && !PhoneBook.canReadCallLog(context) ->
-                    PanelMessage(stringResource(R.string.phone_no_access))
+                tab == PhoneTab.KEYPAD -> Keypad(onCall = requestCall)
+                !PhoneBook.canRead(context) && !PhoneBook.canReadCallLog(context) -> {
+                    val shape = RoundedCornerShape(18.dp)
+                    Column(
+                        Modifier.fillMaxSize(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        PanelMessage(stringResource(R.string.phone_no_access))
+                        Row(
+                            Modifier.padding(top = 18.dp)
+                                .carClickable(shape, "電話帳と通話履歴へのアクセスを許可") {
+                                    permissionLauncher.launch(arrayOf(
+                                        Manifest.permission.READ_CONTACTS,
+                                        Manifest.permission.READ_CALL_LOG,
+                                    ))
+                                }
+                                .background(colors.surface2, shape)
+                                .padding(horizontal = 28.dp, vertical = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            CarLabel("アクセスを許可", 22.sp, colors.text, weight = FontWeight.Bold)
+                        }
+                    }
+                }
                 tab == PhoneTab.RECENTS -> RecentsList(settings)
                 tab == PhoneTab.FAVORITES -> FavoritesGrid(settings) { picking = it }
                 tab == PhoneTab.CONTACTS -> ContactsList(settings) { picking = it }
