@@ -76,7 +76,7 @@ fun MusicScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
         val stacked = maxWidth / maxHeight < 1.25f
         val playerToggle = if (showPanel) null else ({ settings.setMusicPanel(true) })
         when {
-            !showPanel -> MusicWidget(Modifier.fillMaxSize(), extended = true, onShowPanel = playerToggle)
+            !showPanel -> MusicWidget(Modifier.fillMaxSize(), extended = true, onShowPanel = playerToggle, bluetoothAudio = true)
             stacked -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 MusicWidget(Modifier.weight(1f).fillMaxWidth().carZone(), extended = true)
                 MusicPanel(settings, Modifier.weight(1f).fillMaxWidth().carZone())
