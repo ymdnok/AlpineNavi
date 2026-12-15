@@ -386,7 +386,11 @@ object CarAudio {
         shizukuFailed = true
         failed.stop()
         shizuku = null
-        startPlaybackCapture(currentSink)
+        if (currentSink != null) startPlaybackCapture(currentSink)
+        else {
+            PhoneSpeakerMute.release(appContext)
+            onAudioOnPhone?.invoke(true)
+        }
     }
 
     /** Uses the same MediaProjection consent as Mirror Link; no second screen-capture prompt is needed. */
@@ -401,7 +405,7 @@ object CarAudio {
         }
         lateinit var capture: PlaybackCapture
         capture = PlaybackCapture(
-            appContext, projection, mediaSink, carUsages(),
+            projection, mediaSink, carUsages(),
             onStarted = {
                 PhoneSpeakerMute.engage(appContext)
                 EventLog.log("Car audio: Android playback capture is sending media to the car")
