@@ -108,9 +108,11 @@ fun PhoneScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
     // Contact whose numbers are being chosen
     var picking by remember { mutableStateOf<Contact?>(null) }
     var pendingCall by remember { mutableStateOf<String?>(null) }
+    var permissionRevision by remember { mutableStateOf(0) }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { granted ->
+        permissionRevision++
         pendingCall?.let { number ->
             if (granted[Manifest.permission.CALL_PHONE] == true || PhoneBook.canCall(context)) {
                 Calls.place(context, number)
@@ -157,6 +159,7 @@ fun PhoneScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
+            @Suppress("UNUSED_VARIABLE") val permissionRefresh = permissionRevision
             val contact = picking
             when {
                 contact != null -> NumberPicker(contact, onClose = { picking = null })
