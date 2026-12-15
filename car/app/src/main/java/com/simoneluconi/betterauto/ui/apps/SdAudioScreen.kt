@@ -23,7 +23,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Slider
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -134,7 +136,39 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
                 CarLabel(playingTitle, 24.sp, colors.text, weight = FontWeight.ExtraBold, maxLines = 2)
                 CarLabel(tracks.firstOrNull { it.id == playingId }?.artist ?: "", 17.sp, colors.text2, maxLines = 1)
                 CarLabel(tracks.firstOrNull { it.id == playingId }?.album ?: "", 15.sp, colors.text2, maxLines = 1)
-                Slider(value = if (duration > 0) playingPosition.toFloat().coerceIn(0f, duration.toFloat()) else 0f, onValueChange = { playingPosition = it.toInt() }, onValueChangeFinished = { runCatching { player?.seekTo(playingPosition) } }, valueRange = 0f..duration.coerceAtLeast(1).toFloat())
+                val seekFraction = if (duration > 0) (playingPosition.toFloat() / duration).coerceIn(0f, 1f) else 0f
+                Box(
+                    Modifier.fillMaxWidth().padding(vertical = 8.dp).size(width = 1.dp, height = 1.dp)
+                )
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 8.dp)
+                        .background(colors.text2.copy(alpha = 0.25f), RoundedCornerShape(8.dp))
+                        .pointerInput(duration) {
+                            detectTapGestures { point ->
+                                if (duration > 0 && size.width > 0) {
+                                    playingPosition = (point.x / size.width * duration).toInt().coerceIn(0, duration)
+                                    runCatching { player?.seekTo(playingPosition) }
+                                }
+                            }
+                        }
+                        .pointerInput(duration) {
+                            detectDragGestures(onDragStart = { point ->
+                                if (duration > 0 && size.width > 0) {
+                                    playingPosition = (point.x / size.width * duration).toInt().coerceIn(0, duration)
+                                    runCatching { player?.seekTo(playingPosition) }
+                                }
+                            }, onDrag = { change, _ ->
+                                change.consume()
+                                if (duration > 0 && size.width > 0) {
+                                    playingPosition = (change.position.x / size.width * duration).toInt().coerceIn(0, duration)
+                                    runCatching { player?.seekTo(playingPosition) }
+                                }
+                            })
+                        }
+                        .size(width = 1.dp, height = 8.dp)
+                ) {
+                    Row(Modifier.fillMaxWidth(seekFraction).background(colors.focus, RoundedCornerShape(8.dp))) {}
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     CarLabel(formatSdTime(playingPosition), 14.sp, colors.text2)
                     CarLabel(formatSdTime(duration), 14.sp, colors.text2)
