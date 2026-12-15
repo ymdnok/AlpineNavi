@@ -368,6 +368,7 @@ class AapService : Service() {
             if (session == null) stopSelf()
             return
         }
+        EventLog.log("Phone TLS identity: ${AapTls.describePhoneIdentity(this)}")
         session?.let {
             EventLog.log("Replacing the previous session")
             endSession(it)
