@@ -2760,6 +2760,10 @@ private fun AlpineMainMenu(
     animateEntrance: Boolean = true
 ) {
     val ctx = LocalContext.current
+    if (ctx.packageName == "com.example.alpinenavi") {
+        AlpineMainMenuLegacyPhone(onClose, onSettings, onGuidanceSettings, animateEntrance)
+        return
+    }
     val displayConfig = LocalConfiguration.current
     val displayAspect = displayConfig.screenWidthDp.toFloat() / displayConfig.screenHeightDp.coerceAtLeast(1)
     val carHeadUnitDisplay = displayConfig.screenWidthDp >= 640 &&
@@ -2859,6 +2863,214 @@ private fun AlpineMainMenu(
                         .clickable { Sfx.play(Sfx.CLICK); onGuidanceSettings() },
                     contentAlignment = Alignment.Center
                 ) { Text("案内設定", color = Color.White, fontSize = if (carHeadUnitDisplay) 18.sp else 15.sp, fontWeight = FontWeight.Bold) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AlpineMainMenuLegacyPhone(
+    onClose: () -> Unit,
+    onSettings: () -> Unit,
+    onGuidanceSettings: () -> Unit,
+    animateEntrance: Boolean = true
+) {
+    val ctx = LocalContext.current
+    val displayConfig = LocalConfiguration.current
+    val displayAspect = displayConfig.screenWidthDp.toFloat() / displayConfig.screenHeightDp.coerceAtLeast(1)
+    val carHeadUnitDisplay = displayConfig.screenWidthDp >= 640 &&
+        displayConfig.screenHeightDp >= 360 && displayAspect in 1.62f..1.95f
+    val portraitDisplay = displayConfig.screenHeightDp > displayConfig.screenWidthDp
+    val sidebarWidth = if (carHeadUnitDisplay) 160.dp else 120.dp
+    val mainPanelGap = if (carHeadUnitDisplay) 166.dp else 126.dp
+    val pm = ctx.packageManager
+    var category by remember { mutableStateOf("ソース") }
+    var entranceStage by remember { mutableIntStateOf(0) }
+    var overlayVisible by remember { mutableStateOf(false) }
+
+    val launcherApps = remember {
+        pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+            .filter { it.activityInfo.packageName != ctx.packageName }
+            .distinctBy { it.activityInfo.packageName }
+            .sortedBy { it.loadLabel(pm).toString() }
+    }
+    val mediaPackages = remember {
+        val musicCategory = pm.queryIntentActivities(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MUSIC), 0
+        ).map { it.activityInfo.packageName }
+        val mediaBrowserServices = pm.queryIntentServices(
+            Intent("android.media.browse.MediaBrowserService"), 0
+        ).mapNotNull { it.serviceInfo?.packageName }
+        (musicCategory + mediaBrowserServices).toSet()
+    }
+    val visibleApps = remember(category, launcherApps, mediaPackages) {
+        if (category == "ソース") launcherApps.filter { it.activityInfo.packageName in mediaPackages }
+        else launcherApps
+    }
+
+    LaunchedEffect(animateEntrance) {
+        if (animateEntrance) {
+            overlayVisible = true
+            kotlinx.coroutines.delay(375)
+            entranceStage = 1
+            kotlinx.coroutines.delay(375)
+            entranceStage = 2
+        } else {
+            overlayVisible = true
+            entranceStage = 2
+        }
+    }
+
+    BoxWithConstraints(
+        Modifier.fillMaxSize().background(
+            Color.Black.copy(alpha = if (animateEntrance) animateFloatAsState(
+                if (overlayVisible) 0xB8 / 255f else 0f, tween(750), label = "mainMenuOverlayAlpha"
+            ).value else if (overlayVisible) 0xB8 / 255f else 0f)
+        ),
+        contentAlignment = Alignment.Center
+    ) {
+        val density = LocalDensity.current
+        // 目的地メニューの出現アニメーションを左右反転
+        val startX = with(density) { -maxWidth.toPx() * 0.42f }
+        val startY = with(density) { maxHeight.toPx() * 0.40f }
+        val panelX = if (animateEntrance) animateFloatAsState(if (entranceStage >= 2) 0f else startX, tween(375), label = "mainMenuPanelX").value else 0f
+        val panelY = if (animateEntrance) animateFloatAsState(if (entranceStage >= 1) 0f else startY, tween(375), label = "mainMenuPanelY").value else 0f
+        val panelScale = if (animateEntrance) animateFloatAsState(if (entranceStage >= 2) 1f else 0.10f, tween(375), label = "mainMenuPanelScale").value else 1f
+
+        Column(
+            (if (portraitDisplay) Modifier.fillMaxWidth().fillMaxHeight(0.76f).align(Alignment.TopCenter)
+             else Modifier.width(maxWidth - mainPanelGap).fillMaxHeight(0.94f).align(Alignment.CenterEnd))
+                .graphicsLayer {
+                    translationX = panelX
+                    translationY = panelY
+                    scaleX = panelScale
+                    scaleY = panelScale
+                    transformOrigin = TransformOrigin(0f, 1f)
+                }
+                .clip(RoundedCornerShape(topStart = 0.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 0.dp))
+                .background(Color(0xB81D2735), RoundedCornerShape(topStart = 0.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 0.dp))
+                .border(2.dp, Color(0xFF667D91), RoundedCornerShape(topStart = 0.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 0.dp))
+        ) {
+            Row(
+                Modifier.fillMaxWidth().background(Color(0xB8202A38)).padding(horizontal = 10.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Spacer(Modifier.weight(1f))
+                Box(
+                    Modifier.width(if (carHeadUnitDisplay) 84.dp else 72.dp).height(if (carHeadUnitDisplay) 40.dp else 34.dp)
+                        .border(1.dp, Color.White, RoundedCornerShape(4.dp))
+                        .clickable { Sfx.play(Sfx.CLICK); onClose() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("閉じる", color = Color.White, fontSize = if (carHeadUnitDisplay) 17.sp else 15.sp)
+                }
+            }
+            Row(Modifier.weight(1f).fillMaxWidth()) {
+                Column(Modifier.weight(1f).fillMaxHeight().padding(6.dp)) {
+                    if (visibleApps.isEmpty()) {
+                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            Text("アプリが見つかりません", color = Color.LightGray, fontSize = 16.sp)
+                        }
+                    } else {
+                        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                            val tileSize = minOf(maxWidth / if (portraitDisplay) 2f else 3f,
+                                maxHeight / if (portraitDisplay) 3f else 2f)
+                            LazyVerticalGrid(
+                                columns = GridCells.Fixed(if (portraitDisplay) 2 else 3),
+                                modifier = Modifier.fillMaxSize(),
+                                verticalArrangement = Arrangement.spacedBy(0.dp),
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                items(visibleApps, key = { it.activityInfo.packageName }) { app ->
+                                    val label = app.loadLabel(pm).toString()
+                                    val icon = remember(app) { app.loadIcon(pm).toBitmap(128, 128).asImageBitmap() }
+                                    Box(Modifier.fillMaxWidth().height(tileSize), contentAlignment = Alignment.Center) {
+                                        Column(
+                                            Modifier.size(tileSize).padding(3.dp)
+                                                .background(Color(0xA0182433), RoundedCornerShape(7.dp))
+                                                .border(1.dp, Color(0xFF4C718C), RoundedCornerShape(7.dp))
+                                                .clickable {
+                                                    Sfx.play(Sfx.CLICK)
+                                                    pm.getLaunchIntentForPackage(app.activityInfo.packageName)?.let { ctx.startActivity(it) }
+                                                    onClose()
+                                                }.padding(8.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.Center
+                                        ) {
+                                            Image(icon, contentDescription = label, modifier = Modifier.weight(1f).fillMaxWidth())
+                                            Text(label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                                                maxLines = 2)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Column((if (portraitDisplay) Modifier.fillMaxWidth().fillMaxHeight(0.22f).align(Alignment.BottomStart)
+            else Modifier.align(Alignment.CenterStart).width(sidebarWidth).fillMaxHeight(0.94f))
+            .graphicsLayer {
+                translationX = panelX
+                translationY = panelY
+                scaleX = panelScale
+                scaleY = panelScale
+                transformOrigin = TransformOrigin(1f, 1f)
+            }
+            .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 0.dp, bottomEnd = 0.dp, bottomStart = 16.dp))
+            .background(Color(0xA0182433), RoundedCornerShape(topStart = 16.dp, topEnd = 0.dp, bottomEnd = 0.dp, bottomStart = 16.dp))
+            .border(2.dp, Color(0xFF667D91), RoundedCornerShape(topStart = 16.dp, topEnd = 0.dp, bottomEnd = 0.dp, bottomStart = 16.dp)).padding(6.dp)) {
+            if (portraitDisplay) {
+                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    listOf("ソース", "アプリ").forEach { label ->
+                        val selected = category == label
+                        Column(Modifier.weight(1f).fillMaxHeight()
+                            .background(if (selected) Color(0xCC805800) else Color(0xA8303B49), RoundedCornerShape(5.dp))
+                            .border(1.dp, if (selected) Color(0xFFFFD36A) else Color(0xFF667D91), RoundedCornerShape(5.dp))
+                            .clickable { Sfx.play(Sfx.CLICK); category = label },
+                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            Text(if (label == "ソース") "♫" else "▦", color = Color.White, fontSize = 22.sp)
+                            Text(label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Column(Modifier.weight(1f).fillMaxHeight()
+                        .background(Color(0xA0182433), RoundedCornerShape(5.dp))
+                        .border(1.dp, Color.White, RoundedCornerShape(5.dp))
+                        .clickable { Sfx.play(Sfx.CLICK); onSettings() },
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                        Text("⚙", color = Color.White, fontSize = 22.sp)
+                        Text("設定", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            } else {
+            Text("MENU", color = Color.White, fontSize = if (carHeadUnitDisplay) 20.sp else 18.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.fillMaxWidth().padding(8.dp))
+            listOf("ソース", "アプリ").forEach { label ->
+                val selected = category == label
+                Column(
+                    Modifier.fillMaxWidth().weight(1f)
+                        .background(if (selected) Color(0xCC805800) else Color(0xA8303B49), RoundedCornerShape(6.dp))
+                        .border(1.dp, if (selected) Color(0xFFFFD36A) else Color(0xFF667D91), RoundedCornerShape(6.dp))
+                        .clickable { Sfx.play(Sfx.CLICK); category = label }
+                        .padding(8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(if (label == "ソース") "♫" else "▦",
+                        color = if (selected) Color.White else Color(0xFFB8C8D8), fontSize = if (carHeadUnitDisplay) 40.sp else 34.sp)
+                    Text(label, color = Color.White, fontSize = if (carHeadUnitDisplay) 20.sp else 18.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Box(
+                Modifier.fillMaxWidth().height(if (carHeadUnitDisplay) 48.dp else 44.dp)
+                    .border(1.dp, Color.White, RoundedCornerShape(4.dp))
+                    .clickable { Sfx.play(Sfx.CLICK); onSettings() },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("⚙ 設定", color = Color.White, fontSize = if (carHeadUnitDisplay) 18.sp else 16.sp, fontWeight = FontWeight.Bold)
+            }
             }
         }
     }
