@@ -84,7 +84,7 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
         }
         if (!granted) {
             CarLabel("音楽ファイルへのアクセスを許可してください", 20.sp, colors.text)
-            androidx.compose.material3.Button(onClick = { request.launch(permission) }) { CarLabel("許可する", 18.sp, colors.text) }
+            Row(Modifier.background(colors.surface, RoundedCornerShape(12.dp)).carClickable(RoundedCornerShape(12.dp), "許可する") { request.launch(permission) }.padding(horizontal = 24.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) { CarLabel("許可する", 18.sp, colors.text, weight = FontWeight.Bold) }
         } else if (tracks.isEmpty()) {
             CarLabel("SDカード内に音楽ファイルがありません", 20.sp, colors.text2)
         } else {
