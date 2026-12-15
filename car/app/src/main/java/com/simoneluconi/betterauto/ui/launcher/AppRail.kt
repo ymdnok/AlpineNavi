@@ -105,7 +105,16 @@ fun AppRail(
     val recent by settings.recentApps.collectAsStateWithLifecycle()
     val followed by NowPlaying.followedApp.collectAsStateWithLifecycle()
     val layout by settings.railLayout.collectAsStateWithLifecycle()
-    val buttons = remember(layout) { buttons(layout) }
+    val allButtons = remember(layout) { buttons(layout) }
+    // On the bottom rail, AUDIO and NAVI are fixed crystal end buttons.
+    val buttons = remember(allButtons, vertical) {
+        if (vertical) allButtons else allButtons.filterNot { spec ->
+            when (spec) {
+                is RailButtonSpec.Single -> spec.item == RailItem.MUSIC || spec.item == RailItem.MAP
+                is RailButtonSpec.Group -> spec.items.any { it == RailItem.MUSIC || it == RailItem.MAP }
+            }
+        }
+    }
     // Linked smart-home services sit with the apps, each with its own icon
     val homes by SmartHome.linked.collectAsStateWithLifecycle()
     val screenHome by SmartHome.screenProvider.collectAsStateWithLifecycle()
@@ -138,6 +147,10 @@ fun AppRail(
             }
         } ?: buttons.firstOrNull().takeIf { section != Section.SETTINGS && !(room.appsButton && RailItem.APPS.lit()) }
         val items: @Composable (spacerModifier: Modifier) -> Unit = { spacerModifier ->
+            if (!vertical) CrystalRailButton(
+                label = "AUDIO", icon = CarIcons.Music, selected = section == Section.MUSIC,
+                modifier = if (section == Section.MUSIC) Modifier.focusRequester(firstFocus) else Modifier,
+            ) { settings.setSection(Section.MUSIC) }
             for (button in buttons) {
                 val mod = if (button == focused) Modifier.focusRequester(firstFocus) else Modifier
                 when (button) {
@@ -197,6 +210,10 @@ fun AppRail(
                     onLongClick = { BarEditor.open(RailItem.APPS) },
                 ) { settings.setSection(Section.APPS) }
             }
+            if (!vertical) CrystalRailButton(
+                label = "NAVI", icon = CarIcons.Map, selected = section == Section.MAP,
+                modifier = if (section == Section.MAP) Modifier.focusRequester(firstFocus) else Modifier,
+            ) { settings.setSection(Section.MAP) }
             Spacer(spacerModifier)
             RailButton(
                 CarIcons.Settings, stringResource(R.string.nav_settings), section == Section.SETTINGS,
@@ -217,6 +234,40 @@ fun AppRail(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) { items(Modifier.weight(1f)) }
         }
+    }
+}
+
+/** ALPINE-style crystal end button used by the horizontal bottom rail. */
+@Composable
+private fun CrystalRailButton(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val colors = LocalCarColors.current
+    val shape = RoundedCornerShape(2.dp)
+    Column(
+        modifier
+            .carClickable(shape, label, onClick = onClick)
+            .background(Color(0xFF1768C8), shape)
+            .padding(2.dp)
+            .background(Color.White, RoundedCornerShape(1.dp))
+            .padding(1.dp)
+            .background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    listOf(Color(0xFF777777), Color(0xFF3C3C3C))
+                ),
+                RoundedCornerShape(1.dp)
+            )
+            .size(width = 76.dp, height = 72.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        if (label == "AUDIO") CarLabel("♪", 30.sp, Color.White, weight = FontWeight.Bold)
+        else CarIcon(icon, Color.White, Modifier.size(29.dp))
+        CarLabel(label, 13.sp, Color.White, weight = FontWeight.Bold)
     }
 }
 
