@@ -102,6 +102,27 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
             CarLabel("SDカード内に音楽ファイルがありません", 20.sp, colors.text2)
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val groups = tracks.groupBy { it.album.ifBlank { it.artist.ifBlank { "不明" } } }
+                if (showGroups) {
+                    items(groups.keys.toList(), key = { it }) { group ->
+                        val first = groups[group]?.firstOrNull()
+                        Row(Modifier.fillMaxWidth().background(colors.surface, RoundedCornerShape(14.dp))
+                            .carClickable(RoundedCornerShape(14.dp), group) { first?.let { selected ->
+                                runCatching {
+                                    player?.release()
+                                    val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, selected.id)
+                                    player = MediaPlayer().apply { setDataSource(context, uri); prepare(); start() }
+                                    playingId = selected.id
+                                    playingTitle = selected.title
+                                }
+                            } }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                CarLabel(group, 19.sp, colors.text, weight = FontWeight.Bold, maxLines = 1)
+                                CarLabel("${first?.artist.orEmpty()} ・ ${groups[group]?.size ?: 0}曲", 15.sp, colors.text2, maxLines = 1)
+                            }
+                        }
+                    }
+                } else {
                 items(tracks, key = { it.id }) { track ->
                     Row(
                         Modifier.fillMaxWidth().background(if (playingId == track.id) colors.focus.copy(alpha = .2f) else colors.surface, RoundedCornerShape(14.dp))
@@ -127,6 +148,7 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
                         }
                         if (playingId == track.id) CarIcon(CarIcons.Pause, colors.focus, Modifier.padding(start = 8.dp))
                     }
+                }
                 }
             }
         }
