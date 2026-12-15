@@ -965,31 +965,15 @@ internal class NavVoice(private val context: Context) {
         }
     }
 
-    private fun speakOnPhone(text: String) {
-        val id = "nav-phone-${System.nanoTime()}"
-        val latch = CountDownLatch(1)
-        callbacks[id] = latch
-        try {
-            if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id) == TextToSpeech.SUCCESS) {
-                latch.await(60, TimeUnit.SECONDS)
-            }
-        } catch (_: InterruptedException) {
-            Thread.currentThread().interrupt()
-        } finally {
-            callbacks.remove(id)
-        }
-    }
-
+    /** Sends navigation speech only through the negotiated Android Auto guidance sink. */
     private fun play(text: String, version: Long) {
         if (closed || version != generation.get()) return
-        // No AAP guidance stream: preserve the existing Android audio route.
         val format = CarAudio.guidanceFormat()
         if (format == null) {
-            EventLog.log("Navigation audio: no AAP guidance sink is ready; speaking on the phone (Shizuku is not required for direct PCM)")
-            speakOnPhone(text)
+            EventLog.log("Navigation audio: no AAP guidance sink is ready; prompt withheld to keep audio off the phone")
             return
         }
-        EventLog.log("Navigation audio: sending synthesized PCM to the car guidance sink ($format)")
+        EventLog.log("Navigation audio: synthesizing PCM for the car guidance sink ($format)")
 
         val id = "nav-pcm-${System.nanoTime()}"
         val file = File(context.cacheDir, "$id.wav")
@@ -998,23 +982,19 @@ internal class NavVoice(private val context: Context) {
         try {
             val result = tts.synthesizeToFile(text, Bundle(), file, id)
             if (result != TextToSpeech.SUCCESS) {
-                callbacks.remove(id)
-                if (version == generation.get()) speakOnPhone(text)
+                EventLog.log("Navigation audio: TTS could not synthesize the prompt for the car")
                 return
             }
             if (!latch.await(30, TimeUnit.SECONDS) || version != generation.get() || closed) return
-            val sentToCar = NavPcmOutput.play(file, format)
-            if (!sentToCar && version == generation.get() && !closed) {
-                EventLog.log("Navigation audio: AAP guidance PCM send failed; using Android audio route")
-                speakOnPhone(text)
-            } else if (sentToCar) {
-                EventLog.log("Navigation audio: synthesized prompt sent to the car without Shizuku")
+            if (NavPcmOutput.play(file, format)) {
+                EventLog.log("Navigation audio: prompt sent to the car without Shizuku")
+            } else {
+                EventLog.log("Navigation audio: AAP guidance PCM send failed; prompt withheld rather than played on the phone")
             }
         } catch (e: InterruptedException) {
             Thread.currentThread().interrupt()
         } catch (e: Exception) {
-            EventLog.log("Navigation: PCM synthesis failed ($e)")
-            if (version == generation.get() && !closed) speakOnPhone(text)
+            EventLog.log("Navigation: car PCM synthesis failed ($e)")
         } finally {
             callbacks.remove(id)
             file.delete()
