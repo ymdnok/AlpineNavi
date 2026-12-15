@@ -197,15 +197,6 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
                 CarLabel(if (showSearch) "検索を閉じる" else "検索", 17.sp, colors.text, weight = FontWeight.Bold)
             }
         }
-        if (showSearch && granted) {
-            Row(Modifier.fillMaxWidth().background(colors.surface, RoundedCornerShape(12.dp)).padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                BasicTextField(value = searchQuery, onValueChange = { searchQuery = it }, modifier = Modifier.weight(1f), singleLine = true, textStyle = TextStyle(color = colors.text, fontSize = 19.sp), decorationBox = { inner ->
-                    if (searchQuery.isEmpty()) CarLabel("曲名・アーティスト・アルバムを検索", 16.sp, colors.text2)
-                    inner()
-                })
-                Row(Modifier.padding(start = 12.dp).carClickable(RoundedCornerShape(8.dp), "検索文字を消去") { searchQuery = "" }.padding(6.dp)) { CarLabel("消去", 15.sp, colors.text2) }
-            }
-        }
         if (!granted) {
             CarLabel("音楽ファイルへのアクセスを許可してください", 20.sp, colors.text)
             Row(Modifier.background(colors.surface, RoundedCornerShape(12.dp)).carClickable(RoundedCornerShape(12.dp), "許可する") { request.launch(permission) }.padding(horizontal = 24.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) { CarLabel("許可する", 18.sp, colors.text, weight = FontWeight.Bold) }
