@@ -1344,8 +1344,8 @@ fun NaviScreenInner() {
 
     // MapViewと地図上UIを独立したComposableに分割し、Kotlinのメソッドサイズ上限を回避する。
     @Composable
-    fun NavigationMapArea() {
-        Box(Modifier.weight(if (carHeadUnitDisplay && navPanelShow) 1.55f else 1f).fillMaxHeight().clipToBounds()) {
+    fun NavigationMapArea(modifier: Modifier) {
+        Box(modifier) {
             AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
                 MapView(c).also { m ->
                     mv = m
@@ -1889,7 +1889,10 @@ fun NaviScreenInner() {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         Row(Modifier.fillMaxWidth().fillMaxHeight(if (portraitDisplay) 0.50f else 1f)
             .padding(top = if (portraitDisplay) 52.dp else 0.dp)) {
-            NavigationMapArea()
+            NavigationMapArea(
+                Modifier.weight(if (carHeadUnitDisplay && navPanelShow) 1.55f else 1f)
+                    .fillMaxHeight().clipToBounds()
+            )
             val r = route
             val nextStep = r?.steps?.getOrNull(stepIdx)
             val dNext = if (nextStep != null && me != null) dist(me!!, nextStep.loc).toInt() else Int.MAX_VALUE
