@@ -1320,6 +1320,11 @@ fun NaviScreenInner() {
     // 残り交差点数による早出しは行わない。
     val navPanelShow = route != null && pNext != null &&
         (pNext.highway || (isTurn(pNext) && pD <= 300f)) && dismissedIdx != stepIdx
+    // 縦画面は通常時に地図を全画面化し、案内・施設一覧・ルートプレビュー時だけ上下分割する。
+    val portraitSplitLayout = portraitDisplay && (
+        showFacilityList || showRouteOptions ||
+            (navPanelShow && !mapBrowseMode && !mapBrowseMoving && !showSearch)
+        )
     // 全画面地図で目的地設定中だけ、現在地の進行方向先端から目的地へピンク線を表示。
     // 右パネル・ハイウェイモード・検索/メニュー画面では線を消す。
     LaunchedEffect(me, route, navPanelShow, mapDisplayMode, showRouteOptions, showSearch, showMenu,
@@ -1341,6 +1346,36 @@ fun NaviScreenInner() {
     }
     LaunchedEffect(navPanelShow) { if (navPanelShow) Sfx.play(Sfx.PANEL) }
     LaunchedEffect(navPanelShow, route) { if (navPanelShow) hwPage = 0 }
+
+    // 縦画面の全画面/上下分割切替後、MapViewの新しい高さに合わせて現在地を再配置する。
+    // ルート選択・IC変更プレビューの全ルートフィットは既存処理を優先して上書きしない。
+    LaunchedEffect(portraitSplitLayout, navPanelShow, mv) {
+        if (portraitDisplay && !showRouteOptions && !showFacilityList && follow && navPanelShow) {
+            delay(100)
+            val view = mv
+            val position = me
+            if (view != null && position != null && view.height > 0) {
+                view.mapboxMap.setCamera(
+                    CameraOptions.Builder().center(position)
+                        .padding(navigationMapPadding(view)).build()
+                )
+                camTick++
+            }
+        } else if (portraitDisplay && !portraitSplitLayout && !showRouteOptions &&
+            !showFacilityList && follow
+        ) {
+            delay(100)
+            val view = mv
+            val position = me
+            if (view != null && position != null && view.height > 0) {
+                view.mapboxMap.setCamera(
+                    CameraOptions.Builder().center(position)
+                        .padding(navigationMapPadding(view)).build()
+                )
+                camTick++
+            }
+        }
+    }
 
     // MapViewと地図上UIを独立したComposableに分割し、Kotlinのメソッドサイズ上限を回避する。
     @Composable
@@ -1887,7 +1922,7 @@ fun NaviScreenInner() {
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        Row(Modifier.fillMaxWidth().fillMaxHeight(if (portraitDisplay) 0.50f else 1f)
+        Row(Modifier.fillMaxWidth().fillMaxHeight(if (portraitSplitLayout) 0.50f else 1f)
             .padding(top = if (portraitDisplay) 52.dp else 0.dp)) {
             NavigationMapArea(
                 Modifier.weight(if (carHeadUnitDisplay && navPanelShow) 1.55f else 1f)
@@ -2191,8 +2226,6 @@ fun NaviScreenInner() {
                 ) {
                     if (showClock) {
                         Text(clock.format(Date(now)), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-                    } else {
-                        Text("時計", color = Color.White, fontSize = 16.sp)
                     }
                 }
                 Spacer(Modifier.width(6.dp))
@@ -3110,13 +3143,6 @@ fun TurnMap(
                         color = Color.White, fontSize = if (portraitDisplay) 10.sp else if (carHeadUnitDisplay) 25.sp else 21.sp,
                         fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                 }
-                Spacer(Modifier.width(8.dp))
-                Box(Modifier.background(Color(0xCC111C2A), RoundedCornerShape(4.dp))
-                    .border(1.dp, Color.White.copy(alpha = 0.7f), RoundedCornerShape(4.dp))
-                    .clickable { Sfx.play(Sfx.CLICK); onCancel() }
-                    .padding(horizontal = 9.dp, vertical = 4.dp)) {
-                    Text("キャンセル", color = Color.White, fontSize = if (portraitDisplay) 8.sp else 12.sp, maxLines = 1)
-                }
             }
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 // 矢印とカウントダウンを一体で上へ移動。相互の重なり方は維持する。
@@ -3136,6 +3162,7 @@ fun TurnMap(
                         maxLines = 1,
                         softWrap = false,
                         modifier = Modifier.align(Alignment.Center)
+                            .offset(x = if (portraitDisplay) 10.dp else 24.dp)
                             .graphicsLayer {
                                 shadowElevation = 18.dp.toPx()
                                 ambientShadowColor = guideColor
@@ -3155,7 +3182,7 @@ fun TurnMap(
                             .offset(y = if (portraitDisplay) 38.dp else if (carHeadUnitDisplay) 132.dp else 120.dp)
                     )
                     Text(countdownLabel,
-                        color = Color(0xFF17212B),
+                        color = guideColor.copy(alpha = 0.30f),
                         fontSize = if (portraitDisplay) { if (countdownLabel == "次") 48.sp else 58.sp } else if (countdownLabel == "次") 145.sp else 165.sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Black,
@@ -3173,6 +3200,16 @@ fun TurnMap(
                     fontSize = if (portraitDisplay) 17.sp else if (carHeadUnitDisplay) 42.sp else 38.sp,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Bold, maxLines = 1)
+                // キャンセルは従来の濃紺背景・白枠の配色で、下段帯の右上へ移動する。
+                Box(Modifier.align(Alignment.TopEnd)
+                    .background(Color(0xCC111C2A), RoundedCornerShape(4.dp))
+                    .border(1.dp, Color.White.copy(alpha = 0.75f), RoundedCornerShape(4.dp))
+                    .clickable { Sfx.play(Sfx.CLICK); onCancel() }
+                    .padding(horizontal = if (portraitDisplay) 5.dp else 9.dp,
+                        vertical = if (portraitDisplay) 1.dp else 4.dp)) {
+                    Text("キャンセル", color = Color.White,
+                        fontSize = if (portraitDisplay) 8.sp else 12.sp, maxLines = 1)
+                }
             }
         }
     }
