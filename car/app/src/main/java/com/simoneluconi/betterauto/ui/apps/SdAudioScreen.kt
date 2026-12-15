@@ -12,6 +12,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,7 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -39,7 +39,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -68,6 +67,7 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
     var cover by remember { mutableStateOf<Bitmap?>(null) }
     var showGroups by remember { mutableStateOf(false) }
     var showSearch by remember { mutableStateOf(false) }
+    var showSearchResults by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var player by remember { mutableStateOf<MediaPlayer?>(null) }
     val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
@@ -125,7 +125,8 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
         }
     }
 
-    Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Box(modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(Modifier.fillMaxWidth().background(colors.surface, RoundedCornerShape(18.dp)).padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
             if (cover != null) Image(bitmap = cover!!.asImageBitmap(), contentDescription = "アルバムアート", modifier = Modifier.size(150.dp), contentScale = ContentScale.Crop)
             else Column(Modifier.size(150.dp).background(androidx.compose.ui.graphics.Color.White, RoundedCornerShape(8.dp)), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -247,4 +248,97 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
             }
         }
     }
+    if (showSearch) {
+        val kanaRows = listOf(
+            listOf("わ","ら","や","ま","は","な","た","さ","か","あ"),
+            listOf("を","り","ゆ","み","ひ","に","ち","し","き","い"),
+            listOf("ん","る","よ","む","ふ","ぬ","つ","す","く","う"),
+            listOf("ー","れ","","め","へ","ね","て","せ","け","え"),
+            listOf("゜","ろ","゛","も","ほ","の","と","そ","こ","小")
+        )
+        val filtered = tracks.filter { t ->
+            val q = searchQuery.trim()
+            q.isEmpty() || t.title.contains(q, true) || t.artist.contains(q, true) || t.album.contains(q, true)
+        }
+        Column(Modifier.fillMaxSize().background(colors.bg).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.background(colors.surface, RoundedCornerShape(10.dp)).carClickable(RoundedCornerShape(10.dp), "検索を閉じる") {
+                    showSearch = false; showSearchResults = false; searchQuery = ""
+                }.padding(horizontal = 18.dp, vertical = 12.dp)) { CarLabel("戻る", 18.sp, colors.text) }
+                CarLabel(if (showSearchResults) "SD検索結果" else "SD曲検索", 24.sp, colors.text, weight = FontWeight.Bold)
+            }
+            Row(Modifier.fillMaxWidth().background(colors.surface, RoundedCornerShape(10.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                CarLabel(searchQuery.ifBlank { "曲名・アーティスト・アルバム" }, 22.sp, if (searchQuery.isBlank()) colors.text2 else colors.text, modifier = Modifier.weight(1f), maxLines = 1)
+                Row(Modifier.carClickable(RoundedCornerShape(8.dp), "一文字削除") { searchQuery = searchQuery.dropLast(1) }.padding(8.dp)) { CarLabel("⌫", 22.sp, colors.text) }
+                Row(Modifier.carClickable(RoundedCornerShape(8.dp), "入力消去") { searchQuery = "" }.padding(8.dp)) { CarLabel("消去", 16.sp, colors.text2) }
+            }
+            if (showSearchResults) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    CarLabel("検索結果 \${filtered.size}曲", 17.sp, colors.text2)
+                    Row(Modifier.carClickable(RoundedCornerShape(8.dp), "キーボードに戻る") { showSearchResults = false }.padding(6.dp)) { CarLabel("キーボード", 16.sp, colors.focus) }
+                }
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(filtered, key = { it.id }) { track ->
+                        Row(Modifier.fillMaxWidth().background(if (playingId == track.id) colors.focus.copy(alpha = .2f) else colors.surface, RoundedCornerShape(12.dp))
+                            .carClickable(RoundedCornerShape(12.dp), track.title) { playTrack(track); showSearch = false; showSearchResults = false }
+                            .padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                CarLabel(track.title, 19.sp, colors.text, weight = FontWeight.Bold, maxLines = 1)
+                                CarLabel("\${track.artist} ・ \${track.album}", 15.sp, colors.text2, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            } else {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    kanaRows.forEach { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            row.forEach { key ->
+                                Box(Modifier.weight(1f).height(48.dp)
+                                    .background(colors.surface, RoundedCornerShape(8.dp))
+                                    .carClickable(RoundedCornerShape(8.dp), key.ifBlank { "空白" }) {
+                                        when (key) {
+                                            "小", "゛", "゜" -> searchQuery = applySdKanaModifier(searchQuery, key)
+                                            "" -> Unit
+                                            else -> searchQuery += key
+                                        }
+                                    }, contentAlignment = Alignment.Center) {
+                                    CarLabel(key, 18.sp, colors.text, weight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.weight(1f).background(colors.surface, RoundedCornerShape(10.dp)).carClickable(RoundedCornerShape(10.dp), "空白") { searchQuery += " " }.padding(14.dp), horizontalArrangement = Arrangement.Center) { CarLabel("空白", 17.sp, colors.text) }
+                    Row(Modifier.weight(1f).background(colors.focus, RoundedCornerShape(10.dp)).carClickable(RoundedCornerShape(10.dp), "検索") { showSearchResults = true }.padding(14.dp), horizontalArrangement = Arrangement.Center) { CarLabel("検索", 18.sp, colors.bg, weight = FontWeight.Bold) }
+                }
+            }
+        }
+    }
+    }
+}
+
+private fun applySdKanaModifier(current: String, key: String): String {
+    val last = current.lastOrNull() ?: return current
+    val converted = when (key) {
+        "小" -> when (last) {
+            'あ' -> "ぁ"; 'い' -> "ぃ"; 'う' -> "ぅ"; 'え' -> "ぇ"; 'お' -> "ぉ"
+            'や' -> "ゃ"; 'ゆ' -> "ゅ"; 'よ' -> "ょ"; 'つ' -> "っ"
+            else -> null
+        }
+        "゛" -> when (last) {
+            'か' -> "が"; 'き' -> "ぎ"; 'く' -> "ぐ"; 'け' -> "げ"; 'こ' -> "ご"
+            'さ' -> "ざ"; 'し' -> "じ"; 'す' -> "ず"; 'せ' -> "ぜ"; 'そ' -> "ぞ"
+            'た' -> "だ"; 'ち' -> "ぢ"; 'つ' -> "づ"; 'て' -> "で"; 'と' -> "ど"
+            'は' -> "ば"; 'ひ' -> "び"; 'ふ' -> "ぶ"; 'へ' -> "べ"; 'ほ' -> "ぼ"
+            else -> null
+        }
+        "゜" -> when (last) {
+            'は' -> "ぱ"; 'ひ' -> "ぴ"; 'ふ' -> "ぷ"; 'へ' -> "ぺ"; 'ほ' -> "ぽ"
+            else -> null
+        }
+        else -> null
+    } ?: return current
+    return current.dropLast(1) + converted
 }
