@@ -131,6 +131,9 @@ fun AppRail(
         }
         .padding(16.dp)
     BoxWithConstraints(if (vertical) surface.fillMaxHeight().width(RAIL_WIDTH) else surface.fillMaxWidth().height(RAIL_HEIGHT)) {
+        val availableLength = if (vertical) maxHeight.value else maxWidth.value
+        val fixedButtons = buttons.size + homes.size + if (vertical) 1 else 3
+        val free = ((availableLength - 32f - fixedButtons * 80f) / 80f).toInt().coerceAtLeast(0)
         // Only car-side media shortcuts are shown here; installed phone apps stay off the rail.
         val mediaApps by produceState(emptyList<MediaApps.App>(), pinned, recent, followed) {
             value = withContext(Dispatchers.IO) {
