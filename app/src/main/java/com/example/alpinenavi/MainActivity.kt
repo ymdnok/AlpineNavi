@@ -1320,9 +1320,14 @@ fun NaviScreenInner() {
     // 残り交差点数による早出しは行わない。
     val navPanelShow = route != null && pNext != null &&
         (pNext.highway || (isTurn(pNext) && pD <= 300f)) && dismissedIdx != stepIdx
-    // 縦画面は通常時に地図を全画面化し、案内・施設一覧・ルートプレビュー時だけ上下分割する。
+    // 高速道路区間を走行中かどうかも、縦画面の上下分割判定に含める。
+    val portraitHighwayModeActive = route?.steps?.filter { it.highway }?.let { highway ->
+        highway.isNotEmpty() && myAlong >= highway.first().along && myAlong <= highway.last().along + 80.0
+    } == true
+    // 縦画面は通常時に地図を全画面化し、案内・施設一覧・全ルートプレビュー時だけ上下分割する。
     val portraitSplitLayout = portraitDisplay && (
-        showFacilityList || showRouteOptions ||
+        showFacilityList || facilityListVisible.value || showRouteOptions || icRoutePreview ||
+            portraitHighwayModeActive ||
             (navPanelShow && !mapBrowseMode && !mapBrowseMoving && !showSearch)
         )
     // 全画面地図で目的地設定中だけ、現在地の進行方向先端から目的地へピンク線を表示。
@@ -1350,7 +1355,8 @@ fun NaviScreenInner() {
     // 縦画面の全画面/上下分割切替後、MapViewの新しい高さに合わせて現在地を再配置する。
     // ルート選択・IC変更プレビューの全ルートフィットは既存処理を優先して上書きしない。
     LaunchedEffect(portraitSplitLayout, navPanelShow, mv, showSearch, mapBrowseMode, mapBrowseMoving) {
-        if (portraitSplitLayout && !showRouteOptions && !showFacilityList && follow && navPanelShow) {
+        if (portraitSplitLayout && !showRouteOptions && !showFacilityList && follow &&
+            (navPanelShow || portraitHighwayModeActive || facilityListVisible.value)) {
             delay(100)
             val view = mv
             val position = me
@@ -2154,34 +2160,39 @@ fun NaviScreenInner() {
                 }
             }
             Box(Modifier.width(1.dp).height(46.dp).background(Color(0xFFBFC3C7)))
-            if (!portraitDisplay) run {
-                val barEnabled = nowPlaying.isNotEmpty()
-                Box(Modifier.weight(1f).height(34.dp).offset(y = (-12).dp)
-                    .padding(horizontal = 18.dp)
-                    .background(Color(0xE6292929), RoundedCornerShape(3.dp))
-                    .clickable {
-                        if (barEnabled) { Sfx.play(Sfx.CLICK); showSongOnBar = !showSongOnBar }
-                    }.padding(horizontal = 10.dp), Alignment.Center) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                        if (showSongOnBar && nowPlaying.isNotEmpty()) {
-                            NaviIcon(Modifier.size(15.dp))
-                            Spacer(Modifier.width(3.dp))
-                            Text("⇄", color = Color.White, fontSize = 12.sp)
-                            Spacer(Modifier.width(3.dp))
-                            Text("♪", color = Color.White, fontSize = 15.sp)
-                        } else {
-                            Text("♪", color = Color.White, fontSize = 15.sp)
-                            Spacer(Modifier.width(3.dp))
-                            Text("⇄", color = Color.White, fontSize = 12.sp)
-                            Spacer(Modifier.width(3.dp))
-                            NaviIcon(Modifier.size(15.dp))
+            run {
+                if (!portraitDisplay) {
+                    val barEnabled = nowPlaying.isNotEmpty()
+                    Box(Modifier.weight(1f).height(34.dp).offset(y = (-12).dp)
+                        .padding(horizontal = 18.dp)
+                        .background(Color(0xE6292929), RoundedCornerShape(3.dp))
+                        .clickable {
+                            if (barEnabled) { Sfx.play(Sfx.CLICK); showSongOnBar = !showSongOnBar }
+                        }.padding(horizontal = 10.dp), Alignment.Center) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                            if (showSongOnBar && nowPlaying.isNotEmpty()) {
+                                NaviIcon(Modifier.size(15.dp))
+                                Spacer(Modifier.width(3.dp))
+                                Text("⇄", color = Color.White, fontSize = 12.sp)
+                                Spacer(Modifier.width(3.dp))
+                                Text("♪", color = Color.White, fontSize = 15.sp)
+                            } else {
+                                Text("♪", color = Color.White, fontSize = 15.sp)
+                                Spacer(Modifier.width(3.dp))
+                                Text("⇄", color = Color.White, fontSize = 12.sp)
+                                Spacer(Modifier.width(3.dp))
+                                NaviIcon(Modifier.size(15.dp))
+                            }
+                            Spacer(Modifier.width(6.dp))
+                            val barText = if (showSongOnBar && nowPlaying.isNotEmpty()) nowPlaying
+                                else currentRoadName.ifEmpty { currentAddress.ifEmpty { "現在地を取得中です" } }
+                            Text(barText, color = Color.White, fontSize = 15.sp, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                         }
-                        Spacer(Modifier.width(6.dp))
-                        val barText = if (showSongOnBar && nowPlaying.isNotEmpty()) nowPlaying
-                            else currentRoadName.ifEmpty { currentAddress.ifEmpty { "現在地を取得中です" } }
-                        Text(barText, color = Color.White, fontSize = 15.sp, maxLines = 1,
-                            overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                     }
+                } else {
+                    // 縦画面では帯を非表示にするが、帯の幅は確保して下部ボタンの位置を変えない。
+                    Spacer(Modifier.weight(1f).height(34.dp).padding(horizontal = 18.dp))
                 }
             }
             Box(Modifier.width(1.dp).height(46.dp).background(Color(0xFFBFC3C7)))
@@ -2226,6 +2237,9 @@ fun NaviScreenInner() {
                 ) {
                     if (showClock) {
                         Text(clock.format(Date(now)), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                    } else {
+                        // 非表示時は空欄のまま。「時計」などの代替文字は表示しない。
+                        Spacer(Modifier.fillMaxSize())
                     }
                 }
                 Spacer(Modifier.width(6.dp))
@@ -3162,7 +3176,7 @@ fun TurnMap(
                         maxLines = 1,
                         softWrap = false,
                         modifier = Modifier.align(Alignment.Center)
-                            .offset(x = if (portraitDisplay) 10.dp else 24.dp)
+                            .offset(x = if (portraitDisplay) 22.dp else 44.dp)
                             .graphicsLayer {
                                 shadowElevation = 18.dp.toPx()
                                 ambientShadowColor = guideColor
@@ -3182,7 +3196,7 @@ fun TurnMap(
                             .offset(y = if (portraitDisplay) 38.dp else if (carHeadUnitDisplay) 132.dp else 120.dp)
                     )
                     Text(countdownLabel,
-                        color = guideColor.copy(alpha = 0.30f),
+                        color = androidx.compose.ui.graphics.lerp(guideColor, Color.White, 0.30f),
                         fontSize = if (portraitDisplay) { if (countdownLabel == "次") 48.sp else 58.sp } else if (countdownLabel == "次") 145.sp else 165.sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Black,
@@ -3202,13 +3216,12 @@ fun TurnMap(
                     fontWeight = FontWeight.Bold, maxLines = 1)
                 // キャンセルは従来の濃紺背景・白枠の配色で、下段帯の右上へ移動する。
                 Box(Modifier.align(Alignment.TopEnd)
-                    .background(Color(0xCC111C2A), RoundedCornerShape(4.dp))
-                    .border(1.dp, Color.White.copy(alpha = 0.75f), RoundedCornerShape(4.dp))
+                    .background(Color(0xCC353535), RoundedCornerShape(4.dp))
+                    .border(1.dp, Color.White, RoundedCornerShape(4.dp))
                     .clickable { Sfx.play(Sfx.CLICK); onCancel() }
-                    .padding(horizontal = if (portraitDisplay) 5.dp else 9.dp,
-                        vertical = if (portraitDisplay) 1.dp else 4.dp)) {
+                    .padding(horizontal = 9.dp, vertical = 4.dp)) {
                     Text("キャンセル", color = Color.White,
-                        fontSize = if (portraitDisplay) 8.sp else 12.sp, maxLines = 1)
+                        fontSize = if (portraitDisplay) 10.sp else 12.sp, maxLines = 1)
                 }
             }
         }
