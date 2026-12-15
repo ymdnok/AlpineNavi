@@ -1330,7 +1330,7 @@ fun NaviScreenInner() {
         highway.isNotEmpty() && myAlong >= highway.first().along && myAlong <= highway.last().along + 80.0
     } == true
     // 縦画面は通常時に地図を全画面化し、案内・施設一覧・全ルートプレビュー時だけ上下分割する。
-    val portraitSplitLayout = portraitDisplay && (
+    val portraitSplitLayout = portraitDisplay && !showFacilityList && (
         showRouteOptions || icRoutePreview ||
             portraitHighwayModeActive ||
             (navPanelShow && !mapBrowseMode && !mapBrowseMoving && !showSearch)
@@ -2222,7 +2222,7 @@ fun NaviScreenInner() {
                 follow = true
                 me?.let { point ->
                     mv?.let { view ->
-                        val rightInset = if (facilityListVisible.value) view.width.toDouble() * 0.5 else 0.0
+                        val rightInset = if (!portraitDisplay && facilityListVisible.value) view.width.toDouble() * 0.5 else 0.0
                         view.mapboxMap.setCamera(CameraOptions.Builder().center(point)
                             .padding(navigationMapPadding(view, rightInset)).build())
                     }
