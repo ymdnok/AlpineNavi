@@ -184,7 +184,11 @@ class OpenStreetMapHighwayProvider(
                     )
                 }.distinctBy { it.facilityId }
 
-                val facilitiesWithNearbyAmenities = attachNearbyAmenities(facilities)
+                // Facility discovery is authoritative for the list. Amenity enrichment is
+                // supplemental and must never turn valid IC/SA/PA results into a total failure.
+                val facilitiesWithNearbyAmenities = runCatching {
+                    attachNearbyAmenities(facilities)
+                }.getOrDefault(facilities)
 
                 // OSM service/rest areas are often mapped as building/site
                 // polygons. "out center" returns their centroid, which can sit
@@ -359,27 +363,44 @@ class OpenStreetMapHighwayProvider(
     }
 
     private fun postQuery(query: String): JSONObject {
-        val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"
-            connectTimeout = 15000
-            readTimeout = 35000
-            doOutput = true
-            setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
-            setRequestProperty("User-Agent", "AlpineNavi/0.1 (Android highway facility lookup)")
-        }
-        try {
-            val payload = "data=" + URLEncoder.encode(query, "UTF-8")
-            connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
-            val code = connection.responseCode
-            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-            val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-            if (code !in 200..299) {
-                throw IllegalStateException("Overpass HTTP $code: ${body.take(300)}")
+        var lastError: Exception? = null
+        // Public Overpass instances are rate-limited independently. Retry the same
+        // read-only query against mirrors when the primary instance is unavailable.
+        val endpoints = listOf(
+            endpoint,
+            "https://overpass.kumi.systems/api/interpreter",
+            "https://overpass.private.coffee/api/interpreter"
+        ).distinct()
+        for (target in endpoints) {
+            var connection: HttpURLConnection? = null
+            try {
+                connection = (URL(target).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 12000
+                    readTimeout = 30000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
+                    setRequestProperty("User-Agent", "AlpineNavi/0.1 (Android highway facility lookup)")
+                }
+                val payload = "data=" + URLEncoder.encode(query, "UTF-8")
+                connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                val code = connection.responseCode
+                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                if (code !in 200..299) {
+                    throw IllegalStateException("Overpass HTTP $code: ${body.take(300)}")
+                }
+                return JSONObject(body)
+            } catch (error: Exception) {
+                lastError = error
+            } finally {
+                connection?.disconnect()
             }
-            return JSONObject(body)
-        } finally {
-            connection.disconnect()
         }
+        throw IllegalStateException(
+            "すべてのOverpass接続先で施設情報を取得できませんでした",
+            lastError
+        )
     }
 
     private companion object {
