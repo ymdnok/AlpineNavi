@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -137,9 +138,6 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
                 CarLabel(tracks.firstOrNull { it.id == playingId }?.artist ?: "", 17.sp, colors.text2, maxLines = 1)
                 CarLabel(tracks.firstOrNull { it.id == playingId }?.album ?: "", 15.sp, colors.text2, maxLines = 1)
                 val seekFraction = if (duration > 0) (playingPosition.toFloat() / duration).coerceIn(0f, 1f) else 0f
-                Box(
-                    Modifier.fillMaxWidth().padding(vertical = 8.dp).size(width = 1.dp, height = 1.dp)
-                )
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 8.dp)
                         .background(colors.text2.copy(alpha = 0.25f), RoundedCornerShape(8.dp))
@@ -165,7 +163,7 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
                                 }
                             })
                         }
-                        .size(width = 1.dp, height = 8.dp)
+                        .height(8.dp)
                 ) {
                     Row(Modifier.fillMaxWidth(seekFraction).background(colors.focus, RoundedCornerShape(8.dp))) {}
                 }
