@@ -2183,10 +2183,10 @@ fun NaviScreenInner() {
                             }
                         }
                     }
-                    3 -> BarBtn("MENU", sound = Sfx.CLICK) { openMenuOrNavi() }
+                    3 -> BarBtn("AUDIO", sound = Sfx.CLICK) { openMenuOrNavi() }
                 }
             } else {
-                BarBtn("MENU", sound = Sfx.MENU) {
+                BarBtn("AUDIO", sound = Sfx.MENU) {
                 openMenuOrNavi()
             }
             Box(Modifier.width(1.dp).height(46.dp).background(Color(0xFFBFC3C7)))
