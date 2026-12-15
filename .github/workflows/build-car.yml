@@ -46,6 +46,25 @@ jobs:
             <string name="geoapify_api_key" translatable="false">$GEOAPIFY_API_KEY</string>
           </resources>
           EOF
+      - name: Configure Android Auto phone certificate
+        env:
+          PHONE_CERT: ${{ secrets.BETTERAUTO_PHONE_CERT_PEM }}
+          PHONE_KEY: ${{ secrets.BETTERAUTO_PHONE_KEY_PEM }}
+        run: |
+          if [ -z "$PHONE_CERT" ] && [ -z "$PHONE_KEY" ]; then
+            echo "::warning::No BETTERAUTO_PHONE_CERT_PEM / BETTERAUTO_PHONE_KEY_PEM secrets. This APK will use the bundled self-signed development certificate and cannot authenticate to factory head units that require Google's Android Auto certificate."
+            exit 0
+          fi
+          test -n "$PHONE_CERT" || { echo "Missing BETTERAUTO_PHONE_CERT_PEM"; exit 1; }
+          test -n "$PHONE_KEY" || { echo "Missing BETTERAUTO_PHONE_KEY_PEM"; exit 1; }
+          printf '%s\\n' "$PHONE_CERT" > car/app/src/main/assets/phone_cert.pem
+          printf '%s\\n' "$PHONE_KEY" > car/app/src/main/assets/phone_key.pem
+          openssl x509 -in car/app/src/main/assets/phone_cert.pem -noout
+          openssl pkey -in car/app/src/main/assets/phone_key.pem -noout
+          cert_pub=$(openssl x509 -in car/app/src/main/assets/phone_cert.pem -pubkey -noout | openssl pkey -pubin -outform DER | sha256sum | cut -d' ' -f1)
+          key_pub=$(openssl pkey -in car/app/src/main/assets/phone_key.pem -pubout -outform DER | sha256sum | cut -d' ' -f1)
+          test "$cert_pub" = "$key_pub" || { echo "Phone certificate and private key do not match"; exit 1; }
+          echo "Configured custom Android Auto phone certificate (private key contents are not logged)."
       - name: Verify latest ALPINAV source is linked into Car
         run: |
           grep -Fq 'kotlin.directories.add("../../app/src/main/java")' car/alpinavi/build.gradle.kts
