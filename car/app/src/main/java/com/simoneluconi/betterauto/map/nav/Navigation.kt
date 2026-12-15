@@ -985,9 +985,11 @@ internal class NavVoice(private val context: Context) {
         // No AAP guidance stream: preserve the existing Android audio route.
         val format = CarAudio.guidanceFormat()
         if (format == null) {
+            EventLog.log("Navigation audio: no AAP guidance sink is ready; speaking on the phone (Shizuku is not required for direct PCM)")
             speakOnPhone(text)
             return
         }
+        EventLog.log("Navigation audio: sending synthesized PCM to the car guidance sink ($format)")
 
         val id = "nav-pcm-${System.nanoTime()}"
         val file = File(context.cacheDir, "$id.wav")
@@ -1001,9 +1003,12 @@ internal class NavVoice(private val context: Context) {
                 return
             }
             if (!latch.await(30, TimeUnit.SECONDS) || version != generation.get() || closed) return
-            if (!NavPcmOutput.play(file, format) && version == generation.get() && !closed) {
-                EventLog.log("Navigation: PCM output unavailable, using Android audio route")
+            val sentToCar = NavPcmOutput.play(file, format)
+            if (!sentToCar && version == generation.get() && !closed) {
+                EventLog.log("Navigation audio: AAP guidance PCM send failed; using Android audio route")
                 speakOnPhone(text)
+            } else if (sentToCar) {
+                EventLog.log("Navigation audio: synthesized prompt sent to the car without Shizuku")
             }
         } catch (e: InterruptedException) {
             Thread.currentThread().interrupt()
