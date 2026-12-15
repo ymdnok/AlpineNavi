@@ -139,7 +139,7 @@ private const val TALL_RATIO = 0.9f
  * Tall: a big cover on top and everything else below it, for portrait screens.
  */
 @Composable
-fun MusicWidget(modifier: Modifier = Modifier, extended: Boolean = false, onShowPanel: (() -> Unit)? = null) {
+fun MusicWidget(modifier: Modifier = Modifier, extended: Boolean = false, onShowPanel: (() -> Unit)? = null, bluetoothAudio: Boolean = false) {
     val track by NowPlaying.track.collectAsStateWithLifecycle()
     val hasAccess by NowPlaying.hasAccess.collectAsStateWithLifecycle()
     val colors = LocalCarColors.current
@@ -154,17 +154,42 @@ fun MusicWidget(modifier: Modifier = Modifier, extended: Boolean = false, onShow
     ) {
         val current = track
         val ratio = maxWidth / maxHeight
-        // The player's own buttons (favorite...) wherever there is room for them, the home card too
         val withExtras = extended || maxWidth >= EXTRAS_MIN_WIDTH
-        // Only the narrow layout has its secondary controls under the transport
         links.secondaryAbove = !(ratio >= TALL_RATIO && ratio < NARROW_RATIO)
         when {
             current == null -> EmptyPlayer(hasAccess)
+            bluetoothAudio -> BluetoothAudioPlayer(current, maxWidth, maxHeight)
             ratio < TALL_RATIO -> TallPlayer(current, maxWidth, maxHeight, withExtras, onShowPanel)
             ratio < NARROW_RATIO -> NarrowPlayer(current, maxWidth, maxHeight, withExtras, onShowPanel)
             else -> WidePlayer(current, maxWidth, maxHeight, withExtras, onShowPanel)
         }
     }
+    }
+}
+
+
+@Composable
+private fun BluetoothAudioPlayer(track: Track, width: Dp, height: Dp) {
+    var showClock by remember { mutableStateOf(true) }
+    var clock by remember { mutableStateOf(java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("H:mm"))) }
+    LaunchedEffect(Unit) { while (true) { clock = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("H:mm")); delay(1000) } }
+    val wide = width / height >= 1.25f
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.fillMaxWidth().height(42.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.align(Alignment.CenterStart).carClickable(RoundedCornerShape(8.dp), "時計表示切替") { showClock = !showClock }.padding(horizontal = 8.dp, vertical = 4.dp)) { CarLabel(if (showClock) clock else "時計", 20.sp, LocalCarColors.current.text2, weight = FontWeight.Bold) }
+            CarLabel("BT AUDIO", 23.sp, LocalCarColors.current.text, weight = FontWeight.ExtraBold)
+        }
+        if (wide) {
+            Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                Cover(track, size = minOf(height * 0.68f, width * 0.38f), badge = false)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)) { TitleBlock(track, 34.sp, 2); Progress(track); Transport(track, (height * 0.22f).coerceIn(76.dp, 120.dp)) }
+            }
+        } else {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { Cover(track, size = minOf(width * 0.72f, height * 0.42f), badge = false) }
+            TitleBlock(track, 28.sp, 2)
+            Progress(track)
+            Transport(track, (height * 0.12f).coerceIn(76.dp, 112.dp))
+        }
     }
 }
 
