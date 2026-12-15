@@ -1349,8 +1349,8 @@ fun NaviScreenInner() {
 
     // 縦画面の全画面/上下分割切替後、MapViewの新しい高さに合わせて現在地を再配置する。
     // ルート選択・IC変更プレビューの全ルートフィットは既存処理を優先して上書きしない。
-    LaunchedEffect(portraitSplitLayout, navPanelShow, mv) {
-        if (portraitDisplay && !showRouteOptions && !showFacilityList && follow && navPanelShow) {
+    LaunchedEffect(portraitSplitLayout, navPanelShow, mv, showSearch, mapBrowseMode, mapBrowseMoving) {
+        if (portraitSplitLayout && !showRouteOptions && !showFacilityList && follow && navPanelShow) {
             delay(100)
             val view = mv
             val position = me
@@ -1361,8 +1361,8 @@ fun NaviScreenInner() {
                 )
                 camTick++
             }
-        } else if (portraitDisplay && !portraitSplitLayout && !showRouteOptions &&
-            !showFacilityList && follow
+        } else if (portraitDisplay && !portraitSplitLayout && !showSearch && !mapBrowseMode &&
+            !mapBrowseMoving && !showRouteOptions && !showFacilityList && follow
         ) {
             delay(100)
             val view = mv
