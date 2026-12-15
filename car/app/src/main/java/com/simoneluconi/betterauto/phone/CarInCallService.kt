@@ -3,6 +3,8 @@ package com.simoneluconi.betterauto.phone
 import android.content.Intent
 import android.os.Build
 import android.os.IBinder
+import android.os.OutcomeReceiver
+import androidx.core.content.ContextCompat
 import android.telecom.Call
 import android.telecom.CallAudioState
 import android.telecom.CallEndpoint
@@ -36,8 +38,29 @@ class CarInCallService : InCallService() {
     }
 
     @RequiresApi(34)
+    override fun onAvailableCallEndpointsChanged(callEndpoints: MutableList<CallEndpoint>) {
+        Calls.onAvailableEndpoints(callEndpoints)
+    }
+
+    @RequiresApi(34)
     override fun onCallEndpointChanged(callEndpoint: CallEndpoint) = Calls.onEndpoint(callEndpoint)
 
     @RequiresApi(34)
     override fun onMuteStateChanged(isMuted: Boolean) = Calls.onMuted(isMuted)
+
+    @RequiresApi(34)
+    internal fun preferBluetooth(endpoint: CallEndpoint) {
+        requestCallEndpointChange(
+            endpoint,
+            ContextCompat.getMainExecutor(this),
+            object : OutcomeReceiver<CallEndpoint, android.telecom.CallEndpointException> {
+                override fun onResult(result: CallEndpoint) {
+                    Calls.onEndpoint(result)
+                }
+                override fun onError(error: android.telecom.CallEndpointException) {
+                    EventLog.log("Calls: Bluetooth audio route request failed: ${error.message}")
+                }
+            },
+        )
+    }
 }
