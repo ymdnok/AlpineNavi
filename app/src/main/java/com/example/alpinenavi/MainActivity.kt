@@ -772,7 +772,7 @@ fun NaviScreenInner() {
             val lat = Math.toRadians(map.cameraState.center.latitude())
             val density = ctx.resources.displayMetrics.density.toDouble()
             val zoom = kotlin.math.ln((40075016.686 * kotlin.math.cos(lat) * (100.0 * density)) / (512.0 * 610.0)) / kotlin.math.ln(2.0)
-            val rightInset = view.width.toDouble() * 0.5
+            val rightInset = if (portraitDisplay) 0.0 else view.width.toDouble() * 0.5
             map.setCamera(CameraOptions.Builder().padding(navigationMapPadding(view, rightInset))
                 .zoom(zoom.coerceIn(1.0, 22.0)).build())
         } else {
@@ -1068,7 +1068,7 @@ fun NaviScreenInner() {
         }
     }
 
-    LaunchedEffect(me) {
+    LaunchedEffect(me, demoMode) {
         val r = route ?: return@LaunchedEffect
         val p = me ?: return@LaunchedEffect
         // 曲がった直後の0.5秒は、位置の照合を休ませる(向きが落ち着くまで待つ)
@@ -1247,20 +1247,25 @@ fun NaviScreenInner() {
                 }
             }
         }
-        val now2 = System.currentTimeMillis()
-        if (best > 50f) { if (offSince == 0L) offSince = now2 } else offSince = 0L
-        if (offSince != 0L && now2 - offSince >= 750 && now2 - lastReroute > 8000) {
-            lastReroute = now2
+        // デモ走行はルート上の仮想位置で進むため、GPS由来の逸脱判定・再探索を一切行わない。
+        if (demoMode) {
             offSince = 0L
-            say("ルートを外れました。新しいルートを探索します。", "reroute")
-            val hd = if (heading >= 0) heading else null
-            val goal = r.pts.last()
-            val gname = r.dest
-            val remainVias = r.vias.drop(arrivedVia)
-            // 位置が更新されるたびにこの処理が中断されないよう、別のスコープで実行する
-            scope.launch {
-                val n = runCatching { fetchRoute(p, goal, gname, token, hd, remainVias) }.getOrNull()
-                if (n != null) { route = n; resetRouteState(resetFollow = false); drawRoute(n) }
+        } else {
+            val now2 = System.currentTimeMillis()
+            if (best > 50f) { if (offSince == 0L) offSince = now2 } else offSince = 0L
+            if (offSince != 0L && now2 - offSince >= 750 && now2 - lastReroute > 8000) {
+                lastReroute = now2
+                offSince = 0L
+                say("ルートを外れました。新しいルートを探索します。", "reroute")
+                val hd = if (heading >= 0) heading else null
+                val goal = r.pts.last()
+                val gname = r.dest
+                val remainVias = r.vias.drop(arrivedVia)
+                // 位置が更新されるたびにこの処理が中断されないよう、別のスコープで実行する
+                scope.launch {
+                    val n = runCatching { fetchRoute(p, goal, gname, token, hd, remainVias) }.getOrNull()
+                    if (n != null) { route = n; resetRouteState(resetFollow = false); drawRoute(n) }
+                }
             }
         }
     }
@@ -1326,7 +1331,7 @@ fun NaviScreenInner() {
     } == true
     // 縦画面は通常時に地図を全画面化し、案内・施設一覧・全ルートプレビュー時だけ上下分割する。
     val portraitSplitLayout = portraitDisplay && (
-        showFacilityList || facilityListVisible.value || showRouteOptions || icRoutePreview ||
+        showRouteOptions || icRoutePreview ||
             portraitHighwayModeActive ||
             (navPanelShow && !mapBrowseMode && !mapBrowseMoving && !showSearch)
         )
@@ -1450,7 +1455,7 @@ fun NaviScreenInner() {
                                 // ルート選択・IC変更プレビュー中は現在地追従で全体表示を上書きしない。
                                 // EdgeInsetsは(top, left, bottom, right)。
                                 // 施設リストが右半分を覆うため、右側に余白を確保する。
-                                val rightInset = if (facilityListVisible.value) m.width.toDouble() * 0.5 else 0.0
+                                val rightInset = if (!portraitDisplay && facilityListVisible.value) m.width.toDouble() * 0.5 else 0.0
                                 m.mapboxMap.setCamera(CameraOptions.Builder().center(p)
                                     .padding(navigationMapPadding(m, rightInset)).build())
                             }
@@ -1928,8 +1933,7 @@ fun NaviScreenInner() {
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        BoxWithConstraints(Modifier.fillMaxWidth().fillMaxHeight(1f)
-            .padding(top = if (portraitDisplay) 52.dp else 0.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth().fillMaxHeight(1f)) {
             val portraitPanelHeight = maxHeight * 0.50f
             val landscapeMapFraction = if (carHeadUnitDisplay && navPanelShow) 1.55f / 2.55f else 0.50f
             NavigationMapArea(
@@ -2102,7 +2106,7 @@ fun NaviScreenInner() {
                 .height(if (carHeadUnitDisplay) 82.dp else 72.dp).background(Brush.verticalGradient(listOf(Color(0xFF858585), Color(0xFF353535)))),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (navPanelShow) {
+            if (navPanelShow && !portraitDisplay) {
                 BarBtn("切替", sound = Sfx.CLICK) { navBarPattern = (navBarPattern + 1) % 4 }
                 Box(Modifier.width(1.dp).height(46.dp).background(Color(0xFFBFC3C7)))
                 when (navBarPattern) {
@@ -2249,7 +2253,7 @@ fun NaviScreenInner() {
             ) {
                 Box(
                     Modifier.width(108.dp).height(42.dp)
-                        .background(Color(0xCC353535), RoundedCornerShape(7.dp))
+                        .background(if (showClock) Color(0xCC353535) else Color.Transparent, RoundedCornerShape(7.dp))
                         .clickable { Sfx.play(Sfx.CLICK); showClock = !showClock },
                     contentAlignment = Alignment.Center
                 ) {
@@ -2608,7 +2612,7 @@ fun NaviScreenInner() {
         )
     }
 
-    if (showSearch) {
+    if (showSearch && !(showFacilityList && mapBrowseMoving)) {
         AlpineSearchPanel(token, if (mapBrowseMode) (mapBrowseCenter ?: mv?.mapboxMap?.cameraState?.center) else me, route != null,
             {
                 showSearch = false
@@ -2671,7 +2675,7 @@ fun NaviScreenInner() {
                         mapBrowseMoving = false
                         mapBrowseCenter = nearest.point
                         val view = mv
-                        val rightInset = view?.width?.toDouble()?.times(0.5) ?: 0.0
+                        val rightInset = if (portraitDisplay) 0.0 else view?.width?.toDouble()?.times(0.5) ?: 0.0
                         view?.mapboxMap?.setCamera(CameraOptions.Builder().center(nearest.point)
                             .padding(EdgeInsets(0.0, 0.0, 0.0, rightInset)).build())
                         mapBrowseTick++
@@ -2706,7 +2710,7 @@ fun NaviScreenInner() {
                 // 検索結果全件のピンは維持し、選択地点だけを地図中央へ移動する。
                 val view = mv
                 // 右側の施設リストを避け、選択地点を左側地図の中心に投影する。
-                val rightInset = if (showFacilityList && view != null) view.width.toDouble() * 0.5 else 0.0
+                val rightInset = if (!portraitDisplay && showFacilityList && view != null) view.width.toDouble() * 0.5 else 0.0
                 view?.mapboxMap?.setCamera(CameraOptions.Builder().center(candidate.point)
                     .padding(EdgeInsets(0.0, 0.0, 0.0, rightInset)).build())
                 mapBrowseTick++
@@ -3159,10 +3163,9 @@ fun TurnMap(
     Box(
         Modifier.fillMaxSize()
             .background(Color.Black)
+            .background(edgeBrush)
             .clip(RoundedCornerShape(8.dp))
     ) {
-        // 既存の左右端グラデーション。中央の縦長長方形は追加しない。
-        Box(Modifier.fillMaxSize().background(edgeBrush))
         Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 7.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth().height(if (portraitDisplay) 28.dp else if (carHeadUnitDisplay) 42.dp else 38.dp),
@@ -3185,11 +3188,11 @@ fun TurnMap(
                         .background(arrowGlow))
                     if (step.turnSignal) {
                         Text("🚥", fontSize = if (portraitDisplay) 24.sp else if (carHeadUnitDisplay) 46.sp else 40.sp,
-                            modifier = Modifier.align(Alignment.TopCenter).padding(top = 2.dp))
+                            modifier = Modifier.align(Alignment.TopCenter).padding(top = if (portraitDisplay) 20.dp else 2.dp))
                     }
                     Text(direction,
                         color = guideColor,
-                        fontSize = if (portraitDisplay) 112.sp else if (carHeadUnitDisplay) 390.sp else 350.sp,
+                        fontSize = if (portraitDisplay) 150.sp else if (carHeadUnitDisplay) 390.sp else 350.sp,
                         fontWeight = FontWeight.Black,
                         maxLines = 1,
                         softWrap = false,
@@ -3207,7 +3210,7 @@ fun TurnMap(
                             drawStyle = Stroke(width = countdownStrokeWidth)
                         ),
                         color = guideColor,
-                        fontSize = if (portraitDisplay) { if (countdownLabel == "次") 48.sp else 58.sp } else if (countdownLabel == "次") 145.sp else 165.sp,
+                        fontSize = if (portraitDisplay) { if (countdownLabel == "次") 68.sp else 80.sp } else if (countdownLabel == "次") 145.sp else 165.sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Black,
                         modifier = Modifier.align(Alignment.Center)
@@ -3215,7 +3218,7 @@ fun TurnMap(
                     )
                     Text(countdownLabel,
                         color = androidx.compose.ui.graphics.lerp(guideColor, Color.White, 0.30f),
-                        fontSize = if (portraitDisplay) { if (countdownLabel == "次") 48.sp else 58.sp } else if (countdownLabel == "次") 145.sp else 165.sp,
+                        fontSize = if (portraitDisplay) { if (countdownLabel == "次") 68.sp else 80.sp } else if (countdownLabel == "次") 145.sp else 165.sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Black,
                         modifier = Modifier.align(Alignment.Center)
@@ -4569,7 +4572,8 @@ private fun AlpineSearchPanel(
         } else RoundedCornerShape(10.dp)
         Column(
             (if (page in setOf("results", "nearby_results")) {
-                Modifier.fillMaxWidth(if (carHeadUnitDisplay) 0.44f else 0.50f).fillMaxHeight().align(Alignment.CenterEnd).clipToBounds()
+                if (portraitDisplay) Modifier.fillMaxWidth().fillMaxHeight(0.50f).align(Alignment.TopCenter).clipToBounds()
+                else Modifier.fillMaxWidth(if (carHeadUnitDisplay) 0.44f else 0.50f).fillMaxHeight().align(Alignment.CenterEnd).clipToBounds()
             } else if (page == "saved_keyboard") {
                 Modifier.fillMaxSize()
             } else if (page in setOf("menu", "search_history", "saved_places")) {
