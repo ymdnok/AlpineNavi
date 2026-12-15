@@ -54,9 +54,9 @@ class CarInCallService : InCallService() {
         requestCallEndpointChange(
             endpoint,
             ContextCompat.getMainExecutor(this),
-            object : OutcomeReceiver<CallEndpoint, android.telecom.CallEndpointException> {
-                override fun onResult(result: CallEndpoint) {
-                    Calls.onEndpoint(result)
+            object : OutcomeReceiver<Void, android.telecom.CallEndpointException> {
+                override fun onResult(result: Void?) {
+                    EventLog.log("Calls: Bluetooth call endpoint accepted")
                 }
                 override fun onError(error: android.telecom.CallEndpointException) {
                     EventLog.log("Calls: Bluetooth audio route request failed: ${error.message}")
