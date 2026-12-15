@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import android.content.Intent
+import androidx.compose.ui.platform.LocalContext
+import com.simoneluconi.betterauto.mirror.MirrorLinkPermissionActivity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
@@ -35,13 +38,15 @@ import com.simoneluconi.betterauto.ui.theme.LocalCarColors
 @Composable
 fun AppsScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
     val colors = LocalCarColors.current
+    val context = LocalContext.current
     Column(
         modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(Modifier.weight(1f).fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             AudioHubTile("Mirror Link", CarIcons.Smartphone, 0xFF36DCCB, Modifier.weight(1f), true) {
-                // The capture session is connected in the next implementation step.
+                settings.setSection(Section.MIRROR)
+                context.startActivity(Intent(context, MirrorLinkPermissionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
             AudioHubTile("Bluetooth AUDIO", CarIcons.Music, 0xFFCB65E8, Modifier.weight(1f)) {
                 settings.setMusicPanel(false)
