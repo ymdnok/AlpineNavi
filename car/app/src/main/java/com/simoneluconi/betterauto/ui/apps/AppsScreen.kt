@@ -44,6 +44,7 @@ fun AppsScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
                 // The capture session is connected in the next implementation step.
             }
             AudioHubTile("Bluetooth AUDIO", CarIcons.Music, 0xFFCB65E8, Modifier.weight(1f)) {
+                settings.setMusicPanel(false)
                 settings.setSection(Section.MUSIC)
             }
             AudioHubTile("SD", CarIcons.Album, 0xFF2685FF, Modifier.weight(1f)) {
