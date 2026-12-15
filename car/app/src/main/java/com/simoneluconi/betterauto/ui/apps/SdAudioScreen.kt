@@ -3,10 +3,14 @@ package com.simoneluconi.betterauto.ui.apps
 import android.Manifest
 import android.content.ContentUris
 import android.media.MediaPlayer
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Slider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -27,6 +32,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -41,7 +48,8 @@ import com.simoneluconi.betterauto.ui.CarLabel
 import com.simoneluconi.betterauto.ui.carClickable
 import com.simoneluconi.betterauto.ui.theme.LocalCarColors
 
-private data class SdTrack(val id: Long, val title: String, val artist: String, val album: String)
+private data class SdTrack(val id: Long, val title: String, val artist: String, val album: String, val albumId: Long)
+private fun formatSdTime(ms: Int): String = "%d:%02d".format(ms / 60000, (ms / 1000) % 60)
 
 @Composable
 fun SdAudioScreen(modifier: Modifier = Modifier) {
@@ -52,6 +60,9 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
     var tracks by remember { mutableStateOf(emptyList<SdTrack>()) }
     var playingId by remember { mutableStateOf<Long?>(null) }
     var playingTitle by remember { mutableStateOf("SD") }
+    var playingPosition by remember { mutableStateOf(0) }
+    var duration by remember { mutableStateOf(0) }
+    var cover by remember { mutableStateOf<Bitmap?>(null) }
     var showGroups by remember { mutableStateOf(false) }
     var showSearch by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
@@ -62,7 +73,7 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
     LaunchedEffect(granted) {
         if (!granted) return@LaunchedEffect
         val found = mutableListOf<SdTrack>()
-        val projection = arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE, MediaStore.Audio.Media.ARTIST, MediaStore.Audio.Media.ALBUM)
+        val projection = arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE, MediaStore.Audio.Media.ARTIST, MediaStore.Audio.Media.ALBUM, MediaStore.Audio.Media.ALBUM_ID)
         context.contentResolver.query(
             MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, projection, "${MediaStore.Audio.Media.IS_MUSIC} != 0",
             null, "${MediaStore.Audio.Media.DATE_ADDED} DESC"
@@ -71,20 +82,74 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
             val titleCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
             val artistCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
             val albumCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
-            while (cursor.moveToNext()) found += SdTrack(cursor.getLong(idCol), cursor.getString(titleCol) ?: "", cursor.getString(artistCol) ?: "", cursor.getString(albumCol) ?: "")
+            val albumIdCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
+            while (cursor.moveToNext()) found += SdTrack(cursor.getLong(idCol), cursor.getString(titleCol) ?: "", cursor.getString(artistCol) ?: "", cursor.getString(albumCol) ?: "", cursor.getLong(albumIdCol))
         }
         tracks = found
+    }
+    LaunchedEffect(player, playingId) {
+        while (player != null) {
+            runCatching {
+                duration = player?.duration ?: 0
+                playingPosition = player?.currentPosition ?: 0
+            }
+            kotlinx.coroutines.delay(500)
+        }
+    }
+    LaunchedEffect(playingId, tracks) {
+        val current = tracks.firstOrNull { it.id == playingId }
+        cover = if (current == null || current.albumId <= 0L) null else runCatching {
+            context.contentResolver.openInputStream(Uri.parse("content://media/external/audio/albumart/${current.albumId}"))?.use { BitmapFactory.decodeStream(it) }
+        }.getOrNull()
+    }
+    fun playTrack(selected: SdTrack) {
+        runCatching {
+            player?.release()
+            val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, selected.id)
+            player = MediaPlayer().apply {
+                setDataSource(context, uri)
+                setOnCompletionListener {
+                    val index = tracks.indexOfFirst { it.id == selected.id }
+                    tracks.getOrNull(index + 1)?.let { playTrack(it) } ?: run { playingId = null }
+                }
+                prepare()
+                start()
+            }
+            playingId = selected.id
+            playingTitle = selected.title
+            playingPosition = 0
+            duration = player?.duration ?: 0
+        }
     }
 
     Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(Modifier.fillMaxWidth().background(colors.surface, RoundedCornerShape(18.dp)).padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                CarLabel("SD", 17.sp, colors.text2, weight = FontWeight.Bold)
-                CarLabel(playingTitle, 25.sp, colors.text, weight = FontWeight.ExtraBold, maxLines = 1)
-                CarLabel(tracks.firstOrNull { it.id == playingId }?.artist ?: "", 17.sp, colors.text2, maxLines = 1)
+            if (cover != null) Image(bitmap = cover!!.asImageBitmap(), contentDescription = "アルバムアート", modifier = Modifier.size(150.dp), contentScale = ContentScale.Crop)
+            else Column(Modifier.size(150.dp).background(androidx.compose.ui.graphics.Color.White, RoundedCornerShape(8.dp)), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                CarIcon(CarIcons.Music, androidx.compose.ui.graphics.Color.DarkGray, Modifier.size(64.dp))
+                CarLabel("SD", 19.sp, androidx.compose.ui.graphics.Color.DarkGray, weight = FontWeight.Bold)
             }
-            CarIcon(if (player?.isPlaying == true) CarIcons.Pause else CarIcons.Play, colors.text, Modifier.size(48.dp).carClickable(RoundedCornerShape(50), "再生/停止") {
-                player?.let { if (it.isPlaying) it.pause() else it.start() }
+            Column(Modifier.weight(1f).padding(start = 18.dp)) {
+                CarLabel("SD", 16.sp, colors.text2, weight = FontWeight.Bold)
+                CarLabel(playingTitle, 24.sp, colors.text, weight = FontWeight.ExtraBold, maxLines = 2)
+                CarLabel(tracks.firstOrNull { it.id == playingId }?.artist ?: "", 17.sp, colors.text2, maxLines = 1)
+                CarLabel(tracks.firstOrNull { it.id == playingId }?.album ?: "", 15.sp, colors.text2, maxLines = 1)
+                Slider(value = if (duration > 0) playingPosition.toFloat().coerceIn(0f, duration.toFloat()) else 0f, onValueChange = { playingPosition = it.toInt() }, onValueChangeFinished = { runCatching { player?.seekTo(playingPosition) } }, valueRange = 0f..duration.coerceAtLeast(1).toFloat())
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    CarLabel(formatSdTime(playingPosition), 14.sp, colors.text2)
+                    CarLabel(formatSdTime(duration), 14.sp, colors.text2)
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            CarIcon(CarIcons.Previous, colors.text, Modifier.size(48.dp).carClickable(RoundedCornerShape(50), "前の曲") {
+                val index = tracks.indexOfFirst { it.id == playingId }
+                tracks.getOrNull((index - 1).coerceAtLeast(0))?.let { playTrack(it) }
+            })
+            CarIcon(if (player?.isPlaying == true) CarIcons.Pause else CarIcons.Play, colors.text, Modifier.padding(horizontal = 36.dp).size(58.dp).carClickable(RoundedCornerShape(50), "再生/停止") { player?.let { if (it.isPlaying) it.pause() else it.start() } })
+            CarIcon(CarIcons.Next, colors.text, Modifier.size(48.dp).carClickable(RoundedCornerShape(50), "次の曲") {
+                val index = tracks.indexOfFirst { it.id == playingId }
+                tracks.getOrNull(index + 1)?.let { playTrack(it) }
             })
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -121,13 +186,7 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
                         val first = groups[group]?.firstOrNull()
                         Row(Modifier.fillMaxWidth().background(colors.surface, RoundedCornerShape(14.dp))
                             .carClickable(RoundedCornerShape(14.dp), group) { first?.let { selected ->
-                                runCatching {
-                                    player?.release()
-                                    val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, selected.id)
-                                    player = MediaPlayer().apply { setDataSource(context, uri); prepare(); start() }
-                                    playingId = selected.id
-                                    playingTitle = selected.title
-                                }
+                                playTrack(selected)
                             } }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 CarLabel(group, 19.sp, colors.text, weight = FontWeight.Bold, maxLines = 1)
@@ -141,18 +200,7 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
                     Row(
                         Modifier.fillMaxWidth().background(if (playingId == track.id) colors.focus.copy(alpha = .2f) else colors.surface, RoundedCornerShape(14.dp))
                             .carClickable(RoundedCornerShape(14.dp), track.title) {
-                                runCatching {
-                                    player?.release()
-                                    val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, track.id)
-                                    player = MediaPlayer().apply {
-                                        setDataSource(context, uri)
-                                        setOnCompletionListener { playingId = null }
-                                        prepare()
-                                        start()
-                                    }
-                                    playingId = track.id
-                                    playingTitle = track.title
-                                }
+                                playTrack(track)
                             }.padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
