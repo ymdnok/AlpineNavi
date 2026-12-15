@@ -2940,7 +2940,14 @@ fun BarBtn(t: String, sound: Int = Sfx.CLICK, enabled: Boolean = true, onClick: 
         if (sound >= 0 && enabled) Sfx.play(sound)
         onClick()
     }.padding(horizontal = 14.dp), Alignment.Center) {
-        Text(t, color = Color.White, fontSize = if (carHeadUnitDisplay) 17.sp else 15.sp)
+        if (t == "AUDIO") {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                AudioIcon(Modifier.size(if (carHeadUnitDisplay) 30.dp else 26.dp))
+                Text(t, color = Color.White, fontSize = if (carHeadUnitDisplay) 17.sp else 15.sp)
+            }
+        } else {
+            Text(t, color = Color.White, fontSize = if (carHeadUnitDisplay) 17.sp else 15.sp)
+        }
     }
 }
 
@@ -2949,11 +2956,34 @@ fun NaviIcon(modifier: Modifier = Modifier) {
     Canvas(modifier.size(24.dp)) {
         val w = size.width
         val h = size.height
-        val tri = Path().apply {
-            moveTo(w * 0.5f, h * 0.05f); lineTo(w * 0.86f, h * 0.9f)
-            lineTo(w * 0.5f, h * 0.68f); lineTo(w * 0.14f, h * 0.9f); close()
+        drawCircle(Color.White, radius = minOf(w, h) * 0.46f, style = Stroke(width = minOf(w, h) * 0.075f))
+        val arrow = Path().apply {
+            moveTo(w * 0.5f, h * 0.16f)
+            lineTo(w * 0.79f, h * 0.82f)
+            lineTo(w * 0.5f, h * 0.66f)
+            lineTo(w * 0.21f, h * 0.82f)
+            close()
         }
-        drawPath(tri, Color.White)
+        drawPath(arrow, Color.White)
+    }
+}
+
+@Composable
+fun AudioIcon(modifier: Modifier = Modifier) {
+    Canvas(modifier.size(24.dp)) {
+        val w = size.width
+        val h = size.height
+        val stemX = w * 0.62f
+        drawLine(Color.White, Offset(stemX, h * 0.16f), Offset(stemX, h * 0.70f), strokeWidth = w * 0.09f, cap = StrokeCap.Round)
+        val flag = Path().apply {
+            moveTo(stemX, h * 0.16f)
+            lineTo(w * 0.88f, h * 0.27f)
+            lineTo(w * 0.88f, h * 0.48f)
+            lineTo(stemX, h * 0.38f)
+            close()
+        }
+        drawPath(flag, Color.White)
+        drawCircle(Color.White, radius = w * 0.17f, center = Offset(w * 0.34f, h * 0.76f))
     }
 }
 
