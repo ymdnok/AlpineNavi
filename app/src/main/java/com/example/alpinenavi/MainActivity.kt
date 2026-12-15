@@ -591,6 +591,7 @@ fun NaviScreenInner() {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var lastReroute by remember { mutableLongStateOf(0L) }
     var demoMode by remember { mutableStateOf(false) }
+    val currentDemoMode by rememberUpdatedState(demoMode)
     val clock = remember { SimpleDateFormat("H:mm", Locale.JAPAN) }
 
     val attrs = remember {
@@ -1068,7 +1069,7 @@ fun NaviScreenInner() {
         }
     }
 
-    LaunchedEffect(me, demoMode) {
+    LaunchedEffect(me) {
         val r = route ?: return@LaunchedEffect
         val p = me ?: return@LaunchedEffect
         // 曲がった直後の0.5秒は、位置の照合を休ませる(向きが落ち着くまで待つ)
@@ -1248,7 +1249,7 @@ fun NaviScreenInner() {
             }
         }
         // デモ走行はルート上の仮想位置で進むため、GPS由来の逸脱判定・再探索を一切行わない。
-        if (demoMode) {
+        if (currentDemoMode) {
             offSince = 0L
         } else {
             val now2 = System.currentTimeMillis()
