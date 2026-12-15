@@ -44,7 +44,7 @@ fun AppsScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
             AudioHubTile("Bluetooth AUDIO", CarIcons.Music, 0xFFCB65E8, Modifier.weight(1f)) {
                 settings.setSection(Section.MUSIC)
             }
-            AudioHubTile("SD", CarIcons.Folder, 0xFF2685FF, Modifier.weight(1f)) {
+            AudioHubTile("SD", CarIcons.Album, 0xFF2685FF, Modifier.weight(1f)) {
                 settings.setSection(Section.MUSIC)
             }
         }
