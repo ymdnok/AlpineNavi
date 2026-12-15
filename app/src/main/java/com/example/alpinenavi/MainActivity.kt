@@ -1935,6 +1935,17 @@ fun NaviScreenInner() {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         BoxWithConstraints(Modifier.fillMaxWidth().fillMaxHeight(1f)) {
             val portraitPanelHeight = maxHeight * 0.50f
+            val r = route
+            val nextStep = r?.steps?.getOrNull(stepIdx)
+            val dNext = if (nextStep != null && me != null) dist(me!!, nextStep.loc).toInt() else Int.MAX_VALUE
+            // ルートに高速区間が含まれるだけでは高速モードにしない。
+            // 現在の走行進捗が高速道路区間の開始～終了の範囲に入った時だけ表示する。
+            val highwaySteps = r?.steps.orEmpty().filter { it.highway }
+            val highwayModeActive = if (highwaySteps.isNotEmpty()) {
+                val firstHighwayAlong = highwaySteps.first().along
+                val lastHighwayAlong = highwaySteps.last().along
+                myAlong >= firstHighwayAlong && myAlong <= lastHighwayAlong + 80.0
+            } else false
             val landscapePanelVisible = navPanelShow || highwayModeActive
             val landscapeMapFraction = if (carHeadUnitDisplay && landscapePanelVisible) 1.55f / 2.55f else 0.50f
             NavigationMapArea(
@@ -1947,17 +1958,6 @@ fun NaviScreenInner() {
                         .clipToBounds()
                 }
             )
-            val r = route
-            val nextStep = r?.steps?.getOrNull(stepIdx)
-            val dNext = if (nextStep != null && me != null) dist(me!!, nextStep.loc).toInt() else Int.MAX_VALUE
-            // ルートに高速区間が含まれるだけでは高速モードにしない。
-            // 現在の走行進捗が高速道路区間の開始～終了の範囲に入った時だけ表示する。
-            val highwaySteps = r?.steps.orEmpty().filter { it.highway }
-            val highwayModeActive = if (highwaySteps.isNotEmpty()) {
-                val firstHighwayAlong = highwaySteps.first().along
-                val lastHighwayAlong = highwaySteps.last().along
-                myAlong >= firstHighwayAlong && myAlong <= lastHighwayAlong + 80.0
-            } else false
             if (!mapBrowseMoving && !mapBrowseMode && r != null && nextStep != null) {
                 // キャンセル中もTurnMapをComposition内に保持し、再表示時にMapView/地図タイルを再生成しない。
                 Column(
