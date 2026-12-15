@@ -2183,10 +2183,10 @@ fun NaviScreenInner() {
                             }
                         }
                     }
-                    3 -> BarBtn("MENU", sound = Sfx.CLICK) { openMenuOrNavi() }
+                    3 -> BarBtn("AUDIO", sound = Sfx.CLICK) { openMenuOrNavi() }
                 }
             } else {
-                BarBtn("MENU", sound = Sfx.MENU) {
+                BarBtn("AUDIO", sound = Sfx.MENU) {
                 openMenuOrNavi()
             }
             Box(Modifier.width(1.dp).height(46.dp).background(Color(0xFFBFC3C7)))
@@ -2765,80 +2765,36 @@ private fun AlpineMainMenu(
     val carHeadUnitDisplay = displayConfig.screenWidthDp >= 640 &&
         displayConfig.screenHeightDp >= 360 && displayAspect in 1.62f..1.95f
     val portraitDisplay = displayConfig.screenHeightDp > displayConfig.screenWidthDp
-    val sidebarWidth = if (carHeadUnitDisplay) 160.dp else 120.dp
-    val mainPanelGap = if (carHeadUnitDisplay) 166.dp else 126.dp
-    val pm = ctx.packageManager
-    var category by remember { mutableStateOf("ソース") }
-    var entranceStage by remember { mutableIntStateOf(0) }
+    val entries = listOf(
+        Triple("Mirror Link", "↗", Color(0xFF35E4D0)),
+        Triple("Bluetooth AUDIO", "ᛒ", Color(0xFFD66BFF)),
+        Triple("SD", "SD", Color(0xFF1685FF)),
+        Triple("電話帳", "☎", Color(0xFF28D76D)),
+        Triple("開発中", "", Color(0xFFFF414B)),
+        Triple("開発中", "", Color.White)
+    )
     var overlayVisible by remember { mutableStateOf(false) }
-
-    val launcherApps = remember {
-        pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
-            .filter { it.activityInfo.packageName != ctx.packageName }
-            .distinctBy { it.activityInfo.packageName }
-            .sortedBy { it.loadLabel(pm).toString() }
-    }
-    val mediaPackages = remember {
-        val musicCategory = pm.queryIntentActivities(
-            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MUSIC), 0
-        ).map { it.activityInfo.packageName }
-        val mediaBrowserServices = pm.queryIntentServices(
-            Intent("android.media.browse.MediaBrowserService"), 0
-        ).mapNotNull { it.serviceInfo?.packageName }
-        (musicCategory + mediaBrowserServices).toSet()
-    }
-    val visibleApps = remember(category, launcherApps, mediaPackages) {
-        if (category == "ソース") launcherApps.filter { it.activityInfo.packageName in mediaPackages }
-        else launcherApps
-    }
-
     LaunchedEffect(animateEntrance) {
-        if (animateEntrance) {
-            overlayVisible = true
-            kotlinx.coroutines.delay(375)
-            entranceStage = 1
-            kotlinx.coroutines.delay(375)
-            entranceStage = 2
-        } else {
-            overlayVisible = true
-            entranceStage = 2
-        }
+        overlayVisible = true
     }
-
     BoxWithConstraints(
-        Modifier.fillMaxSize().background(
-            Color.Black.copy(alpha = if (animateEntrance) animateFloatAsState(
-                if (overlayVisible) 0xB8 / 255f else 0f, tween(750), label = "mainMenuOverlayAlpha"
-            ).value else if (overlayVisible) 0xB8 / 255f else 0f)
-        ),
+        Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (overlayVisible) 0xB8 / 255f else 0f)),
         contentAlignment = Alignment.Center
     ) {
-        val density = LocalDensity.current
-        // 目的地メニューの出現アニメーションを左右反転
-        val startX = with(density) { -maxWidth.toPx() * 0.42f }
-        val startY = with(density) { maxHeight.toPx() * 0.40f }
-        val panelX = if (animateEntrance) animateFloatAsState(if (entranceStage >= 2) 0f else startX, tween(375), label = "mainMenuPanelX").value else 0f
-        val panelY = if (animateEntrance) animateFloatAsState(if (entranceStage >= 1) 0f else startY, tween(375), label = "mainMenuPanelY").value else 0f
-        val panelScale = if (animateEntrance) animateFloatAsState(if (entranceStage >= 2) 1f else 0.10f, tween(375), label = "mainMenuPanelScale").value else 1f
-
+        val panelShape = RoundedCornerShape(topStart = 0.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 0.dp)
         Column(
-            (if (portraitDisplay) Modifier.fillMaxWidth().fillMaxHeight(0.76f).align(Alignment.TopCenter)
-             else Modifier.width(maxWidth - mainPanelGap).fillMaxHeight(0.94f).align(Alignment.CenterEnd))
-                .graphicsLayer {
-                    translationX = panelX
-                    translationY = panelY
-                    scaleX = panelScale
-                    scaleY = panelScale
-                    transformOrigin = TransformOrigin(0f, 1f)
-                }
-                .clip(RoundedCornerShape(topStart = 0.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 0.dp))
-                .background(Color(0xB81D2735), RoundedCornerShape(topStart = 0.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 0.dp))
-                .border(2.dp, Color(0xFF667D91), RoundedCornerShape(topStart = 0.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 0.dp))
+            Modifier.fillMaxWidth().fillMaxHeight(if (portraitDisplay) 0.76f else 0.94f)
+                .padding(start = if (portraitDisplay) 0.dp else 12.dp, end = 12.dp)
+                .clip(panelShape)
+                .background(Color(0xB81D2735), panelShape)
+                .border(2.dp, Color(0xFF667D91), panelShape)
+                .padding(if (carHeadUnitDisplay) 10.dp else 8.dp)
         ) {
             Row(
                 Modifier.fillMaxWidth().background(Color(0xB8202A38)).padding(horizontal = 10.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                Text("AUDIO", color = Color.White, fontSize = if (carHeadUnitDisplay) 22.sp else 18.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
                 Box(
                     Modifier.width(if (carHeadUnitDisplay) 84.dp else 72.dp).height(if (carHeadUnitDisplay) 40.dp else 34.dp)
@@ -2849,229 +2805,65 @@ private fun AlpineMainMenu(
                     Text("閉じる", color = Color.White, fontSize = if (carHeadUnitDisplay) 17.sp else 15.sp)
                 }
             }
-            Row(Modifier.weight(1f).fillMaxWidth()) {
-                Column(Modifier.weight(1f).fillMaxHeight().padding(6.dp)) {
-                    if (visibleApps.isEmpty()) {
-                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            Text("アプリが見つかりません", color = Color.LightGray, fontSize = 16.sp)
-                        }
-                    } else {
-                        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                            val tileSize = minOf(maxWidth / if (portraitDisplay) 2f else 3f,
-                                maxHeight / if (portraitDisplay) 3f else 2f)
-                            LazyVerticalGrid(
-                                columns = GridCells.Fixed(if (portraitDisplay) 2 else 3),
-                                modifier = Modifier.fillMaxSize(),
-                                verticalArrangement = Arrangement.spacedBy(0.dp),
-                                horizontalArrangement = Arrangement.Center
-                            ) {
-                                items(visibleApps, key = { it.activityInfo.packageName }) { app ->
-                                    val label = app.loadLabel(pm).toString()
-                                    val icon = remember(app) { app.loadIcon(pm).toBitmap(128, 128).asImageBitmap() }
-                                    Box(Modifier.fillMaxWidth().height(tileSize), contentAlignment = Alignment.Center) {
-                                        Column(
-                                            Modifier.size(tileSize).padding(3.dp)
-                                                .background(Color(0xA0182433), RoundedCornerShape(7.dp))
-                                                .border(1.dp, Color(0xFF4C718C), RoundedCornerShape(7.dp))
-                                                .clickable {
-                                                    Sfx.play(Sfx.CLICK)
-                                                    pm.getLaunchIntentForPackage(app.activityInfo.packageName)?.let { ctx.startActivity(it) }
-                                                    onClose()
-                                                }.padding(8.dp),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.Center
-                                        ) {
-                                            Image(icon, contentDescription = label, modifier = Modifier.weight(1f).fillMaxWidth())
-                                            Text(label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                                                maxLines = 2)
-                                        }
+            Column(Modifier.weight(1f).fillMaxWidth().padding(top = 6.dp)) {
+                for (rowIndex in 0..1) {
+                    Row(Modifier.weight(1f).fillMaxWidth()) {
+                        for (columnIndex in 0..2) {
+                            val item = entries[rowIndex * 3 + columnIndex]
+                            val (label, logo, accent) = item
+                            val tileShape = RoundedCornerShape(10.dp)
+                            Column(
+                                Modifier.weight(1f).fillMaxHeight().padding(5.dp)
+                                    .clip(tileShape)
+                                    .background(Color(0xA0182433), tileShape)
+                                    .border(if (carHeadUnitDisplay) 2.dp else 1.5.dp, accent, tileShape)
+                                    .clickable {
+                                        Sfx.play(Sfx.CLICK)
+                                        Toast.makeText(
+                                            ctx,
+                                            if (label == "開発中") "この機能は開発中です" else "$label の機能を準備しています",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
                                     }
+                                    .padding(8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                if (logo.isNotEmpty()) {
+                                    Box(
+                                        Modifier.size(if (carHeadUnitDisplay) 78.dp else 58.dp)
+                                            .background(Color(0xFF07131D), RoundedCornerShape(12.dp)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(logo, color = accent, fontSize = if (logo == "SD") 27.sp else 43.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                } else {
+                                    Spacer(Modifier.size(if (carHeadUnitDisplay) 78.dp else 58.dp))
                                 }
+                                Spacer(Modifier.height(8.dp))
+                                Text(label, color = Color.White, fontSize = if (carHeadUnitDisplay) 21.sp else 16.sp,
+                                    fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 1)
                             }
                         }
                     }
                 }
             }
-        }
-        Column((if (portraitDisplay) Modifier.fillMaxWidth().fillMaxHeight(0.22f).align(Alignment.BottomStart)
-            else Modifier.align(Alignment.CenterStart).width(sidebarWidth).fillMaxHeight(0.94f))
-            .graphicsLayer {
-                translationX = panelX
-                translationY = panelY
-                scaleX = panelScale
-                scaleY = panelScale
-                transformOrigin = TransformOrigin(1f, 1f)
-            }
-            .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 0.dp, bottomEnd = 0.dp, bottomStart = 16.dp))
-            .background(Color(0xA0182433), RoundedCornerShape(topStart = 16.dp, topEnd = 0.dp, bottomEnd = 0.dp, bottomStart = 16.dp))
-            .border(2.dp, Color(0xFF667D91), RoundedCornerShape(topStart = 16.dp, topEnd = 0.dp, bottomEnd = 0.dp, bottomStart = 16.dp)).padding(6.dp)) {
-            if (portraitDisplay) {
-                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    listOf("ソース", "アプリ").forEach { label ->
-                        val selected = category == label
-                        Column(Modifier.weight(1f).fillMaxHeight()
-                            .background(if (selected) Color(0xCC805800) else Color(0xA8303B49), RoundedCornerShape(5.dp))
-                            .border(1.dp, if (selected) Color(0xFFFFD36A) else Color(0xFF667D91), RoundedCornerShape(5.dp))
-                            .clickable { Sfx.play(Sfx.CLICK); category = label },
-                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            Text(if (label == "ソース") "♫" else "▦", color = Color.White, fontSize = 22.sp)
-                            Text(label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                    Column(Modifier.weight(1f).fillMaxHeight()
-                        .background(Color(0xA0182433), RoundedCornerShape(5.dp))
-                        .border(1.dp, Color.White, RoundedCornerShape(5.dp))
+            Row(Modifier.fillMaxWidth().height(if (carHeadUnitDisplay) 52.dp else 44.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(
+                    Modifier.weight(1f).fillMaxHeight().border(1.dp, Color.White, RoundedCornerShape(5.dp))
                         .clickable { Sfx.play(Sfx.CLICK); onSettings() },
-                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Text("⚙", color = Color.White, fontSize = 22.sp)
-                        Text("設定", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            } else {
-            Text("MENU", color = Color.White, fontSize = if (carHeadUnitDisplay) 20.sp else 18.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.fillMaxWidth().padding(8.dp))
-            listOf("ソース", "アプリ").forEach { label ->
-                val selected = category == label
-                Column(
-                    Modifier.fillMaxWidth().weight(1f)
-                        .background(if (selected) Color(0xCC805800) else Color(0xA8303B49), RoundedCornerShape(6.dp))
-                        .border(1.dp, if (selected) Color(0xFFFFD36A) else Color(0xFF667D91), RoundedCornerShape(6.dp))
-                        .clickable { Sfx.play(Sfx.CLICK); category = label }
-                        .padding(8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Text(if (label == "ソース") "♫" else "▦",
-                        color = if (selected) Color.White else Color(0xFFB8C8D8), fontSize = if (carHeadUnitDisplay) 40.sp else 34.sp)
-                    Text(label, color = Color.White, fontSize = if (carHeadUnitDisplay) 20.sp else 18.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-            Spacer(Modifier.height(6.dp))
-            Box(
-                Modifier.fillMaxWidth().height(if (carHeadUnitDisplay) 48.dp else 44.dp)
-                    .border(1.dp, Color.White, RoundedCornerShape(4.dp))
-                    .clickable { Sfx.play(Sfx.CLICK); onSettings() },
-                contentAlignment = Alignment.Center
-            ) {
-                Text("⚙ 設定", color = Color.White, fontSize = if (carHeadUnitDisplay) 18.sp else 16.sp, fontWeight = FontWeight.Bold)
-            }
+                    contentAlignment = Alignment.Center
+                ) { Text("⚙ 設定", color = Color.White, fontSize = if (carHeadUnitDisplay) 18.sp else 15.sp, fontWeight = FontWeight.Bold) }
+                Box(
+                    Modifier.weight(1f).fillMaxHeight().border(1.dp, Color.White, RoundedCornerShape(5.dp))
+                        .clickable { Sfx.play(Sfx.CLICK); onGuidanceSettings() },
+                    contentAlignment = Alignment.Center
+                ) { Text("案内設定", color = Color.White, fontSize = if (carHeadUnitDisplay) 18.sp else 15.sp, fontWeight = FontWeight.Bold) }
             }
         }
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-fun ScaleMapButton(label: String, direction: Int, scaleMeters: Int, onStep: () -> Unit, onLongStep: () -> Unit = onStep) {
-    val cfg = androidx.compose.ui.platform.LocalConfiguration.current
-    val displayAspect = cfg.screenWidthDp.toFloat() / cfg.screenHeightDp.coerceAtLeast(1)
-    val carHeadUnitDisplay = cfg.screenWidthDp >= 640 && cfg.screenHeightDp >= 360 &&
-        displayAspect in 1.62f..1.95f
-    val largeDisplay = cfg.smallestScreenWidthDp >= 600 || cfg.screenWidthDp >= 1000 || carHeadUnitDisplay
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    var longPressConsumed by remember { mutableStateOf(false) }
-    val currentOnLongStep by rememberUpdatedState(onLongStep)
-    // 0.5秒押し続けたら長押し開始。その後は指を離すまで180ms間隔で繰り返す。
-    LaunchedEffect(isPressed) {
-        if (!isPressed) return@LaunchedEffect
-        longPressConsumed = false
-        delay(500)
-        if (isPressed) {
-            longPressConsumed = true
-            Sfx.play(Sfx.LONGPRESS)
-            while (isPressed) {
-                currentOnLongStep()
-                delay(180)
-            }
-        }
-    }
-    Box(Modifier.width(if (carHeadUnitDisplay) 104.dp else if (largeDisplay) 112.dp else 80.dp)
-        .background(Color(0xE018202B), RoundedCornerShape(5.dp))
-        .border(1.dp, Blue, RoundedCornerShape(5.dp))
-        .clickable(
-            interactionSource = interactionSource,
-            indication = null
-        ) {
-            if (!longPressConsumed) {
-                Sfx.play(Sfx.CLICK)
-                onStep()
-            }
-        }
-        .padding(horizontal = 8.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
-        Text(label, color = Color(0xFF4FD8FF), fontSize = if (carHeadUnitDisplay) 16.sp else 14.sp, fontWeight = FontWeight.Bold,
-            maxLines = 1, softWrap = false)
-    }
-}
-
-@Composable
-fun MapBtn(t: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
-    val src = remember { MutableInteractionSource() }
-    val cfg = androidx.compose.ui.platform.LocalConfiguration.current
-    val displayAspect = cfg.screenWidthDp.toFloat() / cfg.screenHeightDp.coerceAtLeast(1)
-    val carHeadUnitDisplay = cfg.screenWidthDp >= 640 && cfg.screenHeightDp >= 360 &&
-        displayAspect in 1.62f..1.95f
-    val pressed by src.collectIsPressedAsState()
-    val txtColor = if (pressed) { if (enabled) Color.White else Color(0xFF777777) } else Color(0xFF4FD8FF)
-    val bgColor = if (pressed && enabled) Color(0xFF7A5A00) else Navy
-    Box(modifier.background(bgColor, RoundedCornerShape(6.dp)).border(1.dp, Blue, RoundedCornerShape(6.dp))
-        .clickable(interactionSource = src, indication = null) {
-            if (enabled) Sfx.play(Sfx.CLICK)
-            onClick()
-        }.padding(horizontal = if (carHeadUnitDisplay) 12.dp else 10.dp, vertical = if (carHeadUnitDisplay) 9.dp else 8.dp), Alignment.Center) {
-        Text(t, color = txtColor, fontSize = if (carHeadUnitDisplay) 16.sp else 14.sp)
-    }
-}
-
-@Composable
-fun BarBtn(t: String, sound: Int = Sfx.CLICK, enabled: Boolean = true, onClick: () -> Unit) {
-    val src = remember { MutableInteractionSource() }
-    val pressed by src.collectIsPressedAsState()
-    val cfg = androidx.compose.ui.platform.LocalConfiguration.current
-    val displayAspect = cfg.screenWidthDp.toFloat() / cfg.screenHeightDp.coerceAtLeast(1)
-    val carHeadUnitDisplay = cfg.screenWidthDp >= 640 && cfg.screenHeightDp >= 360 &&
-        displayAspect in 1.62f..1.95f
-    val bgColor = if (pressed) { if (enabled) Color(0xFFFFD700) else Color(0xFF555555) } else Color.Transparent
-    Box(Modifier.height(if (carHeadUnitDisplay) 82.dp else 72.dp).background(bgColor).clickable(interactionSource = src, indication = null) {
-        if (sound >= 0 && enabled) Sfx.play(sound)
-        onClick()
-    }.padding(horizontal = 14.dp), Alignment.Center) {
-        Text(t, color = Color.White, fontSize = if (carHeadUnitDisplay) 17.sp else 15.sp)
-    }
-}
-
-@Composable
-fun NaviIcon(modifier: Modifier = Modifier) {
-    Canvas(modifier.size(24.dp)) {
-        val w = size.width
-        val h = size.height
-        val tri = Path().apply {
-            moveTo(w * 0.5f, h * 0.05f); lineTo(w * 0.86f, h * 0.9f)
-            lineTo(w * 0.5f, h * 0.68f); lineTo(w * 0.14f, h * 0.9f); close()
-        }
-        drawPath(tri, Color.White)
-    }
-}
-
-@Composable
-fun HomeIcon(modifier: Modifier = Modifier) {
-    Canvas(modifier.size(24.dp)) {
-        val w = size.width
-        val h = size.height
-        val roof = Path().apply {
-            moveTo(w * 0.5f, h * 0.05f); lineTo(w * 0.98f, h * 0.48f); lineTo(w * 0.02f, h * 0.48f); close()
-        }
-        drawPath(roof, Color.White)
-        val body = Path().apply {
-            moveTo(w * 0.16f, h * 0.48f); lineTo(w * 0.84f, h * 0.48f); lineTo(w * 0.84f, h * 0.95f)
-            lineTo(w * 0.60f, h * 0.95f); lineTo(w * 0.60f, h * 0.68f); lineTo(w * 0.40f, h * 0.68f)
-            lineTo(w * 0.40f, h * 0.95f); lineTo(w * 0.16f, h * 0.95f); close()
-        }
-        drawPath(body, Color.White)
-    }
-}
-
-// 地図のスタイルとルート線を先に用意してから、onReady で現在地マークなどを有効にする
 private fun applyStyle(m: MapView, night: Boolean, pts: List<Point>, lm: Set<String>? = null, hideTextLabels: Boolean = false, onReady: () -> Unit = {}) {
     // スタイル再読込後にもMapbox標準コンパスを表示させない。
     m.compass.enabled = false
