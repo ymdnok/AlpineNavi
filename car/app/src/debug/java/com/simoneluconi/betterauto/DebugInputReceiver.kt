@@ -142,8 +142,6 @@ import kotlin.concurrent.thread
  *   ... --es navPrompt "In 300 metres, turn right"  speak it like a navigation app (navigation guidance usage):
  *                            with Shizuku it goes to the car's guidance stream, otherwise the phone speaks it and
  *                            the music in the car is lowered meanwhile
- *   ... --ez copyAudio true  copy the car audio as without Shizuku for this connection (asks the capture consent
- *                            if needed; false goes back to Shizuku), to try the no-Shizuku paths
  *   ... --es skipChannels "phone status,media status"  channels (their log names) not opened from the next session
  *                            on, to find which one a car objects to ("" opens them all again)
  *   ... --ei videoConfig 1   use the car's video configuration 1 (its list order, see "video config N" in the
@@ -360,13 +358,6 @@ class DebugInputReceiver : BroadcastReceiver() {
         intent.getStringExtra("skipChannels")?.let { list ->
             AapSession.skippedChannels = list.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
             EventLog.log("Debug: channels left closed from the next session: ${AapSession.skippedChannels.ifEmpty { setOf("none") }.joinToString()}")
-        }
-        if (intent.hasExtra("copyAudio")) {
-            val copy = intent.getBooleanExtra("copyAudio", false)
-            CarAudio.copyInstead(copy)
-            if (copy && !CarAudio.hasProjection) {
-                context.startActivity(Intent(context, AudioConsentActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }
         }
         intent.getStringExtra("voice")?.takeIf { !it.startsWith("preview") }?.let { mode ->
             VoiceProbe.run(context, mode, intent.getStringExtra("phrase") ?: "chiama Mario Rossi", intent.getStringExtra("lang") ?: "it-IT")

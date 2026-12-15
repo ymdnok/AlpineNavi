@@ -14,8 +14,6 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.hardware.usb.UsbAccessory
 import android.hardware.usb.UsbManager
-import android.media.projection.MediaProjection
-import android.media.projection.MediaProjectionManager
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -78,7 +76,7 @@ class AapService : Service() {
     /** The minute log of memory and WiFi while a session runs. */
     private var vitals: SessionVitals? = null
 
-    // Every startForeground call replaces the types, so keep the media projection type once granted
+    // Every startForeground call replaces the types, so retain the connected-device and optional location/mic types
     private var foregroundTypes = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
 
     // Unplugging normally fails the USB read, but not on every phone: the detach broadcast is the sure way out
@@ -107,9 +105,7 @@ class AapService : Service() {
             foregroundTypes = foregroundTypes or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
         }
         ShizukuAudio.init(this)
-        CarAudio.onProjectionChanged = { main.post { refreshNotification() } }
         CarAudio.onAudioOnPhone = { onPhone -> main.post { if (onPhone) showAudioOnPhone(this) else cancelAudioProblem(this) } }
-        CarAudio.onCopyHearsNothing = { hears, player -> main.post { if (hears) cancelAudioProblem(this) else showCopyHearsNothing(this, player) } }
         val filter = IntentFilter(UsbManager.ACTION_USB_ACCESSORY_DETACHED)
         ContextCompat.registerReceiver(this, detached, filter, ContextCompat.RECEIVER_EXPORTED)
     }
@@ -147,10 +143,6 @@ class AapService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_AUDIO_CONSENT) {
-            startAudioCapture(intent)
-            return START_NOT_STICKY
-        }
         startForegroundDroppingRefused()
 
         if (intent?.action == ACTION_CONNECT_TCP) {
@@ -420,37 +412,6 @@ class AapService : Service() {
         }
     }
 
-    /** Turns the user's capture consent into a MediaProjection that feeds the car's media channel. */
-    private fun startAudioCapture(intent: Intent) {
-        val data = IntentCompat.getParcelableExtra(intent, EXTRA_RESULT_DATA, Intent::class.java)
-        if (data == null) {
-            if (session == null) stopSelf()
-            return
-        }
-        if (session == null) {
-            // The car went away while the consent dialog was up: a projection with nothing to feed
-            // would only keep the capture indicator on and this service alive
-            EventLog.log("Audio capture consent arrived after the car disconnected, ignored")
-            stopSelf()
-            return
-        }
-        // The service must already run as a media projection service when the projection is created
-        foregroundTypes = foregroundTypes or
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-        startForeground(NOTIFICATION_ID, buildNotification(), foregroundTypes)
-        val projection = getSystemService(MediaProjectionManager::class.java)
-            .getMediaProjection(intent.getIntExtra(EXTRA_RESULT_CODE, 0), data) ?: return
-        projection.registerCallback(object : MediaProjection.Callback() {
-            override fun onStop() {
-                EventLog.log("Audio capture consent ended")
-                CarAudio.setProjection(null)
-            }
-        }, main)
-        EventLog.log("Audio capture consent granted")
-        CarAudio.setProjection(projection)
-    }
-
     private fun onSessionEnded(ended: AapSession) {
         // A newer session may already have replaced this one
         if (session !== ended) return
@@ -495,10 +456,7 @@ class AapService : Service() {
         cancelWireless("the service stopped")
         if (WirelessConnector.status.value == WirelessState.Connected) WirelessConnector.report(WirelessState.Idle)
         unregisterReceiver(detached)
-        CarAudio.onProjectionChanged = null
         CarAudio.onAudioOnPhone = null
-        CarAudio.onCopyHearsNothing = null
-        CarAudio.setProjection(null)
         NowPlaying.release()
         session?.let { endSession(it) }
         session = null
@@ -526,23 +484,12 @@ class AapService : Service() {
             .setContentIntent(
                 PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
             )
-        // Moved through Shizuku or copied with the capture consent: either way the car has the sound
-        if (CarAudio.hasProjection || CarAudio.movesAudio) {
-            builder.setContentText(getString(R.string.notification_text))
-        } else {
-            // Without capture consent (declined, or not pre-approved via ADB) offer a way to grant it later
-            val consent = PendingIntent.getActivity(
-                this, 1, Intent(this, AudioConsentActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
-            )
-            builder.setContentText(getString(R.string.notification_audio_phone))
-                .addAction(Notification.Action.Builder(null, getString(R.string.action_enable_car_audio), consent).build())
-        }
+        if (CarAudio.movesAudio) builder.setContentText(getString(R.string.notification_text))
+        else builder.setContentText(getString(R.string.notification_audio_phone))
         return builder.build()
     }
 
     companion object {
-        const val ACTION_AUDIO_CONSENT = "com.simoneluconi.betterauto.AUDIO_CONSENT"
-
         /** Connect to a head unit over TCP ([EXTRA_HOST], [EXTRA_PORT]); used by the debug tools for now. */
         const val ACTION_CONNECT_TCP = "com.simoneluconi.betterauto.CONNECT_TCP"
         const val EXTRA_HOST = "host"
@@ -572,8 +519,6 @@ class AapService : Service() {
         private const val TCP_CONNECT_TIMEOUT_MS = 10_000
         /** Long enough to start the Desktop Head Unit by hand after the broadcast. */
         private const val TCP_LISTEN_TIMEOUT_MS = 60_000
-        const val EXTRA_RESULT_CODE = "result_code"
-        const val EXTRA_RESULT_DATA = "result_data"
         private const val CHANNEL_ID = "aap"
         private const val NOTIFICATION_ID = 1
         private const val PROBLEM_CHANNEL_ID = "problems"
@@ -630,7 +575,7 @@ class AapService : Service() {
          * can be started again before driving, not found out in the car with the music on the phone.
          */
         fun showShizukuStopped(context: Context) =
-            showAudioProblem(context, SHIZUKU_STOPPED_NOTIFICATION_ID, R.string.problem_shizuku_stopped_title, R.string.problem_shizuku_stopped_text, consent = false)
+            showAudioProblem(context, SHIZUKU_STOPPED_NOTIFICATION_ID, R.string.problem_shizuku_stopped_title, R.string.problem_shizuku_stopped_text)
 
         /**
          * After the phone restarted, Shizuku is not running (it does not start by itself without root) or does not
@@ -643,7 +588,7 @@ class AapService : Service() {
             } else {
                 showAudioProblem(
                     context, SHIZUKU_STOPPED_NOTIFICATION_ID, R.string.problem_shizuku_boot_title, R.string.problem_shizuku_boot_text,
-                    consent = false, tapOpensShizuku = true,
+                    tapOpensShizuku = true,
                 )
             }
 
@@ -654,9 +599,7 @@ class AapService : Service() {
 
         /** A car is connected and the music stays on the phone: neither Shizuku nor the capture consent. */
         fun showAudioOnPhone(context: Context) {
-            val withShizuku = ShizukuAudio.state(context) != ShizukuAudio.State.NOT_INSTALLED
-            val text = if (withShizuku) R.string.problem_audio_phone_shizuku_text else R.string.problem_audio_phone_text
-            showAudioProblem(context, AUDIO_PROBLEM_NOTIFICATION_ID, R.string.problem_audio_phone_title, text, consent = true)
+            showAudioProblem(context, AUDIO_PROBLEM_NOTIFICATION_ID, R.string.problem_audio_phone_title, R.string.problem_audio_phone_text)
         }
 
         /** The audio reaches the car again, or the car is gone. */
@@ -664,20 +607,8 @@ class AapService : Service() {
             context.getSystemService(NotificationManager::class.java).cancel(AUDIO_PROBLEM_NOTIFICATION_ID)
         }
 
-        /**
-         * Copying, a player plays but the copy hears nothing: the app does not let its sound be copied (Spotify
-         * allows capture of its streams to the system only). Its sound is back on the phone's speaker.
-         */
-        fun showCopyHearsNothing(context: Context, player: String?) {
-            val pm = context.packageManager
-            val name = player?.let { runCatching { pm.getApplicationLabel(pm.getApplicationInfo(it, 0)).toString() }.getOrNull() }
-            val body = if (name != null) context.getString(R.string.problem_copy_silent_text, name)
-                else context.getString(R.string.problem_copy_silent_text_unknown)
-            showAudioProblem(context, AUDIO_PROBLEM_NOTIFICATION_ID, R.string.problem_copy_silent_title, 0, consent = false, body = body)
-        }
-
         private fun showAudioProblem(
-            context: Context, id: Int, title: Int, text: Int, consent: Boolean, tapOpensShizuku: Boolean = false, body: String? = null,
+            context: Context, id: Int, title: Int, text: Int, tapOpensShizuku: Boolean = false, body: String? = null,
         ) {
             val manager = context.getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(
@@ -699,12 +630,6 @@ class AapService : Service() {
                 .setContentIntent(if (tapOpensShizuku && shizuku != null) shizuku else app)
             shizuku?.let { open ->
                 builder.addAction(Notification.Action.Builder(null, context.getString(R.string.action_open_shizuku), open).build())
-            }
-            if (consent) {
-                val copy = PendingIntent.getActivity(
-                    context, 5, Intent(context, AudioConsentActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
-                )
-                builder.addAction(Notification.Action.Builder(null, context.getString(R.string.action_enable_car_audio), copy).build())
             }
             manager.notify(id, builder.build())
         }

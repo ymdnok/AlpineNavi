@@ -29,11 +29,7 @@
     <string name="problem_shizuku_not_allowed_title">BetterAuto can\'t use Shizuku</string>
     <string name="problem_shizuku_not_allowed_text">Shizuku is running but doesn\'t allow BetterAuto. Open BetterAuto and allow it, or the music won\'t go to the car by itself.</string>
     <string name="problem_audio_phone_title">Music stays on the phone</string>
-    <string name="problem_audio_phone_shizuku_text">Shizuku isn\'t running, so the sound can\'t be moved to the car. Start Shizuku, or let BetterAuto send a copy of the sound to the car.</string>
-    <string name="problem_audio_phone_text">BetterAuto isn\'t allowed to send the sound to the car. Allow it here.</string>
-    <string name="problem_copy_silent_title">The music isn\'t reaching the car</string>
-    <string name="problem_copy_silent_text">%1$s doesn\'t let its sound be copied, so it plays on the phone. With Shizuku BetterAuto moves it to the car instead; other players can be copied.</string>
-    <string name="problem_copy_silent_text_unknown">The player doesn\'t let its sound be copied, so it plays on the phone. With Shizuku BetterAuto moves it to the car instead; other players can be copied.</string>
+    <string name="problem_audio_phone_text">Music stays on the phone because system audio routing is unavailable.</string>
     <string name="self_signed_title">Development certificate</string>
     <string name="self_signed_text">BetterAuto connects with a self-signed certificate. It works only with head units that don\'t check the phone\'s certificate (Crankshaft/OpenAuto, for instance). Factory head units that verify it against Google\'s will refuse the connection.</string>
     <string name="action_understood">Got it</string>
@@ -194,12 +190,7 @@
     <string name="option_bottom">Bottom</string>
     <string name="option_on">On</string>
     <string name="option_off">Off</string>
-    <string name="audio_consent_title">Music through the car speakers</string>
-    <string name="audio_consent_message">Android only lets apps send other apps\' sound to the car through its screen capture permission. On the next screen Android asks to start capturing: BetterAuto only takes the music audio, nothing on the screen is recorded or shared.\n\nTip: to skip this every time, run once from a computer:\nadb shell appops set com.simoneluconi.betterauto PROJECT_MEDIA allow</string>
-    <string name="audio_consent_continue">Continue</string>
-    <string name="audio_consent_later">Not now</string>
     <string name="notification_audio_phone">Music is playing from the phone</string>
-    <string name="action_enable_car_audio">Send audio to the car</string>
     <string name="settings_auto_play">Start music when connected</string>
     <string name="settings_unknown_audio">Audio of unknown type</string>
     <string name="music_tab_queue">Up next</string>
@@ -258,11 +249,6 @@
     <string name="step_notifications_text">Shows when BetterAuto is connected to the car, with a button to send the audio there.</string>
     <string name="step_media_title">Music access</string>
     <string name="step_media_text">Shows what\'s playing on the car screen and on the dashboard, and lets you control it. Turn on BetterAuto in the list.</string>
-    <string name="step_audio_title">Music through the car speakers</string>
-    <string name="step_audio_text_todo">Allow audio access so the music plays in the car.</string>
-    <string name="step_audio_text_ask">Works now, but Android asks for permission every time you connect. To skip it, run this once from a computer:</string>
-    <string name="step_audio_text_done">All set: the music goes to the car by itself when you connect.</string>
-    <string name="step_audio_text_shizuku">All set, through Shizuku: the sound moves to the car with no prompt and no screen-sharing icon.</string>
     <string name="step_android_auto_title">Android Auto turned off</string>
     <string name="step_android_auto_text_todo">Android Auto is on and takes over the car connection. Open its page and tap Disable. If your phone doesn\'t allow it, run this from a computer:</string>
     <string name="step_shizuku_title">Shizuku (optional)</string>

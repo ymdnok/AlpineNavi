@@ -2,7 +2,6 @@ package com.simoneluconi.betterauto
 
 import com.simoneluconi.betterauto.ui.verticalScrollWithBar
 import android.Manifest
-import android.app.AppOpsManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -178,7 +177,6 @@ private fun rememberSteps(): List<Step> {
         listOf(
             notificationsStep(context) { ask(arrayOf(Manifest.permission.POST_NOTIFICATIONS)) },
             mediaStep(context),
-            audioStep(context) { ask(arrayOf(Manifest.permission.RECORD_AUDIO)) },
             phoneStep(context) { ask(PhonePermissions) },
             voiceStep(context),
             androidAutoStep(context),
@@ -640,34 +638,6 @@ private fun mediaStep(context: Context): Step {
         link = if (granted) context.getString(R.string.step_change_in_settings) else null,
         onLink = { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
     )
-}
-
-private fun audioStep(context: Context, request: () -> Unit): Step {
-    val microphone = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-    val automatic = runCatching {
-        context.getSystemService(AppOpsManager::class.java).checkOpNoThrow(
-            AudioConsentActivity.OPSTR_PROJECT_MEDIA, context.applicationInfo.uid, context.packageName,
-        ) == AppOpsManager.MODE_ALLOWED
-    }.getOrDefault(false)
-    val title = context.getString(R.string.step_audio_title)
-    return when {
-        !microphone -> Step(
-            CarIcons.Speaker, title, context.getString(R.string.step_audio_text_todo), StepState.TODO,
-            action = context.getString(R.string.action_allow), onAction = request,
-        )
-        ShizukuAudio.state(context) == ShizukuAudio.State.READY -> Step(
-            CarIcons.Speaker, title, context.getString(R.string.step_audio_text_shizuku), StepState.DONE,
-            link = context.getString(R.string.step_change_in_settings), onLink = { openAppSettings(context) },
-        )
-        automatic -> Step(
-            CarIcons.Speaker, title, context.getString(R.string.step_audio_text_done), StepState.DONE,
-            link = context.getString(R.string.step_change_in_settings), onLink = { openAppSettings(context) },
-        )
-        else -> Step(
-            CarIcons.Speaker, title, context.getString(R.string.step_audio_text_ask), StepState.OPTIONAL,
-            command = "adb shell appops set ${context.packageName} PROJECT_MEDIA allow",
-        )
-    }
 }
 
 private val PhonePermissions = arrayOf(
