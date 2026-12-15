@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -174,7 +175,7 @@ private fun BluetoothAudioPlayer(track: Track, width: Dp, height: Dp) {
     var clock by remember { mutableStateOf(java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("H:mm"))) }
     LaunchedEffect(Unit) { while (true) { clock = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("H:mm")); delay(1000) } }
     val wide = width / height >= 1.25f
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().pointerInput(width) { detectTapGestures { point -> if (point.x <= size.width * 0.12f) NowPlaying.previous() else if (point.x >= size.width * 0.88f) NowPlaying.next() } }, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.fillMaxWidth().height(42.dp), contentAlignment = Alignment.Center) {
             Box(Modifier.align(Alignment.CenterStart).carClickable(RoundedCornerShape(8.dp), "時計表示切替") { showClock = !showClock }.padding(horizontal = 8.dp, vertical = 4.dp)) { CarLabel(if (showClock) clock else "時計", 20.sp, LocalCarColors.current.text2, weight = FontWeight.Bold) }
             CarLabel("BT AUDIO", 23.sp, LocalCarColors.current.text, weight = FontWeight.ExtraBold)
