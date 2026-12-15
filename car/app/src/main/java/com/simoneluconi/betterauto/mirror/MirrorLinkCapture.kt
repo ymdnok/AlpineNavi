@@ -72,6 +72,20 @@ class MirrorLinkCaptureService : Service() {
     private var reader: ImageReader? = null
     private var thread: HandlerThread? = null
     private var lastFrameAt = 0L
+    private var captureWidth = 0
+    private var captureHeight = 0
+    private var captureDensity = 0
+    private var captureHandler: Handler? = null
+
+    private val displayListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) = Unit
+        override fun onDisplayRemoved(displayId: Int) = Unit
+        override fun onDisplayChanged(displayId: Int) {
+            if (displayId == android.view.Display.DEFAULT_DISPLAY) {
+                captureHandler?.post { resizeCaptureToCurrentDisplay() }
+            }
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -94,16 +108,57 @@ class MirrorLinkCaptureService : Service() {
         try {
             val manager = getSystemService(MediaProjectionManager::class.java)
             projection = manager.getMediaProjection(resultCode, data)
-            val metrics = DisplayMetrics()
-            @Suppress("DEPRECATION")
-            (getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
-            val width = metrics.widthPixels
-            val height = metrics.heightPixels
-            val density = metrics.densityDpi
             thread = HandlerThread("MirrorLinkFrames").also { it.start() }
             val handler = Handler(thread!!.looper)
-            reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
-            reader!!.setOnImageAvailableListener({ source ->
+            captureHandler = handler
+            val metrics = currentDisplayMetrics()
+            captureWidth = metrics.widthPixels
+            captureHeight = metrics.heightPixels
+            captureDensity = metrics.densityDpi
+            reader = createImageReader(captureWidth, captureHeight, handler)
+            projection!!.registerCallback(object : MediaProjection.Callback() {
+                override fun onStop() { stopSelf() }
+            }, handler)
+            display = projection!!.createVirtualDisplay(
+                "ALPICar-MirrorLink", captureWidth, captureHeight, captureDensity,
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader!!.surface, null, handler
+            )
+            (getSystemService(Context.DISPLAY_SERVICE) as DisplayManager)
+                .registerDisplayListener(displayListener, handler)
+            MirrorLinkCapture.active()
+        } catch (_: Exception) {
+            stopSelf()
+        }
+        return START_NOT_STICKY
+    }
+
+    override fun onDestroy() {
+        (getSystemService(Context.DISPLAY_SERVICE) as DisplayManager)
+            .unregisterDisplayListener(displayListener)
+        display?.release()
+        display = null
+        reader?.close()
+        reader = null
+        projection?.stop()
+        projection = null
+        captureHandler = null
+        captureWidth = 0
+        captureHeight = 0
+        captureDensity = 0
+        thread?.quitSafely()
+        thread = null
+        MirrorLinkCapture.stopped()
+        super.onDestroy()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun currentDisplayMetrics(): DisplayMetrics = DisplayMetrics().also { metrics ->
+        (getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
+    }
+
+    private fun createImageReader(width: Int, height: Int, handler: Handler): ImageReader =
+        ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2).also { target ->
+            target.setOnImageAvailableListener({ source ->
                 val now = android.os.SystemClock.elapsedRealtime()
                 if (now - lastFrameAt < 90L) {
                     source.acquireLatestImage()?.close()
@@ -126,31 +181,33 @@ class MirrorLinkCaptureService : Service() {
                     image.close()
                 }
             }, handler)
-            projection!!.registerCallback(object : MediaProjection.Callback() {
-                override fun onStop() { stopSelf() }
-            }, handler)
-            display = projection!!.createVirtualDisplay(
-                "ALPICar-MirrorLink", width, height, density,
-                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader!!.surface, null, handler
-            )
-            MirrorLinkCapture.active()
-        } catch (_: Exception) {
-            stopSelf()
         }
-        return START_NOT_STICKY
-    }
 
-    override fun onDestroy() {
-        display?.release()
-        display = null
-        reader?.close()
-        reader = null
-        projection?.stop()
-        projection = null
-        thread?.quitSafely()
-        thread = null
-        MirrorLinkCapture.stopped()
-        super.onDestroy()
+    private fun resizeCaptureToCurrentDisplay() {
+        val activeDisplay = display ?: return
+        val handler = captureHandler ?: return
+        val metrics = currentDisplayMetrics()
+        val width = metrics.widthPixels
+        val height = metrics.heightPixels
+        val density = metrics.densityDpi
+        if (width <= 0 || height <= 0 || density <= 0) return
+        if (width == captureWidth && height == captureHeight && density == captureDensity) return
+
+        // Rebind the surface at the new physical orientation instead of stretching
+        // the old portrait/landscape buffer into the new display dimensions.
+        val replacement = runCatching { createImageReader(width, height, handler) }.getOrNull() ?: return
+        val previous = reader
+        try {
+            activeDisplay.resize(width, height, density)
+            activeDisplay.setSurface(replacement.surface)
+            reader = replacement
+            captureWidth = width
+            captureHeight = height
+            captureDensity = density
+            previous?.close()
+        } catch (_: Exception) {
+            replacement.close()
+        }
     }
 
     private fun notification(): Notification {
