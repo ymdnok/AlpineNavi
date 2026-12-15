@@ -50,6 +50,7 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
     var tracks by remember { mutableStateOf(emptyList<SdTrack>()) }
     var playingId by remember { mutableStateOf<Long?>(null) }
     var playingTitle by remember { mutableStateOf("SD") }
+    var showGroups by remember { mutableStateOf(false) }
     var player by remember { mutableStateOf<MediaPlayer?>(null) }
     val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
 
@@ -81,6 +82,18 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
             CarIcon(if (player?.isPlaying == true) CarIcons.Pause else CarIcons.Play, colors.text, Modifier.size(48.dp).carClickable(RoundedCornerShape(50), "再生/停止") {
                 player?.let { if (it.isPlaying) it.pause() else it.start() }
             })
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.weight(1f).background(if (showGroups) colors.focus else colors.surface, RoundedCornerShape(12.dp))
+                .carClickable(RoundedCornerShape(12.dp), "グループ表示") { showGroups = !showGroups }.padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                CarLabel(if (showGroups) "曲一覧に戻る" else "グループ", 17.sp, colors.text, weight = FontWeight.Bold)
+            }
+            Row(Modifier.weight(1f).background(colors.surface, RoundedCornerShape(12.dp))
+                .carClickable(RoundedCornerShape(12.dp), "曲を検索") { }.padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                CarLabel("検索", 17.sp, colors.text, weight = FontWeight.Bold)
+            }
         }
         if (!granted) {
             CarLabel("音楽ファイルへのアクセスを許可してください", 20.sp, colors.text)
