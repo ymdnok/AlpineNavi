@@ -32,7 +32,7 @@ object MirrorLinkCapture {
 
     fun request(context: Context) {
         _phase.value = "requesting"
-        context.startActivity(Intent(context, MirrorLinkPermissionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        context.applicationContext.startActivity(Intent(context, MirrorLinkPermissionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     internal fun active() { _phase.value = "active" }
