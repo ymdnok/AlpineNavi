@@ -59,6 +59,7 @@ import com.simoneluconi.betterauto.phone.Calls
 import com.simoneluconi.betterauto.settings.AppLocales
 import com.simoneluconi.betterauto.projection.PhoneAppDisplay
 import com.simoneluconi.betterauto.ui.apps.AppsScreen
+import com.simoneluconi.betterauto.ui.apps.MirrorLinkScreen
 import com.simoneluconi.betterauto.ui.apps.PhoneAppFullscreen
 import com.simoneluconi.betterauto.ui.apps.PhoneAppPanelShown
 import com.simoneluconi.betterauto.ui.apps.PhoneAppScreen
@@ -440,7 +441,7 @@ private fun LauncherContent(focus: LauncherFocus?, insets: PaddingValues) {
                         CarZones.leaving()
                         runCatching { railFocus.requestFocus() }
                     },
-                ) { MainArea(section, settings, mod, full = fullApp) }
+                ) { MainArea(section, settings, mod, full = fullApp || section == Section.MIRROR) }
             }
             val rail = @Composable { vertical: Boolean ->
                 Box(Modifier.onFocusChanged { railHasFocus = it.hasFocus }) {
@@ -461,7 +462,7 @@ private fun LauncherContent(focus: LauncherFocus?, insets: PaddingValues) {
             } else {
                 Column(Modifier.fillMaxSize()) {
                     main(Modifier.weight(1f))
-                    if (!fullApp) rail(false)
+                    if (!fullApp && section != Section.MIRROR) rail(false)
                 }
             }
             // The bar's editor: after it closes, back where the knob was, else on the bar
@@ -550,6 +551,7 @@ private fun MainArea(section: Section, settings: LauncherSettings, modifier: Mod
                 Section.HOME -> WidgetArea(settings, Modifier.fillMaxSize())
                 Section.MUSIC -> MusicScreen(settings, Modifier.fillMaxSize())
                 Section.SD -> SdAudioScreen(Modifier.fillMaxSize())
+                Section.MIRROR -> MirrorLinkScreen(settings, Modifier.fillMaxSize())
                 Section.MAP -> MapScreen(settings, Modifier.fillMaxSize())
                 Section.PHONE -> PhoneScreen(settings, Modifier.fillMaxSize())
                 Section.VEHICLE -> VehicleScreen(Modifier.fillMaxSize())
