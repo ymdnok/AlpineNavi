@@ -57,8 +57,8 @@ jobs:
           fi
           test -n "$PHONE_CERT" || { echo "Missing BETTERAUTO_PHONE_CERT_PEM"; exit 1; }
           test -n "$PHONE_KEY" || { echo "Missing BETTERAUTO_PHONE_KEY_PEM"; exit 1; }
-          printf '%s\\n' "$PHONE_CERT" > car/app/src/main/assets/phone_cert.pem
-          printf '%s\\n' "$PHONE_KEY" > car/app/src/main/assets/phone_key.pem
+          printf '%s\n' "$PHONE_CERT" > car/app/src/main/assets/phone_cert.pem
+          printf '%s\n' "$PHONE_KEY" > car/app/src/main/assets/phone_key.pem
           openssl x509 -in car/app/src/main/assets/phone_cert.pem -noout
           openssl pkey -in car/app/src/main/assets/phone_key.pem -noout
           cert_pub=$(openssl x509 -in car/app/src/main/assets/phone_cert.pem -pubkey -noout | openssl pkey -pubin -outform DER | sha256sum | cut -d' ' -f1)
