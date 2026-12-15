@@ -1,6 +1,7 @@
 package com.simoneluconi.betterauto.aap
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -14,6 +15,15 @@ class AapTlsIdentityTest {
     private val pemFiles = listOf("phone_cert.pem", "phone_key.pem").map { File("src/main/assets", it).readText() }
     private val key = pemFiles.single { "PRIVATE KEY" in it }
     private val cert = pemFiles.single { "CERTIFICATE" in it }
+
+    @Test
+    fun bundledIdentityIsTheGoogleAutomotiveLinkCertificate() {
+        val (_, chain) = AapTls.findIdentity(pemFiles)
+        val leaf = chain.first()
+        assertFalse(AapTls.isSelfSigned(leaf))
+        assertTrue(leaf.issuerX500Principal.name, "O=Google Automotive Link" in leaf.issuerX500Principal.name)
+        assertTrue(leaf.subjectX500Principal.name, "O=JVC Kenwood" in leaf.subjectX500Principal.name)
+    }
 
     @Test
     fun keyAndCertificateAreFoundByContentInAnyOrder() {
