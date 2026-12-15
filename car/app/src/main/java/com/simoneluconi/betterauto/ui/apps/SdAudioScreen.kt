@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -28,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,6 +53,8 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
     var playingId by remember { mutableStateOf<Long?>(null) }
     var playingTitle by remember { mutableStateOf("SD") }
     var showGroups by remember { mutableStateOf(false) }
+    var showSearch by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
     var player by remember { mutableStateOf<MediaPlayer?>(null) }
     val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
 
@@ -90,9 +94,18 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
                 CarLabel(if (showGroups) "曲一覧に戻る" else "グループ", 17.sp, colors.text, weight = FontWeight.Bold)
             }
             Row(Modifier.weight(1f).background(colors.surface, RoundedCornerShape(12.dp))
-                .carClickable(RoundedCornerShape(12.dp), "曲を検索") { }.padding(12.dp),
+                .carClickable(RoundedCornerShape(12.dp), "曲を検索") { showSearch = !showSearch; showGroups = false; if (!showSearch) searchQuery = "" }.padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                CarLabel("検索", 17.sp, colors.text, weight = FontWeight.Bold)
+                CarLabel(if (showSearch) "検索を閉じる" else "検索", 17.sp, colors.text, weight = FontWeight.Bold)
+            }
+        }
+        if (showSearch && granted) {
+            Row(Modifier.fillMaxWidth().background(colors.surface, RoundedCornerShape(12.dp)).padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                BasicTextField(value = searchQuery, onValueChange = { searchQuery = it }, modifier = Modifier.weight(1f), singleLine = true, textStyle = TextStyle(color = colors.text, fontSize = 19.sp), decorationBox = { inner ->
+                    if (searchQuery.isEmpty()) CarLabel("曲名・アーティスト・アルバムを検索", 16.sp, colors.text2)
+                    inner()
+                })
+                Row(Modifier.padding(start = 12.dp).carClickable(RoundedCornerShape(8.dp), "検索文字を消去") { searchQuery = "" }.padding(6.dp)) { CarLabel("消去", 15.sp, colors.text2) }
             }
         }
         if (!granted) {
@@ -123,7 +136,8 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
                         }
                     }
                 } else {
-                items(tracks, key = { it.id }) { track ->
+                val visibleTracks = if (showSearch) tracks.filter { t -> val q = searchQuery.trim(); q.isEmpty() || t.title.contains(q, true) || t.artist.contains(q, true) || t.album.contains(q, true) } else tracks
+                items(visibleTracks, key = { it.id }) { track ->
                     Row(
                         Modifier.fillMaxWidth().background(if (playingId == track.id) colors.focus.copy(alpha = .2f) else colors.surface, RoundedCornerShape(14.dp))
                             .carClickable(RoundedCornerShape(14.dp), track.title) {
