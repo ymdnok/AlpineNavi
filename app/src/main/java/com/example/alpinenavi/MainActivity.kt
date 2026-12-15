@@ -1928,11 +1928,19 @@ fun NaviScreenInner() {
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        Row(Modifier.fillMaxWidth().fillMaxHeight(if (portraitSplitLayout) 0.50f else 1f)
+        BoxWithConstraints(Modifier.fillMaxWidth().fillMaxHeight(if (portraitSplitLayout) 0.50f else 1f)
             .padding(top = if (portraitDisplay) 52.dp else 0.dp)) {
+            val portraitPanelHeight = maxHeight * 0.50f
+            val landscapeMapFraction = if (carHeadUnitDisplay && navPanelShow) 1.55f / 2.55f else 0.50f
             NavigationMapArea(
-                Modifier.weight(if (carHeadUnitDisplay && navPanelShow) 1.55f else 1f)
-                    .fillMaxHeight().clipToBounds()
+                if (portraitDisplay) {
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                        .height(if (portraitSplitLayout) portraitPanelHeight else maxHeight).clipToBounds()
+                } else {
+                    Modifier.align(Alignment.CenterStart).fillMaxHeight()
+                        .fillMaxWidth(if (navPanelShow || showRouteOptions) landscapeMapFraction else 1f)
+                        .clipToBounds()
+                }
             )
             val r = route
             val nextStep = r?.steps?.getOrNull(stepIdx)
@@ -1947,11 +1955,17 @@ fun NaviScreenInner() {
             } else false
             if (!mapBrowseMoving && !mapBrowseMode && r != null && nextStep != null) {
                 // キャンセル中もTurnMapをComposition内に保持し、再表示時にMapView/地図タイルを再生成しない。
-                Column(Modifier.then(
-                    if (navPanelShow) Modifier.weight(1f) else Modifier.width(0.dp)
-                ).fillMaxHeight()
-                    .background(if (navPanelShow) Color(0xE0080C11) else Color.Transparent)
-                    .padding(bottom = 0.dp)) {
+                Column(
+                    (if (portraitDisplay) {
+                        Modifier.align(Alignment.TopCenter).fillMaxWidth()
+                            .height(portraitPanelHeight)
+                    } else {
+                        Modifier.align(Alignment.CenterEnd)
+                            .width(if (navPanelShow) maxWidth * (1f - landscapeMapFraction) else 0.dp)
+                            .fillMaxHeight()
+                    }).background(if (navPanelShow) Color(0xE0080C11) else Color.Transparent)
+                        .padding(bottom = 0.dp)
+                ) {
                     Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp), Alignment.Center) {
                         if (highwayModeActive) {
                             HighwayFacilityPanel(
@@ -1971,8 +1985,12 @@ fun NaviScreenInner() {
 
                 }
             } else if (showRouteOptions) {
-                Column((if (portraitDisplay) Modifier.weight(1f) else Modifier.width(if (carHeadUnitDisplay) 340.dp else 300.dp))
-                    .fillMaxHeight().padding(bottom = if (showRouteOptions) 0.dp else 56.dp)
+                Column((if (portraitDisplay) {
+                    Modifier.align(Alignment.TopCenter).fillMaxWidth().height(portraitPanelHeight)
+                } else {
+                    Modifier.align(Alignment.CenterEnd).width(if (carHeadUnitDisplay) 340.dp else 300.dp)
+                        .fillMaxHeight()
+                }).padding(bottom = if (showRouteOptions) 0.dp else 56.dp)
                     .background(Color(0xB8222935)).padding(if (portraitDisplay) 5.dp else 10.dp)) {
                     if (icRoutePreview) {
                         val preview = selectedRoute ?: routeOptions.firstOrNull()
