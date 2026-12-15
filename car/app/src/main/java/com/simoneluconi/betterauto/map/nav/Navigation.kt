@@ -888,11 +888,13 @@ internal class RouteProgress(
  * Safe from any thread: the engine reports ready on its own thread.
  */
 internal class NavVoice(private val context: Context) {
+    private data class PendingVoice(val text: String, val generation: Long)
+
     private val lock = Any()
     @Volatile private var ready = false
     @Volatile private var closed = false
-    private val pending = ArrayList<String>()
-    private val queue = LinkedBlockingDeque<String>()
+    private val pending = ArrayList<PendingVoice>()
+    private val queue = LinkedBlockingDeque<PendingVoice>()
     private val generation = AtomicLong(0)
     private val callbacks = ConcurrentHashMap<String, CountDownLatch>()
     @Volatile private var worker: Thread? = null
@@ -939,10 +941,8 @@ internal class NavVoice(private val context: Context) {
         if (worker?.isAlive == true) return
         worker = thread(name = "nav-voice-output") {
             while (!closed && !Thread.currentThread().isInterrupted) {
-                val text = try { queue.takeFirst() } catch (_: InterruptedException) { break }
-                val version = generation.get()
-                if (version != generation.get() || closed) continue
-                play(text, version)
+                val item = try { queue.takeFirst() } catch (_: InterruptedException) { break }
+                if (!closed && item.generation == generation.get()) play(item.text, item.generation)
             }
         }
     }
@@ -960,16 +960,32 @@ internal class NavVoice(private val context: Context) {
                     callbacks.values.forEach { it.countDown() }
                 }
             }
-            if (ready) this.queue.offerLast(text) else pending.add(text)
+            val item = PendingVoice(text, generation.get())
+            if (ready) this.queue.offerLast(item) else pending.add(item)
+        }
+    }
+
+    private fun speakOnPhone(text: String) {
+        val id = "nav-phone-${System.nanoTime()}"
+        val latch = CountDownLatch(1)
+        callbacks[id] = latch
+        try {
+            if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id) == TextToSpeech.SUCCESS) {
+                latch.await(60, TimeUnit.SECONDS)
+            }
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+        } finally {
+            callbacks.remove(id)
         }
     }
 
     private fun play(text: String, version: Long) {
         if (closed || version != generation.get()) return
-        // If the head unit has no AAP guidance stream, retain the existing Android audio route.
+        // No AAP guidance stream: preserve the existing Android audio route.
         val format = CarAudio.guidanceFormat()
         if (format == null) {
-            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "nav-phone")
+            speakOnPhone(text)
             return
         }
 
@@ -981,19 +997,19 @@ internal class NavVoice(private val context: Context) {
             val result = tts.synthesizeToFile(text, Bundle(), file, id)
             if (result != TextToSpeech.SUCCESS) {
                 callbacks.remove(id)
-                if (version == generation.get()) tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "nav-phone")
+                if (version == generation.get()) speakOnPhone(text)
                 return
             }
             if (!latch.await(30, TimeUnit.SECONDS) || version != generation.get() || closed) return
             if (!NavPcmOutput.play(file, format) && version == generation.get() && !closed) {
                 EventLog.log("Navigation: PCM output unavailable, using Android audio route")
-                tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "nav-phone")
+                speakOnPhone(text)
             }
         } catch (e: InterruptedException) {
             Thread.currentThread().interrupt()
         } catch (e: Exception) {
             EventLog.log("Navigation: PCM synthesis failed ($e)")
-            if (version == generation.get() && !closed) tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "nav-phone")
+            if (version == generation.get() && !closed) speakOnPhone(text)
         } finally {
             callbacks.remove(id)
             file.delete()
@@ -1026,7 +1042,7 @@ internal class NavVoice(private val context: Context) {
 
     companion object {
         /**
-         * "In 300 metres, [maneuver]" in the voice language (which may be the app's), with driver-friendly rounding.
+         * "In 300 metres, [maneuver]" in the voice language, with driver-friendly distance rounding.
          */
         fun aheadPhrase(context: Context, metres: Double, maneuver: String): String {
             val locale = AppLocales.voice(context)
