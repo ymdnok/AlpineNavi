@@ -3196,7 +3196,8 @@ fun TurnMap(
     Box(
         Modifier.fillMaxSize()
             .background(Color.Black)
-            .background(edgeBrush)
+            // 端のグラデーションは最背面に描き、住所帯・🚥・矢印・数字を必ず前面に保つ。
+            .drawBehind { drawRect(edgeBrush) }
             .clip(RoundedCornerShape(8.dp))
     ) {
         Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 7.dp),
