@@ -9,6 +9,7 @@ import android.telecom.Call
 import android.telecom.CallAudioState
 import android.telecom.CallEndpoint
 import android.telecom.InCallService
+import com.simoneluconi.betterauto.EventLog
 import androidx.annotation.RequiresApi
 
 /**
