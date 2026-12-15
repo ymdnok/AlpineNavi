@@ -16,6 +16,7 @@ import android.telephony.TelephonyManager
 import androidx.annotation.RequiresApi
 import android.telecom.VideoProfile
 import com.simoneluconi.betterauto.EventLog
+import com.simoneluconi.betterauto.media.NowPlaying
 import com.simoneluconi.betterauto.settings.LauncherSettings
 import com.simoneluconi.betterauto.settings.Section
 import kotlinx.coroutines.CoroutineScope
@@ -75,6 +76,8 @@ object Calls {
     private var appContext: Context? = null
     private var muted = false
     private var lastShown: CallInfo? = null
+    /** Resume media after an incoming call only when it was playing before the phone rang. */
+    private var resumeMediaAfterCall = false
 
     private val callback = object : Call.Callback() {
         override fun onStateChanged(call: Call, state: Int) {
@@ -99,12 +102,25 @@ object Calls {
         // Android unbinds once no call is left: nothing of them may stay on screen (a pretend call aside)
         calls.forEach { it.unregisterCallback(callback) }
         calls.clear()
+        if (resumeMediaAfterCall) {
+            resumeMediaAfterCall = false
+            EventLog.log("Calls: service unbound, restoring media playback")
+            NowPlaying.resume()
+        }
         _current.value?.takeIf { it !== simulated }?.let { if (it.phase == CallPhase.ENDED) clearLater(it) else show(emptyList()) }
     }
 
     internal fun onCallAdded(call: Call) {
+        val wasEmpty = calls.isEmpty()
         calls += call
         call.registerCallback(callback, main)
+        if (wasEmpty && call.stateCompat() == Call.STATE_RINGING) {
+            resumeMediaAfterCall = NowPlaying.isPlaying
+            if (resumeMediaAfterCall) {
+                EventLog.log("Calls: incoming call, pausing previously playing media")
+                NowPlaying.pause()
+            }
+        }
         EventLog.log("Call ${call.tag()} added: ${stateName(call.stateCompat())}, ${call.details.handle?.schemeSpecificPart?.let(::maskNumber)}")
         if (call.stateCompat() == Call.STATE_RINGING) minimized.value = false
         publish()
@@ -114,6 +130,11 @@ object Calls {
         call.unregisterCallback(callback)
         calls -= call
         EventLog.log("Call ${call.tag()} removed: ${call.details.disconnectCause?.let { "${it.code} ${it.reason}" }}")
+        if (calls.isEmpty() && resumeMediaAfterCall) {
+            resumeMediaAfterCall = false
+            EventLog.log("Calls: incoming call ended, restoring media playback")
+            NowPlaying.resume()
+        }
         publish()
     }
 
