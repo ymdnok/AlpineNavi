@@ -1,6 +1,10 @@
 name: Build Car APK
 on:
   workflow_dispatch:
+  workflow_run:
+    workflows: ["Build APK"]
+    types: [completed]
+    branches: [main]
 permissions:
   contents: write
 concurrency:
@@ -8,8 +12,8 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    # Build the Car APK only after the phone APK succeeds, using that exact source commit.
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    # A phone build must succeed before the linked Car build starts.
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -29,9 +33,27 @@ jobs:
           test -n "$MAPBOX_TOKEN" || { echo "Missing MAPBOX_TOKEN"; exit 1; }
           test -n "$KEY" || { echo "Missing SIGNING_KEYSTORE_BASE64"; exit 1; }
           mkdir -p app/src/main/res/values
-          printf '<resources><string name="mapbox_access_token" translatable="false">%s</string></resources>\n' "$MAPBOX_TOKEN" > app/src/main/res/values/mapbox_access_token.xml
+          printf '<resources><string name="mapbox_access_token" translatable="false">%s</string></resources>\\n' "$MAPBOX_TOKEN" > app/src/main/res/values/mapbox_access_token.xml
           python3 -c "import base64,os,re; s=re.sub('[^A-Za-z0-9+/]','',os.environ['KEY']); open('car/app/stable.jks','wb').write(base64.b64decode(s+'='*(-len(s)%4)))"
-      - name: Build Car APK with latest ALPINAVI source
+      - name: Write Geoapify API key
+        env:
+          GEOAPIFY_API_KEY: ${{ secrets.GEOAPIFY_API_KEY }}
+        run: |
+          test -n "$GEOAPIFY_API_KEY" || { echo "Missing GEOAPIFY_API_KEY"; exit 1; }
+          mkdir -p app/src/main/res/values
+          cat > app/src/main/res/values/geoapify_api_key.xml <<EOF
+          <resources>
+            <string name="geoapify_api_key" translatable="false">$GEOAPIFY_API_KEY</string>
+          </resources>
+          EOF
+      - name: Verify latest ALPINAV source is linked into Car
+        run: |
+          grep -Fq 'kotlin.directories.add("../../app/src/main/java")' car/alpinavi/build.gradle.kts
+          grep -Fq 'res.directories.add("../../app/src/main/res")' car/alpinavi/build.gradle.kts
+          test -f app/src/main/java/com/example/alpinenavi/MainActivity.kt
+          echo "Car build commit: $(git rev-parse HEAD)"
+          echo "ALPINAV source: app/src/main/java and app/src/main/res from this exact commit"
+      - name: Build Car APK with latest ALPINAV source
         working-directory: car
         env:
           SIGNING_STORE_FILE: stable.jks
@@ -47,7 +69,6 @@ jobs:
           name: ALPINA car
           path: car/app/build/outputs/apk/debug/ALPINA car.apk
           retention-days: 90
-
       - name: Publish ALPICar update for the in-app updater
         uses: softprops/action-gh-release@v2
         with:
