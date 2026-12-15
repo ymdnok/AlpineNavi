@@ -2171,17 +2171,7 @@ fun NaviScreenInner() {
                     2 -> run {
                         val naviPatternSrc = remember { MutableInteractionSource() }
                         val naviPatternPressed by naviPatternSrc.collectIsPressedAsState()
-                        Box(Modifier.width(if (carHeadUnitDisplay) 92.dp else 80.dp).height(if (carHeadUnitDisplay) 82.dp else 72.dp)
-                            .background(if (naviPatternPressed) Color(0xFFFFD700) else Color.Transparent)
-                            .clickable(interactionSource = naviPatternSrc, indication = null) {
-                                if (demoMode) openMenuOrNavi(openNavi = true)
-                                else { Sfx.play(Sfx.CLICK); showSearch = true }
-                            }, Alignment.Center) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                NaviIcon(Modifier.size(30.dp))
-                                Text("NAVI", color = Color.White, fontSize = 12.sp)
-                            }
-                        }
+                        BarBtn("NAVI", sound = Sfx.CLICK) { if (demoMode) openMenuOrNavi(openNavi = true) else showSearch = true }
                     }
                     3 -> BarBtn("AUDIO", sound = Sfx.CLICK) { openMenuOrNavi() }
                 }
@@ -2266,15 +2256,7 @@ fun NaviScreenInner() {
                 val naviSrc = remember { MutableInteractionSource() }
                 val naviPressed by naviSrc.collectIsPressedAsState()
                 val naviBg = if (naviPressed) Color(0xFFFFD700) else Color.Transparent
-                Box(Modifier.width(if (carHeadUnitDisplay) 92.dp else 80.dp).height(if (carHeadUnitDisplay) 82.dp else 72.dp).background(naviBg).clickable(interactionSource = naviSrc, indication = null) {
-                    if (demoMode) openMenuOrNavi(openNavi = true)
-                    else { Sfx.play(Sfx.MENU); showSearch = true }
-                }, Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        NaviIcon(Modifier.size(30.dp))
-                        Text("NAVI", color = Color.White, fontSize = 12.sp)
-                    }
-                }
+                BarBtn("NAVI", sound = Sfx.MENU) { if (demoMode) openMenuOrNavi(openNavi = true) else showSearch = true }
             }
             }
         }
@@ -3147,17 +3129,31 @@ fun BarBtn(t: String, sound: Int = Sfx.CLICK, enabled: Boolean = true, onClick: 
     val displayAspect = cfg.screenWidthDp.toFloat() / cfg.screenHeightDp.coerceAtLeast(1)
     val carHeadUnitDisplay = cfg.screenWidthDp >= 640 && cfg.screenHeightDp >= 360 &&
         displayAspect in 1.62f..1.95f
-    val bgColor = if (pressed) { if (enabled) Color(0xFFFFD700) else Color(0xFF555555) } else Color.Transparent
-    Box(Modifier.height(if (carHeadUnitDisplay) 82.dp else 72.dp).background(bgColor).clickable(interactionSource = src, indication = null) {
-        if (sound >= 0 && enabled) Sfx.play(sound)
-        onClick()
-    }.padding(horizontal = 14.dp), Alignment.Center) {
-        if (t == "AUDIO") {
+    if (t == "AUDIO" || t == "NAVI") {
+        Box(
+            Modifier.height(if (carHeadUnitDisplay) 82.dp else 72.dp)
+                .width(if (carHeadUnitDisplay) 86.dp else 76.dp)
+                .clickable(interactionSource = src, indication = null) {
+                    if (sound >= 0 && enabled) Sfx.play(sound)
+                    onClick()
+                }
+                .background(Color(0xFF1768C8), RoundedCornerShape(2.dp)).padding(2.dp)
+                .background(Color.White, RoundedCornerShape(1.dp)).padding(1.dp)
+                .background(Brush.verticalGradient(listOf(Color(0xFF777777), Color(0xFF3C3C3C))), RoundedCornerShape(1.dp)),
+            contentAlignment = Alignment.Center
+        ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                AudioIcon(Modifier.size(if (carHeadUnitDisplay) 30.dp else 26.dp))
-                Text(t, color = Color.White, fontSize = if (carHeadUnitDisplay) 17.sp else 15.sp)
+                if (t == "AUDIO") Text("♪", color = Color.White, fontSize = if (carHeadUnitDisplay) 31.sp else 27.sp, fontWeight = FontWeight.Bold)
+                else NaviIcon(Modifier.size(if (carHeadUnitDisplay) 31.dp else 27.dp))
+                Text(t, color = Color.White, fontSize = if (carHeadUnitDisplay) 15.sp else 13.sp, fontWeight = FontWeight.Bold)
             }
-        } else {
+        }
+    } else {
+        val bgColor = if (pressed) { if (enabled) Color(0xFFFFD700) else Color(0xFF555555) } else Color.Transparent
+        Box(Modifier.height(if (carHeadUnitDisplay) 82.dp else 72.dp).background(bgColor).clickable(interactionSource = src, indication = null) {
+            if (sound >= 0 && enabled) Sfx.play(sound)
+            onClick()
+        }.padding(horizontal = 14.dp), Alignment.Center) {
             Text(t, color = Color.White, fontSize = if (carHeadUnitDisplay) 17.sp else 15.sp)
         }
     }
