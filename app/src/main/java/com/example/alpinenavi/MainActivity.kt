@@ -2864,6 +2864,118 @@ private fun AlpineMainMenu(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun ScaleMapButton(label: String, direction: Int, scaleMeters: Int, onStep: () -> Unit, onLongStep: () -> Unit = onStep) {
+    val cfg = androidx.compose.ui.platform.LocalConfiguration.current
+    val displayAspect = cfg.screenWidthDp.toFloat() / cfg.screenHeightDp.coerceAtLeast(1)
+    val carHeadUnitDisplay = cfg.screenWidthDp >= 640 && cfg.screenHeightDp >= 360 &&
+        displayAspect in 1.62f..1.95f
+    val largeDisplay = cfg.smallestScreenWidthDp >= 600 || cfg.screenWidthDp >= 1000 || carHeadUnitDisplay
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    var longPressConsumed by remember { mutableStateOf(false) }
+    val currentOnLongStep by rememberUpdatedState(onLongStep)
+    // 0.5秒押し続けたら長押し開始。その後は指を離すまで180ms間隔で繰り返す。
+    LaunchedEffect(isPressed) {
+        if (!isPressed) return@LaunchedEffect
+        longPressConsumed = false
+        delay(500)
+        if (isPressed) {
+            longPressConsumed = true
+            Sfx.play(Sfx.LONGPRESS)
+            while (isPressed) {
+                currentOnLongStep()
+                delay(180)
+            }
+        }
+    }
+    Box(Modifier.width(if (carHeadUnitDisplay) 104.dp else if (largeDisplay) 112.dp else 80.dp)
+        .background(Color(0xE018202B), RoundedCornerShape(5.dp))
+        .border(1.dp, Blue, RoundedCornerShape(5.dp))
+        .clickable(
+            interactionSource = interactionSource,
+            indication = null
+        ) {
+            if (!longPressConsumed) {
+                Sfx.play(Sfx.CLICK)
+                onStep()
+            }
+        }
+        .padding(horizontal = 8.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+        Text(label, color = Color(0xFF4FD8FF), fontSize = if (carHeadUnitDisplay) 16.sp else 14.sp, fontWeight = FontWeight.Bold,
+            maxLines = 1, softWrap = false)
+    }
+}
+
+@Composable
+fun MapBtn(t: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+    val src = remember { MutableInteractionSource() }
+    val cfg = androidx.compose.ui.platform.LocalConfiguration.current
+    val displayAspect = cfg.screenWidthDp.toFloat() / cfg.screenHeightDp.coerceAtLeast(1)
+    val carHeadUnitDisplay = cfg.screenWidthDp >= 640 && cfg.screenHeightDp >= 360 &&
+        displayAspect in 1.62f..1.95f
+    val pressed by src.collectIsPressedAsState()
+    val txtColor = if (pressed) { if (enabled) Color.White else Color(0xFF777777) } else Color(0xFF4FD8FF)
+    val bgColor = if (pressed && enabled) Color(0xFF7A5A00) else Navy
+    Box(modifier.background(bgColor, RoundedCornerShape(6.dp)).border(1.dp, Blue, RoundedCornerShape(6.dp))
+        .clickable(interactionSource = src, indication = null) {
+            if (enabled) Sfx.play(Sfx.CLICK)
+            onClick()
+        }.padding(horizontal = if (carHeadUnitDisplay) 12.dp else 10.dp, vertical = if (carHeadUnitDisplay) 9.dp else 8.dp), Alignment.Center) {
+        Text(t, color = txtColor, fontSize = if (carHeadUnitDisplay) 16.sp else 14.sp)
+    }
+}
+
+@Composable
+fun BarBtn(t: String, sound: Int = Sfx.CLICK, enabled: Boolean = true, onClick: () -> Unit) {
+    val src = remember { MutableInteractionSource() }
+    val pressed by src.collectIsPressedAsState()
+    val cfg = androidx.compose.ui.platform.LocalConfiguration.current
+    val displayAspect = cfg.screenWidthDp.toFloat() / cfg.screenHeightDp.coerceAtLeast(1)
+    val carHeadUnitDisplay = cfg.screenWidthDp >= 640 && cfg.screenHeightDp >= 360 &&
+        displayAspect in 1.62f..1.95f
+    val bgColor = if (pressed) { if (enabled) Color(0xFFFFD700) else Color(0xFF555555) } else Color.Transparent
+    Box(Modifier.height(if (carHeadUnitDisplay) 82.dp else 72.dp).background(bgColor).clickable(interactionSource = src, indication = null) {
+        if (sound >= 0 && enabled) Sfx.play(sound)
+        onClick()
+    }.padding(horizontal = 14.dp), Alignment.Center) {
+        Text(t, color = Color.White, fontSize = if (carHeadUnitDisplay) 17.sp else 15.sp)
+    }
+}
+
+@Composable
+fun NaviIcon(modifier: Modifier = Modifier) {
+    Canvas(modifier.size(24.dp)) {
+        val w = size.width
+        val h = size.height
+        val tri = Path().apply {
+            moveTo(w * 0.5f, h * 0.05f); lineTo(w * 0.86f, h * 0.9f)
+            lineTo(w * 0.5f, h * 0.68f); lineTo(w * 0.14f, h * 0.9f); close()
+        }
+        drawPath(tri, Color.White)
+    }
+}
+
+@Composable
+fun HomeIcon(modifier: Modifier = Modifier) {
+    Canvas(modifier.size(24.dp)) {
+        val w = size.width
+        val h = size.height
+        val roof = Path().apply {
+            moveTo(w * 0.5f, h * 0.05f); lineTo(w * 0.98f, h * 0.48f); lineTo(w * 0.02f, h * 0.48f); close()
+        }
+        drawPath(roof, Color.White)
+        val body = Path().apply {
+            moveTo(w * 0.16f, h * 0.48f); lineTo(w * 0.84f, h * 0.48f); lineTo(w * 0.84f, h * 0.95f)
+            lineTo(w * 0.60f, h * 0.95f); lineTo(w * 0.60f, h * 0.68f); lineTo(w * 0.40f, h * 0.68f)
+            lineTo(w * 0.40f, h * 0.95f); lineTo(w * 0.16f, h * 0.95f); close()
+        }
+        drawPath(body, Color.White)
+    }
+}
+
+// 地図のスタイルとルート線を先に用意してから、onReady で現在地マークなどを有効にする
 private fun applyStyle(m: MapView, night: Boolean, pts: List<Point>, lm: Set<String>? = null, hideTextLabels: Boolean = false, onReady: () -> Unit = {}) {
     // スタイル再読込後にもMapbox標準コンパスを表示させない。
     m.compass.enabled = false
