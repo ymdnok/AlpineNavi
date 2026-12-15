@@ -29,6 +29,8 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
+internal const val AUDIO_CHUNKS_PER_SECOND = 50
+
 data class PcmFormat(val sampleRate: Int, val channels: Int, val bits: Int) {
     override fun toString() = "PCM $sampleRate Hz $bits-bit ${if (channels == 1) "mono" else "${channels}ch"}"
 }
@@ -333,7 +335,7 @@ object CarAudio {
 
     /**
      * Shizuku stopped working: retry briefly, then leave playback on the phone.
-     * There is deliberately no MediaProjection or screen-sharing fallback.
+     * There is deliberately no screen-capture fallback.
      */
     @Synchronized
     private fun onShizukuFailed(failed: ShizukuCapture) {

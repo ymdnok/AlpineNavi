@@ -17,10 +17,10 @@ import kotlin.concurrent.thread
  * does: no capture consent, no screen-sharing indicator, the speaker goes silent by itself. One instance
  * per stream: the music, or the navigation prompts for the car's guidance stream. Each instance has a
  * route of its own in the service, so one stopped late can never end the one that replaced it.
- * Samples arrive as float and are dithered to the car's bit depth like [AudioCapture] does.
+ * Samples arrive as float and are dithered to the car's bit depth like the shared PCM timing does.
  *
  * Connecting to Shizuku can take a moment, so it happens on the worker thread; if anything fails,
- * [onFailed] is called and the caller falls back to playback capture.
+ * [onFailed] is called and playback remains on the phone.
  */
 class ShizukuCapture(
     private val context: Context,
@@ -34,7 +34,7 @@ class ShizukuCapture(
     private val onFailed: () -> Unit,
 ) {
     private val format = sink.format
-    private val chunkFrames = format.sampleRate / AudioCapture.CHUNKS_PER_SECOND
+    private val chunkFrames = format.sampleRate / AUDIO_CHUNKS_PER_SECOND
     private val route = nextRoute.getAndIncrement()
 
     @Volatile

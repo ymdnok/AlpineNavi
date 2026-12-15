@@ -395,7 +395,7 @@ class AudioRouterService(private val context: Context) : IAudioRouter.Stub() {
 
         const val BUFFER_BYTES = 4096
 
-        /** Same chunk as the app's reader (AudioCapture.CHUNKS_PER_SECOND): this class runs in the shell process. */
+        /** Same chunk as the app's reader (AUDIO_CHUNKS_PER_SECOND): this class runs in the shell process. */
         const val CHUNKS_PER_SECOND = 50
 
         /** The package of the shell user this process runs as. */
