@@ -48,7 +48,7 @@ fun AppsScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
                 settings.setSection(Section.MUSIC)
             }
             AudioHubTile("SD", CarIcons.Album, 0xFF2685FF, Modifier.weight(1f)) {
-                settings.setSection(Section.MUSIC)
+                settings.setSection(Section.SD)
             }
         }
         Row(Modifier.weight(1f).fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
