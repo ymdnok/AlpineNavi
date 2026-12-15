@@ -2759,6 +2759,7 @@ private fun AlpineMainMenu(
     onGuidanceSettings: () -> Unit,
     animateEntrance: Boolean = true
 ) {
+    val ctx = LocalContext.current
     val displayConfig = LocalConfiguration.current
     val displayAspect = displayConfig.screenWidthDp.toFloat() / displayConfig.screenHeightDp.coerceAtLeast(1)
     val carHeadUnitDisplay = displayConfig.screenWidthDp >= 640 &&
@@ -2819,7 +2820,7 @@ private fun AlpineMainMenu(
                                     .clickable {
                                         Sfx.play(Sfx.CLICK)
                                         Toast.makeText(
-                                            LocalContext.current,
+                                            ctx,
                                             if (label == "開発中") "この機能は開発中です" else "$label の機能を準備しています",
                                             Toast.LENGTH_SHORT
                                         ).show()
