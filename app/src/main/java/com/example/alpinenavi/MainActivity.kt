@@ -1943,7 +1943,7 @@ fun NaviScreenInner() {
                         .height(if (portraitSplitLayout) portraitPanelHeight else maxHeight).clipToBounds()
                 } else {
                     Modifier.align(Alignment.CenterStart).fillMaxHeight()
-                        .fillMaxWidth(if (navPanelShow || showRouteOptions) landscapeMapFraction else 1f)
+                        .fillMaxWidth(if (landscapePanelVisible || showRouteOptions) landscapeMapFraction else 1f)
                         .clipToBounds()
                 }
             )
