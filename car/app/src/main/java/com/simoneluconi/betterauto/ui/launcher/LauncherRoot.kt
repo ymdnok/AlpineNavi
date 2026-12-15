@@ -462,7 +462,7 @@ private fun LauncherContent(focus: LauncherFocus?, insets: PaddingValues) {
             } else {
                 Column(Modifier.fillMaxSize()) {
                     main(Modifier.weight(1f))
-                    if (!fullApp && section != Section.MIRROR) rail(false)
+                    if (!fullApp) rail(false)
                 }
             }
             // The bar's editor: after it closes, back where the knob was, else on the bar
