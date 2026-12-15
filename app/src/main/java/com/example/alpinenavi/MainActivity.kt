@@ -1342,548 +1342,554 @@ fun NaviScreenInner() {
     LaunchedEffect(navPanelShow) { if (navPanelShow) Sfx.play(Sfx.PANEL) }
     LaunchedEffect(navPanelShow, route) { if (navPanelShow) hwPage = 0 }
 
+    // MapViewと地図上UIを独立したComposableに分割し、Kotlinのメソッドサイズ上限を回避する。
+    @Composable
+    fun NavigationMapArea() {
+        Box(Modifier.weight(if (carHeadUnitDisplay && navPanelShow) 1.55f else 1f).fillMaxHeight().clipToBounds()) {
+            AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
+                MapView(c).also { m ->
+                    mv = m
+                    attachMapDebugLogging(m)
+                    m.scalebar.enabled = false
+                    // Mapbox純正コンパスは独自コンパスUIと重なるため、生成時から無効化する。
+                    m.compass.enabled = false
+                    m.gestures.updateSettings { doubleTapToZoomInEnabled = false }
+                    // 地図とルート線を先に用意してから、現在地マーク(パック)を有効にする
+                    // (順番が逆だと、現在地マークがルート線の下に隠れることがある)
+                    applyStyle(m, isNight, route?.pts ?: emptyList(), if (lmSet.size == LM.size) null else lmSet) {
+                        // 画面サイズや表示先のDPIに左右されず、スマホと同じ100dp=約200mを基準にする。
+                        val initialLat = Math.toRadians(35.68)
+                        val mapDensity = c.resources.displayMetrics.density.toDouble()
+                        val initialZoom = kotlin.math.ln(
+                            (40075016.686 * kotlin.math.cos(initialLat) * (100.0 * mapDensity)) /
+                                (512.0 * 200.0)
+                        ) / kotlin.math.ln(2.0)
+                        m.mapboxMap.setCamera(CameraOptions.Builder().zoom(initialZoom.coerceIn(1.0, 22.0)).build())
+                        m.location.setLocationProvider(FilteredLocationProvider(c))
+                        m.location.updateSettings {
+                            enabled = true
+                            puckBearingEnabled = true
+                            puckBearing = PuckBearing.COURSE
+                            locationPuck = alpineLocationPuck(ctx)
+                        }
+                        mapStyleTick++
+                    }
+                    m.location.addOnIndicatorPositionChangedListener { p ->
+                        val t = System.currentTimeMillis()
+                        val prev = me
+                        val movedM = if (prev != null) dist(prev, p) else Float.MAX_VALUE
+                        val elapsedSec = if (anchorMs > 0L) ((t - anchorMs) / 1000f).coerceAtLeast(0.1f) else 0f
+                        val measuredSpeed = if (anchor != null && elapsedSec > 0f) dist(anchor!!, p) / elapsedSec else 0f
+
+                        // GPSジッター対策: 停車中は大きめの移動閾値を設け、
+                        // 短時間の飛び値・異常な速度は採用しない。
+                        val likelyStationary = speedMps < 1.5f && measuredSpeed < 2.5f
+                        val minimumMoveMeters = if (likelyStationary) 5f else 4f
+                        val implausibleJump = prev != null && elapsedSec in 0.1f..5f && measuredSpeed > 45f
+
+                        if (prev != null && (movedM < minimumMoveMeters || implausibleJump)) {
+                            lastFixMs = t
+                            if (anchor == null || t - anchorMs >= 2500L) {
+                                anchor = p
+                                anchorMs = t
+                            }
+                        } else {
+                            val a = anchor
+                            if (a == null || t - anchorMs >= 2500L) {
+                                anchor = p
+                                anchorMs = t
+                            }
+                            if (prev != null && elapsedSec >= 1.5f && measuredSpeed < 45f) {
+                                speedMps = speedMps * 0.75f + measuredSpeed * 0.25f
+                            }
+                            lastFixMs = t
+                            estimating = false
+                            me = p
+                            if (follow && !showRouteOptions) {
+                                // ルート選択・IC変更プレビュー中は現在地追従で全体表示を上書きしない。
+                                // EdgeInsetsは(top, left, bottom, right)。
+                                // 施設リストが右半分を覆うため、右側に余白を確保する。
+                                val rightInset = if (facilityListVisible.value) m.width.toDouble() * 0.5 else 0.0
+                                m.mapboxMap.setCamera(CameraOptions.Builder().center(p)
+                                    .padding(navigationMapPadding(m, rightInset)).build())
+                            }
+                        }
+                    }
+                    m.location.addOnIndicatorBearingChangedListener { b ->
+                        val prevH = heading
+                        if (prevH >= 0 && angDiff(b, prevH) > 28.0) turningUntil = System.currentTimeMillis() + 500
+                        // 止まっている・ごく低速のときは、向きがぐるぐる回って見えるのを防ぐため更新しない
+                        if (speedMps > 1.2f) {
+                            heading = b
+                            if (follow && route != null && mapOrientationMode != 2) {
+                                m.mapboxMap.easeTo(
+                                    CameraOptions.Builder().bearing(b)
+                                        .pitch(if (mapOrientationMode == 1) 55.0 else 0.0).build(),
+                                    MapAnimationOptions.Builder().duration(280).build()
+                                )
+                            }
+                        }
+                    }
+                    // 地図ドラッグ中のCompose再描画を間引き、操作レスポンスを確保する。
+                    var lastMapOverlayUpdateMs = 0L
+                    m.gestures.addOnMoveListener(object : OnMoveListener {
+                        override fun onMoveBegin(d: MoveGestureDetector) {
+                            follow = false
+                            if (!showRouteOptions) mapBrowseMode = true
+                            mapBrowseMoving = true
+                        }
+                        // 座標に設置したピンを地図のパン操作中も追従させる。
+                        override fun onMove(d: MoveGestureDetector): Boolean {
+                            val nowMs = System.currentTimeMillis()
+                            if (nowMs - lastMapOverlayUpdateMs >= 40L) {
+                                lastMapOverlayUpdateMs = nowMs
+                                camTick++
+                            }
+                            return false
+                        }
+                        override fun onMoveEnd(d: MoveGestureDetector) {
+                            scope.launch {
+                                var previous = m.mapboxMap.cameraState.center
+                                repeat(10) {
+                                    delay(150)
+                                    val current = m.mapboxMap.cameraState.center
+                                    if (dist(previous, current) < 1.5f) {
+                                        mapBrowseCenter = current
+                                        mapBrowseTick++
+                                        camTick++
+                                        mapBrowseMoving = false
+                                        return@launch
+                                    }
+                                    previous = current
+                                }
+                                mapBrowseCenter = m.mapboxMap.cameraState.center
+                                mapBrowseTick++
+                                camTick++
+                                mapBrowseMoving = false
+                            }
+                        }
+                    })
+                }
+            })
+            // 目的地候補のピンは候補画面だけに表示し、ルート選択画面では全て消す。
+            if (!showRouteOptions) {
+                // 検索リストの全件は維持し、地図上のピン描画だけ最大40件に制限する。
+                // 大量の施設検索結果を一度にMapboxへ渡してUIが詰まるのを防ぐ。
+                nearbyPins.take(40).forEach { candidate ->
+                    val candidateKey = "${candidate.point.longitude()},${candidate.point.latitude()}"
+                    MapPinFlag(mv, candidate.point, camTick, me,
+                        selected = candidateKey == focusedNearbyPinKey,
+                        parking = candidate.featureType == "osm_parking")
+                }
+            } else if (showRouteOptions) {
+                // ルート選択・乗り降りIC変更後プレビューでは、表示対象ルートの終点に目的地の旗を表示する。
+                val previewRouteForFlag = selectedRoute ?: routeOptions.firstOrNull { it.kind == "推奨" } ?: routeOptions.firstOrNull()
+                previewRouteForFlag?.pts?.lastOrNull()?.let { destination ->
+                    MapFlag(mv, destination, Color(0xFFE53935), null, camTick, me)
+                }
+            }
+            // 目的地ピンは地図操作中も地理座標に追従させる。
+            // camTickをキーにカメラ移動のたびに画面座標を再計算する。
+            route?.let { rt ->
+                MapFlag(mv, rt.pts.last(), Color(0xFFE53935), null, camTick, me)
+                rt.steps.drop(stepIdx).firstOrNull { isTurn(it) }?.let { nextTurn ->
+                    MapTurnPointMarker(mv, nextTurn.loc, camTick, me)
+                }
+            }
+            // 全国のIC/JCT/SA/PA名称を、ルートの有無や案内状態に関係なく地図の表示範囲から描画する。
+            val visibleMapFacilities = remember(mapHighwayFacilities, camTick, mapStyleTick, mv, me) {
+                val view = mv
+                val cameraState = runCatching { view?.mapboxMap?.cameraState }.getOrNull()
+                if (view == null || cameraState == null) emptyList()
+                else filterMapHighwayFacilitiesToViewport(
+                    facilities = mapHighwayFacilities,
+                    centerLongitude = cameraState.center.longitude(),
+                    centerLatitude = cameraState.center.latitude(),
+                    zoom = cameraState.zoom,
+                    widthPixels = view.width,
+                    heightPixels = view.height
+                )
+            }
+            val selectedMapFacilityId = highwayFacilityLookup?.facilities
+                ?.getOrNull(selectedHighwayFacilityIndex)?.facilityId
+            visibleMapFacilities.forEach { facility ->
+                MapHighwayFacilityMarker(
+                    mv = mv,
+                    facility = facility,
+                    selected = facility.facilityId == selectedMapFacilityId,
+                    tick = camTick,
+                    gpsPoint = me,
+                    onClick = {
+                        val index = highwayFacilityLookup?.facilities
+                            ?.indexOfFirst { it.facilityId == facility.facilityId } ?: -1
+                        if (index >= 0) {
+                            Sfx.play(Sfx.CLICK)
+                            selectedHighwayFacilityIndex = index
+                        }
+                    }
+                )
+            }
+            // 地図操作中は十字とズーム操作だけを残し、その他の地図UIを一時的に隠す。
+            if (!mapBrowseMoving) {
+            // MapView上には診断表示を置かず、親Boxの最前面に表示する
+            if (inTunnel) Box(Modifier.fillMaxSize().background(Color(0xAA000000)))
+            if (estimating) Image(
+                painterResource(R.drawable.alpine_puck), null,
+                Modifier.size(64.dp).align(Alignment.Center)
+                    .offset { IntOffset(0, (mv?.height ?: 0) * 15 / 100) }
+            )
+            route?.let { rt ->
+                val t1 = camTick
+                val t2 = me
+                for ((i, v) in rt.vias.withIndex()) {
+                    if (i < arrivedVia) continue
+                    val num = if (rt.vias.size >= 2) (i + 2).toString() else null
+                    MapFlag(mv, v.first, Color(0xFFFFC107), num, t1, t2)
+                }
+            }
+            val routeForEntry = routeOptions.firstOrNull { it.kind == selectedRoute?.kind }
+                ?: routeOptions.firstOrNull { it.kind == "推奨" }
+                ?: routeOptions.firstOrNull()
+            // 推奨ルートでも、実際に高速道路区間を通る場合だけ入口ICを表示する。
+            // 「推奨」というルート種別だけでは高速道路利用の根拠にしない。
+            // motorwayクラスが交差点属性に付かない場合でも、入口/出口ランプが
+            // ルートに含まれていれば高速利用ルートとして入口IC欄を表示する。
+            val usesHighway = routeForEntry?.steps?.any {
+                it.highway || it.type == "on ramp" || it.type == "off ramp"
+            } == true
+            val showEntranceIcPanel = showRouteOptions && usesHighway
+            // 案内文の文字列だけで判定せず、確認済み入口座標と選択ルートを照合する。
+            val entranceIcName = if (showEntranceIcPanel) {
+                if (icRoutePreview) selectedEntryIc?.name ?: verifiedEntranceIcName else verifiedEntranceIcName
+            } else null
+            if (showEntranceIcPanel) {
+                Column(Modifier.align(Alignment.TopStart).zIndex(2f).padding(start = 8.dp, top = 8.dp)
+                    .widthIn(min = 220.dp, max = 340.dp).background(Color(0xFF078C32), RoundedCornerShape(5.dp))
+                    .border(2.dp, Color.White, RoundedCornerShape(5.dp)).padding(horizontal = 18.dp, vertical = 11.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.background(Color.White).padding(horizontal = 18.dp, vertical = 1.dp)) {
+                        Text("入口", color = Color(0xFF075B25), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Box(Modifier.heightIn(min = 31.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        if (!entranceIcName.isNullOrBlank()) {
+                            Text(entranceIcName, color = Color.White, fontSize = 23.sp,
+                                fontWeight = FontWeight.Normal, maxLines = 2, textAlign = TextAlign.Center)
+                        }
+                    }
+                }
+            }
+            Column(Modifier.align(Alignment.TopStart)
+                .padding(start = 8.dp, top = if (showEntranceIcPanel) 112.dp else 8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                // 時計を隠しても同じ42dpの領域を確保し、案内中の到着時刻・距離を動かさない。
+                if (!portraitDisplay && !showRouteOptions && !showSearch && showClock && !mapBrowseMode) {
+                    Box(Modifier.width(if (carHeadUnitDisplay) 128.dp else 108.dp).height(if (carHeadUnitDisplay) 50.dp else 42.dp).background(Color(0xCC353535), RoundedCornerShape(7.dp))
+                        .clickable { Sfx.play(Sfx.CLICK); showClock = false }
+                        .padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+                        Text(clock.format(Date(now)), color = Color.White, fontSize = if (carHeadUnitDisplay) 34.sp else 30.sp, fontWeight = FontWeight.Bold)
+                    }
+                } else {
+                    // 時計非表示中も、時計と同じサイズの空き領域を維持する。
+                    Box(Modifier.width(if (carHeadUnitDisplay) 128.dp else 108.dp).height(if (carHeadUnitDisplay) 50.dp else 42.dp).clickable(enabled = !showClock && !showSearch && !showRouteOptions && !mapBrowseMode) {
+                        Sfx.play(Sfx.CLICK); showClock = true
+                    })
+                }
+                route?.let { r ->
+                    val remainVias = r.vias.drop(arrivedVia)
+                    val hasVia = remainVias.isNotEmpty()
+                    val toVia = hasVia && !showDest
+                    // 次の立ち寄り先(経由地 or 目的地)までの残り。区間ごとの距離・時間を積み上げる
+                    val legIdx = arrivedVia
+                    val startAlongOfLeg = (0 until legIdx).sumOf { r.legMeters.getOrElse(it) { 0.0 } }
+                    val legLenHere = r.legMeters.getOrElse(legIdx) { r.meters }
+                    val legSecHere = r.legSec.getOrElse(legIdx) { r.sec }
+                    val remToStop = if (toVia) (startAlongOfLeg + legLenHere - myAlong).coerceAtLeast(0.0)
+                        else (r.meters - myAlong).coerceAtLeast(0.0)
+                    val remSToStop = if (toVia) { if (legLenHere > 0) legSecHere * remToStop / legLenHere else 0.0 }
+                        else { if (r.meters > 0) r.sec * remToStop / r.meters else 0.0 }
+                    Column(Modifier.background(Navy, RoundedCornerShape(6.dp))
+                        .clickable { if (hasVia) { Sfx.play(Sfx.CLICK); showDest = !showDest } }.padding(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            FlagIcon(if (toVia) Color(0xFFFFC107) else Color(0xFFE53935), 22.dp)
+                            Spacer(Modifier.width(6.dp))
+                            Text(clock.format(Date(now + (remSToStop * 1000).toLong())),
+                                color = Color(0xFF4FD8FF), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Text(if (remToStop >= 1000) "%.1fkm".format(remToStop / 1000) else "${remToStop.toInt()}m",
+                            color = Color(0xFFFFB020), fontSize = 18.sp)
+                    }
+                }
+
+            }
+            }
+            // 地図を閲覧・移動している間は、右上の案内ポップアップも時計と同期して隠す。
+            if (route != null && !showRouteOptions && !showSearch && !mapBrowseMode && !mapBrowseMoving) {
+                val upcomingTurns = route!!.steps.drop(stepIdx).filter { isTurn(it) }.take(2)
+                Column(
+                    Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalAlignment = Alignment.End
+                ) {
+                    upcomingTurns.asReversed().forEachIndexed { index, turn ->
+                        val isNext = index == upcomingTurns.lastIndex
+                        val meters = (turn.along - myAlong).coerceAtLeast(0.0)
+                        val distance = if (meters >= 1000.0) "%.1fkm".format(meters / 1000.0)
+                            else "${((meters + 5.0) / 10.0).toInt() * 10}m"
+                        val arrow = when (turn.modifier) {
+                            "uturn" -> "↶"
+                            "sharp left" -> "↙"; "sharp right" -> "↘"
+                            "slight left" -> "↖"; "slight right" -> "↗"
+                            "left" -> "↰"; "right" -> "↱"
+                            else -> "↑"
+                        }
+                        Row(
+                            Modifier.widthIn(min = if (isNext) 174.dp else 154.dp)
+                                .height(54.dp)
+                                .background(Navy, RoundedCornerShape(5.dp))
+                                .border(2.dp, Color(0xFF73899B), RoundedCornerShape(5.dp))
+                                .clickable { Sfx.play(Sfx.CLICK); dismissedIdx = -1 }
+                                .padding(horizontal = if (isNext) 16.dp else 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Start
+                        ) {
+                            Text(arrow, color = Color(0xFF4FD8FF), fontSize = 29.sp, fontWeight = FontWeight.Black)
+                            Spacer(Modifier.width(if (isNext) 16.dp else 12.dp))
+                            Text(distance, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold,
+                                maxLines = 1)
+                        }
+                    }
+                }
+            }
+            if (mapBrowseMode && !showSearch && !showFacilityList && !showRouteOptions) {
+                // 施設リスト中は左半分の地図領域の中央、それ以外は全画面中央に表示。
+                // 施設リストが右半分を覆うため、見えている左半分の中央に十字を置く。
+                val crosshairModifier = if (showFacilityList) {
+                    Modifier.align(Alignment.CenterStart).fillMaxWidth(0.5f)
+                } else {
+                    Modifier.align(Alignment.Center).fillMaxWidth()
+                }
+                Box(crosshairModifier, contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(38.dp).background(Color(0xAA182536), CircleShape)
+                        .border(2.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
+                        Text("+", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Light)
+                    }
+                }
+            }
+            if (!mapBrowseMoving && mapBrowseMode && !showRouteOptions && !showSearch && !showFacilityList) {
+                val center = mapBrowseCenter ?: mv?.mapboxMap?.cameraState?.center
+                val offsetMeters = if (center != null && me != null) dist(me!!, center).toInt() else 0
+                val offsetLabel = if (offsetMeters >= 1000) "%.1fkm".format(offsetMeters / 1000.0) else "${offsetMeters}m"
+                Row(
+                    Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("現在地から $offsetLabel", color = Color.White, fontSize = 13.sp,
+                            modifier = Modifier.background(Color(0xCC182536), RoundedCornerShape(5.dp)).padding(horizontal = 8.dp, vertical = 4.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
+                            BrowseActionButton("登録", Color(0xFF7956B8), true) {
+                                browseSavePoint = center
+                                showBrowseSaveDialog = center != null
+                            }
+                            BrowseActionButton("周辺", Color(0xFFE28B32), true) {
+                                mapBrowseCenter = center
+                                searchStartsNearby = true
+                                showSearch = true
+                            }
+                            BrowseActionButton("経由地", Color(0xFF159B83), route != null) {
+                                val current = route
+                                val point = center
+                                if (current != null && point != null) {
+                                    val vias = current.vias.drop(arrivedVia) + (point to "地図上の経由地")
+                                    startRouteWithOptions(current.pts.last(), current.dest, vias, fromBrowse = true)
+                                }
+                            }
+                            BrowseActionButton("目的地", Color(0xFF2386D8), true) {
+                                center?.let { startRouteWithOptions(it, "地図上の地点", fromBrowse = true) }
+                            }
+                        }
+                    }
+                }
+                Box(
+                    Modifier.align(Alignment.TopEnd).padding(10.dp)
+                        .size(width = 54.dp, height = 46.dp)
+                        .background(Color(0xDD263548), RoundedCornerShape(7.dp))
+                        .border(1.dp, Color.White, RoundedCornerShape(7.dp))
+                        .clickable {
+                            Sfx.play(Sfx.CLICK)
+                            // ↩ボタンでも施設用十字と地図閲覧状態をまとめて解除する。
+                            clearFacilityMapBrowseState()
+                        },
+                    contentAlignment = Alignment.Center
+                ) { Text("↩", modifier = Modifier.offset(y = (-5).dp), color = Color.White, fontSize = 44.sp, fontWeight = FontWeight.Bold) }
+            }
+            if (mapBrowseMode || !mapBrowseMoving) {
+                val density = LocalDensity.current.density
+                val map = mv?.mapboxMap
+                val camera = map?.cameraState
+                val scaleTick = camTick
+                val latRad = Math.toRadians(camera?.center?.latitude() ?: 0.0)
+                // 画面上の100dpが地上で何mに相当するかをズーム・緯度から算出
+                val scaleMeters = if (camera != null) {
+                    (40075016.686 * kotlin.math.cos(latRad) * (100.0 * density) /
+                        (512.0 * Math.pow(2.0, camera.zoom))).roundToInt().coerceAtLeast(1)
+                } else 100
+                val scaleText = if (scaleMeters >= 1000) {
+                    if (scaleMeters % 1000 == 0) "${scaleMeters / 1000}km" else "%.1fkm".format(scaleMeters / 1000.0)
+                } else "${scaleMeters}m"
+                Column(
+                    Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 86.dp),
+                    horizontalAlignment = Alignment.Start,
+                    verticalArrangement = Arrangement.spacedBy(0.dp)
+                ) {
+                    // 渋滞情報はAPI接続前のUI。通常時・案内時とも同じ位置に表示.
+                    Column(Modifier.width(sideControlWidth).background(Color(0xE018202B), RoundedCornerShape(5.dp))
+                        .border(1.dp, Blue, RoundedCornerShape(5.dp)).padding(horizontal = 8.dp, vertical = 5.dp)) {
+                        Text("渋滞情報", color = Color(0xFF4FD8FF), fontSize = if (carHeadUnitDisplay) 15.sp else 13.sp, fontWeight = FontWeight.Bold)
+                        Text("情報なし", color = Color.LightGray, fontSize = if (carHeadUnitDisplay) 13.sp else 11.sp)
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    // 2D進行方向→3D進行方向→2D北向きを順番に切り替える独自コンパス。
+                    val compassIconRotation by animateFloatAsState(
+                        targetValue = when (mapOrientationMode) { 0 -> 0f; 1 -> 90f; else -> 180f },
+                        animationSpec = tween(420), label = "compass-mode-rotation"
+                    )
+                    Box(Modifier.width(sideControlWidth).height(30.dp)
+                        .background(Color(0xE018202B), RoundedCornerShape(3.dp))
+                        .clickable {
+                            Sfx.play(Sfx.CLICK)
+                            mapOrientationMode = (mapOrientationMode + 1) % 3
+                            val mapNow = mv?.mapboxMap
+                            if (mapNow != null) {
+                                val cameraNow = mapNow.cameraState
+                                val targetBearing = if (mapOrientationMode == 2) 0.0
+                                    else heading.takeIf { it >= 0.0 } ?: cameraNow.bearing
+                                val targetPitch = if (mapOrientationMode == 1) 55.0 else 0.0
+                                mapNow.easeTo(
+                                    CameraOptions.Builder().bearing(targetBearing).pitch(targetPitch).build(),
+                                    MapAnimationOptions.Builder().duration(650).build()
+                                )
+                                camTick++
+                            }
+                        },
+                        contentAlignment = Alignment.Center) {
+                        androidx.compose.foundation.Canvas(Modifier.width(if (carHeadUnitDisplay) 74.dp else 66.dp).height(if (carHeadUnitDisplay) 24.dp else 22.dp)
+                            .graphicsLayer { rotationZ = compassIconRotation }) {
+                            val cx = size.width / 2f
+                            val cy = size.height / 2f
+                            val rx = size.width * 0.43f
+                            val ry = size.height * 0.40f
+                            drawOval(Color(0xFF101820),
+                                topLeft = Offset(cx - rx, cy - ry),
+                                size = androidx.compose.ui.geometry.Size(rx * 2f, ry * 2f))
+                            drawOval(Color(0xFFB8C5D1),
+                                topLeft = Offset(cx - rx, cy - ry),
+                                size = androidx.compose.ui.geometry.Size(rx * 2f, ry * 2f),
+                                style = Stroke(width = 2.dp.toPx()))
+                            for (i in 0 until 32) {
+                                val angle = Math.toRadians(i * 11.25).toFloat()
+                                val factor = if (i % 4 == 0) 0.72f else 0.84f
+                                val x1 = cx + kotlin.math.sin(angle) * rx * factor
+                                val y1 = cy - kotlin.math.cos(angle) * ry * factor
+                                val x2 = cx + kotlin.math.sin(angle) * rx * 0.94f
+                                val y2 = cy - kotlin.math.cos(angle) * ry * 0.94f
+                                drawLine(Color(0xFFB8C5D1), Offset(x1, y1), Offset(x2, y2),
+                                    strokeWidth = if (i % 4 == 0) 1.5.dp.toPx() else 0.7.dp.toPx())
+                            }
+                            val bearing = Math.toRadians(camera?.bearing ?: 0.0).toFloat()
+                            val tip = Offset(cx + kotlin.math.sin(bearing) * rx * 0.72f,
+                                cy - kotlin.math.cos(bearing) * ry * 0.72f)
+                            val tail = Offset(cx - kotlin.math.sin(bearing) * rx * 0.42f,
+                                cy + kotlin.math.cos(bearing) * ry * 0.42f)
+                            drawLine(Color(0xFFFF4D45), Offset(cx, cy), tip, strokeWidth = 3.dp.toPx())
+                            drawLine(Color(0xFFE2E8EF), Offset(cx, cy), tail, strokeWidth = 2.dp.toPx())
+                            drawCircle(Color.White, radius = 2.dp.toPx(), center = Offset(cx, cy))
+                        }
+                        Text(when (mapOrientationMode) { 0 -> "2D"; 1 -> "3D"; else -> "N" },
+                            color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.align(Alignment.TopCenter).padding(top = 1.dp))
+                    }
+                    Spacer(Modifier.height(18.dp))
+                    ScaleMapButton("広域表示", -1, scaleMeters, onStep = {
+                        val m = mv?.mapboxMap
+                        if (m != null) {
+                            val cs = m.cameraState
+                            val lat = Math.toRadians(cs.center.latitude())
+                            val current = 40075016.686 * kotlin.math.cos(lat) * (100.0 * density) /
+                                (512.0 * Math.pow(2.0, cs.zoom))
+                            val target = current + 100.0
+                            val zoom = kotlin.math.ln((40075016.686 * kotlin.math.cos(lat) * (100.0 * density)) /
+                                (512.0 * target)) / kotlin.math.ln(2.0)
+                            m.setCamera(CameraOptions.Builder().zoom(zoom.coerceIn(1.0, 22.0)).build())
+                            camTick++
+                        }
+                    }, onLongStep = {
+                        val m = mv?.mapboxMap
+                        if (m != null) {
+                            val cs = m.cameraState
+                            val lat = Math.toRadians(cs.center.latitude())
+                            val current = 40075016.686 * kotlin.math.cos(lat) * (100.0 * density) /
+                                (512.0 * Math.pow(2.0, cs.zoom))
+                            val target = current + 200.0
+                            val zoom = kotlin.math.ln((40075016.686 * kotlin.math.cos(lat) * (100.0 * density)) /
+                                (512.0 * target)) / kotlin.math.ln(2.0)
+                            m.setCamera(CameraOptions.Builder().zoom(zoom.coerceIn(1.0, 22.0)).build())
+                            camTick++
+                        }
+                    })
+                    Spacer(Modifier.height(3.dp))
+                    Box(Modifier.width(sideControlWidth), contentAlignment = Alignment.Center) {
+                        Box(Modifier.width(68.dp).background(Color(0xD91A2029), RoundedCornerShape(4.dp))
+                            .border(1.dp, Color(0xFF8B9AA8), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 4.dp),
+                            contentAlignment = Alignment.Center) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(scaleText, color = Color.White, fontSize = if (carHeadUnitDisplay) 17.sp else 15.sp, fontWeight = FontWeight.Medium)
+                                androidx.compose.foundation.Canvas(Modifier.width(54.dp).height(7.dp)) {
+                                val y = size.height / 2f
+                                drawLine(Color.White, Offset(2.dp.toPx(), y), Offset(size.width - 2.dp.toPx(), y), 2.dp.toPx())
+                                drawLine(Color.White, Offset(2.dp.toPx(), 0f), Offset(2.dp.toPx(), size.height), 2.dp.toPx())
+                                drawLine(Color.White, Offset(size.width - 2.dp.toPx(), 0f), Offset(size.width - 2.dp.toPx(), size.height), 2.dp.toPx())
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(3.dp))
+                    ScaleMapButton("詳細表示", 1, scaleMeters, onStep = {
+                        val m = mv?.mapboxMap
+                        if (m != null) {
+                            val cs = m.cameraState
+                            val lat = Math.toRadians(cs.center.latitude())
+                            val current = 40075016.686 * kotlin.math.cos(lat) * (100.0 * density) /
+                                (512.0 * Math.pow(2.0, cs.zoom))
+                            val target = (current - 100.0).coerceAtLeast(10.0)
+                            val zoom = kotlin.math.ln((40075016.686 * kotlin.math.cos(lat) * (100.0 * density)) /
+                                (512.0 * target)) / kotlin.math.ln(2.0)
+                            m.setCamera(CameraOptions.Builder().zoom(zoom.coerceIn(1.0, 22.0)).build())
+                            camTick++
+                        }
+                    }, onLongStep = {
+                        val m = mv?.mapboxMap
+                        if (m != null) {
+                            val cs = m.cameraState
+                            val lat = Math.toRadians(cs.center.latitude())
+                            val current = 40075016.686 * kotlin.math.cos(lat) * (100.0 * density) /
+                                (512.0 * Math.pow(2.0, cs.zoom))
+                            val target = (current - 200.0).coerceAtLeast(10.0)
+                            val zoom = kotlin.math.ln((40075016.686 * kotlin.math.cos(lat) * (100.0 * density)) /
+                                (512.0 * target)) / kotlin.math.ln(2.0)
+                            m.setCamera(CameraOptions.Builder().zoom(zoom.coerceIn(1.0, 22.0)).build())
+                            camTick++
+                        }
+                    })
+                }
+            }            }
+    }
+
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         Row(Modifier.fillMaxWidth().fillMaxHeight(if (portraitDisplay) 0.50f else 1f)
             .padding(top = if (portraitDisplay) 52.dp else 0.dp)) {
-            Box(Modifier.weight(if (carHeadUnitDisplay && navPanelShow) 1.55f else 1f).fillMaxHeight().clipToBounds()) {
-                AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
-                    MapView(c).also { m ->
-                        mv = m
-                        attachMapDebugLogging(m)
-                        m.scalebar.enabled = false
-                        // Mapbox純正コンパスは独自コンパスUIと重なるため、生成時から無効化する。
-                        m.compass.enabled = false
-                        m.gestures.updateSettings { doubleTapToZoomInEnabled = false }
-                        // 地図とルート線を先に用意してから、現在地マーク(パック)を有効にする
-                        // (順番が逆だと、現在地マークがルート線の下に隠れることがある)
-                        applyStyle(m, isNight, route?.pts ?: emptyList(), if (lmSet.size == LM.size) null else lmSet) {
-                            // 画面サイズや表示先のDPIに左右されず、スマホと同じ100dp=約200mを基準にする。
-                            val initialLat = Math.toRadians(35.68)
-                            val mapDensity = c.resources.displayMetrics.density.toDouble()
-                            val initialZoom = kotlin.math.ln(
-                                (40075016.686 * kotlin.math.cos(initialLat) * (100.0 * mapDensity)) /
-                                    (512.0 * 200.0)
-                            ) / kotlin.math.ln(2.0)
-                            m.mapboxMap.setCamera(CameraOptions.Builder().zoom(initialZoom.coerceIn(1.0, 22.0)).build())
-                            m.location.setLocationProvider(FilteredLocationProvider(c))
-                            m.location.updateSettings {
-                                enabled = true
-                                puckBearingEnabled = true
-                                puckBearing = PuckBearing.COURSE
-                                locationPuck = alpineLocationPuck(ctx)
-                            }
-                            mapStyleTick++
-                        }
-                        m.location.addOnIndicatorPositionChangedListener { p ->
-                            val t = System.currentTimeMillis()
-                            val prev = me
-                            val movedM = if (prev != null) dist(prev, p) else Float.MAX_VALUE
-                            val elapsedSec = if (anchorMs > 0L) ((t - anchorMs) / 1000f).coerceAtLeast(0.1f) else 0f
-                            val measuredSpeed = if (anchor != null && elapsedSec > 0f) dist(anchor!!, p) / elapsedSec else 0f
-
-                            // GPSジッター対策: 停車中は大きめの移動閾値を設け、
-                            // 短時間の飛び値・異常な速度は採用しない。
-                            val likelyStationary = speedMps < 1.5f && measuredSpeed < 2.5f
-                            val minimumMoveMeters = if (likelyStationary) 5f else 4f
-                            val implausibleJump = prev != null && elapsedSec in 0.1f..5f && measuredSpeed > 45f
-
-                            if (prev != null && (movedM < minimumMoveMeters || implausibleJump)) {
-                                lastFixMs = t
-                                if (anchor == null || t - anchorMs >= 2500L) {
-                                    anchor = p
-                                    anchorMs = t
-                                }
-                            } else {
-                                val a = anchor
-                                if (a == null || t - anchorMs >= 2500L) {
-                                    anchor = p
-                                    anchorMs = t
-                                }
-                                if (prev != null && elapsedSec >= 1.5f && measuredSpeed < 45f) {
-                                    speedMps = speedMps * 0.75f + measuredSpeed * 0.25f
-                                }
-                                lastFixMs = t
-                                estimating = false
-                                me = p
-                                if (follow && !showRouteOptions) {
-                                    // ルート選択・IC変更プレビュー中は現在地追従で全体表示を上書きしない。
-                                    // EdgeInsetsは(top, left, bottom, right)。
-                                    // 施設リストが右半分を覆うため、右側に余白を確保する。
-                                    val rightInset = if (facilityListVisible.value) m.width.toDouble() * 0.5 else 0.0
-                                    m.mapboxMap.setCamera(CameraOptions.Builder().center(p)
-                                        .padding(navigationMapPadding(m, rightInset)).build())
-                                }
-                            }
-                        }
-                        m.location.addOnIndicatorBearingChangedListener { b ->
-                            val prevH = heading
-                            if (prevH >= 0 && angDiff(b, prevH) > 28.0) turningUntil = System.currentTimeMillis() + 500
-                            // 止まっている・ごく低速のときは、向きがぐるぐる回って見えるのを防ぐため更新しない
-                            if (speedMps > 1.2f) {
-                                heading = b
-                                if (follow && route != null && mapOrientationMode != 2) {
-                                    m.mapboxMap.easeTo(
-                                        CameraOptions.Builder().bearing(b)
-                                            .pitch(if (mapOrientationMode == 1) 55.0 else 0.0).build(),
-                                        MapAnimationOptions.Builder().duration(280).build()
-                                    )
-                                }
-                            }
-                        }
-                        // 地図ドラッグ中のCompose再描画を間引き、操作レスポンスを確保する。
-                        var lastMapOverlayUpdateMs = 0L
-                        m.gestures.addOnMoveListener(object : OnMoveListener {
-                            override fun onMoveBegin(d: MoveGestureDetector) {
-                                follow = false
-                                if (!showRouteOptions) mapBrowseMode = true
-                                mapBrowseMoving = true
-                            }
-                            // 座標に設置したピンを地図のパン操作中も追従させる。
-                            override fun onMove(d: MoveGestureDetector): Boolean {
-                                val nowMs = System.currentTimeMillis()
-                                if (nowMs - lastMapOverlayUpdateMs >= 40L) {
-                                    lastMapOverlayUpdateMs = nowMs
-                                    camTick++
-                                }
-                                return false
-                            }
-                            override fun onMoveEnd(d: MoveGestureDetector) {
-                                scope.launch {
-                                    var previous = m.mapboxMap.cameraState.center
-                                    repeat(10) {
-                                        delay(150)
-                                        val current = m.mapboxMap.cameraState.center
-                                        if (dist(previous, current) < 1.5f) {
-                                            mapBrowseCenter = current
-                                            mapBrowseTick++
-                                            camTick++
-                                            mapBrowseMoving = false
-                                            return@launch
-                                        }
-                                        previous = current
-                                    }
-                                    mapBrowseCenter = m.mapboxMap.cameraState.center
-                                    mapBrowseTick++
-                                    camTick++
-                                    mapBrowseMoving = false
-                                }
-                            }
-                        })
-                    }
-                })
-                // 目的地候補のピンは候補画面だけに表示し、ルート選択画面では全て消す。
-                if (!showRouteOptions) {
-                    // 検索リストの全件は維持し、地図上のピン描画だけ最大40件に制限する。
-                    // 大量の施設検索結果を一度にMapboxへ渡してUIが詰まるのを防ぐ。
-                    nearbyPins.take(40).forEach { candidate ->
-                        val candidateKey = "${candidate.point.longitude()},${candidate.point.latitude()}"
-                        MapPinFlag(mv, candidate.point, camTick, me,
-                            selected = candidateKey == focusedNearbyPinKey,
-                            parking = candidate.featureType == "osm_parking")
-                    }
-                } else if (showRouteOptions) {
-                    // ルート選択・乗り降りIC変更後プレビューでは、表示対象ルートの終点に目的地の旗を表示する。
-                    val previewRouteForFlag = selectedRoute ?: routeOptions.firstOrNull { it.kind == "推奨" } ?: routeOptions.firstOrNull()
-                    previewRouteForFlag?.pts?.lastOrNull()?.let { destination ->
-                        MapFlag(mv, destination, Color(0xFFE53935), null, camTick, me)
-                    }
-                }
-                // 目的地ピンは地図操作中も地理座標に追従させる。
-                // camTickをキーにカメラ移動のたびに画面座標を再計算する。
-                route?.let { rt ->
-                    MapFlag(mv, rt.pts.last(), Color(0xFFE53935), null, camTick, me)
-                    rt.steps.drop(stepIdx).firstOrNull { isTurn(it) }?.let { nextTurn ->
-                        MapTurnPointMarker(mv, nextTurn.loc, camTick, me)
-                    }
-                }
-                // 全国のIC/JCT/SA/PA名称を、ルートの有無や案内状態に関係なく地図の表示範囲から描画する。
-                val visibleMapFacilities = remember(mapHighwayFacilities, camTick, mapStyleTick, mv, me) {
-                    val view = mv
-                    val cameraState = runCatching { view?.mapboxMap?.cameraState }.getOrNull()
-                    if (view == null || cameraState == null) emptyList()
-                    else filterMapHighwayFacilitiesToViewport(
-                        facilities = mapHighwayFacilities,
-                        centerLongitude = cameraState.center.longitude(),
-                        centerLatitude = cameraState.center.latitude(),
-                        zoom = cameraState.zoom,
-                        widthPixels = view.width,
-                        heightPixels = view.height
-                    )
-                }
-                val selectedMapFacilityId = highwayFacilityLookup?.facilities
-                    ?.getOrNull(selectedHighwayFacilityIndex)?.facilityId
-                visibleMapFacilities.forEach { facility ->
-                    MapHighwayFacilityMarker(
-                        mv = mv,
-                        facility = facility,
-                        selected = facility.facilityId == selectedMapFacilityId,
-                        tick = camTick,
-                        gpsPoint = me,
-                        onClick = {
-                            val index = highwayFacilityLookup?.facilities
-                                ?.indexOfFirst { it.facilityId == facility.facilityId } ?: -1
-                            if (index >= 0) {
-                                Sfx.play(Sfx.CLICK)
-                                selectedHighwayFacilityIndex = index
-                            }
-                        }
-                    )
-                }
-                // 地図操作中は十字とズーム操作だけを残し、その他の地図UIを一時的に隠す。
-                if (!mapBrowseMoving) {
-                // MapView上には診断表示を置かず、親Boxの最前面に表示する
-                if (inTunnel) Box(Modifier.fillMaxSize().background(Color(0xAA000000)))
-                if (estimating) Image(
-                    painterResource(R.drawable.alpine_puck), null,
-                    Modifier.size(64.dp).align(Alignment.Center)
-                        .offset { IntOffset(0, (mv?.height ?: 0) * 15 / 100) }
-                )
-                route?.let { rt ->
-                    val t1 = camTick
-                    val t2 = me
-                    for ((i, v) in rt.vias.withIndex()) {
-                        if (i < arrivedVia) continue
-                        val num = if (rt.vias.size >= 2) (i + 2).toString() else null
-                        MapFlag(mv, v.first, Color(0xFFFFC107), num, t1, t2)
-                    }
-                }
-                val routeForEntry = routeOptions.firstOrNull { it.kind == selectedRoute?.kind }
-                    ?: routeOptions.firstOrNull { it.kind == "推奨" }
-                    ?: routeOptions.firstOrNull()
-                // 推奨ルートでも、実際に高速道路区間を通る場合だけ入口ICを表示する。
-                // 「推奨」というルート種別だけでは高速道路利用の根拠にしない。
-                // motorwayクラスが交差点属性に付かない場合でも、入口/出口ランプが
-                // ルートに含まれていれば高速利用ルートとして入口IC欄を表示する。
-                val usesHighway = routeForEntry?.steps?.any {
-                    it.highway || it.type == "on ramp" || it.type == "off ramp"
-                } == true
-                val showEntranceIcPanel = showRouteOptions && usesHighway
-                // 案内文の文字列だけで判定せず、確認済み入口座標と選択ルートを照合する。
-                val entranceIcName = if (showEntranceIcPanel) {
-                    if (icRoutePreview) selectedEntryIc?.name ?: verifiedEntranceIcName else verifiedEntranceIcName
-                } else null
-                if (showEntranceIcPanel) {
-                    Column(Modifier.align(Alignment.TopStart).zIndex(2f).padding(start = 8.dp, top = 8.dp)
-                        .widthIn(min = 220.dp, max = 340.dp).background(Color(0xFF078C32), RoundedCornerShape(5.dp))
-                        .border(2.dp, Color.White, RoundedCornerShape(5.dp)).padding(horizontal = 18.dp, vertical = 11.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(Modifier.background(Color.White).padding(horizontal = 18.dp, vertical = 1.dp)) {
-                            Text("入口", color = Color(0xFF075B25), fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        }
-                        Box(Modifier.heightIn(min = 31.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            if (!entranceIcName.isNullOrBlank()) {
-                                Text(entranceIcName, color = Color.White, fontSize = 23.sp,
-                                    fontWeight = FontWeight.Normal, maxLines = 2, textAlign = TextAlign.Center)
-                            }
-                        }
-                    }
-                }
-                Column(Modifier.align(Alignment.TopStart)
-                    .padding(start = 8.dp, top = if (showEntranceIcPanel) 112.dp else 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    // 時計を隠しても同じ42dpの領域を確保し、案内中の到着時刻・距離を動かさない。
-                    if (!portraitDisplay && !showRouteOptions && !showSearch && showClock && !mapBrowseMode) {
-                        Box(Modifier.width(if (carHeadUnitDisplay) 128.dp else 108.dp).height(if (carHeadUnitDisplay) 50.dp else 42.dp).background(Color(0xCC353535), RoundedCornerShape(7.dp))
-                            .clickable { Sfx.play(Sfx.CLICK); showClock = false }
-                            .padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
-                            Text(clock.format(Date(now)), color = Color.White, fontSize = if (carHeadUnitDisplay) 34.sp else 30.sp, fontWeight = FontWeight.Bold)
-                        }
-                    } else {
-                        // 時計非表示中も、時計と同じサイズの空き領域を維持する。
-                        Box(Modifier.width(if (carHeadUnitDisplay) 128.dp else 108.dp).height(if (carHeadUnitDisplay) 50.dp else 42.dp).clickable(enabled = !showClock && !showSearch && !showRouteOptions && !mapBrowseMode) {
-                            Sfx.play(Sfx.CLICK); showClock = true
-                        })
-                    }
-                    route?.let { r ->
-                        val remainVias = r.vias.drop(arrivedVia)
-                        val hasVia = remainVias.isNotEmpty()
-                        val toVia = hasVia && !showDest
-                        // 次の立ち寄り先(経由地 or 目的地)までの残り。区間ごとの距離・時間を積み上げる
-                        val legIdx = arrivedVia
-                        val startAlongOfLeg = (0 until legIdx).sumOf { r.legMeters.getOrElse(it) { 0.0 } }
-                        val legLenHere = r.legMeters.getOrElse(legIdx) { r.meters }
-                        val legSecHere = r.legSec.getOrElse(legIdx) { r.sec }
-                        val remToStop = if (toVia) (startAlongOfLeg + legLenHere - myAlong).coerceAtLeast(0.0)
-                            else (r.meters - myAlong).coerceAtLeast(0.0)
-                        val remSToStop = if (toVia) { if (legLenHere > 0) legSecHere * remToStop / legLenHere else 0.0 }
-                            else { if (r.meters > 0) r.sec * remToStop / r.meters else 0.0 }
-                        Column(Modifier.background(Navy, RoundedCornerShape(6.dp))
-                            .clickable { if (hasVia) { Sfx.play(Sfx.CLICK); showDest = !showDest } }.padding(8.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                FlagIcon(if (toVia) Color(0xFFFFC107) else Color(0xFFE53935), 22.dp)
-                                Spacer(Modifier.width(6.dp))
-                                Text(clock.format(Date(now + (remSToStop * 1000).toLong())),
-                                    color = Color(0xFF4FD8FF), fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                            }
-                            Text(if (remToStop >= 1000) "%.1fkm".format(remToStop / 1000) else "${remToStop.toInt()}m",
-                                color = Color(0xFFFFB020), fontSize = 18.sp)
-                        }
-                    }
-
-                }
-                }
-                // 地図を閲覧・移動している間は、右上の案内ポップアップも時計と同期して隠す。
-                if (route != null && !showRouteOptions && !showSearch && !mapBrowseMode && !mapBrowseMoving) {
-                    val upcomingTurns = route!!.steps.drop(stepIdx).filter { isTurn(it) }.take(2)
-                    Column(
-                        Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                        horizontalAlignment = Alignment.End
-                    ) {
-                        upcomingTurns.asReversed().forEachIndexed { index, turn ->
-                            val isNext = index == upcomingTurns.lastIndex
-                            val meters = (turn.along - myAlong).coerceAtLeast(0.0)
-                            val distance = if (meters >= 1000.0) "%.1fkm".format(meters / 1000.0)
-                                else "${((meters + 5.0) / 10.0).toInt() * 10}m"
-                            val arrow = when (turn.modifier) {
-                                "uturn" -> "↶"
-                                "sharp left" -> "↙"; "sharp right" -> "↘"
-                                "slight left" -> "↖"; "slight right" -> "↗"
-                                "left" -> "↰"; "right" -> "↱"
-                                else -> "↑"
-                            }
-                            Row(
-                                Modifier.widthIn(min = if (isNext) 174.dp else 154.dp)
-                                    .height(54.dp)
-                                    .background(Navy, RoundedCornerShape(5.dp))
-                                    .border(2.dp, Color(0xFF73899B), RoundedCornerShape(5.dp))
-                                    .clickable { Sfx.play(Sfx.CLICK); dismissedIdx = -1 }
-                                    .padding(horizontal = if (isNext) 16.dp else 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Start
-                            ) {
-                                Text(arrow, color = Color(0xFF4FD8FF), fontSize = 29.sp, fontWeight = FontWeight.Black)
-                                Spacer(Modifier.width(if (isNext) 16.dp else 12.dp))
-                                Text(distance, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold,
-                                    maxLines = 1)
-                            }
-                        }
-                    }
-                }
-                if (mapBrowseMode && !showSearch && !showFacilityList && !showRouteOptions) {
-                    // 施設リスト中は左半分の地図領域の中央、それ以外は全画面中央に表示。
-                    // 施設リストが右半分を覆うため、見えている左半分の中央に十字を置く。
-                    val crosshairModifier = if (showFacilityList) {
-                        Modifier.align(Alignment.CenterStart).fillMaxWidth(0.5f)
-                    } else {
-                        Modifier.align(Alignment.Center).fillMaxWidth()
-                    }
-                    Box(crosshairModifier, contentAlignment = Alignment.Center) {
-                        Box(Modifier.size(38.dp).background(Color(0xAA182536), CircleShape)
-                            .border(2.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
-                            Text("+", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Light)
-                        }
-                    }
-                }
-                if (!mapBrowseMoving && mapBrowseMode && !showRouteOptions && !showSearch && !showFacilityList) {
-                    val center = mapBrowseCenter ?: mv?.mapboxMap?.cameraState?.center
-                    val offsetMeters = if (center != null && me != null) dist(me!!, center).toInt() else 0
-                    val offsetLabel = if (offsetMeters >= 1000) "%.1fkm".format(offsetMeters / 1000.0) else "${offsetMeters}m"
-                    Row(
-                        Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.Bottom
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("現在地から $offsetLabel", color = Color.White, fontSize = 13.sp,
-                                modifier = Modifier.background(Color(0xCC182536), RoundedCornerShape(5.dp)).padding(horizontal = 8.dp, vertical = 4.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
-                                BrowseActionButton("登録", Color(0xFF7956B8), true) {
-                                    browseSavePoint = center
-                                    showBrowseSaveDialog = center != null
-                                }
-                                BrowseActionButton("周辺", Color(0xFFE28B32), true) {
-                                    mapBrowseCenter = center
-                                    searchStartsNearby = true
-                                    showSearch = true
-                                }
-                                BrowseActionButton("経由地", Color(0xFF159B83), route != null) {
-                                    val current = route
-                                    val point = center
-                                    if (current != null && point != null) {
-                                        val vias = current.vias.drop(arrivedVia) + (point to "地図上の経由地")
-                                        startRouteWithOptions(current.pts.last(), current.dest, vias, fromBrowse = true)
-                                    }
-                                }
-                                BrowseActionButton("目的地", Color(0xFF2386D8), true) {
-                                    center?.let { startRouteWithOptions(it, "地図上の地点", fromBrowse = true) }
-                                }
-                            }
-                        }
-                    }
-                    Box(
-                        Modifier.align(Alignment.TopEnd).padding(10.dp)
-                            .size(width = 54.dp, height = 46.dp)
-                            .background(Color(0xDD263548), RoundedCornerShape(7.dp))
-                            .border(1.dp, Color.White, RoundedCornerShape(7.dp))
-                            .clickable {
-                                Sfx.play(Sfx.CLICK)
-                                // ↩ボタンでも施設用十字と地図閲覧状態をまとめて解除する。
-                                clearFacilityMapBrowseState()
-                            },
-                        contentAlignment = Alignment.Center
-                    ) { Text("↩", modifier = Modifier.offset(y = (-5).dp), color = Color.White, fontSize = 44.sp, fontWeight = FontWeight.Bold) }
-                }
-                if (mapBrowseMode || !mapBrowseMoving) {
-                    val density = LocalDensity.current.density
-                    val map = mv?.mapboxMap
-                    val camera = map?.cameraState
-                    val scaleTick = camTick
-                    val latRad = Math.toRadians(camera?.center?.latitude() ?: 0.0)
-                    // 画面上の100dpが地上で何mに相当するかをズーム・緯度から算出
-                    val scaleMeters = if (camera != null) {
-                        (40075016.686 * kotlin.math.cos(latRad) * (100.0 * density) /
-                            (512.0 * Math.pow(2.0, camera.zoom))).roundToInt().coerceAtLeast(1)
-                    } else 100
-                    val scaleText = if (scaleMeters >= 1000) {
-                        if (scaleMeters % 1000 == 0) "${scaleMeters / 1000}km" else "%.1fkm".format(scaleMeters / 1000.0)
-                    } else "${scaleMeters}m"
-                    Column(
-                        Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 86.dp),
-                        horizontalAlignment = Alignment.Start,
-                        verticalArrangement = Arrangement.spacedBy(0.dp)
-                    ) {
-                        // 渋滞情報はAPI接続前のUI。通常時・案内時とも同じ位置に表示.
-                        Column(Modifier.width(sideControlWidth).background(Color(0xE018202B), RoundedCornerShape(5.dp))
-                            .border(1.dp, Blue, RoundedCornerShape(5.dp)).padding(horizontal = 8.dp, vertical = 5.dp)) {
-                            Text("渋滞情報", color = Color(0xFF4FD8FF), fontSize = if (carHeadUnitDisplay) 15.sp else 13.sp, fontWeight = FontWeight.Bold)
-                            Text("情報なし", color = Color.LightGray, fontSize = if (carHeadUnitDisplay) 13.sp else 11.sp)
-                        }
-                        Spacer(Modifier.height(12.dp))
-                        // 2D進行方向→3D進行方向→2D北向きを順番に切り替える独自コンパス。
-                        val compassIconRotation by animateFloatAsState(
-                            targetValue = when (mapOrientationMode) { 0 -> 0f; 1 -> 90f; else -> 180f },
-                            animationSpec = tween(420), label = "compass-mode-rotation"
-                        )
-                        Box(Modifier.width(sideControlWidth).height(30.dp)
-                            .background(Color(0xE018202B), RoundedCornerShape(3.dp))
-                            .clickable {
-                                Sfx.play(Sfx.CLICK)
-                                mapOrientationMode = (mapOrientationMode + 1) % 3
-                                val mapNow = mv?.mapboxMap
-                                if (mapNow != null) {
-                                    val cameraNow = mapNow.cameraState
-                                    val targetBearing = if (mapOrientationMode == 2) 0.0
-                                        else heading.takeIf { it >= 0.0 } ?: cameraNow.bearing
-                                    val targetPitch = if (mapOrientationMode == 1) 55.0 else 0.0
-                                    mapNow.easeTo(
-                                        CameraOptions.Builder().bearing(targetBearing).pitch(targetPitch).build(),
-                                        MapAnimationOptions.Builder().duration(650).build()
-                                    )
-                                    camTick++
-                                }
-                            },
-                            contentAlignment = Alignment.Center) {
-                            androidx.compose.foundation.Canvas(Modifier.width(if (carHeadUnitDisplay) 74.dp else 66.dp).height(if (carHeadUnitDisplay) 24.dp else 22.dp)
-                                .graphicsLayer { rotationZ = compassIconRotation }) {
-                                val cx = size.width / 2f
-                                val cy = size.height / 2f
-                                val rx = size.width * 0.43f
-                                val ry = size.height * 0.40f
-                                drawOval(Color(0xFF101820),
-                                    topLeft = Offset(cx - rx, cy - ry),
-                                    size = androidx.compose.ui.geometry.Size(rx * 2f, ry * 2f))
-                                drawOval(Color(0xFFB8C5D1),
-                                    topLeft = Offset(cx - rx, cy - ry),
-                                    size = androidx.compose.ui.geometry.Size(rx * 2f, ry * 2f),
-                                    style = Stroke(width = 2.dp.toPx()))
-                                for (i in 0 until 32) {
-                                    val angle = Math.toRadians(i * 11.25).toFloat()
-                                    val factor = if (i % 4 == 0) 0.72f else 0.84f
-                                    val x1 = cx + kotlin.math.sin(angle) * rx * factor
-                                    val y1 = cy - kotlin.math.cos(angle) * ry * factor
-                                    val x2 = cx + kotlin.math.sin(angle) * rx * 0.94f
-                                    val y2 = cy - kotlin.math.cos(angle) * ry * 0.94f
-                                    drawLine(Color(0xFFB8C5D1), Offset(x1, y1), Offset(x2, y2),
-                                        strokeWidth = if (i % 4 == 0) 1.5.dp.toPx() else 0.7.dp.toPx())
-                                }
-                                val bearing = Math.toRadians(camera?.bearing ?: 0.0).toFloat()
-                                val tip = Offset(cx + kotlin.math.sin(bearing) * rx * 0.72f,
-                                    cy - kotlin.math.cos(bearing) * ry * 0.72f)
-                                val tail = Offset(cx - kotlin.math.sin(bearing) * rx * 0.42f,
-                                    cy + kotlin.math.cos(bearing) * ry * 0.42f)
-                                drawLine(Color(0xFFFF4D45), Offset(cx, cy), tip, strokeWidth = 3.dp.toPx())
-                                drawLine(Color(0xFFE2E8EF), Offset(cx, cy), tail, strokeWidth = 2.dp.toPx())
-                                drawCircle(Color.White, radius = 2.dp.toPx(), center = Offset(cx, cy))
-                            }
-                            Text(when (mapOrientationMode) { 0 -> "2D"; 1 -> "3D"; else -> "N" },
-                                color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold,
-                                modifier = Modifier.align(Alignment.TopCenter).padding(top = 1.dp))
-                        }
-                        Spacer(Modifier.height(18.dp))
-                        ScaleMapButton("広域表示", -1, scaleMeters, onStep = {
-                            val m = mv?.mapboxMap
-                            if (m != null) {
-                                val cs = m.cameraState
-                                val lat = Math.toRadians(cs.center.latitude())
-                                val current = 40075016.686 * kotlin.math.cos(lat) * (100.0 * density) /
-                                    (512.0 * Math.pow(2.0, cs.zoom))
-                                val target = current + 100.0
-                                val zoom = kotlin.math.ln((40075016.686 * kotlin.math.cos(lat) * (100.0 * density)) /
-                                    (512.0 * target)) / kotlin.math.ln(2.0)
-                                m.setCamera(CameraOptions.Builder().zoom(zoom.coerceIn(1.0, 22.0)).build())
-                                camTick++
-                            }
-                        }, onLongStep = {
-                            val m = mv?.mapboxMap
-                            if (m != null) {
-                                val cs = m.cameraState
-                                val lat = Math.toRadians(cs.center.latitude())
-                                val current = 40075016.686 * kotlin.math.cos(lat) * (100.0 * density) /
-                                    (512.0 * Math.pow(2.0, cs.zoom))
-                                val target = current + 200.0
-                                val zoom = kotlin.math.ln((40075016.686 * kotlin.math.cos(lat) * (100.0 * density)) /
-                                    (512.0 * target)) / kotlin.math.ln(2.0)
-                                m.setCamera(CameraOptions.Builder().zoom(zoom.coerceIn(1.0, 22.0)).build())
-                                camTick++
-                            }
-                        })
-                        Spacer(Modifier.height(3.dp))
-                        Box(Modifier.width(sideControlWidth), contentAlignment = Alignment.Center) {
-                            Box(Modifier.width(68.dp).background(Color(0xD91A2029), RoundedCornerShape(4.dp))
-                                .border(1.dp, Color(0xFF8B9AA8), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 4.dp),
-                                contentAlignment = Alignment.Center) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(scaleText, color = Color.White, fontSize = if (carHeadUnitDisplay) 17.sp else 15.sp, fontWeight = FontWeight.Medium)
-                                    androidx.compose.foundation.Canvas(Modifier.width(54.dp).height(7.dp)) {
-                                    val y = size.height / 2f
-                                    drawLine(Color.White, Offset(2.dp.toPx(), y), Offset(size.width - 2.dp.toPx(), y), 2.dp.toPx())
-                                    drawLine(Color.White, Offset(2.dp.toPx(), 0f), Offset(2.dp.toPx(), size.height), 2.dp.toPx())
-                                    drawLine(Color.White, Offset(size.width - 2.dp.toPx(), 0f), Offset(size.width - 2.dp.toPx(), size.height), 2.dp.toPx())
-                                    }
-                                }
-                            }
-                        }
-                        Spacer(Modifier.height(3.dp))
-                        ScaleMapButton("詳細表示", 1, scaleMeters, onStep = {
-                            val m = mv?.mapboxMap
-                            if (m != null) {
-                                val cs = m.cameraState
-                                val lat = Math.toRadians(cs.center.latitude())
-                                val current = 40075016.686 * kotlin.math.cos(lat) * (100.0 * density) /
-                                    (512.0 * Math.pow(2.0, cs.zoom))
-                                val target = (current - 100.0).coerceAtLeast(10.0)
-                                val zoom = kotlin.math.ln((40075016.686 * kotlin.math.cos(lat) * (100.0 * density)) /
-                                    (512.0 * target)) / kotlin.math.ln(2.0)
-                                m.setCamera(CameraOptions.Builder().zoom(zoom.coerceIn(1.0, 22.0)).build())
-                                camTick++
-                            }
-                        }, onLongStep = {
-                            val m = mv?.mapboxMap
-                            if (m != null) {
-                                val cs = m.cameraState
-                                val lat = Math.toRadians(cs.center.latitude())
-                                val current = 40075016.686 * kotlin.math.cos(lat) * (100.0 * density) /
-                                    (512.0 * Math.pow(2.0, cs.zoom))
-                                val target = (current - 200.0).coerceAtLeast(10.0)
-                                val zoom = kotlin.math.ln((40075016.686 * kotlin.math.cos(lat) * (100.0 * density)) /
-                                    (512.0 * target)) / kotlin.math.ln(2.0)
-                                m.setCamera(CameraOptions.Builder().zoom(zoom.coerceIn(1.0, 22.0)).build())
-                                camTick++
-                            }
-                        })
-                    }
-                }            }
+            NavigationMapArea()
             val r = route
             val nextStep = r?.steps?.getOrNull(stepIdx)
             val dNext = if (nextStep != null && me != null) dist(me!!, nextStep.loc).toInt() else Int.MAX_VALUE
