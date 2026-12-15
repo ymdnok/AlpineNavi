@@ -274,7 +274,7 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
             }
             if (showSearchResults) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    CarLabel("検索結果 \${filtered.size}曲", 17.sp, colors.text2)
+                    CarLabel("検索結果 ${filtered.size}曲", 17.sp, colors.text2)
                     Row(Modifier.carClickable(RoundedCornerShape(8.dp), "キーボードに戻る") { showSearchResults = false }.padding(6.dp)) { CarLabel("キーボード", 16.sp, colors.focus) }
                 }
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -284,7 +284,7 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
                             .padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 CarLabel(track.title, 19.sp, colors.text, weight = FontWeight.Bold, maxLines = 1)
-                                CarLabel("\${track.artist} ・ \${track.album}", 15.sp, colors.text2, maxLines = 1)
+                                CarLabel("${track.artist} ・ ${track.album}", 15.sp, colors.text2, maxLines = 1)
                             }
                         }
                     }
