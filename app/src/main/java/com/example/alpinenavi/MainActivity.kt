@@ -2805,11 +2805,29 @@ private fun AlpineMainMenu(
                                     .border(if (carHeadUnitDisplay) 2.dp else 1.5.dp, accent, tileShape)
                                     .clickable {
                                         Sfx.play(Sfx.CLICK)
-                                        Toast.makeText(
-                                            ctx,
-                                            if (label == "開発中") "この機能は開発中です" else "$label の機能を準備しています",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
+                                        val targetSection = when (label) {
+                                            "Mirror Link" -> "MIRROR"
+                                            "Bluetooth AUDIO" -> "MUSIC"
+                                            "SD" -> "SD"
+                                            "電話帳" -> "PHONE"
+                                            else -> null
+                                        }
+                                        if (targetSection == null) {
+                                            Toast.makeText(ctx, "この機能は開発中です", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            // ALPICar bundles the native launcher alongside this navigation UI.
+                                            // Launch its real feature screen; the phone ALPINAVI keeps its legacy menu above.
+                                            runCatching {
+                                                ctx.startActivity(
+                                                    Intent().setClassName(
+                                                        ctx,
+                                                        "com.simoneluconi.betterauto.CarPreviewActivity"
+                                                    ).putExtra("alpicar_initial_section", targetSection)
+                                                )
+                                            }.onFailure {
+                                                Toast.makeText(ctx, "ALPICarの画面を開けませんでした", Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
                                     }
                                     .padding(8.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
