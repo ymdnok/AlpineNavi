@@ -1,5 +1,6 @@
 package com.simoneluconi.betterauto.ui.apps
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -95,5 +96,27 @@ private fun AudioHubTile(
             weight = FontWeight.Bold,
             textAlign = TextAlign.Center,
         )
+    }
+}
+
+
+/** Shared icon used by the remaining phone-app surfaces and the app rail. */
+@Composable
+fun AppIcon(icon: ImageBitmap, phone: Boolean, size: Int = 64) {
+    val colors = LocalCarColors.current
+    if (!phone) {
+        Image(icon, contentDescription = null, modifier = Modifier.size(size.dp).clip(RoundedCornerShape((size / 2).dp)))
+        return
+    }
+    Box(Modifier.size(size.dp)) {
+        Image(icon, contentDescription = null, modifier = Modifier.size(size.dp).clip(RoundedCornerShape((size / 4).dp)))
+        Box(
+            Modifier.align(Alignment.BottomEnd).size((size * 0.42f).dp)
+                .background(colors.surface2, RoundedCornerShape(50))
+                .padding((size * 0.08f).dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            CarIcon(CarIcons.Smartphone, colors.text, Modifier.fillMaxSize())
+        }
     }
 }
