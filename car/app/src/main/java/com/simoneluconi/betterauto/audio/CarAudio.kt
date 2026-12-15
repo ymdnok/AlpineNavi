@@ -3,6 +3,7 @@ package com.simoneluconi.betterauto.audio
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
+import android.media.projection.MediaProjection
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
@@ -60,6 +61,8 @@ object CarAudio {
     private var guidanceSink: AudioSink? = null
     private var shizuku: ShizukuCapture? = null
     private var shizukuGuidance: ShizukuCapture? = null
+    private var playbackCapture: PlaybackCapture? = null
+    private var playbackProjection: MediaProjection? = null
     private var prompts: NavPrompts? = null
     /** Shizuku failed during this car connection: use playback capture until the next one. */
     private var shizukuFailed = false
@@ -108,7 +111,7 @@ object CarAudio {
 
     /** The audio is moved to the car through Shizuku, so no capture consent is needed. */
     val movesAudio: Boolean
-        @Synchronized get() = shizuku != null
+        @Synchronized get() = shizuku != null || playbackCapture != null
 
     /** Told each time the way is chosen: true when a car is connected and the music stays on the phone (any thread). */
     @Volatile
@@ -221,6 +224,14 @@ object CarAudio {
     private const val SHIZUKU_RETRIES = 2
     private const val SHIZUKU_RETRY_MS = 1_500L
 
+    /** The Mirror Link projection is also the consented source for Android playback capture. */
+    @Synchronized
+    fun setPlaybackProjection(value: MediaProjection?) {
+        if (playbackProjection === value) return
+        playbackProjection = value
+        if (sink != null && shizuku == null) restart()
+    }
+
     @Synchronized
     fun setSink(value: AudioSink?) {
         // A new car audio channel is a new connection: allow auto-play again, and Shizuku another try
@@ -274,6 +285,8 @@ object CarAudio {
     private fun restart() {
         shizuku?.stop()
         shizuku = null
+        playbackCapture?.stop()
+        playbackCapture = null
         shizukuGuidance?.stop()
         shizukuGuidance = null
         stopPrompts()
@@ -288,9 +301,7 @@ object CarAudio {
         val state = ShizukuAudio.state(appContext)
         EventLog.log("Car audio: optional Shizuku router ${if (shizukuFailed) "disabled after failure" else state}")
         if (shizukuFailed || state != ShizukuAudio.State.READY) {
-            // No screen/audio-capture consent fallback: the music simply remains on the phone.
-            PhoneSpeakerMute.release(appContext)
-            onAudioOnPhone?.invoke(true)
+            startPlaybackCapture(mediaSink)
             return
         }
 
@@ -375,9 +386,41 @@ object CarAudio {
         shizukuFailed = true
         failed.stop()
         shizuku = null
-        PhoneSpeakerMute.release(appContext)
-        EventLog.log("Car audio: optional router unavailable; music stays on the phone")
-        onAudioOnPhone?.invoke(true)
+        startPlaybackCapture(currentSink)
+    }
+
+    /** Uses the same MediaProjection consent as Mirror Link; no second screen-capture prompt is needed. */
+    @Synchronized
+    private fun startPlaybackCapture(mediaSink: AudioSink) {
+        val projection = playbackProjection
+        if (projection == null) {
+            PhoneSpeakerMute.release(appContext)
+            EventLog.log("Car audio: Mirror Link capture permission is not active; media remains on the phone")
+            onAudioOnPhone?.invoke(true)
+            return
+        }
+        lateinit var capture: PlaybackCapture
+        capture = PlaybackCapture(
+            appContext, projection, mediaSink, carUsages(),
+            onStarted = {
+                PhoneSpeakerMute.engage(appContext)
+                EventLog.log("Car audio: Android playback capture is sending media to the car")
+                autoPlayOnce()
+                onAudioOnPhone?.invoke(false)
+            },
+            onFailed = {
+                synchronized(this) {
+                    if (playbackCapture === capture) {
+                        playbackCapture = null
+                        PhoneSpeakerMute.release(appContext)
+                        EventLog.log("Car audio: Android playback capture failed; media remains on the phone")
+                        onAudioOnPhone?.invoke(true)
+                    }
+                }
+            },
+        )
+        playbackCapture = capture
+        capture.start()
     }
 
     /** Like Android Auto: start the music once per connection, only when it really goes to the car. */
