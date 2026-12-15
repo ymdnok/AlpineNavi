@@ -225,6 +225,13 @@ class AudioSinkChannel(
     /** Silence matters only inside a stream (it keeps the car's timing); outside one [onPcm] drops it anyway. */
     override val wantsSilence: Boolean get() = streaming
 
+    /** Finish a directly synthesized guidance prompt after its last PCM chunk. */
+    fun finishAudio() {
+        if (media || !streaming) return
+        streaming = false
+        queue.add(StopStream(releaseFocus = true, idle = true))
+    }
+
     /** Capture thread: never blocks, only decides start/stop and queues PCM. */
     override fun onPcm(data: ByteArray, timestampUs: Long, silent: Boolean) {
         val now = timestampUs / 1000
