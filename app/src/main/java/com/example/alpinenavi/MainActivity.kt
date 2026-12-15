@@ -905,6 +905,9 @@ fun NaviScreenInner() {
         }
     }
     fun chooseRoute(r: Route, demo: Boolean = false) {
+        // デモ開始を先に確定し、残っているGPS更新が逸脱判定へ入らないようにする。
+        demoMode = demo
+        offSince = 0L
         mapBrowseMode = false
         mapBrowseCenter = null
         routeOptionsFromBrowse = false
@@ -912,7 +915,6 @@ fun NaviScreenInner() {
         resetRouteState()
         announceRouteStart(r)
         showRouteOptions = false
-        demoMode = demo
         if (demo) {
             estimating = true
             mv?.location?.updateSettings { enabled = false }
@@ -1054,22 +1056,51 @@ fun NaviScreenInner() {
             }) {
             highwayFacilityLoading = true
             try {
-                // ネットワークとルート全体の照合を伴う施設検索はIO側で実行する。
-                highwayFacilityLookup = withContext(Dispatchers.IO) {
-                    createHighwayFacilityProvider(ctx).findAlongRoute(selected)
+                // 端末内の全国IC/JCT・SA/PAデータを先に照合し、通信待ちの間も既存パネルへ表示する。
+                val localLookup = withContext(Dispatchers.IO) {
+                    HighwayFacilityRegistry(
+                        providers = listOf(
+                            MlItHighwayJointProvider(ctx),
+                            HighwayOrderedSapaProvider(ctx)
+                        )
+                    ).findAlongRoute(selected)
+                }
+                highwayFacilityLookup = localLookup
+
+                // OSMの応答が遅くても、ローカル施設一覧を消したりパネル表示を待たせたりしない。
+                val completeLookup = withContext(Dispatchers.IO) {
+                    kotlinx.coroutines.withTimeoutOrNull(45_000L) {
+                        createHighwayFacilityProvider(ctx).findAlongRoute(selected)
+                    }
+                }
+                if (completeLookup != null) {
+                    highwayFacilityLookup = completeLookup
+                } else if (localLookup.status != FacilityLookupStatus.AVAILABLE ||
+                    localLookup.facilities.isEmpty()
+                ) {
+                    highwayFacilityLookup = HighwayFacilityLookup(
+                        status = FacilityLookupStatus.FAILED,
+                        message = "追加の施設情報を取得できませんでした"
+                    )
                 }
                 if (highwayFacilityLookup?.status == FacilityLookupStatus.FAILED) {
-                    Log.w("HighwayOSM", highwayFacilityLookup?.message ?: "OpenStreetMap lookup failed")
+                    Log.w("HighwayOSM", highwayFacilityLookup?.message ?: "Highway facility lookup failed")
                 }
             } catch (error: Throwable) {
                 Log.e("HighwayOSM", "Facility lookup failed", error)
+                if (highwayFacilityLookup == null) {
+                    highwayFacilityLookup = HighwayFacilityLookup(
+                        status = FacilityLookupStatus.FAILED,
+                        message = error.message ?: "施設情報を取得できませんでした"
+                    )
+                }
             } finally {
                 highwayFacilityLoading = false
             }
         }
     }
 
-    LaunchedEffect(me) {
+    LaunchedEffect(me, demoMode) {
         val r = route ?: return@LaunchedEffect
         val p = me ?: return@LaunchedEffect
         // 曲がった直後の0.5秒は、位置の照合を休ませる(向きが落ち着くまで待つ)
@@ -1248,8 +1279,8 @@ fun NaviScreenInner() {
                 }
             }
         }
-        // デモ走行はルート上の仮想位置で進むため、GPS由来の逸脱判定・再探索を一切行わない。
-        if (currentDemoMode) {
+        // デモ走行はルート上の仮想位置だけで進む。GPS逸脱判定・再探索は実行しない。
+        if (demoMode || currentDemoMode) {
             offSince = 0L
         } else {
             val now2 = System.currentTimeMillis()
@@ -1333,8 +1364,8 @@ fun NaviScreenInner() {
     // 縦画面は通常時に地図を全画面化し、案内・施設一覧・全ルートプレビュー時だけ上下分割する。
     val portraitSplitLayout = portraitDisplay && !showFacilityList && (
         showRouteOptions || icRoutePreview ||
-            portraitHighwayModeActive ||
-            (navPanelShow && !mapBrowseMode && !mapBrowseMoving && !showSearch)
+            (!mapBrowseMode && !mapBrowseMoving && !showSearch &&
+                (portraitHighwayModeActive || navPanelShow))
         )
     // 全画面地図で目的地設定中だけ、現在地の進行方向先端から目的地へピンク線を表示。
     // 右パネル・ハイウェイモード・検索/メニュー画面では線を消す。
@@ -2255,7 +2286,7 @@ fun NaviScreenInner() {
             ) {
                 Box(
                     Modifier.width(108.dp).height(42.dp)
-                        .background(if (showClock) Color(0xCC353535) else Color.Transparent, RoundedCornerShape(7.dp))
+                        .background(if (showClock) Color(0x88353535) else Color.Transparent, RoundedCornerShape(7.dp))
                         .clickable { Sfx.play(Sfx.CLICK); showClock = !showClock },
                     contentAlignment = Alignment.Center
                 ) {
@@ -2269,7 +2300,7 @@ fun NaviScreenInner() {
                 Spacer(Modifier.width(6.dp))
                 Box(
                     Modifier.weight(1f).height(34.dp)
-                        .background(Color(0xE6292929), RoundedCornerShape(3.dp))
+                        .background(Color(0x99292929), RoundedCornerShape(3.dp))
                         .clickable { if (nowPlaying.isNotEmpty()) { Sfx.play(Sfx.CLICK); showSongOnBar = !showSongOnBar } }
                         .padding(horizontal = 10.dp),
                     contentAlignment = Alignment.Center
@@ -3186,15 +3217,15 @@ fun TurnMap(
                 Box(Modifier.fillMaxSize().offset(y = if (portraitDisplay) (-18).dp else (-48).dp),
                     contentAlignment = Alignment.Center) {
                     Box(Modifier.align(Alignment.Center)
-                        .size(if (portraitDisplay) 220.dp else if (carHeadUnitDisplay) 560.dp else 500.dp)
+                        .size(if (portraitDisplay) 280.dp else if (carHeadUnitDisplay) 560.dp else 500.dp)
                         .background(arrowGlow))
                     if (step.turnSignal) {
-                        Text("🚥", fontSize = if (portraitDisplay) 24.sp else if (carHeadUnitDisplay) 46.sp else 40.sp,
-                            modifier = Modifier.align(Alignment.TopCenter).padding(top = if (portraitDisplay) 20.dp else 2.dp))
+                        Text("🚥", fontSize = if (portraitDisplay) 32.sp else if (carHeadUnitDisplay) 46.sp else 40.sp,
+                            modifier = Modifier.align(Alignment.TopCenter).padding(top = if (portraitDisplay) 42.dp else 2.dp))
                     }
                     Text(direction,
                         color = guideColor,
-                        fontSize = if (portraitDisplay) 150.sp else if (carHeadUnitDisplay) 390.sp else 350.sp,
+                        fontSize = if (portraitDisplay) 190.sp else if (carHeadUnitDisplay) 390.sp else 350.sp,
                         fontWeight = FontWeight.Black,
                         maxLines = 1,
                         softWrap = false,
@@ -3212,7 +3243,7 @@ fun TurnMap(
                             drawStyle = Stroke(width = countdownStrokeWidth)
                         ),
                         color = guideColor,
-                        fontSize = if (portraitDisplay) { if (countdownLabel == "次") 68.sp else 80.sp } else if (countdownLabel == "次") 145.sp else 165.sp,
+                        fontSize = if (portraitDisplay) { if (countdownLabel == "次") 96.sp else 108.sp } else if (countdownLabel == "次") 145.sp else 165.sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Black,
                         modifier = Modifier.align(Alignment.Center)
@@ -3220,7 +3251,7 @@ fun TurnMap(
                     )
                     Text(countdownLabel,
                         color = androidx.compose.ui.graphics.lerp(guideColor, Color.White, 0.30f),
-                        fontSize = if (portraitDisplay) { if (countdownLabel == "次") 68.sp else 80.sp } else if (countdownLabel == "次") 145.sp else 165.sp,
+                        fontSize = if (portraitDisplay) { if (countdownLabel == "次") 96.sp else 108.sp } else if (countdownLabel == "次") 145.sp else 165.sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Black,
                         modifier = Modifier.align(Alignment.Center)
@@ -4574,7 +4605,7 @@ private fun AlpineSearchPanel(
         } else RoundedCornerShape(10.dp)
         Column(
             (if (page in setOf("results", "nearby_results")) {
-                if (portraitDisplay) Modifier.fillMaxWidth().fillMaxHeight(0.50f).align(Alignment.TopCenter).clipToBounds()
+                if (maxHeight > maxWidth) Modifier.fillMaxWidth().fillMaxHeight(0.50f).align(Alignment.TopCenter).clipToBounds()
                 else Modifier.fillMaxWidth(if (carHeadUnitDisplay) 0.44f else 0.50f).fillMaxHeight().align(Alignment.CenterEnd).clipToBounds()
             } else if (page == "saved_keyboard") {
                 Modifier.fillMaxSize()
