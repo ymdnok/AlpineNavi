@@ -1,0 +1,122 @@
+package com.simoneluconi.betterauto.ui.apps
+
+import android.Manifest
+import android.content.ContentUris
+import android.media.MediaPlayer
+import android.os.Build
+import android.provider.MediaStore
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import android.content.pm.PackageManager
+import com.simoneluconi.betterauto.ui.CarIcon
+import com.simoneluconi.betterauto.ui.CarIcons
+import com.simoneluconi.betterauto.ui.CarLabel
+import com.simoneluconi.betterauto.ui.carClickable
+import com.simoneluconi.betterauto.ui.theme.LocalCarColors
+
+private data class SdTrack(val id: Long, val title: String, val artist: String, val album: String)
+
+@Composable
+fun SdAudioScreen(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val colors = LocalCarColors.current
+    val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
+    var granted by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED) }
+    var tracks by remember { mutableStateOf(emptyList<SdTrack>()) }
+    var playingId by remember { mutableStateOf<Long?>(null) }
+    var playingTitle by remember { mutableStateOf("SD") }
+    var player by remember { mutableStateOf<MediaPlayer?>(null) }
+    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
+
+    DisposableEffect(Unit) { onDispose { player?.release(); player = null } }
+    LaunchedEffect(granted) {
+        if (!granted) return@LaunchedEffect
+        val result = with(androidx.compose.ui.platform.LocalContext.current) { emptyList<SdTrack>() }
+        @Suppress("UNUSED_VARIABLE") val unused = result
+        val found = mutableListOf<SdTrack>()
+        val projection = arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE, MediaStore.Audio.Media.ARTIST, MediaStore.Audio.Media.ALBUM)
+        context.contentResolver.query(
+            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, projection, "${MediaStore.Audio.Media.IS_MUSIC} != 0",
+            null, "${MediaStore.Audio.Media.DATE_ADDED} DESC"
+        )?.use { cursor ->
+            val idCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
+            val titleCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
+            val artistCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
+            val albumCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
+            while (cursor.moveToNext()) found += SdTrack(cursor.getLong(idCol), cursor.getString(titleCol) ?: "", cursor.getString(artistCol) ?: "", cursor.getString(albumCol) ?: "")
+        }
+        tracks = found
+    }
+
+    Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(Modifier.fillMaxWidth().background(colors.surface, RoundedCornerShape(18.dp)).padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                CarLabel("SD", 17.sp, colors.text2, weight = FontWeight.Bold)
+                CarLabel(playingTitle, 25.sp, colors.text, weight = FontWeight.ExtraBold, maxLines = 1)
+                CarLabel(tracks.firstOrNull { it.id == playingId }?.artist ?: "", 17.sp, colors.text2, maxLines = 1)
+            }
+            CarIcon(if (player?.isPlaying == true) CarIcons.Pause else CarIcons.Play, colors.text, Modifier.size(48.dp).carClickable(RoundedCornerShape(50), "再生/停止") {
+                player?.let { if (it.isPlaying) it.pause() else it.start() }
+            })
+        }
+        if (!granted) {
+            CarLabel("音楽ファイルへのアクセスを許可してください", 20.sp, colors.text)
+            androidx.compose.material3.Button(onClick = { request.launch(permission) }) { CarLabel("許可する", 18.sp, colors.text) }
+        } else if (tracks.isEmpty()) {
+            CarLabel("SDカード内に音楽ファイルがありません", 20.sp, colors.text2)
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(tracks, key = { it.id }) { track ->
+                    Row(
+                        Modifier.fillMaxWidth().background(if (playingId == track.id) colors.focus.copy(alpha = .2f) else colors.surface, RoundedCornerShape(14.dp))
+                            .carClickable(RoundedCornerShape(14.dp), track.title) {
+                                runCatching {
+                                    player?.release()
+                                    val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, track.id)
+                                    player = MediaPlayer().apply {
+                                        setDataSource(context, uri)
+                                        setOnCompletionListener { playingId = null }
+                                        prepare()
+                                        start()
+                                    }
+                                    playingId = track.id
+                                    playingTitle = track.title
+                                }
+                            }.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            CarLabel(track.title, 19.sp, colors.text, weight = FontWeight.Bold, maxLines = 1)
+                            CarLabel(track.artist, 15.sp, colors.text2, maxLines = 1)
+                        }
+                        if (playingId == track.id) CarIcon(CarIcons.Pause, colors.focus, Modifier.padding(start = 8.dp))
+                    }
+                }
+            }
+        }
+    }
+}
