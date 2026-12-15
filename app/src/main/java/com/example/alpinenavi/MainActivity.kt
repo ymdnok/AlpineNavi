@@ -1928,7 +1928,7 @@ fun NaviScreenInner() {
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        BoxWithConstraints(Modifier.fillMaxWidth().fillMaxHeight(if (portraitSplitLayout) 0.50f else 1f)
+        BoxWithConstraints(Modifier.fillMaxWidth().fillMaxHeight(1f)
             .padding(top = if (portraitDisplay) 52.dp else 0.dp)) {
             val portraitPanelHeight = maxHeight * 0.50f
             val landscapeMapFraction = if (carHeadUnitDisplay && navPanelShow) 1.55f / 2.55f else 0.50f
