@@ -4384,16 +4384,39 @@ private fun AlpineSearchPanel(
     }
     @Composable
     fun keyboard(numbers: Boolean = false, modifier: Modifier = Modifier) {
-        // 検索画面内の利用可能な高さを行ごとに均等配分し、スクロールなしで全キーを表示する。
-        val rows = if (numbers) {
-            listOf(
+        // 縦画面の検索かな入力はスマートフォン標準の12キー配列にする。
+        // 横画面は従来の5行×10列を維持し、登録地点用キーボードにも影響させない。
+        val kana12Rows = listOf(
+            listOf("あ", "か", "さ"),
+            listOf("た", "な", "は"),
+            listOf("ま", "や", "ら"),
+            listOf("わ", "記号", "空白")
+        )
+        val kana12Values = mapOf(
+            "あ" to listOf("あ", "い", "う", "え", "お"),
+            "か" to listOf("か", "き", "く", "け", "こ"),
+            "さ" to listOf("さ", "し", "す", "せ", "そ"),
+            "た" to listOf("た", "ち", "つ", "て", "と"),
+            "な" to listOf("な", "に", "ぬ", "ね", "の"),
+            "は" to listOf("は", "ひ", "ふ", "へ", "ほ"),
+            "ま" to listOf("ま", "み", "む", "め", "も"),
+            "や" to listOf("や", "ゆ", "よ"),
+            "ら" to listOf("ら", "り", "る", "れ", "ろ"),
+            "わ" to listOf("わ", "を", "ん", "ー"),
+            "記号" to listOf("、", "。", "？", "！", "・")
+        )
+        var lastKanaKey by remember { mutableStateOf("") }
+        var lastKanaTapMs by remember { mutableStateOf(0L) }
+        var lastKanaCycleIndex by remember { mutableIntStateOf(0) }
+        val rows = when {
+            numbers -> listOf(
                 listOf("1", "2", "3"),
                 listOf("4", "5", "6"),
                 listOf("7", "8", "9"),
                 listOf("クリア", "0", "⌫")
             )
-        } else {
-            kanaGrid.chunked(10)
+            portraitDisplay -> kana12Rows
+            else -> kanaGrid.chunked(10)
         }
         Column(modifier.fillMaxWidth()) {
             rows.forEach { rowKeys ->
@@ -4408,6 +4431,28 @@ private fun AlpineSearchPanel(
                                         "クリア" -> ""
                                         else -> query + key
                                     }
+                                } else if (portraitDisplay) {
+                                    when (key) {
+                                        "空白" -> {
+                                            query += " "
+                                            lastKanaKey = ""
+                                        }
+                                        else -> {
+                                            val values = kana12Values[key].orEmpty()
+                                            if (values.isNotEmpty()) {
+                                                val tappedAt = System.currentTimeMillis()
+                                                if (lastKanaKey == key && tappedAt - lastKanaTapMs < 700L && query.isNotEmpty()) {
+                                                    lastKanaCycleIndex = (lastKanaCycleIndex + 1) % values.size
+                                                    query = query.dropLast(1) + values[lastKanaCycleIndex]
+                                                } else {
+                                                    lastKanaCycleIndex = 0
+                                                    query += values.first()
+                                                }
+                                                lastKanaKey = key
+                                                lastKanaTapMs = tappedAt
+                                            }
+                                        }
+                                    }
                                 } else {
                                     when (key) {
                                         "小" -> query = applyKanaModifier(query, "小")
@@ -4418,10 +4463,18 @@ private fun AlpineSearchPanel(
                                     }
                                 }
                             },
-                            modifier = Modifier.weight(1f).fillMaxHeight().padding(1.dp)
+                            modifier = Modifier.weight(1f).fillMaxHeight().padding(2.dp)
                                 .background(if (numbers) Color(0xA8263342) else Color(0xA81B2735))
                         ) {
-                            Text(key, color = Color.White, fontSize = if (numbers) 22.sp else 15.sp)
+                            if (!numbers && portraitDisplay) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(key, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                                    Text(kana12Values[key]?.joinToString("") ?: if (key == "空白") "space" else "記号",
+                                        color = Color(0xFFB8C5D1), fontSize = 9.sp, maxLines = 1)
+                                }
+                            } else {
+                                Text(key, color = Color.White, fontSize = if (numbers) 22.sp else 15.sp)
+                            }
                         }
                     }
                 }
@@ -4438,7 +4491,7 @@ private fun AlpineSearchPanel(
                     ) { Text("完了", color = Color.White) }
                 } else {
                     TextButton(
-                        onClick = { Sfx.play(Sfx.CLICK); query = query.dropLast(1) },
+                        onClick = { Sfx.play(Sfx.CLICK); query = query.dropLast(1); lastKanaKey = "" },
                         modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xA8303B49))
                     ) { Text("一文字削除", color = Color.White) }
                     Row(Modifier.weight(1f).fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -4446,6 +4499,7 @@ private fun AlpineSearchPanel(
                             TextButton(
                                 onClick = {
                                     Sfx.play(Sfx.CLICK)
+                                    lastKanaKey = ""
                                     when (key) {
                                         "小" -> query = applyKanaModifier(query, "小")
                                         "゛" -> query = applyKanaModifier(query, "゛")
