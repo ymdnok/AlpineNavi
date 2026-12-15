@@ -3081,6 +3081,7 @@ fun TurnMap(
     val arrowGlow = Brush.radialGradient(
         colors = listOf(guideColor.copy(alpha = 0.38f), guideColor.copy(alpha = 0.16f), Color.Transparent)
     )
+    val countdownStrokeWidth = with(LocalDensity.current) { 4.dp.toPx() }
     Box(
         Modifier.fillMaxSize()
             .background(Color.Black)
@@ -3135,7 +3136,7 @@ fun TurnMap(
                     // 文字の塗りは背景になじむ暗い色、縁取りは距離に応じた案内色。
                     Text(countdownLabel,
                         style = androidx.compose.ui.text.TextStyle(
-                            drawStyle = Stroke(width = 4.dp.toPx())
+                            drawStyle = Stroke(width = countdownStrokeWidth)
                         ),
                         color = guideColor,
                         fontSize = if (portraitDisplay) { if (countdownLabel == "次") 48.sp else 58.sp } else if (countdownLabel == "次") 145.sp else 165.sp,
