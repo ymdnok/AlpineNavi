@@ -175,6 +175,17 @@ class AapTls(pem: Collection<String>) {
         fun selfSigned(context: Context): Boolean? =
             runCatching { isSelfSigned(findIdentity(assetPems(context)).second.first()) }.getOrNull()
 
+        /** Public certificate metadata only; safe for the diagnostic log (never includes the private key). */
+        fun describePhoneIdentity(context: Context): String = runCatching {
+            val leaf = findIdentity(assetPems(context)).second.first()
+            val fingerprint = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(leaf.encoded)
+                .joinToString(":") { "%02X".format(it) }
+            "subject=${leaf.subjectX500Principal.name}, issuer=${leaf.issuerX500Principal.name}, " +
+                "validFrom=${leaf.notBefore.toInstant()}, validUntil=${leaf.notAfter.toInstant()}, " +
+                "selfSigned=${isSelfSigned(leaf)}, sha256=$fingerprint"
+        }.getOrElse { "unavailable: ${it.message ?: it.javaClass.simpleName}" }
+
         internal fun isSelfSigned(cert: X509Certificate): Boolean =
             cert.issuerX500Principal == cert.subjectX500Principal && runCatching { cert.verify(cert.publicKey) }.isSuccess
 
