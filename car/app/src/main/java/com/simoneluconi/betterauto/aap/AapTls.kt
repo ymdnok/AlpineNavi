@@ -27,8 +27,9 @@ import javax.net.ssl.X509TrustManager
  * the client (aasdk calls SSL_set_connect_state). Handshake records travel in
  * MESSAGE_ENCAPSULATED_SSL, afterwards every encrypted frame holds TLS records.
  *
- * Certificate: the PEM files in assets/, found by content (a self-signed one for development).
- * aasdk-based head units do not verify it (SSL_VERIFY_NONE); factory head units do.
+ * Certificate: the PEM files in assets/, found by content. The bundled identity is the public
+ * Google Automotive Link certificate used by aasdk and Gearslip for head-unit compatibility.
+ * Its matching private key is public in that upstream project; this is not an app-signing certificate.
  */
 class AapTls(pem: Collection<String>) {
     private val engine: SSLEngine
