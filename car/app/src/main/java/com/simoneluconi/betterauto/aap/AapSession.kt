@@ -168,11 +168,16 @@ class AapSession(
 
     private fun onAuthComplete(auth: AuthResponse) {
         EventLog.log("AUTH_COMPLETE, status ${auth.status}")
-        // A head unit that checks the phone certificate says so here, before anything else
-        ConnectionProblem.ofAuthStatus(auth.status)?.let { problem ->
+        // Do not continue service discovery after the head unit rejected our TLS identity.
+        // Factory head units report certificate rejection here; continuing used to make the
+        // phone look connected even though the car would never open the projection.
+        val problem = ConnectionProblem.ofAuthStatus(auth.status)
+        if (problem != null) {
             val name = MessageStatus.forNumber(auth.status)?.name ?: "unknown status"
             EventLog.log("The head unit rejected the authentication: $name (${auth.status}), $problem")
             report(problem, auth.status)
+            running = false
+            return
         }
         val request = ServiceDiscoveryRequest.newBuilder()
             .setLabelText("BetterAuto")
