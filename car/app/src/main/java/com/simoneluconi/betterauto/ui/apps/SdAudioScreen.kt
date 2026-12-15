@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -55,8 +56,6 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
     DisposableEffect(Unit) { onDispose { player?.release(); player = null } }
     LaunchedEffect(granted) {
         if (!granted) return@LaunchedEffect
-        val result = with(androidx.compose.ui.platform.LocalContext.current) { emptyList<SdTrack>() }
-        @Suppress("UNUSED_VARIABLE") val unused = result
         val found = mutableListOf<SdTrack>()
         val projection = arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE, MediaStore.Audio.Media.ARTIST, MediaStore.Audio.Media.ALBUM)
         context.contentResolver.query(
