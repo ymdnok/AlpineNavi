@@ -205,6 +205,8 @@ fun CarAudioHome(onNavi: () -> Unit) {
         }
     }
 
+}
+
 @Composable
 private fun SourceTile(label: String, logo: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Column(
