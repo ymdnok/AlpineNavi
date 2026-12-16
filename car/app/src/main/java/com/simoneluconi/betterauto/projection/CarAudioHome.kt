@@ -38,12 +38,12 @@ private enum class AudioPage(val label: String) {
 
 /** ALPICar-only AUDIO surface. It deliberately does not compose Better Auto's LauncherRoot/screens. */
 @Composable
-fun CarAudioHome(onNavi: () -> Unit) {
+fun CarAudioHome(onNavi: () -> Unit, initialSection: String? = null) {
     val context = LocalContext.current
     var page by remember { mutableStateOf(AudioPage.SOURCE) }
     val requestedSection = CarAudioPanelBridge.section
-    LaunchedEffect(requestedSection) {
-        page = when (requestedSection) {
+    LaunchedEffect(requestedSection, initialSection) {
+        page = when (initialSection ?: requestedSection) {
             "MIRROR" -> AudioPage.MIRROR
             "MUSIC" -> AudioPage.BLUETOOTH
             "SD" -> AudioPage.SD
