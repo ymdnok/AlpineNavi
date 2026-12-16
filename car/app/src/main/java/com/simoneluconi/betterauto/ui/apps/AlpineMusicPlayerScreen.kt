@@ -50,8 +50,6 @@ fun AlpineMusicPlayerScreen(
     onRepeat: () -> Unit,
     onShuffle: () -> Unit,
     onSearch: () -> Unit,
-    onPrevious: () -> Unit,
-    onNext: () -> Unit,
 ) {
     var clock by remember { mutableStateOf(SimpleDateFormat("H:mm", Locale.JAPAN).format(Date())) }
     LaunchedEffect(Unit) {
