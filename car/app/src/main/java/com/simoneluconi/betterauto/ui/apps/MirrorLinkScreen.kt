@@ -33,7 +33,7 @@ import com.simoneluconi.betterauto.settings.LauncherSettings
 import com.simoneluconi.betterauto.settings.Section
 
 @Composable
-fun MirrorLinkScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
+fun MirrorLinkScreen(settings: LauncherSettings, modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
     val context = LocalContext.current
     var showClock by remember { mutableStateOf(true) }
     var now by remember { mutableStateOf(SimpleDateFormat("H:mm", Locale.getDefault()).format(Date())) }
@@ -44,8 +44,10 @@ fun MirrorLinkScreen(settings: LauncherSettings, modifier: Modifier = Modifier) 
         if (phase == "stopped") settings.setSection(Section.APPS)
     }
     BackHandler {
-        MirrorLinkCapture.stop(context)
-        settings.setSection(Section.APPS)
+        if (onBack != null) onBack() else {
+            MirrorLinkCapture.stop(context)
+            settings.setSection(Section.APPS)
+        }
     }
     Box(modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
         frame?.let {
