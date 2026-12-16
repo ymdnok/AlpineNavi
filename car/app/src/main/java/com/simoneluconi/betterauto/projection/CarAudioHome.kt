@@ -123,13 +123,48 @@ fun CarAudioHome(onNavi: () -> Unit) {
                         color = Color.LightGray, fontSize = 15.sp)
                 }
                 AudioPage.MIRROR -> {
-                    if (mirrorFrame != null) {
-                        Image(mirrorFrame!!.asImageBitmap(), "Mirror Link", Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
-                    } else {
-                        Box(Modifier.fillMaxWidth().weight(1f).background(Color.Black), contentAlignment = Alignment.Center) {
-                            Text(if (mirrorPhase == "stopped") "Mirror Link は停止中です" else "スマートフォンの画面接続を待っています",
-                                color = AlpineWhite, fontSize = 20.sp)
+                    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (mirrorFrame != null) {
+                            Image(
+                                mirrorFrame!!.asImageBitmap(),
+                                "Mirror Link",
+                                Modifier.fillMaxWidth().weight(1f),
+                                contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                            )
+                        } else {
+                            Box(
+                                Modifier.fillMaxWidth().weight(1f).background(Color.Black),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    when (mirrorPhase) {
+                                        "requesting" -> "画面共有の許可を確認しています"
+                                        "active" -> "画面を取得しています"
+                                        "stopped" -> "Mirror Link は停止中です"
+                                        else -> "スマートフォンの画面を車載画面に表示します"
+                                    },
+                                    color = AlpineWhite,
+                                    fontSize = 20.sp
+                                )
+                            }
                         }
+                        Spacer(Modifier.height(14.dp))
+                        AudioControl(
+                            if (mirrorPhase == "active") "画面共有を停止" else if (mirrorPhase == "requesting") "許可確認中…" else "画面共有を開始"
+                        ) {
+                            if (mirrorPhase == "active") MirrorLinkCapture.stop(context)
+                            else if (mirrorPhase != "requesting") MirrorLinkCapture.request(context)
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            when (mirrorPhase) {
+                                "active" -> "接続中：スマートフォンの画面と音声を車載器へ送信中"
+                                "requesting" -> "スマートフォン側で画面共有を許可してください"
+                                else -> "開始するとAndroidの画面共有許可が表示されます"
+                            },
+                            color = Color.LightGray,
+                            fontSize = 14.sp
+                        )
                     }
                 }
                 AudioPage.SD -> {
