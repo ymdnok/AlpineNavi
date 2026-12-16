@@ -8,8 +8,12 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -29,6 +33,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
@@ -51,6 +58,7 @@ import androidx.compose.ui.platform.LocalView
 import com.simoneluconi.betterauto.ui.CarTargets
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simoneluconi.betterauto.car.CarState
 import com.simoneluconi.betterauto.car.Edges
@@ -425,9 +433,8 @@ private fun LauncherContent(focus: LauncherFocus?, insets: PaddingValues, onExit
                     if (event.key != Key.Back && event.key != Key.Escape) return@onKeyEvent false
                     if (event.type == KeyEventType.KeyUp) {
                         if (onExit != null) {
-                            // In the projected AUDIO panel, Back returns from a feature to the six-tile hub,
-                            // then leaves the panel for the original NAVI screen.
-                            if (section == Section.APPS) onExit() else settings.setSection(Section.APPS)
+                            // In ALPICar AUDIO, Back always returns to the AUDIO source panel.
+                            onExit()
                         } else if (section != Section.HOME) {
                             // The notifications are a detour: back to where the driver came from; elsewhere, home
                             if (section == Section.NOTIFICATIONS) settings.closeNotifications() else settings.setSection(Section.HOME)
@@ -451,7 +458,7 @@ private fun LauncherContent(focus: LauncherFocus?, insets: PaddingValues, onExit
                         CarZones.leaving()
                         runCatching { railFocus.requestFocus() }
                     },
-                ) { MainArea(section, settings, mod, full = fullApp || section == Section.MIRROR) }
+                ) { MainArea(section, settings, mod, full = onExit != null || fullApp || section == Section.MIRROR, onExit = onExit) }
             }
             val rail = @Composable { vertical: Boolean ->
                 Box(Modifier.onFocusChanged { railHasFocus = it.hasFocus }) {
@@ -462,6 +469,9 @@ private fun LauncherContent(focus: LauncherFocus?, insets: PaddingValues, onExit
             if (current != null) {
                 // The call takes the whole screen, so the knob only moves between its buttons
                 CallScreen(current, callFocus, Modifier.fillMaxSize())
+            } else if (onExit != null) {
+                // AUDIO feature pages hide Better Auto's rail and status UI; the feature owns the full screen.
+                main(Modifier.fillMaxSize())
             } else if (left) {
                 // The bar left out on the whole screen; the screen stays the same composable (the app's picture kept)
                 Row(Modifier.fillMaxSize()) {
@@ -485,7 +495,19 @@ private fun LauncherContent(focus: LauncherFocus?, insets: PaddingValues, onExit
                 }
                 wasArranging = arranging
             }
-            if (current == null) {
+            if (onExit != null && current == null) {
+                Box(
+                    Modifier.align(Alignment.TopStart).padding(14.dp)
+                        .background(Color(0xD8202428), RoundedCornerShape(5.dp))
+                        .border(2.dp, Color.White, RoundedCornerShape(5.dp))
+                        .clickable { onExit() }
+                        .padding(horizontal = 22.dp, vertical = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BasicText("戻る", style = TextStyle(color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold))
+                }
+            }
+            if (current == null && onExit == null) {
                 BarEditorScrim(Modifier.fillMaxSize())
                 BarEditorPanel(
                     settings,
@@ -531,7 +553,7 @@ private fun LauncherContent(focus: LauncherFocus?, insets: PaddingValues, onExit
 }
 
 @Composable
-private fun MainArea(section: Section, settings: LauncherSettings, modifier: Modifier, full: Boolean) {
+private fun MainArea(section: Section, settings: LauncherSettings, modifier: Modifier, full: Boolean, onExit: (() -> Unit)?) {
     Column(
         modifier
             // Nudges never slip out of the screen sideways into the app bar: only the nudge toward the bar
@@ -561,7 +583,7 @@ private fun MainArea(section: Section, settings: LauncherSettings, modifier: Mod
                 Section.HOME -> WidgetArea(settings, Modifier.fillMaxSize())
                 Section.MUSIC -> MusicScreen(settings, Modifier.fillMaxSize())
                 Section.SD -> SdAudioScreen(Modifier.fillMaxSize())
-                Section.MIRROR -> MirrorLinkScreen(settings, Modifier.fillMaxSize())
+                Section.MIRROR -> MirrorLinkScreen(settings, Modifier.fillMaxSize(), onBack = onExit)
                 Section.MAP -> MapScreen(settings, Modifier.fillMaxSize())
                 Section.PHONE -> PhoneScreen(settings, Modifier.fillMaxSize())
                 Section.VEHICLE -> VehicleScreen(Modifier.fillMaxSize())
