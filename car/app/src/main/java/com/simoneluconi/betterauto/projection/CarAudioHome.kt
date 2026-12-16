@@ -157,8 +157,8 @@ fun CarAudioHome(onNavi: () -> Unit, initialSection: String? = null) {
                         onRepeat = { NowPlaying.toggleRepeat() },
                         onShuffle = { NowPlaying.toggleShuffle() },
                         onSearch = { showMediaSearch = true },
-                        onLeftPage = { NowPlaying.previous() },
-                        onRightPage = { NowPlaying.next() },
+                        onPrevious = { NowPlaying.previous() },
+                        onNext = { NowPlaying.next() },
                     )
                 }
                 AudioPage.MIRROR -> {
