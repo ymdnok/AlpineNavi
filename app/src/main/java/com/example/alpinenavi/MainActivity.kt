@@ -2774,15 +2774,6 @@ private fun AlpineMainMenu(
         Triple("開発中", "", Color.White)
     )
     var overlayVisible by remember { mutableStateOf(false) }
-    var activeStreaming by remember { mutableStateOf<Pair<String, String>?>(null) }
-    val streamingServices = listOf(
-        Triple("YouTube", "https://www.youtube.com", "youtube.com"),
-        Triple("Amazonプライム", "https://www.primevideo.com/-/ja/", "primevideo.com"),
-        Triple("Disney +", "https://www.disneyplus.com/ja-jp", "disneyplus.com"),
-        Triple("TVer", "https://tver.jp/", "tver.jp"),
-        Triple("DAZN", "https://www.dazn.com", "dazn.com"),
-        Triple("道路情報", "https://www.jartic.or.jp/", "jartic.or.jp")
-    )
     LaunchedEffect(animateEntrance) {
         overlayVisible = true
     }
@@ -3050,6 +3041,15 @@ private fun AlpineMainMenuLegacyPhone(
     var category by remember { mutableStateOf("ソース") }
     var entranceStage by remember { mutableIntStateOf(0) }
     var overlayVisible by remember { mutableStateOf(false) }
+    var activeStreaming by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val streamingServices = listOf(
+        Triple("YouTube", "https://www.youtube.com", "youtube.com"),
+        Triple("Amazonプライム", "https://www.primevideo.com/-/ja/", "primevideo.com"),
+        Triple("Disney +", "https://www.disneyplus.com/ja-jp", "disneyplus.com"),
+        Triple("TVer", "https://tver.jp/", "tver.jp"),
+        Triple("DAZN", "https://www.dazn.com", "dazn.com"),
+        Triple("道路情報", "https://www.jartic.or.jp/", "jartic.or.jp")
+    )
 
     val launcherApps = remember {
         pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
