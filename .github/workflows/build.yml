@@ -9,6 +9,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Restore nationwide highway datasets
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gdal-bin
+          python3 tools/import_n06_highway_joints.py
+          python3 tools/import_highway_ordered_sapa.py
+          test -s app/src/main/assets/highway_joints.json
+          test -s app/src/main/assets/highway_sapa.json
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
