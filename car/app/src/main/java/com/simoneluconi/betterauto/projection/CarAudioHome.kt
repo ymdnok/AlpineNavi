@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +47,8 @@ private enum class AudioPage(val label: String) {
 fun CarAudioHome(onNavi: () -> Unit, initialSection: String? = null) {
     val context = LocalContext.current
     var page by remember { mutableStateOf(AudioPage.SOURCE) }
+    var showMediaSearch by remember { mutableStateOf(false) }
+    var mediaSearchQuery by remember { mutableStateOf("") }
     val requestedSection = CarAudioPanelBridge.section
     LaunchedEffect(requestedSection, initialSection) {
         page = when (initialSection ?: requestedSection) {
@@ -153,7 +156,7 @@ fun CarAudioHome(onNavi: () -> Unit, initialSection: String? = null) {
                         onCollection = { activeTrack?.playlist?.takeIf { it.isNotBlank() }?.let { NowPlaying.playFromSearch(it) } },
                         onRepeat = { NowPlaying.toggleRepeat() },
                         onShuffle = { NowPlaying.toggleShuffle() },
-                        onSearch = { /* Search is delegated to the active media app's media session. */ },
+                        onSearch = { showMediaSearch = true },
                         onLeftPage = { NowPlaying.previous() },
                         onRightPage = { NowPlaying.next() },
                     )
@@ -213,6 +216,40 @@ fun CarAudioHome(onNavi: () -> Unit, initialSection: String? = null) {
                     Text("開発機能", color = Color.LightGray, fontSize = 18.sp)
                 }
             }
+            }
+        }
+    }
+    if (showMediaSearch && page == AudioPage.BLUETOOTH) {
+        Box(Modifier.fillMaxSize().background(Color(0xE9000B18)), contentAlignment = Alignment.Center) {
+            Column(Modifier.fillMaxWidth(.78f).background(Color(0xFF152D43), RoundedCornerShape(8.dp))
+                .border(1.dp, Color(0xFF62B9EA), RoundedCornerShape(8.dp)).padding(20.dp)) {
+                Text("曲を検索", color = AlpineWhite, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(14.dp))
+                Box(Modifier.fillMaxWidth().background(Color(0xFF071A2A), RoundedCornerShape(4.dp))
+                    .border(1.dp, Color(0xFF7698B5), RoundedCornerShape(4.dp)).padding(14.dp)) {
+                    if (mediaSearchQuery.isEmpty()) Text("曲名・アーティスト・プレイリスト", color = Color.LightGray, fontSize = 18.sp)
+                    BasicTextField(
+                        value = mediaSearchQuery,
+                        onValueChange = { mediaSearchQuery = it },
+                        singleLine = true,
+                        textStyle = TextStyle(color = AlpineWhite, fontSize = 20.sp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                Spacer(Modifier.height(16.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(Modifier.weight(1f).height(48.dp).background(Color(0xFF39434B), RoundedCornerShape(4.dp))
+                        .clickable { showMediaSearch = false; mediaSearchQuery = "" }, contentAlignment = Alignment.Center) {
+                        Text("戻る", color = AlpineWhite, fontSize = 18.sp)
+                    }
+                    Box(Modifier.weight(1f).height(48.dp).background(Color(0xFF176FA8), RoundedCornerShape(4.dp))
+                        .clickable {
+                            if (mediaSearchQuery.isNotBlank()) NowPlaying.playFromSearch(mediaSearchQuery.trim())
+                            showMediaSearch = false
+                        }, contentAlignment = Alignment.Center) {
+                        Text("検索", color = AlpineWhite, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
             }
         }
     }
