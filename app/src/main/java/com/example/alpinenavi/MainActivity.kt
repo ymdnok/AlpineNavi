@@ -3423,31 +3423,17 @@ fun BarBtn(t: String, sound: Int = Sfx.CLICK, enabled: Boolean = true, onClick: 
     val displayAspect = cfg.screenWidthDp.toFloat() / cfg.screenHeightDp.coerceAtLeast(1)
     val carHeadUnitDisplay = cfg.screenWidthDp >= 640 && cfg.screenHeightDp >= 360 &&
         displayAspect in 1.62f..1.95f
-    if (t == "AUDIO" || t == "NAVI") {
-        Box(
-            Modifier.height(if (carHeadUnitDisplay) 82.dp else 72.dp)
-                .width(if (carHeadUnitDisplay) 108.dp else 98.dp)
-                .clickable(interactionSource = src, indication = null) {
-                    if (sound >= 0 && enabled) Sfx.play(sound)
-                    onClick()
-                }
-                .background(Color(0xFF1768C8), RoundedCornerShape(2.dp)).padding(7.dp)
-                .background(Color.White, RoundedCornerShape(1.dp)).padding(3.dp)
-                .background(Brush.verticalGradient(listOf(Color(0xFF777777), Color(0xFF3C3C3C))), RoundedCornerShape(1.dp)),
-            contentAlignment = Alignment.Center
-        ) {
+    val bgColor = if (pressed) { if (enabled) Color(0xFFFFD700) else Color(0xFF555555) } else Color.Transparent
+    Box(Modifier.height(if (carHeadUnitDisplay) 82.dp else 72.dp).background(bgColor).clickable(interactionSource = src, indication = null) {
+        if (sound >= 0 && enabled) Sfx.play(sound)
+        onClick()
+    }.padding(horizontal = 14.dp), Alignment.Center) {
+        if (t == "AUDIO") {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                if (t == "AUDIO") Text("♪", color = Color.White, fontSize = if (carHeadUnitDisplay) 31.sp else 27.sp, fontWeight = FontWeight.Bold)
-                else NaviIcon(Modifier.size(if (carHeadUnitDisplay) 31.dp else 27.dp))
-                Text(t, color = Color.White, fontSize = if (carHeadUnitDisplay) 15.sp else 13.sp, fontWeight = FontWeight.Bold)
+                AudioIcon(Modifier.size(if (carHeadUnitDisplay) 30.dp else 26.dp))
+                Text(t, color = Color.White, fontSize = if (carHeadUnitDisplay) 17.sp else 15.sp)
             }
-        }
-    } else {
-        val bgColor = if (pressed) { if (enabled) Color(0xFFFFD700) else Color(0xFF555555) } else Color.Transparent
-        Box(Modifier.height(if (carHeadUnitDisplay) 82.dp else 72.dp).background(bgColor).clickable(interactionSource = src, indication = null) {
-            if (sound >= 0 && enabled) Sfx.play(sound)
-            onClick()
-        }.padding(horizontal = 14.dp), Alignment.Center) {
+        } else {
             Text(t, color = Color.White, fontSize = if (carHeadUnitDisplay) 17.sp else 15.sp)
         }
     }
