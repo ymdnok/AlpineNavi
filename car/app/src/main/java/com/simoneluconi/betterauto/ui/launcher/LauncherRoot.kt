@@ -145,13 +145,13 @@ fun LauncherRoot(
             LocalBringIntoViewSpec provides CarBringIntoView,
             LocalProjected provides (focus != null),
         ) {
-            LauncherContent(focus, padding)
+            LauncherContent(focus, padding, onExit)
         }
     }
 }
 
 @Composable
-private fun LauncherContent(focus: LauncherFocus?, insets: PaddingValues) {
+private fun LauncherContent(focus: LauncherFocus?, insets: PaddingValues, onExit: (() -> Unit)?) {
     val context = LocalContext.current
     val settings = remember { LauncherSettings.get(context) }
     val themeMode by settings.themeMode.collectAsStateWithLifecycle()
