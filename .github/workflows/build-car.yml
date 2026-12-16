@@ -58,7 +58,7 @@ jobs:
         run: |
           grep -Fq 'kotlin.directories.add("../../app/src/main/java")' car/alpinavi/build.gradle.kts
           grep -Fq 'res.directories.add("../../app/src/main/res")' car/alpinavi/build.gradle.kts
-          grep -Fq 'assets.srcDirs.add("../../app/src/main/assets")' car/alpinavi/build.gradle.kts
+          grep -Fq 'assets.srcDir("../../app/src/main/assets")' car/alpinavi/build.gradle.kts
           test -f app/src/main/java/com/example/alpinenavi/MainActivity.kt
           echo "Car build commit: $(git rev-parse HEAD)"
           echo "ALPINAV source: app/src/main/java and app/src/main/res from this exact commit"
