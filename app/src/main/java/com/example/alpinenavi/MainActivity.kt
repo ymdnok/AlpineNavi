@@ -1035,8 +1035,9 @@ fun NaviScreenInner() {
     // 車版ではAUDIOを同じ投影画面内の独立ランチャーへ切り替える。スマホ版の従来メニューは維持。
     fun openMenuOrNavi(openNavi: Boolean = false) {
         if (!openNavi && ctx.packageName != "com.example.alpinenavi") {
-            CarAudioPanelBridge.open("APPS")
-            showMenu = false
+            // ALPICarは投影画面を切り替えず、従来MENUと同じサイドバー＋独立パネルを表示する。
+            CarAudioPanelBridge.close()
+            showMenu = true
             showSearch = false
             return
         }
@@ -2749,10 +2750,10 @@ private fun AlpineMainMenu(
     animateEntrance: Boolean = true
 ) {
     val ctx = LocalContext.current
-    if (ctx.packageName == "com.example.alpinenavi") {
-        AlpineMainMenuLegacyPhone(onClose, onSettings, onGuidanceSettings, animateEntrance)
-        return
-    }
+    // 車版も従来MENUの外部サイドバー＋独立パネル構造を使用する。
+    // phone版の表示・操作は既存分岐のまま維持する。
+    AlpineMainMenuLegacyPhone(onClose, onSettings, onGuidanceSettings, animateEntrance)
+    return
     val displayConfig = LocalConfiguration.current
     val displayAspect = displayConfig.screenWidthDp.toFloat() / displayConfig.screenHeightDp.coerceAtLeast(1)
     val carHeadUnitDisplay = displayConfig.screenWidthDp >= 640 &&
@@ -2891,6 +2892,7 @@ private fun AlpineMainMenuLegacyPhone(
     val sidebarWidth = if (carHeadUnitDisplay) 160.dp else 120.dp
     val mainPanelGap = if (carHeadUnitDisplay) 166.dp else 126.dp
     val pm = ctx.packageManager
+    val isCarPackage = ctx.packageName != "com.example.alpinenavi"
     var category by remember { mutableStateOf("ソース") }
     var entranceStage by remember { mutableIntStateOf(0) }
     var overlayVisible by remember { mutableStateOf(false) }
@@ -2988,25 +2990,82 @@ private fun AlpineMainMenuLegacyPhone(
                                 verticalArrangement = Arrangement.spacedBy(0.dp),
                                 horizontalArrangement = Arrangement.Center
                             ) {
-                                items(visibleApps, key = { it.activityInfo.packageName }) { app ->
-                                    val label = app.loadLabel(pm).toString()
-                                    val icon = remember(app) { app.loadIcon(pm).toBitmap(128, 128).asImageBitmap() }
-                                    Box(Modifier.fillMaxWidth().height(tileSize), contentAlignment = Alignment.Center) {
-                                        Column(
-                                            Modifier.size(tileSize).padding(3.dp)
-                                                .background(Color(0xA0182433), RoundedCornerShape(7.dp))
-                                                .border(1.dp, Color(0xFF4C718C), RoundedCornerShape(7.dp))
-                                                .clickable {
-                                                    Sfx.play(Sfx.CLICK)
-                                                    pm.getLaunchIntentForPackage(app.activityInfo.packageName)?.let { ctx.startActivity(it) }
-                                                    onClose()
-                                                }.padding(8.dp),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.Center
-                                        ) {
-                                            Image(icon, contentDescription = label, modifier = Modifier.weight(1f).fillMaxWidth())
-                                            Text(label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                                                maxLines = 2)
+                                if (isCarPackage && category == "ソース") {
+                                    val sourceEntries = listOf(
+                                        Triple("Mirror Link", "↗", "MIRROR"),
+                                        Triple("Bluetooth AUDIO", "ᛒ", "MUSIC"),
+                                        Triple("SD", "SD", "SD"),
+                                        Triple("電話帳", "☎", "PHONE"),
+                                        Triple("DEVELOPMENT", "⚙", "DEV1"),
+                                        Triple("DEVELOPMENT", "⚙", "DEV2")
+                                    )
+                                    items(sourceEntries) { entry ->
+                                        val (label, logo, targetSection) = entry
+                                        val accent = when (targetSection) {
+                                            "MIRROR" -> Color(0xFF35E4D0)
+                                            "MUSIC" -> Color(0xFFD66BFF)
+                                            "SD" -> Color(0xFF1685FF)
+                                            "PHONE" -> Color(0xFF28D76D)
+                                            else -> Color(0xFFFF414B)
+                                        }
+                                        Box(Modifier.fillMaxWidth().height(tileSize), contentAlignment = Alignment.Center) {
+                                            Column(
+                                                Modifier.size(tileSize).padding(3.dp)
+                                                    .background(Color(0xA0182433), RoundedCornerShape(7.dp))
+                                                    .border(if (carHeadUnitDisplay) 2.dp else 1.dp, accent, RoundedCornerShape(7.dp))
+                                                    .clickable {
+                                                        Sfx.play(Sfx.CLICK)
+                                                        if (targetSection.startsWith("DEV")) {
+                                                            Toast.makeText(ctx, "この機能は開発中です", Toast.LENGTH_SHORT).show()
+                                                        } else {
+                                                            runCatching {
+                                                                ctx.startActivity(
+                                                                    Intent().setClassName(ctx, "com.simoneluconi.betterauto.CarPreviewActivity")
+                                                                        .putExtra("alpicar_initial_section", targetSection)
+                                                                )
+                                                            }.onFailure {
+                                                                Toast.makeText(ctx, "ALPICarの画面を開けませんでした", Toast.LENGTH_SHORT).show()
+                                                            }
+                                                        }
+                                                    }.padding(8.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.Center
+                                            ) {
+                                                Box(
+                                                    Modifier.weight(1f).fillMaxWidth()
+                                                        .background(Color(0xFF07131D), RoundedCornerShape(10.dp)),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Text(logo, color = accent, fontSize = if (logo == "SD") 27.sp else 40.sp,
+                                                        fontWeight = FontWeight.Bold)
+                                                }
+                                                Spacer(Modifier.height(8.dp))
+                                                Text(label, color = Color.White, fontSize = if (carHeadUnitDisplay) 19.sp else 14.sp,
+                                                    fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 1)
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    items(visibleApps, key = { it.activityInfo.packageName }) { app ->
+                                        val label = app.loadLabel(pm).toString()
+                                        val icon = remember(app) { app.loadIcon(pm).toBitmap(128, 128).asImageBitmap() }
+                                        Box(Modifier.fillMaxWidth().height(tileSize), contentAlignment = Alignment.Center) {
+                                            Column(
+                                                Modifier.size(tileSize).padding(3.dp)
+                                                    .background(Color(0xA0182433), RoundedCornerShape(7.dp))
+                                                    .border(1.dp, Color(0xFF4C718C), RoundedCornerShape(7.dp))
+                                                    .clickable {
+                                                        Sfx.play(Sfx.CLICK)
+                                                        pm.getLaunchIntentForPackage(app.activityInfo.packageName)?.let { ctx.startActivity(it) }
+                                                        onClose()
+                                                    }.padding(8.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.Center
+                                            ) {
+                                                Image(icon, contentDescription = label, modifier = Modifier.weight(1f).fillMaxWidth())
+                                                Text(label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                                                    maxLines = 2)
+                                            }
                                         }
                                     }
                                 }
