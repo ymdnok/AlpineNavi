@@ -36,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -72,6 +73,8 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
     var duration by remember { mutableStateOf(0) }
     var cover by remember { mutableStateOf<Bitmap?>(null) }
     var showGroups by remember { mutableStateOf(false) }
+    var repeatAll by remember { mutableStateOf(false) }
+    var shuffleAll by remember { mutableStateOf(false) }
     var showSearch by remember { mutableStateOf(false) }
     var showSearchResults by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
@@ -153,7 +156,12 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
             nextPlayer.setOnCompletionListener { media ->
                 if (player !== media) return@setOnCompletionListener
                 val index = tracks.indexOfFirst { it.id == selected.id }
-                tracks.getOrNull(index + 1)?.let { playTrack(it) } ?: run {
+                val next = when {
+                    repeatAll -> selected
+                    shuffleAll && tracks.size > 1 -> tracks.filterNot { it.id == selected.id }.random()
+                    else -> tracks.getOrNull(index + 1)
+                }
+                next?.let { playTrack(it) } ?: run {
                     playingId = null
                     prepared = false
                 }
@@ -193,8 +201,8 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
             positionMs = playingPosition.toLong(),
             durationMs = duration.toLong(),
             playing = isPlaying,
-            repeat = false,
-            shuffle = false,
+            repeat = repeatAll,
+            shuffle = shuffleAll,
             topRightLabel = "2画面表示",
             onTopRight = { showGroups = !showGroups },
             onPlayPause = {
@@ -208,11 +216,12 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
             },
             onNext = {
                 val index = tracks.indexOfFirst { it.id == playingId }
-                tracks.getOrNull(index + 1)?.let { playTrack(it) }
+                val next = if (shuffleAll && tracks.size > 1) tracks.filterNot { it.id == playingId }.random() else tracks.getOrNull(index + 1)
+                next?.let { playTrack(it) }
             },
             onCollection = { showGroups = !showGroups; showSearch = false },
-            onRepeat = { /* SD playback currently advances through the selected folder. */ },
-            onShuffle = { /* Shuffle is applied after the SD queue mode is selected. */ },
+            onRepeat = { repeatAll = !repeatAll },
+            onShuffle = { shuffleAll = !shuffleAll },
             onSearch = { showSearch = true; showGroups = false },
             onLeftPage = {
                 val index = tracks.indexOfFirst { it.id == playingId }
@@ -220,7 +229,8 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
             },
             onRightPage = {
                 val index = tracks.indexOfFirst { it.id == playingId }
-                tracks.getOrNull(index + 1)?.let { playTrack(it) }
+                val next = if (shuffleAll && tracks.size > 1) tracks.filterNot { it.id == playingId }.random() else tracks.getOrNull(index + 1)
+                next?.let { playTrack(it) }
             },
         )
         if (!granted || tracks.isEmpty() || loadError != null) {
