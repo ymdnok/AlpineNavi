@@ -2890,16 +2890,14 @@ private fun CarStreamingBrowserOverlay(
     onNavi: () -> Unit
 ) {
     val context = LocalContext.current
-    var clockVisible by remember { mutableStateOf(false) }
-    var currentTime by remember { mutableStateOf(SimpleDateFormat("H:mm", Locale.JAPAN).format(Date())) }
-    var bottomBarVisible by remember { mutableStateOf(false) }
+    var backVisible by remember { mutableStateOf(true) }
     var revealVersion by remember { mutableIntStateOf(0) }
-    val browserConfig = LocalConfiguration.current
-    val browserBarHeight = if (browserConfig.screenWidthDp >= 640 && browserConfig.screenHeightDp >= 360) 82.dp else 72.dp
-    val barOffset by animateFloatAsState(
-        targetValue = if (bottomBarVisible) 0f else with(LocalDensity.current) { 76.dp.toPx() },
-        animationSpec = tween(230),
-        label = "streamingBottomBar"
+    var currentTime by remember { mutableStateOf(SimpleDateFormat("H:mm", Locale.JAPAN).format(Date())) }
+    val density = LocalDensity.current
+    val backOffset by animateFloatAsState(
+        targetValue = if (backVisible) 0f else with(density) { -180.dp.toPx() },
+        animationSpec = tween(300),
+        label = "streamingBackButton"
     )
     LaunchedEffect(Unit) {
         while (true) {
@@ -2908,11 +2906,9 @@ private fun CarStreamingBrowserOverlay(
         }
     }
     LaunchedEffect(revealVersion) {
-        if (revealVersion > 0) {
-            bottomBarVisible = true
-            delay(3000)
-            bottomBarVisible = false
-        }
+        backVisible = true
+        delay(3000)
+        backVisible = false
     }
     val webView = remember(url) {
         WebView(context).apply {
@@ -2939,10 +2935,24 @@ private fun CarStreamingBrowserOverlay(
             webView.destroy()
         }
     }
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    Box(
+        Modifier.fillMaxSize().background(Color.Black)
+            .pointerInput(Unit) {
+                var totalDrag = 0f
+                detectVerticalDragGestures(
+                    onDragStart = { totalDrag = 0f },
+                    onVerticalDrag = { change, dragAmount ->
+                        totalDrag += dragAmount
+                        change.consume()
+                    },
+                    onDragEnd = { if (kotlin.math.abs(totalDrag) > 18f) revealVersion++ }
+                )
+            }
+    ) {
         AndroidView(factory = { webView }, modifier = Modifier.fillMaxSize(), update = { })
         Row(
-            Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = 8.dp),
+            Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = 8.dp)
+                .graphicsLayer { translationX = backOffset },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -2956,64 +2966,13 @@ private fun CarStreamingBrowserOverlay(
                 Text("戻る", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             }
             Box(
-                Modifier
-                    .then(if (clockVisible) Modifier
-                        .background(Color(0xCC101820), RoundedCornerShape(5.dp))
-                        .border(1.dp, Color.White, RoundedCornerShape(5.dp)) else Modifier)
-                    .clickable { clockVisible = !clockVisible }
+                Modifier.background(Color(0xCC101820), RoundedCornerShape(5.dp))
+                    .border(1.dp, Color.White, RoundedCornerShape(5.dp))
                     .padding(horizontal = 13.dp, vertical = 9.dp),
                 contentAlignment = Alignment.Center
             ) {
-                if (clockVisible) {
-                    Text(currentTime, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                } else {
-                    // 時計を隠したときは文字・背景・枠をすべて消し、タップ領域だけ透明で残す。
-                    Spacer(Modifier.size(width = 90.dp, height = 36.dp))
-                }
+                Text(currentTime, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             }
-        }
-        Box(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(44.dp)
-                .pointerInput(Unit) {
-                    var totalDrag = 0f
-                    detectVerticalDragGestures(
-                        onDragStart = { totalDrag = 0f },
-                        onVerticalDrag = { change, dragAmount ->
-                            totalDrag += dragAmount
-                            change.consume()
-                        },
-                        onDragEnd = {
-                            if (totalDrag < -18f) { bottomBarVisible = true; revealVersion++ }
-                        }
-                    )
-                }
-        )
-        Row(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(browserBarHeight)
-                .graphicsLayer { translationY = barOffset }
-                .background(Brush.verticalGradient(listOf(Color(0xFF858585), Color(0xFF353535)))),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            BarBtn("AUDIO", sound = Sfx.CLICK) { onBackToAudio() }
-            Box(Modifier.width(1.dp).height(46.dp).background(Color(0xFFBFC3C7)))
-            Box(Modifier.width(if (browserConfig.screenWidthDp >= 640) 92.dp else 80.dp).fillMaxHeight()
-                .clickable { onBackToAudio() }, contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("⌂", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
-                    Text("自宅", color = Color.White, fontSize = 12.sp)
-                }
-            }
-            Box(Modifier.width(1.dp).height(46.dp).background(Color(0xFFBFC3C7)))
-            Box(Modifier.weight(1f).height(34.dp).padding(horizontal = 18.dp)
-                .background(Color(0xE6292929), RoundedCornerShape(3.dp))
-                .clickable { onBackToAudio() }, contentAlignment = Alignment.Center) {
-                Text(title.ifBlank { "住所/曲名" }, color = Color.White, fontSize = 15.sp, maxLines = 1,
-                    overflow = TextOverflow.Ellipsis)
-            }
-            Box(Modifier.width(1.dp).height(46.dp).background(Color(0xFFBFC3C7)))
-            BarBtn("現在地", sound = Sfx.CLICK) { onBackToAudio() }
-            Box(Modifier.width(1.dp).height(46.dp).background(Color(0xFFBFC3C7)))
-            BarBtn("NAVI", sound = Sfx.CLICK) { onNavi() }
         }
     }
 }
