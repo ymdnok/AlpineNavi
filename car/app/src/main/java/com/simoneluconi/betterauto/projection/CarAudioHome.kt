@@ -96,7 +96,7 @@ fun CarAudioHome(onNavi: () -> Unit, initialSection: String? = null) {
                     .border(1.dp, Color(0xFF92999E), RoundedCornerShape(3.dp))
                     .clickable(onClick = onNavi),
                 contentAlignment = Alignment.Center
-            ) { Text("戻る", color = AlpineWhite, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
+            ) { Text("↩", color = AlpineWhite, fontSize = 23.sp, fontWeight = FontWeight.Bold) }
         }
         }
         Box(Modifier.weight(1f).fillMaxWidth().then(if (page == AudioPage.BLUETOOTH || page == AudioPage.SD) Modifier else Modifier.padding(12.dp))) {
@@ -140,7 +140,7 @@ fun CarAudioHome(onNavi: () -> Unit, initialSection: String? = null) {
                         playing = activeTrack?.playing == true,
                         repeatMode = listOf("OFF", "GROUP", "ALL", "OFF")[btRepeatMode],
                         shuffleMode = listOf("OFF", "GROUP", "ALL")[btShuffleMode],
-                        topRightLabel = "戻る",
+                        topRightLabel = "↩",
                         onTopRight = { showMediaSearch = false; mediaSearchQuery = ""; onNavi() },
                         onPlayPause = { NowPlaying.playPause() },
                         onPrevious = { NowPlaying.previous() },
