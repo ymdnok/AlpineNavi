@@ -74,7 +74,7 @@ fun CarAudioHome(onNavi: () -> Unit, initialSection: String? = null) {
                     Modifier.padding(start = 12.dp).size(width = 62.dp, height = 44.dp)
                         .background(Color(0xFF3A4147), RoundedCornerShape(3.dp))
                         .border(1.dp, Color(0xFF92999E), RoundedCornerShape(3.dp))
-                        .clickable { page = AudioPage.SOURCE },
+                        .clickable { page = AudioPage.SOURCE; if (initialSection == null) CarAudioPanelBridge.close() },
                     contentAlignment = Alignment.Center
                 ) { Text("〈", color = AlpineWhite, fontSize = 28.sp, fontWeight = FontWeight.Bold) }
             } else {
