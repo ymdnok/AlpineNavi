@@ -31,7 +31,7 @@ import com.simoneluconi.betterauto.settings.NameOrder
 
 private val PhonePanel = Color(0xFF202428)
 private val PhoneLine = Color(0xFF687078)
-private val PhoneBlue = Color(0xFF1688C8)
+private val PhoneAccent = Color(0xFFFFB23F)
 private val PhoneWhite = Color(0xFFF4F5F6)
 
 /** ALPICar-native contact list. Uses the existing contacts provider and Bluetooth call backend. */
@@ -84,8 +84,8 @@ fun CarPhoneBookPanel(modifier: Modifier = Modifier) {
                         val active = selected?.id == contact.id
                         Row(
                             Modifier.fillMaxWidth().height(54.dp)
-                                .background(if (active) PhoneBlue else Color(0xFF171A1D), RoundedCornerShape(3.dp))
-                                .border(1.dp, if (active) PhoneWhite else PhoneLine, RoundedCornerShape(3.dp))
+                                .background(if (active) Color(0xFF49351D) else Color(0xFF171A1D), RoundedCornerShape(3.dp))
+                                .border(1.dp, if (active) PhoneAccent else PhoneLine, RoundedCornerShape(3.dp))
                                 .clickable { selected = contact }.padding(horizontal = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -134,7 +134,8 @@ fun CarPhoneBookPanel(modifier: Modifier = Modifier) {
 @Composable
 private fun PhonePanelButton(label: String, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().height(46.dp).background(PhoneBlue, RoundedCornerShape(3.dp))
+        Modifier.fillMaxWidth().height(46.dp).background(Color(0xFF3A4147), RoundedCornerShape(3.dp))
+            .border(1.dp, PhoneAccent, RoundedCornerShape(3.dp))
             .clickable(onClick = onClick).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
