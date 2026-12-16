@@ -2935,21 +2935,23 @@ private fun CarStreamingBrowserOverlay(
             webView.destroy()
         }
     }
-    Box(
-        Modifier.fillMaxSize().background(Color.Black)
-            .pointerInput(Unit) {
-                var totalDrag = 0f
-                detectVerticalDragGestures(
-                    onDragStart = { totalDrag = 0f },
-                    onVerticalDrag = { change, dragAmount ->
-                        totalDrag += dragAmount
-                        change.consume()
-                    },
-                    onDragEnd = { if (kotlin.math.abs(totalDrag) > 18f) revealVersion++ }
-                )
-            }
-    ) {
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(factory = { webView }, modifier = Modifier.fillMaxSize(), update = { })
+        // 画面最下端の細い領域だけでスワイプを検出し、Webサイト内の縦スクロールを妨げない。
+        Box(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(44.dp)
+                .pointerInput(Unit) {
+                    var totalDrag = 0f
+                    detectVerticalDragGestures(
+                        onDragStart = { totalDrag = 0f },
+                        onVerticalDrag = { change, dragAmount ->
+                            totalDrag += dragAmount
+                            change.consume()
+                        },
+                        onDragEnd = { if (kotlin.math.abs(totalDrag) > 18f) revealVersion++ }
+                    )
+                }
+        )
         Row(
             Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = 8.dp)
                 .graphicsLayer { translationX = backOffset },
