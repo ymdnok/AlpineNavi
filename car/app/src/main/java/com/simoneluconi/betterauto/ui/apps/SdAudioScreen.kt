@@ -48,6 +48,7 @@ import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.rememberUpdatedState
+import com.simoneluconi.betterauto.ui.apps.AlpineMusicPlayerScreen
 import com.simoneluconi.betterauto.ui.CarIcon
 import com.simoneluconi.betterauto.ui.CarIcons
 import com.simoneluconi.betterauto.ui.CarLabel
@@ -181,122 +182,88 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
     val isPlaying = runCatching { player?.isPlaying == true }.getOrDefault(false)
 
     Box(modifier.fillMaxSize()) {
-    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(Modifier.fillMaxWidth().background(colors.surface, RoundedCornerShape(18.dp)).padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (cover != null) Image(bitmap = cover!!.asImageBitmap(), contentDescription = "アルバムアート", modifier = Modifier.size(150.dp), contentScale = ContentScale.Crop)
-            else Column(Modifier.size(150.dp).background(androidx.compose.ui.graphics.Color.White, RoundedCornerShape(8.dp)), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                CarIcon(CarIcons.Music, androidx.compose.ui.graphics.Color.DarkGray, Modifier.size(64.dp))
-                CarLabel("SD", 19.sp, androidx.compose.ui.graphics.Color.DarkGray, weight = FontWeight.Bold)
-            }
-            Column(Modifier.weight(1f).padding(start = 18.dp)) {
-                CarLabel("SD", 16.sp, colors.text2, weight = FontWeight.Bold)
-                CarLabel(playingTitle, 24.sp, colors.text, weight = FontWeight.ExtraBold, maxLines = 2)
-                CarLabel(tracks.firstOrNull { it.id == playingId }?.artist ?: "", 17.sp, colors.text2, maxLines = 1)
-                CarLabel(tracks.firstOrNull { it.id == playingId }?.album ?: "", 15.sp, colors.text2, maxLines = 1)
-                val seekFraction = if (duration > 0) (playingPosition.toFloat() / duration).coerceIn(0f, 1f) else 0f
-                Row(
-                    Modifier.fillMaxWidth().padding(vertical = 8.dp)
-                        .background(colors.text2.copy(alpha = 0.25f), RoundedCornerShape(8.dp))
-                        .pointerInput(duration) {
-                            detectTapGestures { point ->
-                                if (duration > 0 && size.width > 0) {
-                                    playingPosition = (point.x / size.width * duration).toInt().coerceIn(0, duration)
-                                    runCatching { player?.seekTo(playingPosition) }
-                                }
-                            }
-                        }
-                        .pointerInput(duration) {
-                            detectDragGestures(onDragStart = { point ->
-                                if (duration > 0 && size.width > 0) {
-                                    playingPosition = (point.x / size.width * duration).toInt().coerceIn(0, duration)
-                                    runCatching { player?.seekTo(playingPosition) }
-                                }
-                            }, onDrag = { change, _ ->
-                                change.consume()
-                                if (duration > 0 && size.width > 0) {
-                                    playingPosition = (change.position.x / size.width * duration).toInt().coerceIn(0, duration)
-                                    runCatching { player?.seekTo(playingPosition) }
-                                }
-                            })
-                        }
-                        .height(8.dp)
-                ) {
-                    Row(Modifier.fillMaxWidth(seekFraction).background(colors.focus, RoundedCornerShape(8.dp))) {}
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    CarLabel(formatSdTime(playingPosition), 14.sp, colors.text2)
-                    CarLabel(formatSdTime(duration), 14.sp, colors.text2)
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            CarIcon(CarIcons.Previous, colors.text, Modifier.size(48.dp).carClickable(RoundedCornerShape(50), "前の曲") {
-                val index = tracks.indexOfFirst { it.id == playingId }
-                tracks.getOrNull((index - 1).coerceAtLeast(0))?.let { playTrack(it) }
-            })
-            CarIcon(if (isPlaying) CarIcons.Pause else CarIcons.Play, colors.text, Modifier.padding(horizontal = 36.dp).size(58.dp).carClickable(RoundedCornerShape(50), "再生/停止") {
+        AlpineMusicPlayerScreen(
+            sourceTitle = "SD AUDIO",
+            title = tracks.firstOrNull { it.id == playingId }?.title ?: playingTitle.takeIf { it != "SD" }.orEmpty(),
+            album = tracks.firstOrNull { it.id == playingId }?.album.orEmpty(),
+            artist = tracks.firstOrNull { it.id == playingId }?.artist.orEmpty(),
+            genre = " ",
+            collection = "SD CARD",
+            cover = cover?.asImageBitmap(),
+            positionMs = playingPosition.toLong(),
+            durationMs = duration.toLong(),
+            playing = isPlaying,
+            repeat = false,
+            shuffle = false,
+            topRightLabel = "2画面表示",
+            onTopRight = { showGroups = !showGroups },
+            onPlayPause = {
                 val active = player
                 if (active != null && prepared) runCatching { if (active.isPlaying) active.pause() else active.start() }
-            })
-            CarIcon(CarIcons.Next, colors.text, Modifier.size(48.dp).carClickable(RoundedCornerShape(50), "次の曲") {
+                else if (playingId == null) tracks.firstOrNull()?.let { playTrack(it) }
+            },
+            onPrevious = {
+                val index = tracks.indexOfFirst { it.id == playingId }
+                tracks.getOrNull((index - 1).coerceAtLeast(0))?.let { playTrack(it) }
+            },
+            onNext = {
                 val index = tracks.indexOfFirst { it.id == playingId }
                 tracks.getOrNull(index + 1)?.let { playTrack(it) }
-            })
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(Modifier.weight(1f).background(if (showGroups) colors.focus else colors.surface, RoundedCornerShape(12.dp))
-                .carClickable(RoundedCornerShape(12.dp), "グループ表示") { showGroups = !showGroups }.padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                CarLabel(if (showGroups) "曲一覧に戻る" else "グループ", 17.sp, colors.text, weight = FontWeight.Bold)
+            },
+            onCollection = { showGroups = !showGroups; showSearch = false },
+            onRepeat = { /* SD playback currently advances through the selected folder. */ },
+            onShuffle = { /* Shuffle is applied after the SD queue mode is selected. */ },
+            onSearch = { showSearch = true; showGroups = false },
+            onLeftPage = {
+                val index = tracks.indexOfFirst { it.id == playingId }
+                tracks.getOrNull((index - 1).coerceAtLeast(0))?.let { playTrack(it) }
+            },
+            onRightPage = {
+                val index = tracks.indexOfFirst { it.id == playingId }
+                tracks.getOrNull(index + 1)?.let { playTrack(it) }
+            },
+        )
+        if (!granted || tracks.isEmpty() || loadError != null) {
+            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color(0xCC071A32)).padding(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                CarLabel(
+                    if (!granted) "音楽ファイルへのアクセスを許可してください"
+                    else loadError ?: "SDカード内に音楽ファイルがありません",
+                    14.sp, Color.White
+                )
+                if (!granted) Row(Modifier.carClickable(RoundedCornerShape(8.dp), "許可する") { request.launch(permission) }
+                    .background(Color(0xFF176EAA), RoundedCornerShape(8.dp)).padding(8.dp)) {
+                    CarLabel("許可する", 15.sp, Color.White, weight = FontWeight.Bold)
+                }
             }
-            Row(Modifier.weight(1f).background(colors.surface, RoundedCornerShape(12.dp))
-                .carClickable(RoundedCornerShape(12.dp), "曲を検索") { showSearch = !showSearch; showGroups = false; if (!showSearch) searchQuery = "" }.padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                CarLabel(if (showSearch) "検索を閉じる" else "検索", 17.sp, colors.text, weight = FontWeight.Bold)
-            }
         }
-        if (!granted) {
-            CarLabel("音楽ファイルへのアクセスを許可してください", 20.sp, colors.text)
-            Row(Modifier.background(colors.surface, RoundedCornerShape(12.dp)).carClickable(RoundedCornerShape(12.dp), "許可する") { request.launch(permission) }.padding(horizontal = 24.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) { CarLabel("許可する", 18.sp, colors.text, weight = FontWeight.Bold) }
-         } else if (tracks.isEmpty()) {
-            CarLabel(loadError ?: "SDカード内に音楽ファイルがありません", 20.sp, colors.text2)
-        } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                val groups = tracks.groupBy { it.album.ifBlank { it.artist.ifBlank { "不明" } } }
-                if (showGroups) {
+        if (showGroups && tracks.isNotEmpty()) {
+            Column(Modifier.fillMaxSize().background(Color(0xEE071A32)).padding(18.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    CarLabel("フォルダ／アルバム", 22.sp, Color.White, weight = FontWeight.Bold)
+                    Row(Modifier.carClickable(RoundedCornerShape(8.dp), "閉じる") { showGroups = false }
+                        .background(Color(0xFF24547B), RoundedCornerShape(8.dp)).padding(10.dp)) {
+                        CarLabel("閉じる", 16.sp, Color.White)
+                    }
+                }
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val groups = tracks.groupBy { it.album.ifBlank { it.artist.ifBlank { "不明" } } }
                     items(groups.keys.toList(), key = { it }) { group ->
                         val first = groups[group]?.firstOrNull()
-                        Row(Modifier.fillMaxWidth().background(colors.surface, RoundedCornerShape(14.dp))
-                            .carClickable(RoundedCornerShape(14.dp), group) { first?.let { selected ->
-                                playTrack(selected)
-                            } }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().background(Color(0xFF1B3852), RoundedCornerShape(8.dp))
+                            .carClickable(RoundedCornerShape(8.dp), group) {
+                                first?.let { playTrack(it) }
+                                showGroups = false
+                            }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                CarLabel(group, 19.sp, colors.text, weight = FontWeight.Bold, maxLines = 1)
-                                CarLabel("${first?.artist.orEmpty()} ・ ${groups[group]?.size ?: 0}曲", 15.sp, colors.text2, maxLines = 1)
+                                CarLabel(group, 18.sp, Color.White, weight = FontWeight.Bold)
+                                CarLabel("${first?.artist.orEmpty()} ・ ${groups[group]?.size ?: 0}曲", 14.sp, Color.LightGray)
                             }
                         }
                     }
-                } else {
-                val visibleTracks = if (showSearch) tracks.filter { t -> val q = searchQuery.trim(); q.isEmpty() || t.title.contains(q, true) || t.artist.contains(q, true) || t.album.contains(q, true) } else tracks
-                items(visibleTracks, key = { it.id }) { track ->
-                    Row(
-                        Modifier.fillMaxWidth().background(if (playingId == track.id) colors.focus.copy(alpha = .2f) else colors.surface, RoundedCornerShape(14.dp))
-                            .carClickable(RoundedCornerShape(14.dp), track.title) {
-                                playTrack(track)
-                            }.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            CarLabel(track.title, 19.sp, colors.text, weight = FontWeight.Bold, maxLines = 1)
-                            CarLabel(track.artist, 15.sp, colors.text2, maxLines = 1)
-                        }
-                        if (playingId == track.id) CarIcon(CarIcons.Pause, colors.focus, Modifier.padding(start = 8.dp))
-                    }
-                }
                 }
             }
         }
-    }
     if (showSearch) {
         val kanaRows = listOf(
             listOf("わ","ら","や","ま","は","な","た","さ","か","あ"),
