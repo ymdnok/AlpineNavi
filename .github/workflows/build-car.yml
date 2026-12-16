@@ -20,6 +20,14 @@ jobs:
         with:
           # workflow_run events can arrive out of order; always build the current main commit.
           ref: ${{ github.sha }}
+      - name: Restore nationwide highway datasets
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gdal-bin
+          python3 tools/import_n06_highway_joints.py
+          python3 tools/import_highway_ordered_sapa.py
+          test -s app/src/main/assets/highway_joints.json
+          test -s app/src/main/assets/highway_sapa.json
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -50,6 +58,7 @@ jobs:
         run: |
           grep -Fq 'kotlin.directories.add("../../app/src/main/java")' car/alpinavi/build.gradle.kts
           grep -Fq 'res.directories.add("../../app/src/main/res")' car/alpinavi/build.gradle.kts
+          grep -Fq 'assets.srcDirs.add("../../app/src/main/assets")' car/alpinavi/build.gradle.kts
           test -f app/src/main/java/com/example/alpinenavi/MainActivity.kt
           echo "Car build commit: $(git rev-parse HEAD)"
           echo "ALPINAV source: app/src/main/java and app/src/main/res from this exact commit"
