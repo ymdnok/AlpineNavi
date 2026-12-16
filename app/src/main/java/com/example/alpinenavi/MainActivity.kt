@@ -3653,7 +3653,10 @@ fun TurnMap(
     val carHeadUnitDisplay = displayConfig.screenWidthDp >= 640 &&
         displayConfig.screenHeightDp >= 360 && displayAspect in 1.62f..1.95f
     val portraitDisplay = displayConfig.screenHeightDp > displayConfig.screenWidthDp
+    var distanceRefresh by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) { while (true) { delay(500); distanceRefresh++ } }
     val distNow = if (me != null) dist(me, step.loc) else 80f
+    @Suppress("UNUSED_VARIABLE") val refreshDistanceLabel = distanceRefresh
     val guideColor = when {
         distNow >= 110f -> Color(0xFF20DCC0)
         distNow >= 30f -> Color(0xFFE6ED28)
@@ -3698,12 +3701,14 @@ fun TurnMap(
     }
     val isLeft = step.modifier.contains("left")
     val isRight = step.modifier.contains("right")
-    // 左右画面端の従来グラデーションは維持し、矢印周囲の光だけを追加する。
+    // 曲がる方向側の端を強く光らせ、中央付近へ滑らかにフェードアウト。
     val edgeBrush = Brush.horizontalGradient(
-        if (isLeft) listOf(guideColor.copy(alpha = 0.92f), guideColor.copy(alpha = 0.22f), Color.Transparent, Color.Transparent)
-        else if (isRight) listOf(Color.Transparent, Color.Transparent, guideColor.copy(alpha = 0.22f), guideColor.copy(alpha = 0.92f))
-        else if (step.modifier == "uturn") listOf(guideColor.copy(alpha = 0.55f), Color.Transparent, Color.Transparent, guideColor.copy(alpha = 0.55f))
-        else listOf(Color.Transparent, Color.Transparent)
+        when {
+            isLeft -> listOf(guideColor.copy(alpha = 0.92f), guideColor.copy(alpha = 0.62f), guideColor.copy(alpha = 0.22f), Color.Transparent, Color.Transparent)
+            isRight -> listOf(Color.Transparent, Color.Transparent, guideColor.copy(alpha = 0.22f), guideColor.copy(alpha = 0.62f), guideColor.copy(alpha = 0.92f))
+            step.modifier == "uturn" -> listOf(guideColor.copy(alpha = 0.55f), guideColor.copy(alpha = 0.30f), Color.Transparent, guideColor.copy(alpha = 0.30f), guideColor.copy(alpha = 0.55f))
+            else -> listOf(Color.Transparent, Color.Transparent)
+        }
     )
     val arrowGlow = Brush.radialGradient(
         colors = listOf(guideColor.copy(alpha = 0.38f), guideColor.copy(alpha = 0.16f), Color.Transparent)
@@ -3729,17 +3734,18 @@ fun TurnMap(
                         fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                 }
             }
+            if (step.turnSignal) {
+                Box(Modifier.fillMaxWidth().height(if (portraitDisplay) 34.dp else 48.dp), contentAlignment = Alignment.Center) {
+                    Text("🚥", fontSize = if (portraitDisplay) 28.sp else if (carHeadUnitDisplay) 42.sp else 38.sp)
+                }
+            }
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                // 矢印とカウントダウンを一体で上へ移動。相互の重なり方は維持する。
-                Box(Modifier.fillMaxSize().offset(y = if (portraitDisplay) (-18).dp else (-48).dp),
+                // 矢印は右パネルの中央、距離数値は中央より少し下へ配置。
+                Box(Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center) {
                     Box(Modifier.align(Alignment.Center)
                         .size(if (portraitDisplay) 280.dp else if (carHeadUnitDisplay) 560.dp else 500.dp)
                         .background(arrowGlow))
-                    if (step.turnSignal) {
-                        Text("🚥", fontSize = if (portraitDisplay) 32.sp else if (carHeadUnitDisplay) 46.sp else 40.sp,
-                            modifier = Modifier.align(Alignment.TopCenter).padding(top = if (portraitDisplay) 42.dp else 2.dp))
-                    }
                     Text(direction,
                         color = guideColor,
                         fontSize = if (portraitDisplay) 190.sp else if (carHeadUnitDisplay) 390.sp else 350.sp,
@@ -3747,7 +3753,6 @@ fun TurnMap(
                         maxLines = 1,
                         softWrap = false,
                         modifier = Modifier.align(Alignment.Center)
-                            .offset(x = if (portraitDisplay) 22.dp else 44.dp)
                             .graphicsLayer {
                                 shadowElevation = 18.dp.toPx()
                                 ambientShadowColor = guideColor
@@ -3764,7 +3769,7 @@ fun TurnMap(
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Black,
                         modifier = Modifier.align(Alignment.Center)
-                            .offset(y = if (portraitDisplay) 38.dp else if (carHeadUnitDisplay) 132.dp else 120.dp)
+                            .offset(y = if (portraitDisplay) 54.dp else if (carHeadUnitDisplay) 150.dp else 138.dp)
                     )
                     Text(countdownLabel,
                         color = androidx.compose.ui.graphics.lerp(guideColor, Color.White, 0.30f),
@@ -3772,7 +3777,7 @@ fun TurnMap(
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Black,
                         modifier = Modifier.align(Alignment.Center)
-                            .offset(y = if (portraitDisplay) 38.dp else if (carHeadUnitDisplay) 132.dp else 120.dp)
+                            .offset(y = if (portraitDisplay) 54.dp else if (carHeadUnitDisplay) 150.dp else 138.dp)
                     )
                 }
             }
