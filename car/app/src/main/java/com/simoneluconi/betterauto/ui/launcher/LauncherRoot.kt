@@ -565,28 +565,42 @@ private fun MainArea(section: Section, settings: LauncherSettings, modifier: Mod
     ) {
         // A phone app on the whole screen goes without (its panel has the ways back)
         if (!full) StatusBar(settings, showLayoutButton = section == Section.HOME)
-        AnimatedContent(
-            targetState = section,
-            transitionSpec = {
-                (fadeIn(tween(220, delayMillis = 60)) + scaleIn(tween(320), initialScale = 0.96f)) togetherWith
-                    fadeOut(tween(140))
-            },
-            modifier = Modifier.weight(1f),
-            label = "section",
-        ) { current ->
-            when (current) {
-                Section.HOME -> WidgetArea(settings, Modifier.fillMaxSize())
-                Section.MUSIC -> MusicScreen(settings, Modifier.fillMaxSize())
-                Section.SD -> SdAudioScreen(Modifier.fillMaxSize())
-                Section.MIRROR -> MirrorLinkScreen(settings, Modifier.fillMaxSize(), onBack = onExit)
-                Section.MAP -> MapScreen(settings, Modifier.fillMaxSize())
-                Section.PHONE -> PhoneScreen(settings, Modifier.fillMaxSize())
-                Section.VEHICLE -> VehicleScreen(Modifier.fillMaxSize())
-                Section.NOTIFICATIONS -> NotificationsWidget(settings, Modifier.fillMaxSize(), primary = true)
-                Section.SETTINGS -> SettingsScreen(settings, Modifier.fillMaxSize())
-                Section.SMART_HOME -> SmartHomeScreen(Modifier.fillMaxSize())
-                Section.APPS -> AppsScreen(settings, Modifier.fillMaxSize())
-                Section.PHONE_APP -> PhoneAppScreen(settings, Modifier.fillMaxSize())
+        Box(Modifier.weight(1f).fillMaxSize()) {
+            AnimatedContent(
+                targetState = section,
+                transitionSpec = {
+                    (fadeIn(tween(220, delayMillis = 60)) + scaleIn(tween(320), initialScale = 0.96f)) togetherWith
+                        fadeOut(tween(140))
+                },
+                modifier = Modifier.fillMaxSize(),
+                label = "section",
+            ) { current ->
+                when (current) {
+                    Section.HOME -> WidgetArea(settings, Modifier.fillMaxSize())
+                    Section.MUSIC -> MusicScreen(settings, Modifier.fillMaxSize())
+                    Section.SD -> SdAudioScreen(Modifier.fillMaxSize())
+                    Section.MIRROR -> MirrorLinkScreen(settings, Modifier.fillMaxSize(), onBack = onExit)
+                    Section.MAP -> MapScreen(settings, Modifier.fillMaxSize())
+                    Section.PHONE -> PhoneScreen(settings, Modifier.fillMaxSize())
+                    Section.VEHICLE -> VehicleScreen(Modifier.fillMaxSize())
+                    Section.NOTIFICATIONS -> NotificationsWidget(settings, Modifier.fillMaxSize(), primary = true)
+                    Section.SETTINGS -> SettingsScreen(settings, Modifier.fillMaxSize())
+                    Section.SMART_HOME -> SmartHomeScreen(Modifier.fillMaxSize())
+                    Section.APPS -> AppsScreen(settings, Modifier.fillMaxSize())
+                    Section.PHONE_APP -> PhoneAppScreen(settings, Modifier.fillMaxSize())
+                }
+            }
+            if (onExit != null) {
+                Box(
+                    Modifier.align(Alignment.TopStart).padding(10.dp)
+                        .background(Color(0xD0101720), RoundedCornerShape(4.dp))
+                        .border(1.dp, Color.White, RoundedCornerShape(4.dp))
+                        .clickable { onExit() }
+                        .padding(horizontal = 18.dp, vertical = 9.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    BasicText("戻る", style = TextStyle(color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold))
+                }
             }
         }
     }
