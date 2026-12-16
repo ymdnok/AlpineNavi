@@ -2219,8 +2219,13 @@ fun NaviScreenInner() {
                         .clickable {
                             Sfx.play(Sfx.CLICK)
                             activeMusicController(ctx)?.let { controller ->
-                                if (controller.playbackState?.state == PlaybackState.STATE_PLAYING) controller.transportControls.pause()
-                                else controller.transportControls.play()
+                                if (controller.playbackState?.state == PlaybackState.STATE_PLAYING) {
+                                    controller.transportControls.pause()
+                                    musicIsPlaying = false
+                                } else {
+                                    controller.transportControls.play()
+                                    musicIsPlaying = true
+                                }
                             }
                         }, contentAlignment = Alignment.Center) {
                         Text(if (musicIsPlaying) "Ⅱ" else "▶", color = Color.White, fontSize = 31.sp, fontWeight = FontWeight.Bold)
