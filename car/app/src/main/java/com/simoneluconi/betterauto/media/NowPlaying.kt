@@ -254,6 +254,22 @@ object NowPlaying {
         }
     }
 
+    fun setShuffleEnabled(enabled: Boolean) {
+        val c = controller ?: return
+        if (c.isCommandAvailable(Player.COMMAND_SET_SHUFFLE_MODE)) c.shuffleModeEnabled = enabled
+    }
+
+    fun setRepeatMode(mode: Int) {
+        val c = controller ?: return
+        if (c.isCommandAvailable(Player.COMMAND_SET_REPEAT_MODE)) {
+            c.repeatMode = when (mode) {
+                1 -> Player.REPEAT_MODE_ONE
+                2, 3 -> Player.REPEAT_MODE_ALL
+                else -> Player.REPEAT_MODE_OFF
+            }
+        }
+    }
+
     /** Standard repeat when the player supports it, otherwise the player's own "repeat" button. */
     fun toggleRepeat() {
         val c = controller ?: return
