@@ -20,6 +20,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,6 +61,11 @@ import com.simoneluconi.betterauto.ui.theme.LocalCarColors
 import com.simoneluconi.betterauto.ui.theme.SignWhite
 import com.simoneluconi.betterauto.ui.vehicle.rememberUnits
 import java.time.LocalTime
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import org.json.JSONObject
+import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 
 /**
@@ -81,6 +88,60 @@ fun ManeuverCard(nav: NavState, modifier: Modifier = Modifier, onEnd: (() -> Uni
         }
     }
     @Suppress("UNUSED_VARIABLE") val refreshDistanceLabel = distanceRefresh
+    var turnAddress by remember { mutableStateOf("") }
+    var hasTrafficSignal by remember { mutableStateOf(false) }
+    LaunchedEffect(next?.beginIndex) {
+        turnAddress = ""
+        hasTrafficSignal = false
+        val maneuver = next ?: return@LaunchedEffect
+        val index = maneuver.beginIndex.coerceIn(0, nav.route.size - 1)
+        val latitude = nav.route.lat(index)
+        val longitude = nav.route.lon(index)
+        val details = withContext(Dispatchers.IO) {
+            runCatching {
+                val client = OkHttpClient.Builder()
+                    .connectTimeout(5, TimeUnit.SECONDS)
+                    .readTimeout(7, TimeUnit.SECONDS)
+                    .callTimeout(9, TimeUnit.SECONDS)
+                    .build()
+                val photonUrl = "https://photon.komoot.io/reverse".toHttpUrl().newBuilder()
+                    .addQueryParameter("lat", latitude.toString())
+                    .addQueryParameter("lon", longitude.toString())
+                    .build()
+                val photonRequest = Request.Builder().url(photonUrl)
+                    .header("User-Agent", "ALPICar navigation").build()
+                val address = client.newCall(photonRequest).execute().use { response ->
+                    if (!response.isSuccessful) "" else {
+                        val feature = JSONObject(response.body?.string().orEmpty())
+                            .optJSONArray("features")?.optJSONObject(0)
+                        val properties = feature?.optJSONObject("properties")
+                        val road = properties?.optString("street").orEmpty()
+                        val house = properties?.optString("housenumber").orEmpty()
+                        val town = properties?.optString("city").orEmpty()
+                            .ifBlank { properties?.optString("town").orEmpty() }
+                            .ifBlank { properties?.optString("village").orEmpty() }
+                        listOf(
+                            road.takeIf { it.isNotBlank() },
+                            house.takeIf { it.isNotBlank() && road.isNotBlank() }?.let { "$it" },
+                            town.takeIf { it.isNotBlank() && it != road }
+                        ).filterNotNull().joinToString(" ")
+                    }
+                }
+                val query = "[out:json][timeout:8];node(around:25,$latitude,$longitude)[highway=traffic_signals];out;"
+                val overpassUrl = "https://overpass-api.de/api/interpreter".toHttpUrl().newBuilder()
+                    .addQueryParameter("data", query).build()
+                val signalRequest = Request.Builder().url(overpassUrl)
+                    .header("User-Agent", "ALPICar navigation").build()
+                val signal = client.newCall(signalRequest).execute().use { response ->
+                    if (!response.isSuccessful) false else
+                        JSONObject(response.body?.string().orEmpty()).optJSONArray("elements")?.length()?.let { it > 0 } ?: false
+                }
+                address to signal
+            }.getOrDefault("" to false)
+        }
+        turnAddress = details.first
+        hasTrafficSignal = details.second
+    }
     val pad = if (compact) 12.dp else 16.dp
     Column(
         modifier
@@ -140,6 +201,10 @@ fun ManeuverCard(nav: NavState, modifier: Modifier = Modifier, onEnd: (() -> Uni
                 )
             }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (turnAddress.isNotBlank()) {
+                    CarLabel(turnAddress, if (compact) 13.sp else 15.sp, colors.text2, weight = FontWeight.Medium, maxLines = 1, shrinkToFit = true)
+                }
+                if (hasTrafficSignal) CarLabel("🚥", if (compact) 18.sp else 22.sp, colors.text, maxLines = 1)
                 if (next != null) CarLabel(maneuverLabel(next), if (compact) 18.sp else 20.sp, colors.text2, weight = FontWeight.Bold, maxLines = 1, shrinkToFit = true)
             }
         }
