@@ -36,6 +36,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.PermissionRequest
 import android.view.ViewGroup
 import android.util.Log
 import androidx.activity.ComponentActivity
@@ -3001,6 +3002,34 @@ private fun CarStreamingBrowserOverlay(
 
                 override fun onHideCustomView() {
                     exitFullscreen?.invoke()
+                }
+
+                // Widevine L3 の保護メディアID要求を、許可したHTTPS配信元に限って許可する。
+                // マイク・カメラなど、その他のWeb権限は許可しない。
+                override fun onPermissionRequest(request: PermissionRequest?) {
+                    if (request == null) return
+                    val origin = request.origin
+                    val host = origin.host?.lowercase(Locale.ROOT).orEmpty()
+                    val trustedDomains = listOf(
+                        "youtube.com", "googlevideo.com", "primevideo.com", "amazon.com",
+                        "disneyplus.com", "tver.jp", "dazn.com"
+                    )
+                    val trustedOrigin = origin.scheme.equals("https", ignoreCase = true) &&
+                        trustedDomains.any { host == it || host.endsWith(".$it") }
+                    val protectedMediaOnly = request.resources.filter {
+                        it == PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID
+                    }
+                    if (trustedOrigin && protectedMediaOnly.isNotEmpty()) {
+                        Log.d("ALPICarWebView", "Grant protected media ID to $host")
+                        request.grant(protectedMediaOnly.toTypedArray())
+                    } else {
+                        Log.w("ALPICarWebView", "Deny WebView permission from $origin")
+                        request.deny()
+                    }
+                }
+
+                override fun onPermissionRequestCanceled(request: PermissionRequest?) {
+                    Log.d("ALPICarWebView", "WebView permission request canceled")
                 }
             }
             setBackgroundColor(android.graphics.Color.BLACK)
