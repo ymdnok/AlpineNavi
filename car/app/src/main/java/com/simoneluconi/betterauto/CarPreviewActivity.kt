@@ -8,7 +8,6 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.foundation.isSystemInDarkTheme
-import com.example.alpinenavi.CarAudioPanelBridge
 import com.simoneluconi.betterauto.projection.CarAudioHome
 import com.simoneluconi.betterauto.ui.theme.CarTheme
 
@@ -23,11 +22,9 @@ class CarPreviewActivity : ComponentActivity() {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
         val initialSection = intent.getStringExtra("alpicar_initial_section")
-        if (initialSection.isNullOrBlank()) CarAudioPanelBridge.close()
-        else CarAudioPanelBridge.open(initialSection)
         setContent {
             CarTheme(night = true, album = null) {
-                CarAudioHome(onNavi = { CarAudioPanelBridge.close(); finish() })
+                CarAudioHome(onNavi = { finish() }, initialSection = initialSection)
             }
         }
     }
