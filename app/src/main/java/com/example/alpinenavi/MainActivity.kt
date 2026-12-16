@@ -3194,14 +3194,8 @@ private fun AlpineMainMenuLegacyPhone(
                                                         if (targetSection.startsWith("DEV")) {
                                                             Toast.makeText(ctx, "この機能は開発中です", Toast.LENGTH_SHORT).show()
                                                         } else {
-                                                            runCatching {
-                                                                ctx.startActivity(
-                                                                    Intent().setClassName(ctx, "com.simoneluconi.betterauto.CarPreviewActivity")
-                                                                        .putExtra("alpicar_initial_section", targetSection)
-                                                                )
-                                                            }.onFailure {
-                                                                Toast.makeText(ctx, "ALPICarの画面を開けませんでした", Toast.LENGTH_SHORT).show()
-                                                            }
+                                                            // 車載器の既存投影画面を切り替える。スマホ上の開発用Preview Activityは起動しない。
+                                                            CarAudioPanelBridge.open(targetSection)
                                                         }
                                                     }.padding(8.dp),
                                                 horizontalAlignment = Alignment.CenterHorizontally,
