@@ -60,7 +60,7 @@ private data class SdTrack(val id: Long, val title: String, val artist: String, 
 private fun formatSdTime(ms: Int): String = "%d:%02d".format(ms / 60000, (ms / 1000) % 60)
 
 @Composable
-fun SdAudioScreen(modifier: Modifier = Modifier) {
+fun SdAudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
     val context = LocalContext.current
     val colors = LocalCarColors.current
     val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
@@ -207,8 +207,8 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
             playing = isPlaying,
             repeatMode = listOf("OFF", "1曲", "GROUP", "ALL")[repeatModeIndex],
             shuffleMode = listOf("OFF", "GROUP", "ALL")[shuffleModeIndex],
-            topRightLabel = "2画面表示",
-            onTopRight = { showGroups = !showGroups },
+            topRightLabel = "↩",
+            onTopRight = onBack,
             onPlayPause = {
                 val active = player
                 if (active != null && prepared) runCatching { if (active.isPlaying) active.pause() else active.start() }
