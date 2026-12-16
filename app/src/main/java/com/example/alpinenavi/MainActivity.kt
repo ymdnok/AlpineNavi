@@ -1396,11 +1396,8 @@ fun NaviScreenInner() {
         highway.isNotEmpty() && myAlong >= highway.first().along && myAlong <= highway.last().along + 80.0
     } == true
     // 縦画面は通常時に地図を全画面化し、案内・施設一覧・全ルートプレビュー時だけ上下分割する。
-    val portraitSplitLayout = portraitDisplay && !showFacilityList && (
-        showRouteOptions || icRoutePreview ||
-            (!mapBrowseMode && !mapBrowseMoving && !showSearch &&
-                (portraitHighwayModeActive || navPanelShow))
-        )
+    val portraitSplitLayout = portraitDisplay && !showFacilityList && !mapBrowseMode && !mapBrowseMoving && !showSearch &&
+        (showRouteOptions || icRoutePreview || portraitHighwayModeActive || navPanelShow)
     // 全画面地図で目的地設定中だけ、現在地の進行方向先端から目的地へピンク線を表示。
     // 右パネル・ハイウェイモード・検索/メニュー画面では線を消す。
     LaunchedEffect(me, route, navPanelShow, mapDisplayMode, showRouteOptions, showSearch, showMenu,
@@ -1547,7 +1544,7 @@ fun NaviScreenInner() {
                     m.gestures.addOnMoveListener(object : OnMoveListener {
                         override fun onMoveBegin(d: MoveGestureDetector) {
                             follow = false
-                            if (!showRouteOptions) mapBrowseMode = true
+                            mapBrowseMode = true
                             mapBrowseMoving = true
                         }
                         // 座標に設置したピンを地図のパン操作中も追従させる。
@@ -1593,7 +1590,7 @@ fun NaviScreenInner() {
                         selected = candidateKey == focusedNearbyPinKey,
                         parking = candidate.featureType == "osm_parking")
                 }
-            } else if (showRouteOptions) {
+            } else if (showRouteOptions && !mapBrowseMode && !mapBrowseMoving) {
                 // ルート選択・乗り降りIC変更後プレビューでは、表示対象ルートの終点に目的地の旗を表示する。
                 val previewRouteForFlag = selectedRoute ?: routeOptions.firstOrNull { it.kind == "推奨" } ?: routeOptions.firstOrNull()
                 previewRouteForFlag?.pts?.lastOrNull()?.let { destination ->
@@ -2012,7 +2009,7 @@ fun NaviScreenInner() {
                 val lastHighwayAlong = highwaySteps.last().along
                 myAlong >= firstHighwayAlong && myAlong <= lastHighwayAlong + 80.0
             } else false
-            val landscapePanelVisible = navPanelShow || highwayModeActive
+            val landscapePanelVisible = !mapBrowseMode && !mapBrowseMoving && (navPanelShow || highwayModeActive)
             val landscapeMapFraction = if (carHeadUnitDisplay && landscapePanelVisible) 1.55f / 2.55f else 0.50f
             NavigationMapArea(
                 if (portraitDisplay) {
@@ -2020,7 +2017,7 @@ fun NaviScreenInner() {
                         .height(if (portraitSplitLayout) portraitPanelHeight else maxHeight).clipToBounds()
                 } else {
                     Modifier.align(Alignment.CenterStart).fillMaxHeight()
-                        .fillMaxWidth(if (landscapePanelVisible || showRouteOptions) landscapeMapFraction else 1f)
+                        .fillMaxWidth(if (landscapePanelVisible || (showRouteOptions && !mapBrowseMode && !mapBrowseMoving)) landscapeMapFraction else 1f)
                         .clipToBounds()
                 }
             )
@@ -2034,8 +2031,7 @@ fun NaviScreenInner() {
                         Modifier.align(Alignment.CenterEnd)
                             .width(if (landscapePanelVisible) maxWidth * (1f - landscapeMapFraction) else 0.dp)
                             .fillMaxHeight()
-                    }).background(if (navPanelShow) Color(0xE0080C11) else Color.Transparent)
-                        .padding(bottom = 0.dp)
+                    }).padding(bottom = 0.dp)
                 ) {
                     Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp), Alignment.Center) {
                         if (highwayModeActive) {
