@@ -32,7 +32,7 @@ class CarPreviewActivity : ComponentActivity() {
             else -> Section.APPS
         }
         LauncherSettings.get(this).setSection(initialSection)
-        setContent { LauncherRoot() }
+        setContent { LauncherRoot(onExit = { finish() }) }
         if (savedInstanceState == null && initialSection == Section.MIRROR) {
             MirrorLinkCapture.request(this)
         }
