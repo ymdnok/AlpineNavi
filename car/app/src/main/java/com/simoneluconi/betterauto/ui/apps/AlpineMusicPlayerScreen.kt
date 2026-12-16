@@ -131,7 +131,7 @@ fun AlpineMusicPlayerScreen(
                 PlayerButton("▶/Ⅱ", Modifier.weight(1.05f), onPlayPause)
                 PlayerButton("◀", Modifier.weight(.65f), onPrevious)
                 PlayerButton("◀", Modifier.weight(.55f), onCollectionPrevious)
-                PlayerButton("グループ", Modifier.weight(1.1f), onCollectionNext)
+                PlayerButton("グループ", Modifier.weight(1.1f), {})
                 PlayerButton("▶", Modifier.weight(.55f), onCollectionNext)
                 PlayerButton("▶", Modifier.weight(.65f), onNext)
                 PlayerButton("↻ $repeatMode", Modifier.weight(1.0f), onRepeat)
