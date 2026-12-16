@@ -72,6 +72,7 @@ fun CarAudioHome(onNavi: () -> Unit, initialSection: String? = null) {
 
     Box(Modifier.fillMaxSize().background(AlpineBlack)) {
     Column(Modifier.fillMaxSize().background(AlpineBlack)) {
+        if (page != AudioPage.BLUETOOTH && page != AudioPage.SD) {
         Row(
             Modifier.fillMaxWidth().height(66.dp)
                 .background(Color(0xFF252A2E))
@@ -102,12 +103,14 @@ fun CarAudioHome(onNavi: () -> Unit, initialSection: String? = null) {
                 contentAlignment = Alignment.Center
             ) { Text("NAVI", color = AlpineWhite, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
         }
-        Box(Modifier.weight(1f).fillMaxWidth().padding(12.dp)) {
+        }
+        Box(Modifier.weight(1f).fillMaxWidth().then(if (page == AudioPage.BLUETOOTH || page == AudioPage.SD) Modifier else Modifier.padding(12.dp))) {
             Column(
-                Modifier.fillMaxSize()
-                    .background(Color(0xFF171A1D), RoundedCornerShape(4.dp))
-                    .border(1.dp, AlpineLine, RoundedCornerShape(4.dp))
-                    .padding(18.dp)
+                Modifier.fillMaxSize().then(
+                    if (page == AudioPage.BLUETOOTH || page == AudioPage.SD) Modifier
+                    else Modifier.background(Color(0xFF171A1D), RoundedCornerShape(4.dp))
+                        .border(1.dp, AlpineLine, RoundedCornerShape(4.dp)).padding(18.dp)
+                )
             ) {
             when (page) {
                 AudioPage.SOURCE -> {
