@@ -61,41 +61,44 @@ fun CarAudioHome(onNavi: () -> Unit) {
         onDispose { NowPlaying.release() }
     }
 
-    Row(Modifier.fillMaxSize().background(AlpineBlack).padding(12.dp)) {
-        Column(
-            Modifier.width(190.dp).fillMaxHeight().background(AlpinePanel, RoundedCornerShape(5.dp))
-                .border(1.dp, AlpineLine, RoundedCornerShape(5.dp)).padding(8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+    Column(Modifier.fillMaxSize().background(AlpineBlack)) {
+        Row(
+            Modifier.fillMaxWidth().height(66.dp)
+                .background(Color(0xFF252A2E))
+                .border(width = 1.dp, color = AlpineLine),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("AUDIO", color = AlpineWhite, fontSize = 24.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.fillMaxWidth().padding(10.dp))
-            AudioPage.values().forEach { item ->
-                val selected = page == item
-                Row(
-                    Modifier.fillMaxWidth().height(54.dp)
-                        .background(if (selected) AlpineBlue else Color.Transparent, RoundedCornerShape(3.dp))
-                        .border(1.dp, if (selected) AlpineWhite else AlpineLine, RoundedCornerShape(3.dp))
-                        .clickable { page = item }.padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(item.label, color = AlpineWhite, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
+            if (page != AudioPage.SOURCE) {
+                Box(
+                    Modifier.padding(start = 12.dp).size(width = 62.dp, height = 44.dp)
+                        .background(Color(0xFF3A4147), RoundedCornerShape(3.dp))
+                        .border(1.dp, Color(0xFF92999E), RoundedCornerShape(3.dp))
+                        .clickable { page = AudioPage.SOURCE },
+                    contentAlignment = Alignment.Center
+                ) { Text("〈", color = AlpineWhite, fontSize = 28.sp, fontWeight = FontWeight.Bold) }
+            } else {
+                Spacer(Modifier.width(20.dp))
             }
-            Spacer(Modifier.weight(1f))
-            Row(Modifier.fillMaxWidth().height(50.dp).background(Color(0xFF30363B), RoundedCornerShape(3.dp))
-                .clickable(onClick = onNavi), horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically) {
-                Text("NAVI", color = AlpineWhite, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text("ALPINE", color = AlpineWhite, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text(if (page == AudioPage.SOURCE) "AUDIO SOURCE" else page.label,
+                    color = Color(0xFFB5BBC0), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
+            Box(
+                Modifier.padding(end = 14.dp).size(width = 82.dp, height = 44.dp)
+                    .background(Color(0xFF3A4147), RoundedCornerShape(3.dp))
+                    .border(1.dp, Color(0xFF92999E), RoundedCornerShape(3.dp))
+                    .clickable(onClick = onNavi),
+                contentAlignment = Alignment.Center
+            ) { Text("NAVI", color = AlpineWhite, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
         }
-        Spacer(Modifier.width(12.dp))
-        Column(
-            Modifier.weight(1f).fillMaxHeight().background(Color(0xFF171A1D), RoundedCornerShape(5.dp))
-                .border(1.dp, AlpineLine, RoundedCornerShape(5.dp)).padding(20.dp)
-        ) {
-            Text(page.label, color = AlpineWhite, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(16.dp))
+        Box(Modifier.weight(1f).fillMaxWidth().padding(12.dp)) {
+            Column(
+                Modifier.fillMaxSize()
+                    .background(Color(0xFF171A1D), RoundedCornerShape(4.dp))
+                    .border(1.dp, AlpineLine, RoundedCornerShape(4.dp))
+                    .padding(18.dp)
+            ) {
             when (page) {
                 AudioPage.SOURCE -> {
                     Text("音源を選択", color = AlpineWhite, fontSize = 20.sp)
@@ -134,9 +137,9 @@ fun CarAudioHome(onNavi: () -> Unit) {
                     }
                     Spacer(Modifier.height(28.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                        AudioControl("前へ") { NowPlaying.previous() }
-                        AudioControl(if (track?.playing == true) "一時停止" else "再生") { NowPlaying.playPause() }
-                        AudioControl("次へ") { NowPlaying.next() }
+                        AudioControl("⏮") { NowPlaying.previous() }
+                        AudioControl(if (track?.playing == true) "Ⅱ" else "▶") { NowPlaying.playPause() }
+                        AudioControl("⏭") { NowPlaying.next() }
                     }
                     Spacer(Modifier.height(18.dp))
                     Text(if (track == null) "スマートフォンで音楽アプリを再生すると、曲情報が表示されます。" else "接続中：${track?.appLabel}",
@@ -197,37 +200,46 @@ fun CarAudioHome(onNavi: () -> Unit) {
                     Text("開発機能", color = Color.LightGray, fontSize = 18.sp)
                 }
             }
+            }
         }
     }
-}
 
 @Composable
 private fun SourceTile(label: String, logo: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Column(modifier.fillMaxHeight().background(Color(0xA0182433), RoundedCornerShape(8.dp))
-        .border(1.5.dp, when (label) {
-            "MIRROR LINK" -> Color(0xFF35E4D0)
-            "Bluetooth AUDIO" -> Color(0xFFD66BFF)
-            "SD" -> Color(0xFF1685FF)
-            "電話帳" -> Color(0xFF28D76D)
-            else -> AlpineLine
-        }, RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Box(Modifier.size(64.dp).background(Color(0xFF07131D), RoundedCornerShape(10.dp)),
-            contentAlignment = Alignment.Center) {
-            Text(logo, color = AlpineWhite, fontSize = if (logo == "SD") 27.sp else 38.sp, fontWeight = FontWeight.Bold)
+    Column(
+        modifier.fillMaxHeight()
+            .background(Color(0xFF252B30), RoundedCornerShape(4.dp))
+            .border(1.5.dp, Color(0xFF92999E), RoundedCornerShape(4.dp))
+            .clickable(onClick = onClick)
+            .padding(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Box(
+            Modifier.size(74.dp)
+                .background(Color(0xFF111518), RoundedCornerShape(3.dp))
+                .border(1.dp, Color(0xFF596168), RoundedCornerShape(3.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(logo, color = if (label == "Bluetooth AUDIO") Color(0xFFFFB23F) else AlpineWhite,
+                fontSize = if (logo == "SD") 27.sp else 38.sp, fontWeight = FontWeight.Bold)
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
         Text(label, color = AlpineWhite, fontSize = 17.sp, fontWeight = FontWeight.Bold,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
-private fun AudioControl(label: String, onClick: () -> Unit) {
-    Box(Modifier.width(145.dp).height(58.dp).background(AlpinePanel, RoundedCornerShape(4.dp))
-        .border(1.dp, AlpineLine, RoundedCornerShape(4.dp)).clickable(onClick = onClick),
-        contentAlignment = Alignment.Center) {
-        Text(label, color = AlpineWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+private fun AudioControl(symbol: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(88.dp)
+            .background(Color(0xFF30373C), RoundedCornerShape(50))
+            .border(1.5.dp, Color(0xFFB2B8BC), RoundedCornerShape(50))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(symbol, color = AlpineWhite, fontSize = 31.sp, fontWeight = FontWeight.Bold)
     }
 }
 
