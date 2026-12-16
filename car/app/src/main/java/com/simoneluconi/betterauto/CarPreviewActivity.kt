@@ -4,14 +4,19 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import androidx.compose.foundation.isSystemInDarkTheme
 import com.simoneluconi.betterauto.projection.CarAudioHome
+import com.simoneluconi.betterauto.ui.launcher.LauncherRoot
 import com.simoneluconi.betterauto.ui.theme.CarTheme
 
-/** Temporary phone-side development preview of the exact ALPICar full-screen AUDIO UI. */
+/** Phone-side preview of the complete ALPICar UI and its separate AUDIO source surface. */
 class CarPreviewActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -23,10 +28,20 @@ class CarPreviewActivity : ComponentActivity() {
         }
         val initialSection = intent.getStringExtra("alpicar_initial_section")
         setContent {
-            CarTheme(night = true, album = null) {
-                CarAudioHome(onNavi = { finish() }, initialSection = initialSection)
+            var showAudioSources by rememberSaveable { mutableStateOf(initialSection != null) }
+            BackHandler(enabled = showAudioSources) { showAudioSources = false }
+            if (showAudioSources) {
+                CarTheme(night = true, album = null) {
+                    CarAudioHome(
+                        onNavi = { showAudioSources = false },
+                        initialSection = initialSection,
+                    )
+                }
+            } else {
+                // LauncherRoot is the same complete screen used by ALPICar on the projected display.
+                // Its return action opens the dedicated six-source AUDIO surface in this preview.
+                LauncherRoot(onExit = { showAudioSources = true })
             }
         }
     }
-
 }
