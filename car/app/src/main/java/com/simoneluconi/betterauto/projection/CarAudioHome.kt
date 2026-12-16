@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simoneluconi.betterauto.media.NowPlaying
+import com.simoneluconi.betterauto.ui.apps.SdAudioScreen
 import com.simoneluconi.betterauto.mirror.MirrorLinkCapture
 
 private val AlpineBlack = Color(0xFF101214)
@@ -132,10 +133,7 @@ fun CarAudioHome(onNavi: () -> Unit) {
                     }
                 }
                 AudioPage.SD -> {
-                    Text("SDカードの音楽", color = AlpineWhite, fontSize = 22.sp)
-                    Spacer(Modifier.height(12.dp))
-                    Text("SD音源のライブラリ・選曲・再生機能をこのALPINE専用画面へ移行中です。",
-                        color = Color.LightGray, fontSize = 17.sp)
+                    SdAudioScreen(Modifier.fillMaxSize())
                 }
                 AudioPage.PHONE -> {
                     Text("電話帳", color = AlpineWhite, fontSize = 22.sp)
