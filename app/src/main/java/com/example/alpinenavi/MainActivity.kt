@@ -30,6 +30,11 @@ import android.content.pm.PackageManager
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.widget.Toast
+import android.webkit.CookieManager
+import android.webkit.WebChromeClient
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.core.view.WindowCompat
@@ -40,6 +45,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
@@ -2768,6 +2774,15 @@ private fun AlpineMainMenu(
         Triple("開発中", "", Color.White)
     )
     var overlayVisible by remember { mutableStateOf(false) }
+    var activeStreaming by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val streamingServices = listOf(
+        Triple("YouTube", "https://www.youtube.com", "youtube.com"),
+        Triple("Amazonプライム", "https://www.primevideo.com/-/ja/", "primevideo.com"),
+        Triple("Disney +", "https://www.disneyplus.com/ja-jp", "disneyplus.com"),
+        Triple("TVer", "https://tver.jp/", "tver.jp"),
+        Triple("DAZN", "https://www.dazn.com", "dazn.com"),
+        Triple("道路情報", "https://www.jartic.or.jp/", "jartic.or.jp")
+    )
     LaunchedEffect(animateEntrance) {
         overlayVisible = true
     }
@@ -2877,6 +2892,145 @@ private fun AlpineMainMenu(
 }
 
 @Composable
+private fun CarStreamingBrowserOverlay(
+    title: String,
+    url: String,
+    onBackToAudio: () -> Unit,
+    onNavi: () -> Unit
+) {
+    val context = LocalContext.current
+    var clockVisible by remember { mutableStateOf(false) }
+    var currentTime by remember { mutableStateOf(SimpleDateFormat("H:mm", Locale.JAPAN).format(Date())) }
+    var bottomBarVisible by remember { mutableStateOf(false) }
+    val barOffset by animateFloatAsState(
+        targetValue = if (bottomBarVisible) 0f else with(LocalDensity.current) { 76.dp.toPx() },
+        animationSpec = tween(230),
+        label = "streamingBottomBar"
+    )
+    LaunchedEffect(Unit) {
+        while (true) {
+            currentTime = SimpleDateFormat("H:mm", Locale.JAPAN).format(Date())
+            delay(1000)
+        }
+    }
+    LaunchedEffect(bottomBarVisible) {
+        if (bottomBarVisible) {
+            delay(3000)
+            bottomBarVisible = false
+        }
+    }
+    val webView = remember(url) {
+        WebView(context).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.databaseEnabled = true
+            settings.mediaPlaybackRequiresUserGesture = false
+            settings.javaScriptCanOpenWindowsAutomatically = true
+            settings.setSupportMultipleWindows(false)
+            settings.cacheMode = WebSettings.LOAD_DEFAULT
+            settings.userAgentString = settings.userAgentString.replace("; wv", "")
+            CookieManager.getInstance().setAcceptCookie(true)
+            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+            webViewClient = WebViewClient()
+            webChromeClient = WebChromeClient()
+            setBackgroundColor(android.graphics.Color.BLACK)
+            loadUrl(url)
+        }
+    }
+    DisposableEffect(webView) {
+        onDispose {
+            CookieManager.getInstance().flush()
+            webView.stopLoading()
+            webView.destroy()
+        }
+    }
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        AndroidView(factory = { webView }, modifier = Modifier.fillMaxSize(), update = { })
+        Row(
+            Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                Modifier.background(Color(0xCC101820), RoundedCornerShape(5.dp))
+                    .border(1.dp, Color.White, RoundedCornerShape(5.dp))
+                    .clickable { Sfx.play(Sfx.CLICK); onBackToAudio() }
+                    .padding(horizontal = 15.dp, vertical = 9.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("戻る", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            }
+            Box(
+                Modifier.background(Color(0xCC101820), RoundedCornerShape(5.dp))
+                    .border(1.dp, Color.White, RoundedCornerShape(5.dp))
+                    .clickable { clockVisible = !clockVisible }
+                    .padding(horizontal = 13.dp, vertical = 9.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(if (clockVisible) currentTime else "時計", color = Color.White, fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold)
+            }
+        }
+        Box(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(44.dp)
+                .pointerInput(Unit) {
+                    var totalDrag = 0f
+                    detectVerticalDragGestures(
+                        onDragStart = { totalDrag = 0f },
+                        onVerticalDrag = { change, dragAmount ->
+                            totalDrag += dragAmount
+                            change.consume()
+                        },
+                        onDragEnd = {
+                            if (totalDrag < -18f) bottomBarVisible = true
+                        }
+                    )
+                }
+        )
+        Row(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(64.dp)
+                .graphicsLayer { translationY = barOffset }
+                .background(Color(0xF0182433))
+                .border(1.5.dp, Color(0xFF9CB6CC)),
+            horizontalArrangement = Arrangement.spacedBy(0.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            listOf("AUDIO", "自宅", "住所/曲名", "現在地", "MENU", "NAVI").forEachIndexed { index, label ->
+                Box(
+                    Modifier.weight(if (index == 2) 1.5f else 1f).fillMaxHeight()
+                        .border(0.8.dp, Color(0xFF9CB6CC))
+                        .clickable {
+                            Sfx.play(Sfx.CLICK)
+                            if (label == "NAVI") onNavi() else onBackToAudio()
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(label, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                        maxLines = 1, softWrap = false)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StreamingServiceFavicon(domain: String) {
+    val icon by produceState<androidx.compose.ui.graphics.ImageBitmap?>(initialValue = null, domain) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val endpoint = "https://www.google.com/s2/favicons?domain=$domain&sz=128"
+                URL(endpoint).openStream().use { BitmapFactory.decodeStream(it)?.asImageBitmap() }
+            }.getOrNull()
+        }
+    }
+    if (icon != null) {
+        Image(icon!!, contentDescription = domain, modifier = Modifier.fillMaxSize())
+    } else {
+        Text("▶", color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
 private fun AlpineMainMenuLegacyPhone(
     onClose: () -> Unit,
     onSettings: () -> Unit,
@@ -2928,6 +3082,14 @@ private fun AlpineMainMenuLegacyPhone(
             overlayVisible = true
             entranceStage = 2
         }
+    }
+
+    if (isCarPackage && activeStreaming != null) {
+        val selected = activeStreaming!!
+        CarStreamingBrowserOverlay(selected.first, selected.second,
+            onBackToAudio = { activeStreaming = null; category = "ソース" },
+            onNavi = { activeStreaming = null; onClose() })
+        return
     }
 
     BoxWithConstraints(
@@ -3038,6 +3200,35 @@ private fun AlpineMainMenuLegacyPhone(
                                                 ) {
                                                     Text(logo, color = accent, fontSize = if (logo == "SD") 27.sp else 40.sp,
                                                         fontWeight = FontWeight.Bold)
+                                                }
+                                                Spacer(Modifier.height(8.dp))
+                                                Text(label, color = Color.White, fontSize = if (carHeadUnitDisplay) 19.sp else 14.sp,
+                                                    fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 1)
+                                            }
+                                        }
+                                    }
+                                } else if (isCarPackage && category == "アプリ") {
+                                    items(streamingServices) { service ->
+                                        val (label, targetUrl, domain) = service
+                                        Box(Modifier.fillMaxWidth().height(tileSize), contentAlignment = Alignment.Center) {
+                                            Column(
+                                                Modifier.size(tileSize).padding(3.dp)
+                                                    .background(Color(0xA0182433), RoundedCornerShape(7.dp))
+                                                    .border(if (carHeadUnitDisplay) 2.dp else 1.dp, Color(0xFF4C718C), RoundedCornerShape(7.dp))
+                                                    .clickable {
+                                                        Sfx.play(Sfx.CLICK)
+                                                        activeStreaming = label to targetUrl
+                                                    }.padding(8.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.Center
+                                            ) {
+                                                Box(
+                                                    Modifier.weight(1f).fillMaxWidth()
+                                                        .background(Color(0xFF07131D), RoundedCornerShape(10.dp))
+                                                        .padding(10.dp),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    StreamingServiceFavicon(domain)
                                                 }
                                                 Spacer(Modifier.height(8.dp))
                                                 Text(label, color = Color.White, fontSize = if (carHeadUnitDisplay) 19.sp else 14.sp,
