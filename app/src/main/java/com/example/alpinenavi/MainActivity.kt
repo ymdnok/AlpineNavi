@@ -22,6 +22,7 @@ import android.media.MediaPlayer
 import android.media.SoundPool
 import android.media.MediaMetadata
 import android.media.session.MediaSessionManager
+import android.media.session.MediaController
 import android.media.session.PlaybackState
 import android.provider.Settings
 import android.os.Bundle
@@ -362,6 +363,13 @@ private fun applyKanaModifier(current: String, key: String): String {
     return current.dropLast(1) + converted
 }
 
+private fun activeMusicController(context: Context): MediaController? = runCatching {
+    val manager = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
+    manager.getActiveSessions(ComponentName(context, MusicListener::class.java))
+        .sortedByDescending { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+        .firstOrNull { !it.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).isNullOrBlank() }
+}.getOrNull()
+
 private fun cleanAddress(raw: String): String {
     var s = raw
     s = s.replace(Regex("〒?\\s*\\d{3}-?\\d{4}"), "")
@@ -541,6 +549,7 @@ fun NaviScreenInner() {
     val lmAsked = remember { mutableSetOf<Int>() }
     var lmSet by remember { mutableStateOf(loadLm(prefs)) }
     var nowPlaying by remember { mutableStateOf("") }
+    var musicIsPlaying by remember { mutableStateOf(false) }
     var currentAddress by remember { mutableStateOf(prefs.getString("reverse_geocode_address", "") ?: "") }
     var currentRoadName by remember { mutableStateOf(prefs.getString("reverse_geocode_road", "") ?: "") }
     var showSongOnBar by remember { mutableStateOf(false) }
@@ -664,15 +673,24 @@ fun NaviScreenInner() {
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(10_000) } }
     LaunchedEffect(Unit) {
         while (true) {
-            nowPlaying = runCatching {
-                val msm = ctx.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
-                val c = msm.getActiveSessions(ComponentName(ctx, MusicListener::class.java))
-                    .firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
-                val md = c?.metadata
+            if (carHeadUnitDisplay) {
+                val controller = activeMusicController(ctx)
+                val md = controller?.metadata
                 val title = md?.getString(MediaMetadata.METADATA_KEY_TITLE)
                 val artist = md?.getString(MediaMetadata.METADATA_KEY_ARTIST)
-                if (title.isNullOrBlank()) "" else if (artist.isNullOrBlank()) title else "$title - $artist"
-            }.getOrDefault("")
+                nowPlaying = if (title.isNullOrBlank()) "" else if (artist.isNullOrBlank()) title else "$title - $artist"
+                musicIsPlaying = controller?.playbackState?.state == PlaybackState.STATE_PLAYING
+            } else {
+                nowPlaying = runCatching {
+                    val msm = ctx.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
+                    val c = msm.getActiveSessions(ComponentName(ctx, MusicListener::class.java))
+                        .firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+                    val md = c?.metadata
+                    val title = md?.getString(MediaMetadata.METADATA_KEY_TITLE)
+                    val artist = md?.getString(MediaMetadata.METADATA_KEY_ARTIST)
+                    if (title.isNullOrBlank()) "" else if (artist.isNullOrBlank()) title else "$title - $artist"
+                }.getOrDefault("")
+            }
             // 音楽セッション照会を2秒間隔から10秒間隔にし、不要なOS問い合わせを減らす。
             delay(10_000)
         }
@@ -2195,27 +2213,41 @@ fun NaviScreenInner() {
             }
             Box(Modifier.width(1.dp).height(46.dp).background(Color(0xFFBFC3C7)))
             run {
-                val homeSrc = remember { MutableInteractionSource() }
-                val homePressed by homeSrc.collectIsPressedAsState()
-                val hasHome = prefs.getString("home_lat", null) != null
-                val homeBg = if (homePressed) { if (hasHome) Color(0xFFFFD700) else Color(0xFF555555) } else Color.Transparent
-                Box(Modifier.width(if (carHeadUnitDisplay) 92.dp else 80.dp).height(if (carHeadUnitDisplay) 82.dp else 72.dp).background(homeBg).combinedClickable(
-                    interactionSource = homeSrc, indication = null,
-                    onClick = {
-                        val la = prefs.getString("home_lat", null)?.toDoubleOrNull(); val lo = prefs.getString("home_lng", null)?.toDoubleOrNull()
-                        if (la == null || lo == null) { Toast.makeText(ctx, "自宅を長押しで現在地を登録", Toast.LENGTH_SHORT).show() }
-                        else { Sfx.play(Sfx.CLICK); startRouteWithOptions(Point.fromLngLat(lo, la), "自宅") }
-                    },
-                    onLongClick = {
-                        Sfx.play(Sfx.CLICK)
-                        scope.launch { delay(500); Sfx.play(Sfx.LONGPRESS) }
-                        me?.let { prefs.edit().putString("home_lat", "${it.latitude()}").putString("home_lng", "${it.longitude()}").apply()
-                            Toast.makeText(ctx, "自宅を登録しました", Toast.LENGTH_SHORT).show() }
-                    }), Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                val songMode = carHeadUnitDisplay && showSongOnBar && nowPlaying.isNotEmpty()
+                if (songMode) {
+                    Box(Modifier.width(92.dp).height(82.dp)
+                        .clickable {
+                            Sfx.play(Sfx.CLICK)
+                            activeMusicController(ctx)?.let { controller ->
+                                if (controller.playbackState?.state == PlaybackState.STATE_PLAYING) controller.transportControls.pause()
+                                else controller.transportControls.play()
+                            }
+                        }, contentAlignment = Alignment.Center) {
+                        Text(if (musicIsPlaying) "Ⅱ" else "▶", color = Color.White, fontSize = 31.sp, fontWeight = FontWeight.Bold)
+                    }
+                } else {
+                    val homeSrc = remember { MutableInteractionSource() }
+                    val homePressed by homeSrc.collectIsPressedAsState()
+                    val hasHome = prefs.getString("home_lat", null) != null
+                    val homeBg = if (homePressed) { if (hasHome) Color(0xFFFFD700) else Color(0xFF555555) } else Color.Transparent
+                    Box(Modifier.width(if (carHeadUnitDisplay) 92.dp else 80.dp).height(if (carHeadUnitDisplay) 82.dp else 72.dp).background(homeBg).combinedClickable(
+                        interactionSource = homeSrc, indication = null,
+                        onClick = {
+                            val la = prefs.getString("home_lat", null)?.toDoubleOrNull(); val lo = prefs.getString("home_lng", null)?.toDoubleOrNull()
+                            if (la == null || lo == null) { Toast.makeText(ctx, "自宅を長押しで現在地を登録", Toast.LENGTH_SHORT).show() }
+                            else { Sfx.play(Sfx.CLICK); startRouteWithOptions(Point.fromLngLat(lo, la), "自宅") }
+                        },
+                        onLongClick = {
+                            Sfx.play(Sfx.CLICK)
+                            scope.launch { delay(500); Sfx.play(Sfx.LONGPRESS) }
+                            me?.let { prefs.edit().putString("home_lat", "${it.latitude()}").putString("home_lng", "${it.longitude()}").apply()
+                                Toast.makeText(ctx, "自宅を登録しました", Toast.LENGTH_SHORT).show() }
+                        }), Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             HomeIcon(Modifier.size(30.dp))
                             Text("自宅", color = Color.White, fontSize = 12.sp)
                         }
+                    }
                 }
             }
             Box(Modifier.width(1.dp).height(46.dp).background(Color(0xFFBFC3C7)))
@@ -2255,21 +2287,34 @@ fun NaviScreenInner() {
                 }
             }
             Box(Modifier.width(1.dp).height(46.dp).background(Color(0xFFBFC3C7)))
-            BarBtn("現在地") {
-                follow = true
-                me?.let { point ->
-                    mv?.let { view ->
-                        val rightInset = if (!portraitDisplay && facilityListVisible.value) view.width.toDouble() * 0.5 else 0.0
-                        view.mapboxMap.setCamera(CameraOptions.Builder().center(point)
-                            .padding(navigationMapPadding(view, rightInset)).build())
+            if (carHeadUnitDisplay && showSongOnBar && nowPlaying.isNotEmpty()) {
+                Box(Modifier.width(92.dp).height(82.dp).clickable {
+                    Sfx.play(Sfx.CLICK)
+                    activeMusicController(ctx)?.transportControls?.skipToPrevious()
+                }, contentAlignment = Alignment.Center) {
+                    Text("⏮", color = Color.White, fontSize = 29.sp)
+                }
+            } else {
+                BarBtn("現在地") {
+                    follow = true
+                    me?.let { point ->
+                        mv?.let { view ->
+                            val rightInset = if (!portraitDisplay && facilityListVisible.value) view.width.toDouble() * 0.5 else 0.0
+                            view.mapboxMap.setCamera(CameraOptions.Builder().center(point)
+                                .padding(navigationMapPadding(view, rightInset)).build())
+                        }
                     }
                 }
             }
             Box(Modifier.width(1.dp).height(46.dp).background(Color(0xFFBFC3C7)))
-            run {
-                val naviSrc = remember { MutableInteractionSource() }
-                val naviPressed by naviSrc.collectIsPressedAsState()
-                val naviBg = if (naviPressed) Color(0xFFFFD700) else Color.Transparent
+            if (carHeadUnitDisplay && showSongOnBar && nowPlaying.isNotEmpty()) {
+                Box(Modifier.width(108.dp).height(82.dp).clickable {
+                    Sfx.play(Sfx.CLICK)
+                    activeMusicController(ctx)?.transportControls?.skipToNext()
+                }, contentAlignment = Alignment.Center) {
+                    Text("⏭", color = Color.White, fontSize = 29.sp)
+                }
+            } else {
                 BarBtn("NAVI", sound = Sfx.MENU) { if (demoMode) openMenuOrNavi(openNavi = true) else showSearch = true }
             }
             }
