@@ -75,6 +75,7 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
     var showSearchResults by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var player by remember { mutableStateOf<MediaPlayer?>(null) }
+    var prepared by remember { mutableStateOf(false) }
     val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
 
     val currentPlayer by rememberUpdatedState(player)
@@ -128,25 +129,50 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
     }
     fun playTrack(selected: SdTrack) {
         runCatching {
-            player?.release()
+            runCatching { player?.reset(); player?.release() }
             player = null
-            val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, selected.id)
-            player = MediaPlayer().apply {
-                setDataSource(context, uri)
-                setOnCompletionListener {
-                    val index = tracks.indexOfFirst { it.id == selected.id }
-                    tracks.getOrNull(index + 1)?.let { playTrack(it) } ?: run { playingId = null }
-                }
-                prepare()
-                start()
-            }
+            prepared = false
             playingId = selected.id
             playingTitle = selected.title
             playingPosition = 0
-            duration = player?.duration ?: 0
+            duration = 0
+            loadError = null
+            val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, selected.id)
+            val nextPlayer = MediaPlayer()
+            player = nextPlayer
+            nextPlayer.setOnPreparedListener { media ->
+                if (player !== media) return@setOnPreparedListener
+                prepared = true
+                duration = runCatching { media.duration }.getOrDefault(0)
+                runCatching { media.start() }.onFailure {
+                    Log.e("ALPICarSD", "Unable to start audio: ${selected.id}", it)
+                    loadError = "この音楽ファイルを再生できません。"
+                }
+            }
+            nextPlayer.setOnCompletionListener { media ->
+                if (player !== media) return@setOnCompletionListener
+                val index = tracks.indexOfFirst { it.id == selected.id }
+                tracks.getOrNull(index + 1)?.let { playTrack(it) } ?: run {
+                    playingId = null
+                    prepared = false
+                }
+            }
+            nextPlayer.setOnErrorListener { media, what, extra ->
+                Log.e("ALPICarSD", "MediaPlayer error for ${selected.id}: what=$what extra=$extra")
+                runCatching { media.reset(); media.release() }
+                if (player === media) player = null
+                prepared = false
+                playingId = null
+                loadError = "この音楽ファイルを再生できません。"
+                true
+            }
+            nextPlayer.setDataSource(context, uri)
+            nextPlayer.prepareAsync()
         }.onFailure {
-            Log.e("ALPICarSD", "Unable to play selected audio: ${selected.id}", it)
+            Log.e("ALPICarSD", "Unable to prepare audio: ${selected.id}", it)
+            runCatching { player?.release() }
             player = null
+            prepared = false
             playingId = null
             playingTitle = "再生できません"
             loadError = "この音楽ファイルを再生できません。"
@@ -208,7 +234,10 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
                 val index = tracks.indexOfFirst { it.id == playingId }
                 tracks.getOrNull((index - 1).coerceAtLeast(0))?.let { playTrack(it) }
             })
-            CarIcon(if (isPlaying) CarIcons.Pause else CarIcons.Play, colors.text, Modifier.padding(horizontal = 36.dp).size(58.dp).carClickable(RoundedCornerShape(50), "再生/停止") { player?.let { if (it.isPlaying) it.pause() else it.start() } })
+            CarIcon(if (isPlaying) CarIcons.Pause else CarIcons.Play, colors.text, Modifier.padding(horizontal = 36.dp).size(58.dp).carClickable(RoundedCornerShape(50), "再生/停止") {
+                val active = player
+                if (active != null && prepared) runCatching { if (active.isPlaying) active.pause() else active.start() }
+            })
             CarIcon(CarIcons.Next, colors.text, Modifier.size(48.dp).carClickable(RoundedCornerShape(50), "次の曲") {
                 val index = tracks.indexOfFirst { it.id == playingId }
                 tracks.getOrNull(index + 1)?.let { playTrack(it) }
