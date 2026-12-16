@@ -257,8 +257,6 @@ private fun CrystalRailButton(
     Column(
         modifier
             .carClickable(shape, label, onClick = onClick)
-            .background(Color.White, RoundedCornerShape(1.dp))
-            .padding(1.dp)
             .background(
                 androidx.compose.ui.graphics.Brush.verticalGradient(
                     listOf(Color(0xFF777777), Color(0xFF3C3C3C))
