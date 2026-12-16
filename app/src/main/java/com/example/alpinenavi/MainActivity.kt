@@ -36,6 +36,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.view.ViewGroup
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.core.view.WindowCompat
@@ -2941,6 +2942,9 @@ private fun CarStreamingBrowserOverlay(
 ) {
     val context = LocalContext.current
     var backVisible by remember { mutableStateOf(true) }
+    var customView by remember(url) { mutableStateOf<android.view.View?>(null) }
+    var exitFullscreen by remember(url) { mutableStateOf<(() -> Unit)?>(null) }
+    val webContainer = remember(url) { android.widget.FrameLayout(context) }
     var revealVersion by remember { mutableIntStateOf(0) }
     var currentTime by remember { mutableStateOf(SimpleDateFormat("H:mm", Locale.JAPAN).format(Date())) }
     val density = LocalDensity.current
@@ -2973,7 +2977,32 @@ private fun CarStreamingBrowserOverlay(
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
             webViewClient = WebViewClient()
-            webChromeClient = WebChromeClient()
+            webChromeClient = object : WebChromeClient() {
+                override fun onShowCustomView(view: android.view.View?, callback: CustomViewCallback?) {
+                    if (view == null) return
+                    (view.parent as? android.view.ViewGroup)?.removeView(view)
+                    webContainer.removeView(this@apply)
+                    webContainer.addView(view, android.widget.FrameLayout.LayoutParams(
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT
+                    ))
+                    customView = view
+                    exitFullscreen = {
+                        webContainer.removeView(view)
+                        customView = null
+                        webContainer.addView(this@apply, android.widget.FrameLayout.LayoutParams(
+                            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                            android.view.ViewGroup.LayoutParams.MATCH_PARENT
+                        ))
+                        callback?.onCustomViewHidden()
+                        exitFullscreen = null
+                    }
+                }
+
+                override fun onHideCustomView() {
+                    exitFullscreen?.invoke()
+                }
+            }
             setBackgroundColor(android.graphics.Color.BLACK)
             loadUrl(url)
         }
@@ -2986,7 +3015,20 @@ private fun CarStreamingBrowserOverlay(
         }
     }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        AndroidView(factory = { webView }, modifier = Modifier.fillMaxSize(), update = { })
+        AndroidView(
+            factory = {
+                if (webView.parent == null) webContainer.addView(webView, android.widget.FrameLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT
+                ))
+                webContainer
+            },
+            modifier = Modifier.fillMaxSize(),
+            update = { }
+        )
+        androidx.activity.compose.BackHandler(enabled = customView != null) {
+            exitFullscreen?.invoke()
+        }
         // 画面最下端の細い領域だけでスワイプを検出し、Webサイト内の縦スクロールを妨げない。
         Box(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(44.dp)
@@ -3002,7 +3044,7 @@ private fun CarStreamingBrowserOverlay(
                     )
                 }
         )
-        Row(
+        if (customView == null) Row(
             Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = 8.dp)
                 .graphicsLayer { translationX = backOffset },
             verticalAlignment = Alignment.CenterVertically,
@@ -3202,11 +3244,21 @@ private fun AlpineMainMenuLegacyPhone(
                                                     .border(if (carHeadUnitDisplay) 2.dp else 1.dp, accent, RoundedCornerShape(7.dp))
                                                     .clickable {
                                                         Sfx.play(Sfx.CLICK)
-                                                        if (targetSection.startsWith("DEV")) {
-                                                            Toast.makeText(ctx, "この機能は開発中です", Toast.LENGTH_SHORT).show()
-                                                        } else {
-                                                            // 車載器の既存投影画面を切り替える。スマホ上の開発用Preview Activityは起動しない。
+                                                        if (carHeadUnitDisplay) {
+                                                            // 車載画面は既存の投影セッション内で切り替える。
                                                             CarAudioPanelBridge.open(targetSection)
+                                                        } else {
+                                                            // スマートフォンからも車版ALPICarの実画面を開く開発プレビュー。
+                                                            runCatching {
+                                                                ctx.startActivity(
+                                                                    Intent().setClassName(
+                                                                        ctx,
+                                                                        "com.simoneluconi.betterauto.CarPreviewActivity"
+                                                                    ).putExtra("alpicar_initial_section", targetSection)
+                                                                )
+                                                            }.onFailure {
+                                                                Toast.makeText(ctx, "ALPICarの画面を開けませんでした", Toast.LENGTH_SHORT).show()
+                                                            }
                                                         }
                                                     }.padding(8.dp),
                                                 horizontalAlignment = Alignment.CenterHorizontally,
