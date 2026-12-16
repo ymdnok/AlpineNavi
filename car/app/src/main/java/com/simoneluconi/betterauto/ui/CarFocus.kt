@@ -147,6 +147,7 @@ fun Modifier.carClickable(
     shape: Shape,
     label: String,
     onLongClick: (() -> Unit)? = null,
+    showFocusRing: Boolean = true,
     onClick: () -> Unit,
 ): Modifier = composed {
     val interaction = remember { MutableInteractionSource() }
@@ -215,7 +216,7 @@ fun Modifier.carClickable(
             if (veil > 0f) {
                 drawOutline(shape.createOutline(size, layoutDirection, this), colors.text.copy(alpha = 0.14f * veil))
             }
-            if (focused) {
+            if (focused && showFocusRing) {
                 // Solid ring just outside the control, then a soft halo band outside the ring:
                 // 6 dp in all, so it stays within the gap to the next control
                 val ring = 3.dp.toPx()
