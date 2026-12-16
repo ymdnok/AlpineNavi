@@ -22,10 +22,12 @@ class CarPreviewActivity : ComponentActivity() {
             hide(WindowInsetsCompat.Type.systemBars())
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
-        CarAudioPanelBridge.close()
+        val initialSection = intent.getStringExtra("alpicar_initial_section")
+        if (initialSection.isNullOrBlank()) CarAudioPanelBridge.close()
+        else CarAudioPanelBridge.open(initialSection)
         setContent {
             CarTheme(night = true, album = null) {
-                CarAudioHome(onNavi = { finish() })
+                CarAudioHome(onNavi = { CarAudioPanelBridge.close(); finish() })
             }
         }
     }
