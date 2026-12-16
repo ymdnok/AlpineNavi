@@ -39,14 +39,15 @@ fun AlpineMusicPlayerScreen(
     positionMs: Long,
     durationMs: Long,
     playing: Boolean,
-    repeat: Boolean,
-    shuffle: Boolean,
-    topRightLabel: String,
+    repeatMode: String,
+    shuffleMode: String,
+    topRightLabel: String = "↩",
     onTopRight: () -> Unit,
     onPlayPause: () -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
-    onCollection: () -> Unit,
+    onCollectionPrevious: () -> Unit,
+    onCollectionNext: () -> Unit,
     onRepeat: () -> Unit,
     onShuffle: () -> Unit,
     onSearch: () -> Unit,
@@ -83,30 +84,31 @@ fun AlpineMusicPlayerScreen(
                     PlayerText("▣ 1", 12, Color.LightGray)
                 }
                 Box(
-                    Modifier.width(116.dp).height(42.dp).background(Color(0xFF254D73), RoundedCornerShape(3.dp))
+                    Modifier.width(72.dp).height(42.dp).background(Color(0xFF254D73), RoundedCornerShape(3.dp))
                         .border(1.dp, PlayerLine, RoundedCornerShape(3.dp)).clickable(onClick = onTopRight),
                     contentAlignment = Alignment.Center
                 ) { PlayerText(topRightLabel, 16, PlayerWhite, FontWeight.Bold) }
             }
-            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
+            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp)) {
                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.width(54.dp).fillMaxHeight().clickable(onClick = onPrevious), contentAlignment = Alignment.Center) {
                         PlayerText("≪", 42, Color(0xFF55C9FF), FontWeight.Bold)
                     }
-                    if (cover != null) {
-                        Image(cover, "アルバムジャケット", Modifier.width(220.dp).height(164.dp))
-                    } else {
-                        Spacer(Modifier.width(220.dp))
+                    Box(Modifier.weight(1f).fillMaxHeight().padding(5.dp), contentAlignment = Alignment.Center) {
+                        if (cover != null) Image(
+                            cover, "アルバムジャケット", Modifier.fillMaxSize(),
+                            contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                        )
                     }
-                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
+                    Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 6.dp), verticalArrangement = Arrangement.Center) {
                         PlayerMetaRow("♫", title.ifBlank { "再生中の曲はありません" })
                         PlayerMetaRow("▣", album)
                         PlayerMetaRow("♟", artist)
                         PlayerMetaRow("◆", genre)
                         Spacer(Modifier.height(14.dp))
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                            Box(Modifier.weight(1f).height(1.dp).background(PlayerLine))
-                            PlayerText(timeText, 38, PlayerWhite, FontWeight.Normal, Modifier.padding(horizontal = 12.dp))
+                            Box(Modifier.weight(.45f).height(1.dp).background(PlayerLine))
+                            PlayerText(timeText, 34, PlayerWhite, FontWeight.Normal, Modifier.padding(horizontal = 12.dp))
                             Box(Modifier.weight(1f).height(1.dp).background(PlayerLine))
                         }
                     }
@@ -126,14 +128,16 @@ fun AlpineMusicPlayerScreen(
                 ).border(1.dp, Color(0xFF6386A6), RoundedCornerShape(2.dp)),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                PlayerButton(if (playing) "▶/Ⅱ" else "▶", Modifier.weight(1.05f), onPlayPause)
+                PlayerButton("▶/Ⅱ", Modifier.weight(1.05f), onPlayPause)
                 PlayerButton("◀", Modifier.weight(.65f), onPrevious)
-                PlayerButton("グループ", Modifier.weight(1.25f), onCollection)
+                PlayerButton("◀", Modifier.weight(.55f), onCollectionPrevious)
+                PlayerButton("グループ", Modifier.weight(1.1f), onCollectionNext)
+                PlayerButton("▶", Modifier.weight(.55f), onCollectionNext)
                 PlayerButton("▶", Modifier.weight(.65f), onNext)
-                PlayerButton(if (repeat) "↻ ALL" else "↻", Modifier.weight(.9f), onRepeat)
-                PlayerButton(if (shuffle) "⤨ ALL" else "⤨", Modifier.weight(.9f), onShuffle)
+                PlayerButton("↻ $repeatMode", Modifier.weight(1.0f), onRepeat)
+                PlayerButton("⤨ $shuffleMode", Modifier.weight(1.0f), onShuffle)
                 PlayerButton("⌕ サーチ", Modifier.weight(1.25f), onSearch)
-                PlayerButton("≫", Modifier.weight(.75f), onNext)
+                PlayerButton("≫", Modifier.weight(.75f), {})
             }
         }
     }
