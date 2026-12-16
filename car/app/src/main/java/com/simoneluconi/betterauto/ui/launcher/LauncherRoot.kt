@@ -558,11 +558,6 @@ private fun MainArea(section: Section, settings: LauncherSettings, modifier: Mod
         modifier
             // Nudges never slip out of the screen sideways into the app bar: only the nudge toward the bar
             // leaves it (handled above, landing on the current section). Turning the knob is not affected.
-            .focusProperties {
-                onExit = {
-                    if (requestedFocusDirection in Nudges) cancelFocusChange()
-                }
-            }
             .focusGroup()
             .fillMaxSize()
             .then(if (full) Modifier else Modifier.padding(start = 24.dp, end = 24.dp, top = 18.dp, bottom = 24.dp)),
