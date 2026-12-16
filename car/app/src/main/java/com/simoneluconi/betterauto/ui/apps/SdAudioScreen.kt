@@ -73,8 +73,8 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
     var duration by remember { mutableStateOf(0) }
     var cover by remember { mutableStateOf<Bitmap?>(null) }
     var showGroups by remember { mutableStateOf(false) }
-    var repeatAll by remember { mutableStateOf(false) }
-    var shuffleAll by remember { mutableStateOf(false) }
+    var repeatModeIndex by remember { mutableStateOf(0) }
+    var shuffleModeIndex by remember { mutableStateOf(0) }
     var showSearch by remember { mutableStateOf(false) }
     var showSearchResults by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
@@ -156,9 +156,13 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
             nextPlayer.setOnCompletionListener { media ->
                 if (player !== media) return@setOnCompletionListener
                 val index = tracks.indexOfFirst { it.id == selected.id }
+                val group = tracks.filter { it.albumId == selected.albumId }
                 val next = when {
-                    repeatAll -> selected
-                    shuffleAll && tracks.size > 1 -> tracks.filterNot { it.id == selected.id }.random()
+                    repeatModeIndex == 1 -> selected
+                    repeatModeIndex == 2 -> group.firstOrNull()
+                    repeatModeIndex == 3 -> tracks.firstOrNull()
+                    shuffleModeIndex == 1 && group.size > 1 -> group.filterNot { it.id == selected.id }.random()
+                    shuffleModeIndex == 2 && tracks.size > 1 -> tracks.filterNot { it.id == selected.id }.random()
                     else -> tracks.getOrNull(index + 1)
                 }
                 next?.let { playTrack(it) } ?: run {
@@ -196,13 +200,13 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
             album = tracks.firstOrNull { it.id == playingId }?.album.orEmpty(),
             artist = tracks.firstOrNull { it.id == playingId }?.artist.orEmpty(),
             genre = " ",
-            collection = "SD CARD",
+            collection = tracks.firstOrNull { it.id == playingId }?.album?.ifBlank { "SD CARD" } ?: "SD CARD",
             cover = cover?.asImageBitmap(),
             positionMs = playingPosition.toLong(),
             durationMs = duration.toLong(),
             playing = isPlaying,
-            repeat = repeatAll,
-            shuffle = shuffleAll,
+            repeatMode = listOf("OFF", "1曲", "GROUP", "ALL")[repeatModeIndex],
+            shuffleMode = listOf("OFF", "GROUP", "ALL")[shuffleModeIndex],
             topRightLabel = "2画面表示",
             onTopRight = { showGroups = !showGroups },
             onPlayPause = {
@@ -215,13 +219,36 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
                 tracks.getOrNull((index - 1).coerceAtLeast(0))?.let { playTrack(it) }
             },
             onNext = {
+                val current = tracks.firstOrNull { it.id == playingId }
+                val group = current?.let { selected -> tracks.filter { it.albumId == selected.albumId } }.orEmpty()
                 val index = tracks.indexOfFirst { it.id == playingId }
-                val next = if (shuffleAll && tracks.size > 1) tracks.filterNot { it.id == playingId }.random() else tracks.getOrNull(index + 1)
+                val next = when {
+                    shuffleModeIndex == 1 && group.size > 1 -> group.filterNot { it.id == playingId }.random()
+                    shuffleModeIndex == 2 && tracks.size > 1 -> tracks.filterNot { it.id == playingId }.random()
+                    else -> tracks.getOrNull(index + 1)
+                }
                 next?.let { playTrack(it) }
             },
-            onCollection = { showGroups = !showGroups; showSearch = false },
-            onRepeat = { repeatAll = !repeatAll },
-            onShuffle = { shuffleAll = !shuffleAll },
+            onCollectionPrevious = {
+                val groups = tracks.distinctBy { it.albumId }
+                if (groups.isNotEmpty()) {
+                    val current = groups.indexOfFirst { it.albumId == tracks.firstOrNull { t -> t.id == playingId }?.albumId }.coerceAtLeast(0)
+                    groups[(current - 1 + groups.size) % groups.size].let { selected ->
+                        tracks.firstOrNull { it.albumId == selected.albumId }?.let { playTrack(it) }
+                    }
+                }
+            },
+            onCollectionNext = {
+                val groups = tracks.distinctBy { it.albumId }
+                if (groups.isNotEmpty()) {
+                    val current = groups.indexOfFirst { it.albumId == tracks.firstOrNull { t -> t.id == playingId }?.albumId }.coerceAtLeast(0)
+                    groups[(current + 1) % groups.size].let { selected ->
+                        tracks.firstOrNull { it.albumId == selected.albumId }?.let { playTrack(it) }
+                    }
+                }
+            },
+            onRepeat = { repeatModeIndex = (repeatModeIndex + 1) % 4 },
+            onShuffle = { shuffleModeIndex = (shuffleModeIndex + 1) % 3 },
             onSearch = { showSearch = true; showGroups = false },
         )
         if (!granted || tracks.isEmpty() || loadError != null) {
