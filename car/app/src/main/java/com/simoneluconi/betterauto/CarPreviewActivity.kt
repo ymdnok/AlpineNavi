@@ -9,8 +9,6 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.foundation.isSystemInDarkTheme
 import com.example.alpinenavi.CarAudioPanelBridge
-import com.simoneluconi.betterauto.media.NowPlaying
-import com.simoneluconi.betterauto.notifications.CarNotifications
 import com.simoneluconi.betterauto.projection.CarAudioHome
 import com.simoneluconi.betterauto.ui.theme.CarTheme
 
@@ -32,15 +30,4 @@ class CarPreviewActivity : ComponentActivity() {
         }
     }
 
-    override fun onStart() {
-        super.onStart()
-        NowPlaying.acquire(this)
-        CarNotifications.acquire(this)
-    }
-
-    override fun onStop() {
-        NowPlaying.release()
-        CarNotifications.release()
-        super.onStop()
-    }
 }
