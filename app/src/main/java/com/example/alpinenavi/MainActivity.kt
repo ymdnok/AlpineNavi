@@ -3110,7 +3110,7 @@ private fun AlpineMainMenuLegacyPhone(
                     }
                 }
             } else {
-            Text("MENU", color = Color.White, fontSize = if (carHeadUnitDisplay) 20.sp else 18.sp, fontWeight = FontWeight.Bold,
+            Text(if (isCarPackage) "AUDIO" else "MENU", color = Color.White, fontSize = if (carHeadUnitDisplay) 20.sp else 18.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.fillMaxWidth().padding(8.dp))
             listOf("ソース", "アプリ").forEach { label ->
                 val selected = category == label
@@ -3221,8 +3221,8 @@ fun BarBtn(t: String, sound: Int = Sfx.CLICK, enabled: Boolean = true, onClick: 
                     if (sound >= 0 && enabled) Sfx.play(sound)
                     onClick()
                 }
-                .background(Color(0xFF1768C8), RoundedCornerShape(2.dp)).padding(2.dp)
-                .background(Color.White, RoundedCornerShape(1.dp)).padding(1.dp)
+                .background(Color(0xFF1768C8), RoundedCornerShape(2.dp)).padding(4.dp)
+                .background(Color.White, RoundedCornerShape(1.dp)).padding(2.dp)
                 .background(Brush.verticalGradient(listOf(Color(0xFF777777), Color(0xFF3C3C3C))), RoundedCornerShape(1.dp)),
             contentAlignment = Alignment.Center
         ) {
