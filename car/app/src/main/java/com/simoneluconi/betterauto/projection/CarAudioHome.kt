@@ -1,6 +1,7 @@
 package com.simoneluconi.betterauto.projection
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -173,7 +174,7 @@ fun CarAudioHome(onNavi: () -> Unit) {
                         }
                         Spacer(Modifier.height(14.dp))
                         AudioControl(
-                            if (mirrorPhase == "active") "画面共有を停止" else if (mirrorPhase == "requesting") "許可確認中…" else "画面共有を開始"
+                            if (mirrorPhase == "active") "■" else if (mirrorPhase == "requesting") "…" else "◉"
                         ) {
                             if (mirrorPhase == "active") MirrorLinkCapture.stop(context)
                             else if (mirrorPhase != "requesting") MirrorLinkCapture.request(context)
@@ -234,8 +235,8 @@ private fun SourceTile(label: String, logo: String, modifier: Modifier = Modifie
 private fun AudioControl(symbol: String, onClick: () -> Unit) {
     Box(
         Modifier.size(88.dp)
-            .background(Color(0xFF30373C), RoundedCornerShape(50))
-            .border(1.5.dp, Color(0xFFB2B8BC), RoundedCornerShape(50))
+            .background(Color(0xFF30373C), CircleShape)
+            .border(1.5.dp, Color(0xFFB2B8BC), CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
