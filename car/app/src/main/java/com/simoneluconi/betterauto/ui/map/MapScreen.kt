@@ -103,6 +103,8 @@ fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
     var mapSize by remember { mutableStateOf(IntSize.Zero) }
     var previewRect by remember { mutableStateOf<Rect?>(null) }
     var buttonsRect by remember { mutableStateOf<Rect?>(null) }
+    // Keep the route and maneuver panels out of the way while the driver is panning or pinching the map.
+    var mapTouchActive by remember { mutableStateOf(false) }
     LaunchedEffect(previewRect, buttonsRect, mapSize) {
         val size = mapSize.takeIf { it != IntSize.Zero } ?: return@LaunchedEffect
         val panel = previewRect ?: Rect.Zero
@@ -170,10 +172,17 @@ fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
             // A new trip's routes to choose from: the driver touching the map or using the knob on it is choosing,
             // so the guidance no longer starts by itself (it waits for Go, or for the car to drive off)
             .pointerInput(preview != null) {
-                if (preview == null) return@pointerInput
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    Navigation.holdPreview()
+                    mapTouchActive = true
+                    if (preview != null) Navigation.holdPreview()
+                    try {
+                        do {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                        } while (event.changes.any { it.pressed })
+                    } finally {
+                        mapTouchActive = false
+                    }
                 }
             }
             .onPreviewKeyEvent { event ->
@@ -209,18 +218,18 @@ fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
             // A trip waiting for its route says why where the maneuver goes
             val waiting = planning
             val choosing = preview
-            if (choosing != null && places.isNotEmpty()) {
+            if (choosing != null && places.isNotEmpty() && !mapTouchActive) {
                 // A new trip's routes to choose from, framed on the map beside it
                 RoutePreviewPanel(
                     choosing, places,
                     Modifier.onGloballyPositioned { c -> mapBox?.takeIf { it.isAttached }?.let { previewRect = it.localBoundingBoxOf(c) } },
                 )
-            } else if (waiting != null && places.isNotEmpty()) {
+            } else if (waiting != null && places.isNotEmpty() && !mapTouchActive) {
                 PlanningCard(waiting, places, onRetry = { Navigation.retry() }, onEnd = { Navigation.end() })
             } else {
-                nav?.let { ManeuverCard(it, onEnd = { Navigation.end() }) }
+                if (!mapTouchActive) nav?.let { ManeuverCard(it, onEnd = { Navigation.end() }) }
             }
-            MapStatus()
+            if (!mapTouchActive) MapStatus()
         }
         // The credits up in the free corner: the bottom is for the road
         MapAttribution(Modifier.align(Alignment.TopEnd).padding(14.dp))
