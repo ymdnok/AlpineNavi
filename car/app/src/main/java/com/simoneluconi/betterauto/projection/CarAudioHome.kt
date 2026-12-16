@@ -19,6 +19,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.focus.FocusRequester
+import com.simoneluconi.betterauto.phone.Calls
+import com.simoneluconi.betterauto.ui.phone.CallScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simoneluconi.betterauto.media.NowPlaying
 import com.example.alpinenavi.CarAudioPanelBridge
@@ -56,12 +59,16 @@ fun CarAudioHome(onNavi: () -> Unit, initialSection: String? = null) {
     val track by NowPlaying.track.collectAsStateWithLifecycle()
     val mirrorFrame by MirrorLinkCapture.frame.collectAsStateWithLifecycle()
     val mirrorPhase by MirrorLinkCapture.phase.collectAsStateWithLifecycle()
+    val currentCall by Calls.current.collectAsStateWithLifecycle()
+    val callMinimized by Calls.minimized.collectAsStateWithLifecycle()
+    val callFocus = remember { FocusRequester() }
 
     DisposableEffect(Unit) {
         NowPlaying.acquire(context)
         onDispose { NowPlaying.release() }
     }
 
+    Box(Modifier.fillMaxSize().background(AlpineBlack)) {
     Column(Modifier.fillMaxSize().background(AlpineBlack)) {
         Row(
             Modifier.fillMaxWidth().height(66.dp)
@@ -203,6 +210,10 @@ fun CarAudioHome(onNavi: () -> Unit, initialSection: String? = null) {
             }
             }
         }
+    }
+    if (currentCall != null && !callMinimized) {
+        CallScreen(currentCall!!, callFocus, Modifier.fillMaxSize())
+    }
     }
 
 }
