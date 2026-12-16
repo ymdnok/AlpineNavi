@@ -2893,6 +2893,9 @@ private fun CarStreamingBrowserOverlay(
     var clockVisible by remember { mutableStateOf(false) }
     var currentTime by remember { mutableStateOf(SimpleDateFormat("H:mm", Locale.JAPAN).format(Date())) }
     var bottomBarVisible by remember { mutableStateOf(false) }
+    var revealVersion by remember { mutableIntStateOf(0) }
+    val browserConfig = LocalConfiguration.current
+    val browserBarHeight = if (browserConfig.screenWidthDp >= 640 && browserConfig.screenHeightDp >= 360) 82.dp else 72.dp
     val barOffset by animateFloatAsState(
         targetValue = if (bottomBarVisible) 0f else with(LocalDensity.current) { 76.dp.toPx() },
         animationSpec = tween(230),
@@ -2904,8 +2907,9 @@ private fun CarStreamingBrowserOverlay(
             delay(1000)
         }
     }
-    LaunchedEffect(bottomBarVisible) {
-        if (bottomBarVisible) {
+    LaunchedEffect(revealVersion) {
+        if (revealVersion > 0) {
+            bottomBarVisible = true
             delay(3000)
             bottomBarVisible = false
         }
@@ -2958,8 +2962,11 @@ private fun CarStreamingBrowserOverlay(
                     .padding(horizontal = 13.dp, vertical = 9.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text(if (clockVisible) currentTime else "時計", color = Color.White, fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold)
+                if (clockVisible) {
+                    Text(currentTime, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                } else {
+                    Spacer(Modifier.size(width = 90.dp, height = 36.dp))
+                }
             }
         }
         Box(
@@ -2973,33 +2980,37 @@ private fun CarStreamingBrowserOverlay(
                             change.consume()
                         },
                         onDragEnd = {
-                            if (totalDrag < -18f) bottomBarVisible = true
+                            if (totalDrag < -18f) { bottomBarVisible = true; revealVersion++ }
                         }
                     )
                 }
         )
         Row(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(64.dp)
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(browserBarHeight)
                 .graphicsLayer { translationY = barOffset }
-                .background(Color(0xF0182433))
-                .border(1.5.dp, Color(0xFF9CB6CC)),
-            horizontalArrangement = Arrangement.spacedBy(0.dp),
+                .background(Brush.verticalGradient(listOf(Color(0xFF858585), Color(0xFF353535)))),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            listOf("AUDIO", "自宅", "住所/曲名", "現在地", "MENU", "NAVI").forEachIndexed { index, label ->
-                Box(
-                    Modifier.weight(if (index == 2) 1.5f else 1f).fillMaxHeight()
-                        .border(0.8.dp, Color(0xFF9CB6CC))
-                        .clickable {
-                            Sfx.play(Sfx.CLICK)
-                            if (label == "NAVI") onNavi() else onBackToAudio()
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(label, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold,
-                        maxLines = 1, softWrap = false)
+            BarBtn("AUDIO", sound = Sfx.CLICK) { onBackToAudio() }
+            Box(Modifier.width(1.dp).height(46.dp).background(Color(0xFFBFC3C7)))
+            Box(Modifier.width(if (browserConfig.screenWidthDp >= 640) 92.dp else 80.dp).fillMaxHeight()
+                .clickable { onBackToAudio() }, contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("⌂", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
+                    Text("自宅", color = Color.White, fontSize = 12.sp)
                 }
             }
+            Box(Modifier.width(1.dp).height(46.dp).background(Color(0xFFBFC3C7)))
+            Box(Modifier.weight(1f).height(34.dp).padding(horizontal = 18.dp)
+                .background(Color(0xE6292929), RoundedCornerShape(3.dp))
+                .clickable { onBackToAudio() }, contentAlignment = Alignment.Center) {
+                Text(title.ifBlank { "住所/曲名" }, color = Color.White, fontSize = 15.sp, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis)
+            }
+            Box(Modifier.width(1.dp).height(46.dp).background(Color(0xFFBFC3C7)))
+            BarBtn("現在地", sound = Sfx.CLICK) { onBackToAudio() }
+            Box(Modifier.width(1.dp).height(46.dp).background(Color(0xFFBFC3C7)))
+            BarBtn("NAVI", sound = Sfx.CLICK) { onNavi() }
         }
     }
 }
