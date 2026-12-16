@@ -223,11 +223,11 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
             onRepeat = { repeatAll = !repeatAll },
             onShuffle = { shuffleAll = !shuffleAll },
             onSearch = { showSearch = true; showGroups = false },
-            onLeftPage = {
+            onPrevious = {
                 val index = tracks.indexOfFirst { it.id == playingId }
                 tracks.getOrNull((index - 1).coerceAtLeast(0))?.let { playTrack(it) }
             },
-            onRightPage = {
+            onNext = {
                 val index = tracks.indexOfFirst { it.id == playingId }
                 val next = if (shuffleAll && tracks.size > 1) tracks.filterNot { it.id == playingId }.random() else tracks.getOrNull(index + 1)
                 next?.let { playTrack(it) }
