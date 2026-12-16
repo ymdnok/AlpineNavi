@@ -99,6 +99,7 @@ fun AppRail(
     onOpenGroup: (RailSlot) -> Unit,
     /** Beside the screen on the right (right-hand drive): its hairline on the screen's side, the left. */
     onRight: Boolean = false,
+    onNaviClick: (() -> Unit)? = null,
 ) {
     val colors = LocalCarColors.current
     val context = LocalContext.current
@@ -152,9 +153,10 @@ fun AppRail(
         } ?: buttons.firstOrNull().takeIf { section != Section.SETTINGS && !(room.appsButton && RailItem.APPS.lit()) }
         val items: @Composable (spacerModifier: Modifier) -> Unit = { spacerModifier ->
             if (!vertical) CrystalRailButton(
-                label = "AUDIO", icon = CarIcons.Music, selected = section == Section.MUSIC,
-                modifier = if (section == Section.MUSIC) Modifier.focusRequester(firstFocus) else Modifier,
-            ) { settings.setSection(Section.MUSIC) }
+                label = "AUDIO", icon = CarIcons.Music,
+                selected = section in setOf(Section.APPS, Section.MIRROR, Section.MUSIC, Section.SD, Section.PHONE),
+                modifier = if (section in setOf(Section.APPS, Section.MIRROR, Section.MUSIC, Section.SD, Section.PHONE)) Modifier.focusRequester(firstFocus) else Modifier,
+            ) { settings.setSection(Section.APPS) }
             for (button in buttons) {
                 val mod = if (button == focused) Modifier.focusRequester(firstFocus) else Modifier
                 when (button) {
@@ -217,7 +219,7 @@ fun AppRail(
             if (!vertical) CrystalRailButton(
                 label = "NAVI", icon = CarIcons.Map, selected = section == Section.MAP,
                 modifier = if (section == Section.MAP) Modifier.focusRequester(firstFocus) else Modifier,
-            ) { settings.setSection(Section.MAP) }
+            ) { if (onNaviClick != null) onNaviClick() else settings.setSection(Section.MAP) }
             Spacer(spacerModifier)
             RailButton(
                 CarIcons.Settings, stringResource(R.string.nav_settings), section == Section.SETTINGS,
@@ -265,7 +267,7 @@ private fun CrystalRailButton(
                 ),
                 RoundedCornerShape(1.dp)
             )
-            .size(width = 76.dp, height = 72.dp),
+            .size(width = 88.dp, height = 72.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {

@@ -1032,7 +1032,14 @@ fun NaviScreenInner() {
     }
 
     // MENU/NAVIはデモ走行を終了させず、押された側のパネルだけを開く。
+    // 車版ではAUDIOを同じ投影画面内の独立ランチャーへ切り替える。スマホ版の従来メニューは維持。
     fun openMenuOrNavi(openNavi: Boolean = false) {
+        if (!openNavi && ctx.packageName != "com.example.alpinenavi") {
+            CarAudioPanelBridge.open("APPS")
+            showMenu = false
+            showSearch = false
+            return
+        }
         showMenu = !openNavi
         showSearch = openNavi
     }
@@ -3150,7 +3157,7 @@ fun BarBtn(t: String, sound: Int = Sfx.CLICK, enabled: Boolean = true, onClick: 
     if (t == "AUDIO" || t == "NAVI") {
         Box(
             Modifier.height(if (carHeadUnitDisplay) 82.dp else 72.dp)
-                .width(if (carHeadUnitDisplay) 86.dp else 76.dp)
+                .width(if (carHeadUnitDisplay) 98.dp else 88.dp)
                 .clickable(interactionSource = src, indication = null) {
                     if (sound >= 0 && enabled) Sfx.play(sound)
                     onClick()

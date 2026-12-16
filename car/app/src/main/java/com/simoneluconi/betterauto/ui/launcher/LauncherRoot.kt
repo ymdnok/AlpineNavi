@@ -115,7 +115,12 @@ private const val DESIGN_SHORT = 720f
 // LocalBringIntoViewSpec: the knob's margin when lists scroll to the focused control
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun LauncherRoot(modifier: Modifier = Modifier, focus: LauncherFocus? = null, insets: Edges = Edges.None) {
+fun LauncherRoot(
+    modifier: Modifier = Modifier,
+    focus: LauncherFocus? = null,
+    insets: Edges = Edges.None,
+    onExit: (() -> Unit)? = null,
+) {
     val context = LocalContext.current
     // "Size on the car screen": the display's density follows it too (the map), the launcher's scale here
     val uiSize by remember { LauncherSettings.get(context).uiSize }.collectAsStateWithLifecycle()
@@ -418,13 +423,18 @@ private fun LauncherContent(focus: LauncherFocus?, insets: PaddingValues) {
                 }
                 .onKeyEvent { event ->
                     if (event.key != Key.Back && event.key != Key.Escape) return@onKeyEvent false
-                    if (event.type == KeyEventType.KeyUp && section != Section.HOME) {
-                        // The notifications are a detour: back to where the driver came from; elsewhere, home
-                        if (section == Section.NOTIFICATIONS) settings.closeNotifications() else settings.setSection(Section.HOME)
-                        // The ring follows to the bar's entry of the section now shown, not left on the old one or lost
-                        if (hasFocus) refocusRail++
+                    if (event.type == KeyEventType.KeyUp) {
+                        if (onExit != null) {
+                            // In the projected AUDIO panel, Back returns from a feature to the six-tile hub,
+                            // then leaves the panel for the original NAVI screen.
+                            if (section == Section.APPS) onExit() else settings.setSection(Section.APPS)
+                        } else if (section != Section.HOME) {
+                            // The notifications are a detour: back to where the driver came from; elsewhere, home
+                            if (section == Section.NOTIFICATIONS) settings.closeNotifications() else settings.setSection(Section.HOME)
+                            if (hasFocus) refocusRail++
+                        }
                     }
-                    section != Section.HOME
+                    onExit != null || section != Section.HOME
                 }
                 .padding(insets),
         ) {
@@ -445,7 +455,7 @@ private fun LauncherContent(focus: LauncherFocus?, insets: PaddingValues) {
             }
             val rail = @Composable { vertical: Boolean ->
                 Box(Modifier.onFocusChanged { railHasFocus = it.hasFocus }) {
-                    AppRail(settings, section, vertical = vertical, firstFocus = railFocus, onOpenGroup = { openGroup = it }, onRight = vertical && railRight)
+                    AppRail(settings, section, vertical = vertical, firstFocus = railFocus, onOpenGroup = { openGroup = it }, onRight = vertical && railRight, onNaviClick = onExit)
                 }
             }
             val current = shownCall
