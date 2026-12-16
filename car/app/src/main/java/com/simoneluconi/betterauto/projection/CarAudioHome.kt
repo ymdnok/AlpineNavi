@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.focus.FocusRequester
 import com.simoneluconi.betterauto.phone.Calls
 import com.simoneluconi.betterauto.ui.phone.CallScreen
+import com.simoneluconi.betterauto.ui.phone.CallPill
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simoneluconi.betterauto.media.NowPlaying
 import com.example.alpinenavi.CarAudioPanelBridge
@@ -213,6 +214,10 @@ fun CarAudioHome(onNavi: () -> Unit, initialSection: String? = null) {
     }
     if (currentCall != null && !callMinimized) {
         CallScreen(currentCall!!, callFocus, Modifier.fillMaxSize())
+    } else if (currentCall != null) {
+        Box(Modifier.align(Alignment.TopEnd).padding(top = 72.dp, end = 16.dp)) {
+            CallPill(currentCall!!)
+        }
     }
     }
 
