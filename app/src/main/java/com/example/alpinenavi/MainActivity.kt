@@ -2009,7 +2009,7 @@ fun NaviScreenInner() {
             }            }
     }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    Box(Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.fillMaxWidth().fillMaxHeight(1f)) {
             val portraitPanelHeight = maxHeight * 0.50f
             val r = route
