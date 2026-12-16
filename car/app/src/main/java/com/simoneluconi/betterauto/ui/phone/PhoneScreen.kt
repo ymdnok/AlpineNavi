@@ -449,7 +449,7 @@ private fun NumberPicker(contact: Contact, onClose: () -> Unit, onCall: (String)
                         roundIcon = true,
                     ) {
                         onClose()
-                        Calls.place(context, number.number)
+                        onCall(number.number)
                     }
                 }
             }
