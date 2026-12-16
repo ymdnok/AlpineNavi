@@ -7,38 +7,30 @@ import androidx.activity.enableEdgeToEdge
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.compose.foundation.isSystemInDarkTheme
+import com.example.alpinenavi.CarAudioPanelBridge
 import com.simoneluconi.betterauto.media.NowPlaying
 import com.simoneluconi.betterauto.notifications.CarNotifications
-import com.simoneluconi.betterauto.ui.launcher.LauncherRoot
-import com.simoneluconi.betterauto.settings.LauncherSettings
-import com.simoneluconi.betterauto.settings.Section
-import com.simoneluconi.betterauto.mirror.MirrorLinkCapture
+import com.simoneluconi.betterauto.projection.CarAudioHome
+import com.simoneluconi.betterauto.ui.theme.CarTheme
 
-/** Development aid: the car launcher full screen on the phone, to iterate on the UI without a head unit. */
+/** Temporary phone-side development preview of the exact ALPICar full-screen AUDIO UI. */
 class CarPreviewActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {
             hide(WindowInsetsCompat.Type.systemBars())
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        val initialSection = when (intent.getStringExtra(EXTRA_SECTION)) {
-            "MIRROR" -> Section.MIRROR
-            "MUSIC" -> Section.MUSIC
-            "SD" -> Section.SD
-            "PHONE" -> Section.PHONE
-            else -> Section.APPS
-        }
-        LauncherSettings.get(this).setSection(initialSection)
-        setContent { LauncherRoot(onExit = { finish() }) }
-        if (savedInstanceState == null && initialSection == Section.MIRROR) {
-            MirrorLinkCapture.request(this)
+        CarAudioPanelBridge.close()
+        setContent {
+            CarTheme(night = true, album = null) {
+                CarAudioHome(onNavi = { finish() })
+            }
         }
     }
-
-    companion object { const val EXTRA_SECTION = "alpicar_initial_section" }
 
     override fun onStart() {
         super.onStart()
