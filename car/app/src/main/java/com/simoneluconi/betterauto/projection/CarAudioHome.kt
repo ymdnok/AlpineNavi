@@ -54,7 +54,7 @@ fun CarAudioHome(onNavi: () -> Unit) {
                 .border(1.dp, AlpineLine, RoundedCornerShape(5.dp)).padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text("MENU", color = AlpineWhite, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+            Text("AUDIO", color = AlpineWhite, fontSize = 24.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.fillMaxWidth().padding(10.dp))
             AudioPage.values().forEach { item ->
                 val selected = page == item
