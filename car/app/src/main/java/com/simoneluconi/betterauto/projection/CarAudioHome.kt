@@ -27,6 +27,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simoneluconi.betterauto.media.NowPlaying
 import com.example.alpinenavi.CarAudioPanelBridge
 import com.simoneluconi.betterauto.ui.apps.SdAudioScreen
+import com.simoneluconi.betterauto.ui.apps.AlpineMusicPlayerScreen
 import com.simoneluconi.betterauto.mirror.MirrorLinkCapture
 
 private val AlpineBlack = Color(0xFF101214)
@@ -126,33 +127,33 @@ fun CarAudioHome(onNavi: () -> Unit, initialSection: String? = null) {
                     }
                 }
                 AudioPage.BLUETOOTH -> {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        if (track?.art != null) {
-                            Image(track!!.art!!, null, Modifier.size(190.dp))
-                        } else {
-                            Box(Modifier.size(190.dp).background(AlpinePanel), contentAlignment = Alignment.Center) {
-                                Text("ALPINE", color = AlpineLine, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                        Spacer(Modifier.width(24.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(track?.title?.ifBlank { "再生中の曲はありません" } ?: "再生中の曲はありません",
-                                color = AlpineWhite, fontSize = 25.sp, fontWeight = FontWeight.Bold, maxLines = 2)
-                            Text(track?.artist.orEmpty(), color = Color.LightGray, fontSize = 19.sp,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(track?.album.orEmpty(), color = Color.Gray, fontSize = 16.sp,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                    Spacer(Modifier.height(28.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                        AudioControl("⏮") { NowPlaying.previous() }
-                        AudioControl(if (track?.playing == true) "Ⅱ" else "▶") { NowPlaying.playPause() }
-                        AudioControl("⏭") { NowPlaying.next() }
-                    }
-                    Spacer(Modifier.height(18.dp))
-                    Text(if (track == null) "スマートフォンで音楽アプリを再生すると、曲情報が表示されます。" else "接続中：${track?.appLabel}",
-                        color = Color.LightGray, fontSize = 15.sp)
+                    val activeTrack = track
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    AlpineMusicPlayerScreen(
+                        sourceTitle = "BT AUDIO",
+                        title = activeTrack?.title.orEmpty(),
+                        album = activeTrack?.album.orEmpty(),
+                        artist = activeTrack?.artist.orEmpty(),
+                        genre = "",
+                        collection = activeTrack?.playlist.orEmpty(),
+                        cover = activeTrack?.art,
+                        positionMs = activeTrack?.positionAt(now) ?: 0L,
+                        durationMs = activeTrack?.durationMs ?: 0L,
+                        playing = activeTrack?.playing == true,
+                        repeat = activeTrack?.repeat == true,
+                        shuffle = activeTrack?.shuffle == true,
+                        topRightLabel = "♪  NAVI",
+                        onTopRight = onNavi,
+                        onPlayPause = { NowPlaying.playPause() },
+                        onPrevious = { NowPlaying.previous() },
+                        onNext = { NowPlaying.next() },
+                        onCollection = { activeTrack?.playlist?.takeIf { it.isNotBlank() }?.let { NowPlaying.playFromSearch(it) } },
+                        onRepeat = { NowPlaying.toggleRepeat() },
+                        onShuffle = { NowPlaying.toggleShuffle() },
+                        onSearch = { /* Search is delegated to the active media app's media session. */ },
+                        onLeftPage = { NowPlaying.previous() },
+                        onRightPage = { NowPlaying.next() },
+                    )
                 }
                 AudioPage.MIRROR -> {
                     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
