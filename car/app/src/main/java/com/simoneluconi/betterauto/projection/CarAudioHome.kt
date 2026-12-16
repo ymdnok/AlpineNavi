@@ -49,6 +49,8 @@ fun CarAudioHome(onNavi: () -> Unit, initialSection: String? = null) {
     var page by remember { mutableStateOf(AudioPage.SOURCE) }
     var showMediaSearch by remember { mutableStateOf(false) }
     var mediaSearchQuery by remember { mutableStateOf("") }
+    var btShuffleMode by remember { mutableStateOf(0) }
+    var btRepeatMode by remember { mutableStateOf(0) }
     val requestedSection = CarAudioPanelBridge.section
     LaunchedEffect(requestedSection, initialSection) {
         page = when (initialSection ?: requestedSection) {
@@ -146,16 +148,43 @@ fun CarAudioHome(onNavi: () -> Unit, initialSection: String? = null) {
                         positionMs = activeTrack?.positionAt(now) ?: 0L,
                         durationMs = activeTrack?.durationMs ?: 0L,
                         playing = activeTrack?.playing == true,
-                        repeat = activeTrack?.repeat == true,
-                        shuffle = activeTrack?.shuffle == true,
-                        topRightLabel = "♪  NAVI",
-                        onTopRight = onNavi,
+                        repeatMode = listOf("OFF", "GROUP", "ALL", "OFF")[btRepeatMode],
+                        shuffleMode = listOf("OFF", "GROUP", "ALL")[btShuffleMode],
+                        topRightLabel = "↩",
+                        onTopRight = { page = AudioPage.SOURCE; showMediaSearch = false; mediaSearchQuery = "" },
                         onPlayPause = { NowPlaying.playPause() },
                         onPrevious = { NowPlaying.previous() },
                         onNext = { NowPlaying.next() },
-                        onCollection = { activeTrack?.playlist?.takeIf { it.isNotBlank() }?.let { NowPlaying.playFromSearch(it) } },
-                        onRepeat = { NowPlaying.toggleRepeat() },
-                        onShuffle = { NowPlaying.toggleShuffle() },
+                        onCollectionPrevious = {
+                            val queue = activeTrack?.queue.orEmpty()
+                            val groups = queue.map { it.subtitle }.distinct()
+                            if (groups.isNotEmpty()) {
+                                val currentSubtitle = queue.getOrNull(activeTrack?.activeQueueId?.toInt() ?: -1)?.subtitle
+                                val current = groups.indexOf(currentSubtitle).coerceAtLeast(0)
+                                val target = groups[(current - 1 + groups.size) % groups.size]
+                                val id = queue.indexOfFirst { it.subtitle == target }
+                                if (id >= 0) NowPlaying.skipToQueueItem(id.toLong())
+                            }
+                        },
+                        onCollectionNext = {
+                            val queue = activeTrack?.queue.orEmpty()
+                            val groups = queue.map { it.subtitle }.distinct()
+                            if (groups.isNotEmpty()) {
+                                val currentSubtitle = queue.getOrNull(activeTrack?.activeQueueId?.toInt() ?: -1)?.subtitle
+                                val current = groups.indexOf(currentSubtitle).coerceAtLeast(0)
+                                val target = groups[(current + 1) % groups.size]
+                                val id = queue.indexOfFirst { it.subtitle == target }
+                                if (id >= 0) NowPlaying.skipToQueueItem(id.toLong())
+                            }
+                        },
+                        onRepeat = {
+                            btRepeatMode = (btRepeatMode + 1) % 4
+                            NowPlaying.setRepeatMode(btRepeatMode)
+                        },
+                        onShuffle = {
+                            btShuffleMode = (btShuffleMode + 1) % 3
+                            NowPlaying.setShuffleEnabled(btShuffleMode != 0)
+                        },
                         onSearch = { showMediaSearch = true },
                     )
                 }
