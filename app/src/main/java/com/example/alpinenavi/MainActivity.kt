@@ -1639,7 +1639,7 @@ fun NaviScreenInner() {
                 )
             }
             // 地図操作中は十字とズーム操作だけを残し、その他の地図UIを一時的に隠す。
-            if (!mapBrowseMoving) {
+            if (!mapBrowseMoving && !mapBrowseMode) {
             // MapView上には診断表示を置かず、親Boxの最前面に表示する
             if (inTunnel) Box(Modifier.fillMaxSize().background(Color(0xAA000000)))
             if (estimating) Image(
