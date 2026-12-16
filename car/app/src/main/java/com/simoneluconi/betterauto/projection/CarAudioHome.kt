@@ -54,7 +54,7 @@ fun CarAudioHome(onNavi: () -> Unit) {
                 .border(1.dp, AlpineLine, RoundedCornerShape(5.dp)).padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text("AUDIO", color = AlpineWhite, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+            Text("MENU", color = AlpineWhite, fontSize = 24.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.fillMaxWidth().padding(10.dp))
             AudioPage.values().forEach { item ->
                 val selected = page == item
@@ -87,10 +87,17 @@ fun CarAudioHome(onNavi: () -> Unit) {
                 AudioPage.SOURCE -> {
                     Text("音源を選択", color = AlpineWhite, fontSize = 20.sp)
                     Spacer(Modifier.height(14.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        SourceTile("Bluetooth AUDIO") { page = AudioPage.BLUETOOTH }
-                        SourceTile("SD") { page = AudioPage.SD }
-                        SourceTile("電話") { page = AudioPage.PHONE }
+                    Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            SourceTile("MIRROR LINK", "↗", Modifier.weight(1f)) { page = AudioPage.MIRROR }
+                            SourceTile("Bluetooth AUDIO", "ᛒ", Modifier.weight(1f)) { page = AudioPage.BLUETOOTH }
+                            SourceTile("SD", "SD", Modifier.weight(1f)) { page = AudioPage.SD }
+                        }
+                        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            SourceTile("電話帳", "☎", Modifier.weight(1f)) { page = AudioPage.PHONE }
+                            SourceTile("DEVELOPMENT", "⚙", Modifier.weight(1f)) { page = AudioPage.DEV1 }
+                            SourceTile("DEVELOPMENT", "⚙", Modifier.weight(1f)) { page = AudioPage.DEV2 }
+                        }
                     }
                 }
                 AudioPage.BLUETOOTH -> {
@@ -182,11 +189,23 @@ fun CarAudioHome(onNavi: () -> Unit) {
 }
 
 @Composable
-private fun SourceTile(label: String, onClick: () -> Unit) {
-    Box(Modifier.width(190.dp).height(110.dp).background(AlpinePanel, RoundedCornerShape(4.dp))
-        .border(1.dp, AlpineLine, RoundedCornerShape(4.dp)).clickable(onClick = onClick).padding(12.dp),
-        contentAlignment = Alignment.Center) {
-        Text(label, color = AlpineWhite, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+private fun SourceTile(label: String, logo: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Column(modifier.fillMaxHeight().background(Color(0xA0182433), RoundedCornerShape(8.dp))
+        .border(1.5.dp, when (label) {
+            "MIRROR LINK" -> Color(0xFF35E4D0)
+            "Bluetooth AUDIO" -> Color(0xFFD66BFF)
+            "SD" -> Color(0xFF1685FF)
+            "電話帳" -> Color(0xFF28D76D)
+            else -> AlpineLine
+        }, RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Box(Modifier.size(64.dp).background(Color(0xFF07131D), RoundedCornerShape(10.dp)),
+            contentAlignment = Alignment.Center) {
+            Text(logo, color = AlpineWhite, fontSize = if (logo == "SD") 27.sp else 38.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(label, color = AlpineWhite, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
