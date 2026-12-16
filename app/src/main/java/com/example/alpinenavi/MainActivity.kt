@@ -2956,8 +2956,10 @@ private fun CarStreamingBrowserOverlay(
                 Text("戻る", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             }
             Box(
-                Modifier.background(Color(0xCC101820), RoundedCornerShape(5.dp))
-                    .border(1.dp, Color.White, RoundedCornerShape(5.dp))
+                Modifier
+                    .then(if (clockVisible) Modifier
+                        .background(Color(0xCC101820), RoundedCornerShape(5.dp))
+                        .border(1.dp, Color.White, RoundedCornerShape(5.dp)) else Modifier)
                     .clickable { clockVisible = !clockVisible }
                     .padding(horizontal = 13.dp, vertical = 9.dp),
                 contentAlignment = Alignment.Center
@@ -2965,6 +2967,7 @@ private fun CarStreamingBrowserOverlay(
                 if (clockVisible) {
                     Text(currentTime, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 } else {
+                    // 時計を隠したときは文字・背景・枠をすべて消し、タップ領域だけ透明で残す。
                     Spacer(Modifier.size(width = 90.dp, height = 36.dp))
                 }
             }
