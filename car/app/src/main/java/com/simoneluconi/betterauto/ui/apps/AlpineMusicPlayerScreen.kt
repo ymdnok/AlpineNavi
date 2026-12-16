@@ -50,8 +50,8 @@ fun AlpineMusicPlayerScreen(
     onRepeat: () -> Unit,
     onShuffle: () -> Unit,
     onSearch: () -> Unit,
-    onLeftPage: () -> Unit,
-    onRightPage: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
 ) {
     var clock by remember { mutableStateOf(SimpleDateFormat("H:mm", Locale.JAPAN).format(Date())) }
     LaunchedEffect(Unit) {
@@ -92,7 +92,7 @@ fun AlpineMusicPlayerScreen(
             }
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.width(54.dp).fillMaxHeight().clickable(onClick = onLeftPage), contentAlignment = Alignment.Center) {
+                    Box(Modifier.width(54.dp).fillMaxHeight().clickable(onClick = onPrevious), contentAlignment = Alignment.Center) {
                         PlayerText("≪", 42, Color(0xFF55C9FF), FontWeight.Bold)
                     }
                     if (cover != null) {
@@ -112,7 +112,7 @@ fun AlpineMusicPlayerScreen(
                             Box(Modifier.weight(1f).height(1.dp).background(PlayerLine))
                         }
                     }
-                    Box(Modifier.width(54.dp).fillMaxHeight().clickable(onClick = onRightPage), contentAlignment = Alignment.Center) {
+                    Box(Modifier.width(54.dp).fillMaxHeight().clickable(onClick = onNext), contentAlignment = Alignment.Center) {
                         PlayerText("≫", 42, Color(0xFF55C9FF), FontWeight.Bold)
                     }
                 }
@@ -135,7 +135,7 @@ fun AlpineMusicPlayerScreen(
                 PlayerButton(if (repeat) "↻ ALL" else "↻", Modifier.weight(.9f), onRepeat)
                 PlayerButton(if (shuffle) "⤨ ALL" else "⤨", Modifier.weight(.9f), onShuffle)
                 PlayerButton("⌕ サーチ", Modifier.weight(1.25f), onSearch)
-                PlayerButton("≫", Modifier.weight(.75f), onRightPage)
+                PlayerButton("≫", Modifier.weight(.75f), onNext)
             }
         }
     }
