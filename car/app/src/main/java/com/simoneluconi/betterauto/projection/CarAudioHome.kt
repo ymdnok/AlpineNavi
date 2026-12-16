@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simoneluconi.betterauto.media.NowPlaying
+import com.example.alpinenavi.CarAudioPanelBridge
 import com.simoneluconi.betterauto.ui.apps.SdAudioScreen
 import com.simoneluconi.betterauto.mirror.MirrorLinkCapture
 
@@ -39,6 +40,18 @@ private enum class AudioPage(val label: String) {
 fun CarAudioHome(onNavi: () -> Unit) {
     val context = LocalContext.current
     var page by remember { mutableStateOf(AudioPage.SOURCE) }
+    val requestedSection = CarAudioPanelBridge.section
+    LaunchedEffect(requestedSection) {
+        page = when (requestedSection) {
+            "MIRROR" -> AudioPage.MIRROR
+            "MUSIC" -> AudioPage.BLUETOOTH
+            "SD" -> AudioPage.SD
+            "PHONE" -> AudioPage.PHONE
+            "DEV1" -> AudioPage.DEV1
+            "DEV2" -> AudioPage.DEV2
+            else -> AudioPage.SOURCE
+        }
+    }
     val track by NowPlaying.track.collectAsStateWithLifecycle()
     val mirrorFrame by MirrorLinkCapture.frame.collectAsStateWithLifecycle()
     val mirrorPhase by MirrorLinkCapture.phase.collectAsStateWithLifecycle()
