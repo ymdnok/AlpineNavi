@@ -37,6 +37,8 @@ import com.simoneluconi.betterauto.ui.widgets.Clock12
 import com.simoneluconi.betterauto.ui.widgets.Clock24
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simoneluconi.betterauto.car.CarState
 import com.simoneluconi.betterauto.map.nav.Destination
@@ -70,6 +72,15 @@ fun ManeuverCard(nav: NavState, modifier: Modifier = Modifier, onEnd: (() -> Uni
     val units = rememberUnits()
     val locale = LocalFormatLocale.current
     val next = nav.next
+    // Refresh the displayed distance on a fixed half-second cadence, independently of drawing frames.
+    var distanceRefresh by remember { mutableStateOf(0) }
+    LaunchedEffect(next?.beginIndex) {
+        while (true) {
+            delay(500)
+            distanceRefresh++
+        }
+    }
+    @Suppress("UNUSED_VARIABLE") val refreshDistanceLabel = distanceRefresh
     val pad = if (compact) 12.dp else 16.dp
     Column(
         modifier
@@ -86,7 +97,19 @@ fun ManeuverCard(nav: NavState, modifier: Modifier = Modifier, onEnd: (() -> Uni
             horizontalArrangement = Arrangement.spacedBy(pad),
         ) {
             Box(
-                Modifier.size(if (compact) 60.dp else 76.dp).clip(RoundedCornerShape(if (compact) 16.dp else 18.dp)).background(colors.focus),
+                Modifier.size(if (compact) 72.dp else 92.dp)
+                    .clip(RoundedCornerShape(if (compact) 16.dp else 18.dp))
+                    .background(
+                        Brush.horizontalGradient(
+                            when (next?.kind) {
+                                ManeuverKind.LEFT, ManeuverKind.SLIGHT_LEFT, ManeuverKind.SHARP_LEFT ->
+                                    listOf(colors.focus.copy(alpha = 0.95f), colors.focus.copy(alpha = 0.58f), Color.Transparent)
+                                ManeuverKind.RIGHT, ManeuverKind.SLIGHT_RIGHT, ManeuverKind.SHARP_RIGHT ->
+                                    listOf(Color.Transparent, colors.focus.copy(alpha = 0.58f), colors.focus.copy(alpha = 0.95f))
+                                else -> listOf(colors.focus.copy(alpha = 0.82f), colors.focus.copy(alpha = 0.42f))
+                            }
+                        )
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 val kind = next?.kind ?: ManeuverKind.ARRIVE
@@ -94,11 +117,29 @@ fun ManeuverCard(nav: NavState, modifier: Modifier = Modifier, onEnd: (() -> Uni
                 // turning right (as where traffic keeps left): mirrored where it keeps right
                 val keepLeft = roundaboutsClockwise()
                 val mirrored = (kind == ManeuverKind.ROUNDABOUT && keepLeft) || (kind == ManeuverKind.U_TURN && !keepLeft)
-                CarIcon(iconOf(kind), SignWhite, Modifier.size(if (compact) 40.dp else 52.dp).graphicsLayer { scaleX = if (mirrored) -1f else 1f })
+                CarIcon(
+                    iconOf(kind), SignWhite,
+                    Modifier.size(if (compact) 42.dp else 58.dp)
+                        .graphicsLayer {
+                            scaleX = if (mirrored) -1f else 1f
+                            shadowElevation = 8.dp.toPx()
+                        }
+                )
+                val liveDistance = if (nav.rerouting) "…" else {
+                    val meters = nav.toNextM.coerceAtLeast(0.0)
+                    if (meters >= 1000.0) "%.1f km".format(meters / 1000.0)
+                    else "${(meters / 10.0).roundToInt() * 10} m"
+                }
+                CarLabel(
+                    liveDistance, if (compact) 12.sp else 14.sp, SignWhite,
+                    weight = FontWeight.ExtraBold, tabularNumbers = true, maxLines = 1,
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(Color(0xCC101820))
+                        .padding(horizontal = 5.dp, vertical = 1.dp)
+                )
             }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                val distance = if (nav.rerouting) null else distanceText(nav.toNextM, units)
-                CarLabel(distance ?: "…", if (compact) 28.sp else 34.sp, colors.text, weight = FontWeight.ExtraBold, tabularNumbers = true)
                 if (next != null) CarLabel(maneuverLabel(next), if (compact) 18.sp else 20.sp, colors.text2, weight = FontWeight.Bold, maxLines = 1, shrinkToFit = true)
             }
         }
