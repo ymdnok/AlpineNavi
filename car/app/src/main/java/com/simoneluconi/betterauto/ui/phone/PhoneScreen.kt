@@ -188,10 +188,43 @@ fun PhoneScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
                         }
                     }
                 }
+                tab == PhoneTab.RECENTS && !PhoneBook.canReadCallLog(context) -> {
+                    PhonePermissionAction("通話履歴へのアクセスを許可してください") {
+                        permissionLauncher.launch(arrayOf(Manifest.permission.READ_CALL_LOG))
+                    }
+                }
+                (tab == PhoneTab.FAVORITES || tab == PhoneTab.CONTACTS) && !PhoneBook.canRead(context) -> {
+                    PhonePermissionAction("連絡先へのアクセスを許可してください") {
+                        permissionLauncher.launch(arrayOf(Manifest.permission.READ_CONTACTS))
+                    }
+                }
                 tab == PhoneTab.RECENTS -> RecentsList(settings)
                 tab == PhoneTab.FAVORITES -> FavoritesGrid(settings) { picking = it }
                 tab == PhoneTab.CONTACTS -> ContactsList(settings) { picking = it }
             }
+        }
+    }
+}
+
+
+@Composable
+private fun PhonePermissionAction(message: String, onClick: () -> Unit) {
+    val colors = LocalCarColors.current
+    val shape = RoundedCornerShape(18.dp)
+    Column(
+        Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        PanelMessage(message)
+        Row(
+            Modifier.padding(top = 18.dp)
+                .carClickable(shape, message, onClick = onClick)
+                .background(colors.surface2, shape)
+                .padding(horizontal = 28.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CarLabel("アクセスを許可", 22.sp, colors.text, weight = FontWeight.Bold)
         }
     }
 }
