@@ -3138,7 +3138,7 @@ private fun AlpineMainMenuLegacyPhone(
             }
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 Column(Modifier.weight(1f).fillMaxHeight().padding(6.dp)) {
-                    if (visibleApps.isEmpty()) {
+                    if (visibleApps.isEmpty() && !(isCarPackage && category == "アプリ")) {
                         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                             Text("アプリが見つかりません", color = Color.LightGray, fontSize = 16.sp)
                         }
@@ -3407,13 +3407,13 @@ fun BarBtn(t: String, sound: Int = Sfx.CLICK, enabled: Boolean = true, onClick: 
     if (t == "AUDIO" || t == "NAVI") {
         Box(
             Modifier.height(if (carHeadUnitDisplay) 82.dp else 72.dp)
-                .width(if (carHeadUnitDisplay) 98.dp else 88.dp)
+                .width(if (carHeadUnitDisplay) 108.dp else 98.dp)
                 .clickable(interactionSource = src, indication = null) {
                     if (sound >= 0 && enabled) Sfx.play(sound)
                     onClick()
                 }
-                .background(Color(0xFF1768C8), RoundedCornerShape(2.dp)).padding(4.dp)
-                .background(Color.White, RoundedCornerShape(1.dp)).padding(2.dp)
+                .background(Color(0xFF1768C8), RoundedCornerShape(2.dp)).padding(7.dp)
+                .background(Color.White, RoundedCornerShape(1.dp)).padding(3.dp)
                 .background(Brush.verticalGradient(listOf(Color(0xFF777777), Color(0xFF3C3C3C))), RoundedCornerShape(1.dp)),
             contentAlignment = Alignment.Center
         ) {
