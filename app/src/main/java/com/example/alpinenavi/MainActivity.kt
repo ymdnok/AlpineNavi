@@ -1784,7 +1784,7 @@ fun NaviScreenInner() {
                     }
                 }
             }
-            if (!mapBrowseMoving && mapBrowseMode && !showRouteOptions && !showSearch && !showFacilityList) {
+            if (!mapBrowseMoving && mapBrowseMode && !showSearch && !showFacilityList) {
                 val center = mapBrowseCenter ?: mv?.mapboxMap?.cameraState?.center
                 val offsetMeters = if (center != null && me != null) dist(me!!, center).toInt() else 0
                 val offsetLabel = if (offsetMeters >= 1000) "%.1fkm".format(offsetMeters / 1000.0) else "${offsetMeters}m"
@@ -1828,20 +1828,6 @@ fun NaviScreenInner() {
                         .clickable {
                             Sfx.play(Sfx.CLICK)
                             // ↩ボタンでも施設用十字と地図閲覧状態をまとめて解除する。
-                            clearFacilityMapBrowseState()
-                        },
-                    contentAlignment = Alignment.Center
-                ) { Text("↩", modifier = Modifier.offset(y = (-5).dp), color = Color.White, fontSize = 44.sp, fontWeight = FontWeight.Bold) }
-            }
-            // ルート選択中に地図を動かした場合も、地図閲覧UIからルート選択へ戻れるようにする。
-            if (!mapBrowseMoving && mapBrowseMode && showRouteOptions && !showSearch && !showFacilityList) {
-                Box(
-                    Modifier.align(Alignment.TopEnd).padding(10.dp)
-                        .size(width = 54.dp, height = 46.dp)
-                        .background(Color(0xDD263548), RoundedCornerShape(7.dp))
-                        .border(1.dp, Color.White, RoundedCornerShape(7.dp))
-                        .clickable {
-                            Sfx.play(Sfx.CLICK)
                             clearFacilityMapBrowseState()
                         },
                     contentAlignment = Alignment.Center
