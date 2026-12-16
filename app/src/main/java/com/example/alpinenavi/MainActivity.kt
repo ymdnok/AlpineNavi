@@ -1833,6 +1833,20 @@ fun NaviScreenInner() {
                     contentAlignment = Alignment.Center
                 ) { Text("↩", modifier = Modifier.offset(y = (-5).dp), color = Color.White, fontSize = 44.sp, fontWeight = FontWeight.Bold) }
             }
+            // ルート選択中に地図を動かした場合も、地図閲覧UIからルート選択へ戻れるようにする。
+            if (!mapBrowseMoving && mapBrowseMode && showRouteOptions && !showSearch && !showFacilityList) {
+                Box(
+                    Modifier.align(Alignment.TopEnd).padding(10.dp)
+                        .size(width = 54.dp, height = 46.dp)
+                        .background(Color(0xDD263548), RoundedCornerShape(7.dp))
+                        .border(1.dp, Color.White, RoundedCornerShape(7.dp))
+                        .clickable {
+                            Sfx.play(Sfx.CLICK)
+                            clearFacilityMapBrowseState()
+                        },
+                    contentAlignment = Alignment.Center
+                ) { Text("↩", modifier = Modifier.offset(y = (-5).dp), color = Color.White, fontSize = 44.sp, fontWeight = FontWeight.Bold) }
+            }
             if (mapBrowseMode || !mapBrowseMoving) {
                 val density = LocalDensity.current.density
                 val map = mv?.mapboxMap
