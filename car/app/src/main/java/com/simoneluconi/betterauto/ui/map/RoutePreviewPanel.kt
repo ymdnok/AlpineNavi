@@ -24,7 +24,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -91,7 +90,6 @@ fun RoutePreviewPanel(preview: RoutePreview, places: List<Destination>, modifier
     Column(
         modifier
             .widthIn(max = 460.dp)
-            .shadow(8.dp, RoundedCornerShape(24.dp))
             .clip(RoundedCornerShape(24.dp))
             .background(colors.surface)
             .navOverlay(first) { Navigation.startNow() }
