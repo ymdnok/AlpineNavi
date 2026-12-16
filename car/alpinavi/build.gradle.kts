@@ -12,7 +12,7 @@ android {
         manifest.srcFile("AndroidManifest.xml")
         kotlin.directories.add("../../app/src/main/java")
         res.directories.add("../../app/src/main/res")
-        assets.srcDirs.add("../../app/src/main/assets")
+        assets.srcDir("../../app/src/main/assets")
     }
     buildFeatures { compose = true }
     compileOptions {
