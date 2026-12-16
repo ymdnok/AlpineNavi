@@ -6,16 +6,17 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simoneluconi.betterauto.media.NowPlaying
@@ -94,7 +95,7 @@ fun CarAudioHome(onNavi: () -> Unit) {
                 AudioPage.BLUETOOTH -> {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         if (track?.art != null) {
-                            Image(track!!.art!!.asImageBitmap(), null, Modifier.size(190.dp))
+                            Image(track!!.art!!, null, Modifier.size(190.dp))
                         } else {
                             Box(Modifier.size(190.dp).background(AlpinePanel), contentAlignment = Alignment.Center) {
                                 Text("ALPINE", color = AlpineLine, fontSize = 25.sp, fontWeight = FontWeight.Bold)
@@ -165,4 +166,24 @@ private fun AudioControl(label: String, onClick: () -> Unit) {
         contentAlignment = Alignment.Center) {
         Text(label, color = AlpineWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
     }
+}
+
+
+@Composable
+private fun Text(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = AlpineWhite,
+    fontSize: androidx.compose.ui.unit.TextUnit = 16.sp,
+    fontWeight: FontWeight? = null,
+    maxLines: Int = Int.MAX_VALUE,
+    overflow: TextOverflow = TextOverflow.Clip,
+) {
+    BasicText(
+        text = text,
+        modifier = modifier,
+        maxLines = maxLines,
+        overflow = overflow,
+        style = TextStyle(color = color, fontSize = fontSize, fontWeight = fontWeight),
+    )
 }
