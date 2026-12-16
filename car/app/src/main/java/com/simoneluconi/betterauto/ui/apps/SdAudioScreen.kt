@@ -44,6 +44,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import android.content.pm.PackageManager
+import android.util.Log
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.compose.runtime.rememberUpdatedState
 import com.simoneluconi.betterauto.ui.CarIcon
 import com.simoneluconi.betterauto.ui.CarIcons
 import com.simoneluconi.betterauto.ui.CarLabel
@@ -60,6 +64,7 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
     val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
     var granted by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED) }
     var tracks by remember { mutableStateOf(emptyList<SdTrack>()) }
+    var loadError by remember { mutableStateOf<String?>(null) }
     var playingId by remember { mutableStateOf<Long?>(null) }
     var playingTitle by remember { mutableStateOf("SD") }
     var playingPosition by remember { mutableStateOf(0) }
@@ -72,23 +77,39 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
     var player by remember { mutableStateOf<MediaPlayer?>(null) }
     val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
 
-    DisposableEffect(Unit) { onDispose { player?.release(); player = null } }
+    val currentPlayer by rememberUpdatedState(player)
+    DisposableEffect(Unit) { onDispose { runCatching { currentPlayer?.release() }; player = null } }
     LaunchedEffect(granted) {
         if (!granted) return@LaunchedEffect
-        val found = mutableListOf<SdTrack>()
-        val projection = arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE, MediaStore.Audio.Media.ARTIST, MediaStore.Audio.Media.ALBUM, MediaStore.Audio.Media.ALBUM_ID)
-        context.contentResolver.query(
-            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, projection, "${MediaStore.Audio.Media.IS_MUSIC} != 0",
-            null, "${MediaStore.Audio.Media.DATE_ADDED} DESC"
-        )?.use { cursor ->
-            val idCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
-            val titleCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
-            val artistCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
-            val albumCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
-            val albumIdCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
-            while (cursor.moveToNext()) found += SdTrack(cursor.getLong(idCol), cursor.getString(titleCol) ?: "", cursor.getString(artistCol) ?: "", cursor.getString(albumCol) ?: "", cursor.getLong(albumIdCol))
+        loadError = null
+        val result = runCatching {
+            withContext(Dispatchers.IO) {
+                val found = mutableListOf<SdTrack>()
+                val projection = arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE, MediaStore.Audio.Media.ARTIST, MediaStore.Audio.Media.ALBUM, MediaStore.Audio.Media.ALBUM_ID)
+                context.contentResolver.query(
+                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, projection, "${MediaStore.Audio.Media.IS_MUSIC} != 0",
+                    null, "${MediaStore.Audio.Media.DATE_ADDED} DESC"
+                )?.use { cursor ->
+                    val idCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
+                    val titleCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
+                    val artistCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
+                    val albumCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
+                    val albumIdCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
+                    while (cursor.moveToNext()) found += SdTrack(
+                        cursor.getLong(idCol), cursor.getString(titleCol) ?: "",
+                        cursor.getString(artistCol) ?: "", cursor.getString(albumCol) ?: "",
+                        cursor.getLong(albumIdCol)
+                    )
+                }
+                found
+            }
         }
-        tracks = found
+        result.onSuccess { tracks = it }
+            .onFailure {
+                Log.e("ALPICarSD", "MediaStore audio query failed", it)
+                tracks = emptyList()
+                loadError = "音楽一覧を読み込めませんでした。権限を確認してください。"
+            }
     }
     LaunchedEffect(player, playingId) {
         while (player != null) {
@@ -108,6 +129,7 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
     fun playTrack(selected: SdTrack) {
         runCatching {
             player?.release()
+            player = null
             val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, selected.id)
             player = MediaPlayer().apply {
                 setDataSource(context, uri)
@@ -122,8 +144,15 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
             playingTitle = selected.title
             playingPosition = 0
             duration = player?.duration ?: 0
+        }.onFailure {
+            Log.e("ALPICarSD", "Unable to play selected audio: ${selected.id}", it)
+            player = null
+            playingId = null
+            playingTitle = "再生できません"
+            loadError = "この音楽ファイルを再生できません。"
         }
     }
+    val isPlaying = runCatching { player?.isPlaying == true }.getOrDefault(false)
 
     Box(modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -179,7 +208,7 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
                 val index = tracks.indexOfFirst { it.id == playingId }
                 tracks.getOrNull((index - 1).coerceAtLeast(0))?.let { playTrack(it) }
             })
-            CarIcon(if (player?.isPlaying == true) CarIcons.Pause else CarIcons.Play, colors.text, Modifier.padding(horizontal = 36.dp).size(58.dp).carClickable(RoundedCornerShape(50), "再生/停止") { player?.let { if (it.isPlaying) it.pause() else it.start() } })
+            CarIcon(if (isPlaying) CarIcons.Pause else CarIcons.Play, colors.text, Modifier.padding(horizontal = 36.dp).size(58.dp).carClickable(RoundedCornerShape(50), "再生/停止") { player?.let { if (it.isPlaying) it.pause() else it.start() } })
             CarIcon(CarIcons.Next, colors.text, Modifier.size(48.dp).carClickable(RoundedCornerShape(50), "次の曲") {
                 val index = tracks.indexOfFirst { it.id == playingId }
                 tracks.getOrNull(index + 1)?.let { playTrack(it) }
@@ -200,8 +229,8 @@ fun SdAudioScreen(modifier: Modifier = Modifier) {
         if (!granted) {
             CarLabel("音楽ファイルへのアクセスを許可してください", 20.sp, colors.text)
             Row(Modifier.background(colors.surface, RoundedCornerShape(12.dp)).carClickable(RoundedCornerShape(12.dp), "許可する") { request.launch(permission) }.padding(horizontal = 24.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) { CarLabel("許可する", 18.sp, colors.text, weight = FontWeight.Bold) }
-        } else if (tracks.isEmpty()) {
-            CarLabel("SDカード内に音楽ファイルがありません", 20.sp, colors.text2)
+         } else if (tracks.isEmpty()) {
+            CarLabel(loadError ?: "SDカード内に音楽ファイルがありません", 20.sp, colors.text2)
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val groups = tracks.groupBy { it.album.ifBlank { it.artist.ifBlank { "不明" } } }
