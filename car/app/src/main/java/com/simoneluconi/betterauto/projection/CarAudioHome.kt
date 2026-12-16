@@ -136,9 +136,7 @@ fun CarAudioHome(onNavi: () -> Unit) {
                     SdAudioScreen(Modifier.fillMaxSize())
                 }
                 AudioPage.PHONE -> {
-                    Text("電話帳", color = AlpineWhite, fontSize = 22.sp)
-                    Spacer(Modifier.height(12.dp))
-                    Text("連絡先・発着信機能を利用する画面です。", color = Color.LightGray, fontSize = 17.sp)
+                    CarPhoneBookPanel(Modifier.fillMaxSize())
                 }
                 AudioPage.DEV1, AudioPage.DEV2 -> {
                     Text("開発機能", color = Color.LightGray, fontSize = 18.sp)
