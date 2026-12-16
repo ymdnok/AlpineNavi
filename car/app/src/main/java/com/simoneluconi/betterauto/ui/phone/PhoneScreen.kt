@@ -162,7 +162,7 @@ fun PhoneScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
             @Suppress("UNUSED_VARIABLE") val permissionRefresh = permissionRevision
             val contact = picking
             when {
-                contact != null -> NumberPicker(contact, onClose = { picking = null })
+                contact != null -> NumberPicker(contact, onClose = { picking = null }, onCall = requestCall)
                 tab == PhoneTab.KEYPAD -> Keypad(onCall = requestCall)
                 !PhoneBook.canRead(context) && !PhoneBook.canReadCallLog(context) -> {
                     val shape = RoundedCornerShape(18.dp)
@@ -198,7 +198,7 @@ fun PhoneScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
                         permissionLauncher.launch(arrayOf(Manifest.permission.READ_CONTACTS))
                     }
                 }
-                tab == PhoneTab.RECENTS -> RecentsList(settings)
+                tab == PhoneTab.RECENTS -> RecentsList(settings, onCall = requestCall)
                 tab == PhoneTab.FAVORITES -> FavoritesGrid(settings) { picking = it }
                 tab == PhoneTab.CONTACTS -> ContactsList(settings) { picking = it }
             }
@@ -230,7 +230,7 @@ private fun PhonePermissionAction(message: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun RecentsList(settings: LauncherSettings) {
+private fun RecentsList(settings: LauncherSettings, onCall: (String) -> Unit) {
     val context = LocalContext.current
     val order by settings.nameOrder.collectAsStateWithLifecycle()
     val call by Calls.current.collectAsStateWithLifecycle()
@@ -245,7 +245,7 @@ private fun RecentsList(settings: LauncherSettings) {
         list.isEmpty() -> PanelMessage(stringResource(if (PhoneBook.canReadCallLog(context)) R.string.phone_no_recents else R.string.phone_no_access))
         else -> LazyColumnWithBar(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(list, key = { "${it.number}|${it.date}" }) { recent ->
-                RecentRow(recent) { Calls.place(context, recent.number) }
+                RecentRow(recent) { onCall(recent.number) }
             }
         }
     }
@@ -406,7 +406,7 @@ private fun ContactRow(contact: Contact, modifier: Modifier = Modifier, onClick:
 
 /** A contact's numbers. With a single number the call starts right away. */
 @Composable
-private fun NumberPicker(contact: Contact, onClose: () -> Unit) {
+private fun NumberPicker(contact: Contact, onClose: () -> Unit, onCall: (String) -> Unit) {
     val context = LocalContext.current
     val colors = LocalCarColors.current
     val numbers by produceState<List<PhoneNumber>?>(null, contact.id) { value = PhoneBook.numbers(context, contact.id) }
@@ -414,7 +414,7 @@ private fun NumberPicker(contact: Contact, onClose: () -> Unit) {
     LaunchedEffect(list) {
         if (list != null && list.size == 1) {
             onClose()
-            Calls.place(context, list.first().number)
+            onCall(list.first().number)
         }
     }
     Column(
