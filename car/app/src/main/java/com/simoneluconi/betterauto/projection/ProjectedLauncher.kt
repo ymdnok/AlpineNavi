@@ -37,7 +37,7 @@ fun ProjectedLauncher(focus: LauncherFocus) {
             // AUDIO sidebar + independent panel state. Removing it here used to
             // destroy that state; returning from CarAudioHome then recreated NaviScreen
             // on the map instead of restoring the exact AUDIO menu the driver opened.
-            NaviScreen()
+            NaviScreen(carProjection = true)
 
             // Draw the selected ALPICar feature over the still-mounted navigation UI.
             // When ↩ clears CarAudioPanelBridge.section, this overlay disappears and
