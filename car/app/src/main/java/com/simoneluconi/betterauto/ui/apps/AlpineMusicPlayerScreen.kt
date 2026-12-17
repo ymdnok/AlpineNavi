@@ -84,10 +84,10 @@ fun AlpineMusicPlayerScreen(
                     PlayerText("▣ 1", 12, Color.LightGray)
                 }
                 Box(
-                    Modifier.width(72.dp).height(42.dp).background(Color(0xFF254D73), RoundedCornerShape(3.dp))
+                    Modifier.width(88.dp).height(46.dp).background(Color(0xFF254D73), RoundedCornerShape(3.dp))
                         .border(1.dp, PlayerLine, RoundedCornerShape(3.dp)).clickable(onClick = onTopRight),
                     contentAlignment = Alignment.Center
-                ) { PlayerText(topRightLabel, 16, PlayerWhite, FontWeight.Bold) }
+                ) { PlayerText(topRightLabel, 30, PlayerWhite, FontWeight.Bold) }
             }
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp)) {
                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
