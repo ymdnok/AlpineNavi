@@ -459,7 +459,7 @@ private fun SearchMenuIcon(label: String, carHeadUnitDisplay: Boolean = false) {
 }
 
 @Composable
-fun NaviScreen() {
+fun NaviScreen(carProjection: Boolean = false) {
     val cfg = LocalConfiguration.current
     val base = LocalDensity.current
     // ATOTO等の9〜11インチ横長カーナビは、スマホより低いdp幅で報告される機種がある。
@@ -480,13 +480,13 @@ fun NaviScreen() {
         else -> 1f
     }
     CompositionLocalProvider(LocalDensity provides Density(base.density * k, base.fontScale)) {
-        NaviScreenInner()
+        NaviScreenInner(carProjection = carProjection)
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun NaviScreenInner() {
+fun NaviScreenInner(carProjection: Boolean = false) {
     val displayConfig = LocalConfiguration.current
     val displayAspect = displayConfig.screenWidthDp.toFloat() / displayConfig.screenHeightDp.coerceAtLeast(1)
     val carHeadUnitDisplay = displayConfig.screenWidthDp >= 640 &&
@@ -584,13 +584,16 @@ fun NaviScreenInner() {
     var effectsVolume by remember { mutableFloatStateOf(prefs.getFloat("effects_volume", 0.75f)) }
     SideEffect {
         Sfx.setVolume(effectsVolume)
-        if (ctx.packageName != "com.example.alpinenavi") {
-            CarAudioPanelBridge.setReturnToAudioMenuAction {
-                showMenu = true
-                showSearch = false
-            }
-        } else {
-            CarAudioPanelBridge.setReturnToAudioMenuAction(null)
+    }
+    // Only the projected-display NaviScreen observes this signal. The phone-side
+    // NaviScreen is composed in the same process and must not overwrite the
+    // projected screen's return destination through a process-global callback.
+    val audioMenuReturnRequest =
+        if (carProjection) CarAudioPanelBridge.audioMenuReturnRequest else 0
+    LaunchedEffect(audioMenuReturnRequest) {
+        if (audioMenuReturnRequest > 0) {
+            showMenu = true
+            showSearch = false
         }
     }
     val entranceIcTarget = routeOptions.firstOrNull { it.kind == selectedRoute?.kind }
