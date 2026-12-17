@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -33,7 +34,14 @@ fun ProjectedLauncher(focus: LauncherFocus) {
                 .size(with(density) { viewport.width.toDp() }, with(density) { viewport.height.toDp() })
         ) {
             if (audioSection != null) {
-                CarAudioHome(onNavi = { CarAudioPanelBridge.close() })
+                // Key the whole surface by the selected source so no prior page state
+                // (especially PHONE) can be reused for a different AUDIO section.
+                key(audioSection) {
+                    CarAudioHome(
+                        onNavi = { CarAudioPanelBridge.close() },
+                        initialSection = audioSection
+                    )
+                }
             } else {
                 NaviScreen()
             }
