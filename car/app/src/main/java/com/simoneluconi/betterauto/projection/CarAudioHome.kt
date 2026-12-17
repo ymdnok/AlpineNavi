@@ -25,6 +25,7 @@ import com.simoneluconi.betterauto.phone.Calls
 import com.simoneluconi.betterauto.ui.phone.CallScreen
 import com.simoneluconi.betterauto.ui.phone.CallPill
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
 import com.simoneluconi.betterauto.media.NowPlaying
 import com.simoneluconi.betterauto.ui.apps.SdAudioScreen
 import com.simoneluconi.betterauto.ui.apps.AlpineMusicPlayerScreen
@@ -83,7 +84,7 @@ fun CarAudioHome(onNavi: () -> Unit, initialSection: String? = null) {
 
     Box(Modifier.fillMaxSize().background(AlpineBlack)) {
     Column(Modifier.fillMaxSize().background(AlpineBlack)) {
-        if (page != AudioPage.BLUETOOTH && page != AudioPage.SD) {
+        if (page != AudioPage.BLUETOOTH && page != AudioPage.SD && page != AudioPage.MIRROR) {
         Row(
             Modifier.fillMaxWidth().height(66.dp)
                 .background(Color(0xFF252A2E))
@@ -123,7 +124,7 @@ fun CarAudioHome(onNavi: () -> Unit, initialSection: String? = null) {
             }
         }
         }
-        Box(Modifier.weight(1f).fillMaxWidth().then(if (page == AudioPage.BLUETOOTH || page == AudioPage.SD) Modifier else Modifier.padding(12.dp))) {
+        Box(Modifier.weight(1f).fillMaxWidth().then(if (page == AudioPage.BLUETOOTH || page == AudioPage.SD || page == AudioPage.MIRROR) Modifier else Modifier.padding(12.dp))) {
             Column(
                 Modifier.fillMaxSize().then(
                     if (page == AudioPage.BLUETOOTH || page == AudioPage.SD) Modifier
@@ -204,19 +205,35 @@ fun CarAudioHome(onNavi: () -> Unit, initialSection: String? = null) {
                     )
                 }
                 AudioPage.MIRROR -> {
-                    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    var mirrorControlsVisible by remember { mutableStateOf(true) }
+                    var mirrorRevealToken by remember { mutableStateOf(0) }
+                    LaunchedEffect(mirrorPhase, mirrorRevealToken) {
+                        if (mirrorPhase == "active") {
+                            mirrorControlsVisible = true
+                            delay(3000)
+                            mirrorControlsVisible = false
+                        } else {
+                            mirrorControlsVisible = true
+                        }
+                    }
+                    Box(
+                        Modifier.fillMaxSize().background(Color.Black)
+                            .clickable {
+                                if (mirrorPhase == "active") {
+                                    mirrorControlsVisible = true
+                                    mirrorRevealToken++
+                                }
+                            }
+                    ) {
                         if (mirrorFrame != null) {
                             Image(
                                 mirrorFrame!!.asImageBitmap(),
                                 "Mirror Link",
-                                Modifier.fillMaxWidth().weight(1f),
-                                contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                                Modifier.fillMaxSize(),
+                                contentScale = androidx.compose.ui.layout.ContentScale.FillBounds
                             )
                         } else {
-                            Box(
-                                Modifier.fillMaxWidth().weight(1f).background(Color.Black),
-                                contentAlignment = Alignment.Center
-                            ) {
+                            Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
                                 Text(
                                     when (mirrorPhase) {
                                         "requesting" -> "画面共有の許可を確認しています"
@@ -229,23 +246,27 @@ fun CarAudioHome(onNavi: () -> Unit, initialSection: String? = null) {
                                 )
                             }
                         }
-                        Spacer(Modifier.height(14.dp))
-                        AudioControl(
-                            if (mirrorPhase == "active") "■" else if (mirrorPhase == "requesting") "…" else "◉"
-                        ) {
-                            if (mirrorPhase == "active") MirrorLinkCapture.stop(context)
-                            else if (mirrorPhase != "requesting") MirrorLinkCapture.request(context)
+                        if (mirrorControlsVisible) {
+                            Box(Modifier.align(Alignment.BottomStart).padding(start = 22.dp, bottom = 22.dp)) {
+                                AudioControl(
+                                    if (mirrorPhase == "active") "■" else if (mirrorPhase == "requesting") "…" else "◉"
+                                ) {
+                                    if (mirrorPhase == "active") MirrorLinkCapture.stop(context)
+                                    else if (mirrorPhase != "requesting") MirrorLinkCapture.request(context)
+                                    mirrorControlsVisible = true
+                                    mirrorRevealToken++
+                                }
+                            }
+                            Box(Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 12.dp)
+                                .size(width = 82.dp, height = 44.dp)
+                                .background(Color(0xFF3A4147), RoundedCornerShape(3.dp))
+                                .border(1.dp, Color(0xFF92999E), RoundedCornerShape(3.dp))
+                                .clickable { returnToAudioMenu() },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("↩", color = AlpineWhite, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            when (mirrorPhase) {
-                                "active" -> "接続中：スマートフォンの画面と音声を車載器へ送信中"
-                                "requesting" -> "スマートフォン側で画面共有を許可してください"
-                                else -> "開始するとAndroidの画面共有許可が表示されます"
-                            },
-                            color = Color.LightGray,
-                            fontSize = 14.sp
-                        )
                     }
                 }
                 AudioPage.SD -> {
