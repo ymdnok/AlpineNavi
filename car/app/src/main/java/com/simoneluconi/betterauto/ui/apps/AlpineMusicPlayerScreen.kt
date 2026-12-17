@@ -42,7 +42,6 @@ fun AlpineMusicPlayerScreen(
     repeatMode: String,
     shuffleMode: String,
     topRightLabel: String = "↩",
-    onTopLeft: (() -> Unit)? = null,
     onTopRight: () -> Unit,
     onPlayPause: () -> Unit,
     onPrevious: () -> Unit,
