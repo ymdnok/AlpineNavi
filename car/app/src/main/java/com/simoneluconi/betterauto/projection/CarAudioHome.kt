@@ -51,6 +51,11 @@ fun CarAudioHome(onNavi: () -> Unit, initialSection: String? = null) {
     var mediaSearchQuery by remember { mutableStateOf("") }
     var btShuffleMode by remember { mutableStateOf(0) }
     var btRepeatMode by remember { mutableStateOf(0) }
+    val returnToAudioSource = {
+        showMediaSearch = false
+        mediaSearchQuery = ""
+        page = AudioPage.SOURCE
+    }
     val requestedSection = CarAudioPanelBridge.section
     LaunchedEffect(requestedSection, initialSection) {
         page = when (initialSection ?: requestedSection) {
@@ -85,18 +90,23 @@ fun CarAudioHome(onNavi: () -> Unit, initialSection: String? = null) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Spacer(Modifier.width(20.dp))
-            Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                Text("ALPINE", color = AlpineWhite, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text(if (page == AudioPage.SOURCE) "AUDIO SOURCE" else page.label,
-                    color = Color(0xFFB5BBC0), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            if (page == AudioPage.MIRROR) {
+                // Mirror Linkでは上部のALPINEタイトル帯を省き、戻る操作だけを残す。
+                Spacer(Modifier.weight(1f))
+            } else {
+                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                    Text("ALPINE", color = AlpineWhite, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text(if (page == AudioPage.SOURCE) "AUDIO SOURCE" else page.label,
+                        color = Color(0xFFB5BBC0), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
             }
             Box(
                 Modifier.padding(end = 14.dp).size(width = 82.dp, height = 44.dp)
                     .background(Color(0xFF3A4147), RoundedCornerShape(3.dp))
                     .border(1.dp, Color(0xFF92999E), RoundedCornerShape(3.dp))
-                    .clickable(onClick = onNavi),
+                    .clickable { if (page == AudioPage.SOURCE) onNavi() else returnToAudioSource() },
                 contentAlignment = Alignment.Center
-            ) { Text("↩", color = AlpineWhite, fontSize = 23.sp, fontWeight = FontWeight.Bold) }
+            ) { Text("↩", color = AlpineWhite, fontSize = 34.sp, fontWeight = FontWeight.Bold) }
         }
         }
         Box(Modifier.weight(1f).fillMaxWidth().then(if (page == AudioPage.BLUETOOTH || page == AudioPage.SD) Modifier else Modifier.padding(12.dp))) {
@@ -141,7 +151,7 @@ fun CarAudioHome(onNavi: () -> Unit, initialSection: String? = null) {
                         repeatMode = listOf("OFF", "GROUP", "ALL", "OFF")[btRepeatMode],
                         shuffleMode = listOf("OFF", "GROUP", "ALL")[btShuffleMode],
                         topRightLabel = "↩",
-                        onTopRight = { showMediaSearch = false; mediaSearchQuery = ""; onNavi() },
+                        onTopRight = returnToAudioSource,
                         onPlayPause = { NowPlaying.playPause() },
                         onPrevious = { NowPlaying.previous() },
                         onNext = { NowPlaying.next() },
@@ -224,7 +234,7 @@ fun CarAudioHome(onNavi: () -> Unit, initialSection: String? = null) {
                     }
                 }
                 AudioPage.SD -> {
-                    SdAudioScreen(Modifier.fillMaxSize(), onBack = onNavi)
+                    SdAudioScreen(Modifier.fillMaxSize(), onBack = returnToAudioSource)
                 }
                 AudioPage.PHONE -> {
                     CarPhoneBookPanel(Modifier.fillMaxSize())

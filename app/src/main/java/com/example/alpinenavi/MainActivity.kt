@@ -2010,7 +2010,8 @@ fun NaviScreenInner() {
                 myAlong >= firstHighwayAlong && myAlong <= lastHighwayAlong + 80.0
             } else false
             val landscapePanelVisible = !mapBrowseMode && !mapBrowseMoving && (navPanelShow || highwayModeActive)
-            val landscapeMapFraction = if (carHeadUnitDisplay && landscapePanelVisible) 1.55f / 2.55f else 0.50f
+            // 車版のルート選択も右パネル幅を含めて同じ比率で分割し、地図とパネルの間に空白を作らない。
+            val landscapeMapFraction = if (carHeadUnitDisplay && (landscapePanelVisible || showRouteOptions)) 1.55f / 2.55f else 0.50f
             NavigationMapArea(
                 if (portraitDisplay) {
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth()
@@ -2055,7 +2056,7 @@ fun NaviScreenInner() {
                 Column((if (portraitDisplay) {
                     Modifier.align(Alignment.TopCenter).fillMaxWidth().height(portraitPanelHeight)
                 } else {
-                    Modifier.align(Alignment.CenterEnd).width(if (carHeadUnitDisplay) 340.dp else 300.dp)
+                    Modifier.align(Alignment.CenterEnd).width(if (carHeadUnitDisplay) maxWidth * (1f - landscapeMapFraction) else 300.dp)
                         .fillMaxHeight()
                 }).padding(bottom = if (showRouteOptions) 0.dp else 56.dp)
                     .background(Color(0xB8222935)).padding(if (portraitDisplay) 5.dp else 10.dp)) {
@@ -2689,7 +2690,10 @@ fun NaviScreenInner() {
         )
     }
 
-    if (showSearch && !(showFacilityList && mapBrowseMoving)) {
+    if (showSearch && (carHeadUnitDisplay || !(showFacilityList && mapBrowseMoving))) {
+        // 車版では地図ドラッグ中だけ検索/施設パネルを地図の背面へ移す。
+        // Compositionから外さないことで、指を離した後も施設一覧のページ状態を維持する。
+        Box(Modifier.fillMaxSize().zIndex(if (carHeadUnitDisplay && showFacilityList && mapBrowseMoving) -1f else 1f)) {
         AlpineSearchPanel(token, if (mapBrowseMode) (mapBrowseCenter ?: mv?.mapboxMap?.cameraState?.center) else me, route != null,
             {
                 showSearch = false
@@ -2794,6 +2798,7 @@ fun NaviScreenInner() {
                 camTick++
             }
         )
+        }
     }}
 
 @Composable
@@ -3731,8 +3736,8 @@ fun TurnMap(
                 }
             }
             if (step.turnSignal) {
-                Box(Modifier.fillMaxWidth().height(if (portraitDisplay) 34.dp else 48.dp), contentAlignment = Alignment.Center) {
-                    Text("🚥", fontSize = if (portraitDisplay) 28.sp else if (carHeadUnitDisplay) 42.sp else 38.sp)
+                Box(Modifier.fillMaxWidth().height(if (portraitDisplay) 34.dp else if (carHeadUnitDisplay) 60.dp else 48.dp), contentAlignment = Alignment.Center) {
+                    Text("🚥", fontSize = if (portraitDisplay) 28.sp else if (carHeadUnitDisplay) 54.sp else 38.sp)
                 }
             }
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
@@ -3740,6 +3745,7 @@ fun TurnMap(
                 Box(Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center) {
                     Box(Modifier.align(Alignment.Center)
+                        .offset(y = if (carHeadUnitDisplay) (-34).dp else 0.dp)
                         .size(if (portraitDisplay) 280.dp else if (carHeadUnitDisplay) 560.dp else 500.dp)
                         .background(arrowGlow))
                     Text(direction,
@@ -3749,6 +3755,7 @@ fun TurnMap(
                         maxLines = 1,
                         softWrap = false,
                         modifier = Modifier.align(Alignment.Center)
+                            .offset(y = if (carHeadUnitDisplay) (-34).dp else 0.dp)
                             .graphicsLayer {
                                 shadowElevation = 18.dp.toPx()
                                 ambientShadowColor = guideColor
@@ -3765,7 +3772,7 @@ fun TurnMap(
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Black,
                         modifier = Modifier.align(Alignment.Center)
-                            .offset(y = if (portraitDisplay) 54.dp else if (carHeadUnitDisplay) 150.dp else 138.dp)
+                            .offset(y = if (portraitDisplay) 54.dp else if (carHeadUnitDisplay) 112.dp else 138.dp)
                     )
                     Text(countdownLabel,
                         color = androidx.compose.ui.graphics.lerp(guideColor, Color.White, 0.30f),
@@ -3773,7 +3780,7 @@ fun TurnMap(
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Black,
                         modifier = Modifier.align(Alignment.Center)
-                            .offset(y = if (portraitDisplay) 54.dp else if (carHeadUnitDisplay) 150.dp else 138.dp)
+                            .offset(y = if (portraitDisplay) 54.dp else if (carHeadUnitDisplay) 112.dp else 138.dp)
                     )
                 }
             }
