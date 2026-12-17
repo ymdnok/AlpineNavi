@@ -208,7 +208,8 @@ fun SdAudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
             repeatMode = listOf("OFF", "1曲", "GROUP", "ALL")[repeatModeIndex],
             shuffleMode = listOf("OFF", "GROUP", "ALL")[shuffleModeIndex],
             topRightLabel = "↩",
-            onTopRight = onBack,
+            onTopLeft = onBack,
+            onTopRight = {},
             onPlayPause = {
                 val active = player
                 if (active != null && prepared) runCatching { if (active.isPlaying) active.pause() else active.start() }
