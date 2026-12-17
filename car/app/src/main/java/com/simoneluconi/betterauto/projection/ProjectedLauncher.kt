@@ -38,7 +38,7 @@ fun ProjectedLauncher(focus: LauncherFocus) {
                 // (especially PHONE) can be reused for a different AUDIO section.
                 key(audioSection) {
                     CarAudioHome(
-                        onNavi = { CarAudioPanelBridge.close() },
+                        onNavi = { CarAudioPanelBridge.returnToAudioMenu() },
                         initialSection = audioSection
                     )
                 }

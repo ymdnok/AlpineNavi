@@ -12,6 +12,17 @@ object CarAudioPanelBridge {
     var section: String? by mutableStateOf(null)
         private set
 
+    private var returnToAudioMenuAction: (() -> Unit)? = null
+
+    fun setReturnToAudioMenuAction(action: (() -> Unit)?) {
+        returnToAudioMenuAction = action
+    }
+
+    fun returnToAudioMenu() {
+        section = null
+        returnToAudioMenuAction?.invoke()
+    }
+
     fun open(section: String) {
         this.section = section
     }

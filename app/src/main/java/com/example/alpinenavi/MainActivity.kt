@@ -582,7 +582,17 @@ fun NaviScreenInner() {
     var voiceOn by remember { mutableStateOf(prefs.getBoolean("voice", true)) }
     var navigationVolume by remember { mutableFloatStateOf(prefs.getFloat("navigation_volume", 0.85f)) }
     var effectsVolume by remember { mutableFloatStateOf(prefs.getFloat("effects_volume", 0.75f)) }
-    SideEffect { Sfx.setVolume(effectsVolume) }
+    SideEffect {
+        Sfx.setVolume(effectsVolume)
+        if (ctx.packageName != "com.example.alpinenavi") {
+            CarAudioPanelBridge.setReturnToAudioMenuAction {
+                showMenu = true
+                showSearch = false
+            }
+        } else {
+            CarAudioPanelBridge.setReturnToAudioMenuAction(null)
+        }
+    }
     val entranceIcTarget = routeOptions.firstOrNull { it.kind == selectedRoute?.kind }
         ?: routeOptions.firstOrNull { it.kind == "推奨" }
         ?: routeOptions.firstOrNull()
