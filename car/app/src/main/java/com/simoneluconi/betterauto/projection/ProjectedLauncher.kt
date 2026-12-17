@@ -17,7 +17,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.runtime.getValue
 import com.simoneluconi.betterauto.car.CarState
 import com.simoneluconi.betterauto.ui.launcher.LauncherFocus
 import com.example.alpinenavi.CarAudioPanelBridge
