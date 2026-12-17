@@ -7,6 +7,10 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.core.view.WindowCompat
@@ -34,13 +38,13 @@ class CarPreviewActivity : ComponentActivity() {
 
 @Composable
 private fun CarPreviewContent() {
-    val audioSection = CarAudioPanelBridge.section
+    var audioSection by remember { mutableStateOf<String?>(null) }
     Box(Modifier.fillMaxSize()) {
-        NaviScreen(carProjection = true)
+        NaviScreen(carProjection = true, onCarAudioSectionSelected = { audioSection = it })
         if (audioSection != null) {
             key(audioSection) {
                 CarAudioHome(
-                    onNavi = { CarAudioPanelBridge.returnToAudioMenu() },
+                    onNavi = { audioSection = null },
                     initialSection = audioSection,
                 )
             }
