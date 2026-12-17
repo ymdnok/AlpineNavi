@@ -1,26 +1,25 @@
 package com.example.alpinenavi
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /**
- * Requests the car-only AUDIO launcher on the head unit's existing projected display.
- * The phone ALPINAVI never sets this state, so its legacy menu remains unchanged.
+ * State bridge for the ALPICar feature surface on the projected display.
+ * A monotonically increasing return request is observed only by the projected
+ * NaviScreen instance; the companion-phone NaviScreen must not own this action.
  */
 object CarAudioPanelBridge {
     var section: String? by mutableStateOf(null)
         private set
 
-    private var returnToAudioMenuAction: (() -> Unit)? = null
-
-    fun setReturnToAudioMenuAction(action: (() -> Unit)?) {
-        returnToAudioMenuAction = action
-    }
+    var audioMenuReturnRequest: Int by mutableIntStateOf(0)
+        private set
 
     fun returnToAudioMenu() {
         section = null
-        returnToAudioMenuAction?.invoke()
+        audioMenuReturnRequest += 1
     }
 
     fun open(section: String) {
