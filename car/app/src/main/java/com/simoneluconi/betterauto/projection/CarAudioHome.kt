@@ -51,10 +51,10 @@ fun CarAudioHome(onNavi: () -> Unit, initialSection: String? = null) {
     var mediaSearchQuery by remember { mutableStateOf("") }
     var btShuffleMode by remember { mutableStateOf(0) }
     var btRepeatMode by remember { mutableStateOf(0) }
-    val returnToAudioSource = {
+    val returnToAudioMenu = {
         showMediaSearch = false
         mediaSearchQuery = ""
-        page = AudioPage.SOURCE
+        onNavi()
     }
     val requestedSection = CarAudioPanelBridge.section
     LaunchedEffect(requestedSection, initialSection) {
@@ -96,7 +96,7 @@ fun CarAudioHome(onNavi: () -> Unit, initialSection: String? = null) {
                     Modifier.padding(start = 10.dp).size(width = 82.dp, height = 44.dp)
                         .background(Color(0xFF3A4147), RoundedCornerShape(3.dp))
                         .border(1.dp, Color(0xFF92999E), RoundedCornerShape(3.dp))
-                        .clickable { returnToAudioSource() },
+                        .clickable { returnToAudioMenu() },
                     contentAlignment = Alignment.Center
                 ) { Text("↩", color = AlpineWhite, fontSize = 34.sp, fontWeight = FontWeight.Bold) }
             }
@@ -114,7 +114,7 @@ fun CarAudioHome(onNavi: () -> Unit, initialSection: String? = null) {
                     Modifier.padding(end = 14.dp).size(width = 82.dp, height = 44.dp)
                         .background(Color(0xFF3A4147), RoundedCornerShape(3.dp))
                         .border(1.dp, Color(0xFF92999E), RoundedCornerShape(3.dp))
-                        .clickable { onNavi() },
+                        .clickable { returnToAudioMenu() },
                     contentAlignment = Alignment.Center
                 ) { Text("↩", color = AlpineWhite, fontSize = 34.sp, fontWeight = FontWeight.Bold) }
             } else {
@@ -164,7 +164,7 @@ fun CarAudioHome(onNavi: () -> Unit, initialSection: String? = null) {
                         repeatMode = listOf("OFF", "GROUP", "ALL", "OFF")[btRepeatMode],
                         shuffleMode = listOf("OFF", "GROUP", "ALL")[btShuffleMode],
                         topRightLabel = "↩",
-                        onTopLeft = returnToAudioSource,
+                        onTopLeft = returnToAudioMenu,
                         onTopRight = {},
                         onPlayPause = { NowPlaying.playPause() },
                         onPrevious = { NowPlaying.previous() },
@@ -248,7 +248,7 @@ fun CarAudioHome(onNavi: () -> Unit, initialSection: String? = null) {
                     }
                 }
                 AudioPage.SD -> {
-                    SdAudioScreen(Modifier.fillMaxSize(), onBack = returnToAudioSource)
+                    SdAudioScreen(Modifier.fillMaxSize(), onBack = returnToAudioMenu)
                 }
                 AudioPage.PHONE -> {
                     CarPhoneBookPanel(Modifier.fillMaxSize())
