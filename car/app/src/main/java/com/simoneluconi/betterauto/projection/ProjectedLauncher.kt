@@ -33,17 +33,22 @@ fun ProjectedLauncher(focus: LauncherFocus) {
                 .offset { IntOffset(viewport.left, viewport.top) }
                 .size(with(density) { viewport.width.toDp() }, with(density) { viewport.height.toDp() })
         ) {
+            // Keep NaviScreen composed while an AUDIO feature is open. It owns the
+            // AUDIO sidebar + independent panel state. Removing it here used to
+            // destroy that state; returning from CarAudioHome then recreated NaviScreen
+            // on the map instead of restoring the exact AUDIO menu the driver opened.
+            NaviScreen()
+
+            // Draw the selected ALPICar feature over the still-mounted navigation UI.
+            // When ↩ clears CarAudioPanelBridge.section, this overlay disappears and
+            // the original AUDIO sidebar + independent panel is revealed unchanged.
             if (audioSection != null) {
-                // Key the whole surface by the selected source so no prior page state
-                // (especially PHONE) can be reused for a different AUDIO section.
                 key(audioSection) {
                     CarAudioHome(
                         onNavi = { CarAudioPanelBridge.returnToAudioMenu() },
                         initialSection = audioSection
                     )
                 }
-            } else {
-                NaviScreen()
             }
         }
     }
