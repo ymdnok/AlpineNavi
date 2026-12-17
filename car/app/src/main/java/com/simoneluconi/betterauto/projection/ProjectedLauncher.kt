@@ -7,13 +7,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.runtime.getValue
 import com.simoneluconi.betterauto.car.CarState
 import com.simoneluconi.betterauto.ui.launcher.LauncherFocus
 import com.example.alpinenavi.CarAudioPanelBridge
@@ -24,7 +27,7 @@ import com.example.alpinenavi.NaviScreen
 fun ProjectedLauncher(focus: LauncherFocus) {
     val real by CarState.viewport.collectAsStateWithLifecycle()
     val simulated by CarState.simulatedScreen.collectAsStateWithLifecycle()
-    val audioSection = CarAudioPanelBridge.section
+    var audioSection by remember { mutableStateOf<String?>(null) }
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
         val viewport = CarState.viewportFor(constraints.maxWidth, constraints.maxHeight, real, simulated)
         val density = LocalDensity.current
@@ -37,7 +40,7 @@ fun ProjectedLauncher(focus: LauncherFocus) {
             // AUDIO sidebar + independent panel state. Removing it here used to
             // destroy that state; returning from CarAudioHome then recreated NaviScreen
             // on the map instead of restoring the exact AUDIO menu the driver opened.
-            NaviScreen(carProjection = true)
+            NaviScreen(carProjection = true, onCarAudioSectionSelected = { audioSection = it })
 
             // Draw the selected ALPICar feature over the still-mounted navigation UI.
             // When ↩ clears CarAudioPanelBridge.section, this overlay disappears and
@@ -45,7 +48,7 @@ fun ProjectedLauncher(focus: LauncherFocus) {
             if (audioSection != null) {
                 key(audioSection) {
                     CarAudioHome(
-                        onNavi = { CarAudioPanelBridge.returnToAudioMenu() },
+                        onNavi = { audioSection = null },
                         initialSection = audioSection
                     )
                 }
