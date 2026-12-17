@@ -127,7 +127,7 @@ fun CarAudioHome(onNavi: () -> Unit, initialSection: String? = null) {
         Box(Modifier.weight(1f).fillMaxWidth().then(if (page == AudioPage.BLUETOOTH || page == AudioPage.SD || page == AudioPage.MIRROR) Modifier else Modifier.padding(12.dp))) {
             Column(
                 Modifier.fillMaxSize().then(
-                    if (page == AudioPage.BLUETOOTH || page == AudioPage.SD) Modifier
+                    if (page == AudioPage.BLUETOOTH || page == AudioPage.SD || page == AudioPage.MIRROR) Modifier
                     else Modifier.background(Color(0xFF171A1D), RoundedCornerShape(4.dp))
                         .border(1.dp, AlpineLine, RoundedCornerShape(4.dp)).padding(18.dp)
                 )
@@ -166,8 +166,7 @@ fun CarAudioHome(onNavi: () -> Unit, initialSection: String? = null) {
                         repeatMode = listOf("OFF", "GROUP", "ALL", "OFF")[btRepeatMode],
                         shuffleMode = listOf("OFF", "GROUP", "ALL")[btShuffleMode],
                         topRightLabel = "↩",
-                        onTopLeft = returnToAudioMenu,
-                        onTopRight = {},
+                        onTopRight = returnToAudioMenu,
                         onPlayPause = { NowPlaying.playPause() },
                         onPrevious = { NowPlaying.previous() },
                         onNext = { NowPlaying.next() },
