@@ -4,19 +4,19 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.compose.BackHandler
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.ui.Modifier
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.example.alpinenavi.CarAudioPanelBridge
+import com.example.alpinenavi.NaviScreen
 import com.simoneluconi.betterauto.projection.CarAudioHome
-import com.simoneluconi.betterauto.ui.launcher.LauncherRoot
-import com.simoneluconi.betterauto.ui.theme.CarTheme
 
-/** Phone-side preview of the complete ALPICar UI and its separate AUDIO source surface. */
+/** ALPICar preview: show ALPINAVI directly; never show BetterAuto's original launcher dashboard. */
 class CarPreviewActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -26,21 +26,23 @@ class CarPreviewActivity : ComponentActivity() {
             hide(WindowInsetsCompat.Type.systemBars())
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
-        val initialSection = intent.getStringExtra("alpicar_initial_section")
         setContent {
-            var showAudioSources by rememberSaveable { mutableStateOf(initialSection != null) }
-            BackHandler(enabled = showAudioSources) { showAudioSources = false }
-            if (showAudioSources) {
-                CarTheme(night = true, album = null) {
-                    CarAudioHome(
-                        onNavi = { showAudioSources = false },
-                        initialSection = initialSection,
-                    )
-                }
-            } else {
-                // LauncherRoot is the same complete screen used by ALPICar on the projected display.
-                // Its return action opens the dedicated six-source AUDIO surface in this preview.
-                LauncherRoot(onExit = { showAudioSources = true })
+            CarPreviewContent()
+        }
+    }
+}
+
+@Composable
+private fun CarPreviewContent() {
+    val audioSection = CarAudioPanelBridge.section
+    Box(Modifier.fillMaxSize()) {
+        NaviScreen(carProjection = true)
+        if (audioSection != null) {
+            key(audioSection) {
+                CarAudioHome(
+                    onNavi = { CarAudioPanelBridge.returnToAudioMenu() },
+                    initialSection = audioSection,
+                )
             }
         }
     }
