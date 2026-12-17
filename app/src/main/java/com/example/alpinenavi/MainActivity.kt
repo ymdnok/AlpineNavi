@@ -590,8 +590,12 @@ fun NaviScreenInner(carProjection: Boolean = false) {
     // projected screen's return destination through a process-global callback.
     val audioMenuReturnRequest =
         if (carProjection) CarAudioPanelBridge.audioMenuReturnRequest else 0
+    var handledAudioMenuReturnRequest by remember(carProjection) {
+        mutableIntStateOf(audioMenuReturnRequest)
+    }
     LaunchedEffect(audioMenuReturnRequest) {
-        if (audioMenuReturnRequest > 0) {
+        if (carProjection && audioMenuReturnRequest != handledAudioMenuReturnRequest) {
+            handledAudioMenuReturnRequest = audioMenuReturnRequest
             showMenu = true
             showSearch = false
         }
