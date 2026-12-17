@@ -42,7 +42,6 @@ fun AlpineMusicPlayerScreen(
     repeatMode: String,
     shuffleMode: String,
     topRightLabel: String = "↩",
-    onTopLeft: (() -> Unit)? = null,
     onTopRight: () -> Unit,
     onPlayPause: () -> Unit,
     onPrevious: () -> Unit,
@@ -76,14 +75,7 @@ fun AlpineMusicPlayerScreen(
                 ).padding(horizontal = 18.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (onTopLeft != null) {
-                    Box(
-                        Modifier.width(88.dp).height(46.dp).background(Color(0xFF254D73), RoundedCornerShape(3.dp))
-                            .border(1.dp, PlayerLine, RoundedCornerShape(3.dp)).clickable(onClick = onTopLeft),
-                        contentAlignment = Alignment.Center
-                    ) { PlayerText("↩", 30, PlayerWhite, FontWeight.Bold) }
-                }
-                PlayerText(clock, 30, PlayerWhite, FontWeight.Normal, Modifier.padding(start = if (onTopLeft != null) 10.dp else 0.dp))
+                PlayerText(clock, 30, PlayerWhite, FontWeight.Normal)
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     PlayerText(sourceTitle, 22, PlayerWhite, FontWeight.SemiBold)
                     Box(Modifier.padding(top = 3.dp).fillMaxWidth(.55f).height(2.dp).background(
@@ -91,13 +83,11 @@ fun AlpineMusicPlayerScreen(
                     ))
                     PlayerText("▣ 1", 12, Color.LightGray)
                 }
-                if (onTopLeft == null) {
-                    Box(
-                        Modifier.width(88.dp).height(46.dp).background(Color(0xFF254D73), RoundedCornerShape(3.dp))
-                            .border(1.dp, PlayerLine, RoundedCornerShape(3.dp)).clickable(onClick = onTopRight),
-                        contentAlignment = Alignment.Center
-                    ) { PlayerText(topRightLabel, 30, PlayerWhite, FontWeight.Bold) }
-                }
+                Box(
+                    Modifier.width(88.dp).height(46.dp).background(Color(0xFF254D73), RoundedCornerShape(3.dp))
+                        .border(1.dp, PlayerLine, RoundedCornerShape(3.dp)).clickable(onClick = onTopRight),
+                    contentAlignment = Alignment.Center
+                ) { PlayerText(topRightLabel, 30, PlayerWhite, FontWeight.Bold) }
             }
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp)) {
                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
