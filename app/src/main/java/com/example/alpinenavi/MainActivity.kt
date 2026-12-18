@@ -3291,10 +3291,22 @@ private fun AlpineMainMenuLegacyPhone(
                                                     .border(if (carHeadUnitDisplay) 2.dp else 1.dp, accent, RoundedCornerShape(7.dp))
                                                     .clickable {
                                                         Sfx.play(Sfx.CLICK)
-                                                        // ALPICarでは解像度/dp判定に関係なく、必ず現在の投影セッション内で開く。
-                                                        // dp幅が小さく判定された場合にCarPreviewActivityを起動すると、
-                                                        // 投影中の画面から別Activityへ切り替わり、元の地図に戻ってしまう。
-                                                        CarAudioPanelBridge.open(targetSection)
+                                                        if (carHeadUnitDisplay) {
+                                                            // 実際の車載投影中は、現在の投影セッション内で開く。
+                                                            CarAudioPanelBridge.open(targetSection)
+                                                        } else {
+                                                            // スマホ上の開発プレビューは従来どおり専用Activityで開く。
+                                                            runCatching {
+                                                                ctx.startActivity(
+                                                                    Intent().setClassName(
+                                                                        ctx,
+                                                                        "com.simoneluconi.betterauto.CarPreviewActivity"
+                                                                    ).putExtra("alpicar_initial_section", targetSection)
+                                                                )
+                                                            }.onFailure {
+                                                                Toast.makeText(ctx, "ALPICarの画面を開けませんでした", Toast.LENGTH_SHORT).show()
+                                                            }
+                                                        }
                                                     }.padding(8.dp),
                                                 horizontalAlignment = Alignment.CenterHorizontally,
                                                 verticalArrangement = Arrangement.Center
