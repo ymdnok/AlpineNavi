@@ -2901,7 +2901,7 @@ private fun AlpineMainMenu(
                                         } else {
                                             // In the ALPICar preview/projected NaviScreen, switch the AUDIO overlay in-place.
                                             // Only the ordinary phone app should launch the separate preview Activity.
-                                            if (carProjection) {
+                                            if (carHeadUnitDisplay) {
                                                 CarAudioPanelBridge.open(targetSection)
                                             } else {
                                                 runCatching {
@@ -3295,11 +3295,12 @@ private fun AlpineMainMenuLegacyPhone(
                                                     .border(if (carHeadUnitDisplay) 2.dp else 1.dp, accent, RoundedCornerShape(7.dp))
                                                     .clickable {
                                                         Sfx.play(Sfx.CLICK)
-                                                        if (carHeadUnitDisplay) {
-                                                            // 実際の車載投影中は、現在の投影セッション内で開く。
+                                                        if (isCarPackage) {
+                                                            // ALPICar本体・スマホ上の開発プレビューとも、既存画面内で切り替える。
+                                                            // プレビューActivityを重ねて起動すると地図へ戻るため再起動しない。
                                                             CarAudioPanelBridge.open(targetSection)
                                                         } else {
-                                                            // スマホ上の開発プレビューは従来どおり専用Activityで開く。
+                                                            // 通常のスマホ版からのみ、車版の開発プレビューを起動する。
                                                             runCatching {
                                                                 ctx.startActivity(
                                                                     Intent().setClassName(
