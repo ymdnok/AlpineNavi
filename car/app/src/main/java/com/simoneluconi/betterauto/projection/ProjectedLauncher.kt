@@ -27,7 +27,7 @@ import com.example.alpinenavi.NaviScreen
 fun ProjectedLauncher(focus: LauncherFocus) {
     val real by CarState.viewport.collectAsStateWithLifecycle()
     val simulated by CarState.simulatedScreen.collectAsStateWithLifecycle()
-    var audioSection by remember { mutableStateOf<String?>(null) }
+    val audioSection = CarAudioPanelBridge.section
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
         val viewport = CarState.viewportFor(constraints.maxWidth, constraints.maxHeight, real, simulated)
         val density = LocalDensity.current
@@ -40,7 +40,7 @@ fun ProjectedLauncher(focus: LauncherFocus) {
             // AUDIO sidebar + independent panel state. Removing it here used to
             // destroy that state; returning from CarAudioHome then recreated NaviScreen
             // on the map instead of restoring the exact AUDIO menu the driver opened.
-            NaviScreen(carProjection = true, onCarAudioSectionSelected = { audioSection = it })
+            NaviScreen(carProjection = true)
 
             // Draw the selected ALPICar feature over the still-mounted navigation UI.
             // When ↩ clears CarAudioPanelBridge.section, this overlay disappears and
@@ -48,7 +48,7 @@ fun ProjectedLauncher(focus: LauncherFocus) {
             if (audioSection != null) {
                 key(audioSection) {
                     CarAudioHome(
-                        onNavi = { audioSection = null },
+                        onNavi = { CarAudioPanelBridge.close() },
                         initialSection = audioSection
                     )
                 }
