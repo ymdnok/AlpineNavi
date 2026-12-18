@@ -38,13 +38,13 @@ class CarPreviewActivity : ComponentActivity() {
 
 @Composable
 private fun CarPreviewContent() {
-    var audioSection by remember { mutableStateOf<String?>(null) }
+    val audioSection = CarAudioPanelBridge.section
     Box(Modifier.fillMaxSize()) {
-        NaviScreen(carProjection = true, onCarAudioSectionSelected = { audioSection = it })
+        NaviScreen(carProjection = true)
         if (audioSection != null) {
             key(audioSection) {
                 CarAudioHome(
-                    onNavi = { audioSection = null },
+                    onNavi = { CarAudioPanelBridge.close() },
                     initialSection = audioSection,
                 )
             }
