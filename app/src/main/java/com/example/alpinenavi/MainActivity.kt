@@ -3300,6 +3300,8 @@ private fun AlpineMainMenuLegacyPhone(
                                                             // ALPICar本体・スマホ上の開発プレビューとも、既存画面内で切り替える。
                                                             // プレビューActivityを重ねて起動すると地図へ戻るため再起動しない。
                                                             CarAudioPanelBridge.open(targetSection)
+                                                            // 親のAUDIOメニューを閉じ、プレビューActivity側の独立パネルを前面に出す。
+                                                            onClose()
                                                         } else {
                                                             // 通常のスマホ版からのみ、車版の開発プレビューを起動する。
                                                             runCatching {
