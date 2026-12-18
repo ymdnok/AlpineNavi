@@ -2899,17 +2899,21 @@ private fun AlpineMainMenu(
                                         if (targetSection == null) {
                                             Toast.makeText(ctx, "この機能は開発中です", Toast.LENGTH_SHORT).show()
                                         } else {
-                                            // ALPICar bundles the native launcher alongside this navigation UI.
-                                            // Launch its real feature screen; the phone ALPINAVI keeps its legacy menu above.
-                                            runCatching {
-                                                ctx.startActivity(
-                                                    Intent().setClassName(
-                                                        ctx,
-                                                        "com.simoneluconi.betterauto.CarPreviewActivity"
-                                                    ).putExtra("alpicar_initial_section", targetSection)
-                                                )
-                                            }.onFailure {
-                                                Toast.makeText(ctx, "ALPICarの画面を開けませんでした", Toast.LENGTH_SHORT).show()
+                                            // In the ALPICar preview/projected NaviScreen, switch the AUDIO overlay in-place.
+                                            // Only the ordinary phone app should launch the separate preview Activity.
+                                            if (carProjection) {
+                                                CarAudioPanelBridge.open(targetSection)
+                                            } else {
+                                                runCatching {
+                                                    ctx.startActivity(
+                                                        Intent().setClassName(
+                                                            ctx,
+                                                            "com.simoneluconi.betterauto.CarPreviewActivity"
+                                                        ).putExtra("alpicar_initial_section", targetSection)
+                                                    )
+                                                }.onFailure {
+                                                    Toast.makeText(ctx, "ALPICarの画面を開けませんでした", Toast.LENGTH_SHORT).show()
+                                                }
                                             }
                                         }
                                     }

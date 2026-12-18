@@ -30,6 +30,10 @@ class CarPreviewActivity : ComponentActivity() {
             hide(WindowInsetsCompat.Type.systemBars())
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
+        // The phone-side AUDIO launcher passes the requested section when opening preview.
+        intent.getStringExtra("alpicar_initial_section")?.takeIf { it.isNotBlank() }?.let {
+            CarAudioPanelBridge.open(it)
+        }
         setContent {
             CarPreviewContent()
         }
