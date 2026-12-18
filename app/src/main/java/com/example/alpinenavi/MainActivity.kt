@@ -459,7 +459,7 @@ private fun SearchMenuIcon(label: String, carHeadUnitDisplay: Boolean = false) {
 }
 
 @Composable
-fun NaviScreen(carProjection: Boolean = false, onCarAudioSectionSelected: ((String) -> Unit)? = null) {
+fun NaviScreen(carProjection: Boolean = false) {
     val cfg = LocalConfiguration.current
     val base = LocalDensity.current
     // ATOTO等の9〜11インチ横長カーナビは、スマホより低いdp幅で報告される機種がある。
@@ -480,13 +480,13 @@ fun NaviScreen(carProjection: Boolean = false, onCarAudioSectionSelected: ((Stri
         else -> 1f
     }
     CompositionLocalProvider(LocalDensity provides Density(base.density * k, base.fontScale)) {
-        NaviScreenInner(carProjection = carProjection, onCarAudioSectionSelected = onCarAudioSectionSelected)
+        NaviScreenInner(carProjection = carProjection)
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun NaviScreenInner(carProjection: Boolean = false, onCarAudioSectionSelected: ((String) -> Unit)? = null) {
+fun NaviScreenInner(carProjection: Boolean = false) {
     val displayConfig = LocalConfiguration.current
     val displayAspect = displayConfig.screenWidthDp.toFloat() / displayConfig.screenHeightDp.coerceAtLeast(1)
     val carHeadUnitDisplay = displayConfig.screenWidthDp >= 640 &&
@@ -2456,7 +2456,6 @@ fun NaviScreenInner(carProjection: Boolean = false, onCarAudioSectionSelected: (
             onClose = { showMenu = false },
             onSettings = { showMenu = false; showSettings = true },
             onGuidanceSettings = { showMenu = false; showGuidanceSettings = true },
-            onCarAudioSectionSelected = onCarAudioSectionSelected
         )
     }
 
@@ -2825,12 +2824,11 @@ private fun AlpineMainMenu(
     onSettings: () -> Unit,
     onGuidanceSettings: () -> Unit,
     animateEntrance: Boolean = true,
-    onCarAudioSectionSelected: ((String) -> Unit)? = null
 ) {
     val ctx = LocalContext.current
     // 車版も従来MENUの外部サイドバー＋独立パネル構造を使用する。
     // phone版の表示・操作は既存分岐のまま維持する。
-    AlpineMainMenuLegacyPhone(onClose, onSettings, onGuidanceSettings, animateEntrance, onCarAudioSectionSelected)
+    AlpineMainMenuLegacyPhone(onClose, onSettings, onGuidanceSettings, animateEntrance)
     return
     val displayConfig = LocalConfiguration.current
     val displayAspect = displayConfig.screenWidthDp.toFloat() / displayConfig.screenHeightDp.coerceAtLeast(1)
@@ -3143,7 +3141,6 @@ private fun AlpineMainMenuLegacyPhone(
     onSettings: () -> Unit,
     onGuidanceSettings: () -> Unit,
     animateEntrance: Boolean = true,
-    onCarAudioSectionSelected: ((String) -> Unit)? = null
 ) {
     val ctx = LocalContext.current
     val displayConfig = LocalConfiguration.current
@@ -3297,7 +3294,7 @@ private fun AlpineMainMenuLegacyPhone(
                                                         // ALPICarでは解像度/dp判定に関係なく、必ず現在の投影セッション内で開く。
                                                         // dp幅が小さく判定された場合にCarPreviewActivityを起動すると、
                                                         // 投影中の画面から別Activityへ切り替わり、元の地図に戻ってしまう。
-                                                        onCarAudioSectionSelected?.invoke(targetSection) ?: CarAudioPanelBridge.open(targetSection)
+                                                        CarAudioPanelBridge.open(targetSection)
                                                     }.padding(8.dp),
                                                 horizontalAlignment = Alignment.CenterHorizontally,
                                                 verticalArrangement = Arrangement.Center
