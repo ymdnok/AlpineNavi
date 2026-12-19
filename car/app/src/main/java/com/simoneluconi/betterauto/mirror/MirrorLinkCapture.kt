@@ -32,7 +32,37 @@ object MirrorLinkCapture {
 
     fun request(context: Context) {
         _phase.value = "requesting"
-        context.applicationContext.startActivity(Intent(context, MirrorLinkPermissionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        // Launch from the foreground UI Activity. Starting through applicationContext with
+        // FLAG_ACTIVITY_NEW_TASK can be treated as a background activity launch when the
+        // button was pressed on the projected car display, suppressing the system consent UI.
+        val intent = Intent(context, MirrorLinkPermissionActivity::class.java)
+        val activity = context.findActivity()
+        try {
+            if (activity != null && !activity.isFinishing && !activity.isDestroyed) {
+                activity.startActivity(intent)
+            } else {
+                context.applicationContext.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        } catch (error: Exception) {
+            _phase.value = "stopped"
+            android.widget.Toast.makeText(
+                context.applicationContext,
+                "画面共有の許可画面を開けませんでした",
+                android.widget.Toast.LENGTH_LONG
+            ).show()
+            android.util.Log.e("MirrorLinkCapture", "Failed to launch permission activity", error)
+        }
+    }
+
+    private fun Context.findActivity(): Activity? {
+        var current: Context = this
+        while (current is android.content.ContextWrapper) {
+            if (current is Activity) return current
+            val next = current.baseContext
+            if (next === current) break
+            current = next
+        }
+        return current as? Activity
     }
 
     internal fun active() { _phase.value = "active" }
