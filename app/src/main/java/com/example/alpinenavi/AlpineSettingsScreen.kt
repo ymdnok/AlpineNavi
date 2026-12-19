@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import android.media.AudioAttributes
+import android.speech.tts.TextToSpeech
+import java.util.Locale
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -104,11 +107,57 @@ fun AlpineSettingsScreen(
                     onValueChange = { fxVolume = it },
                     onValueChangeFinished = { onUiClick(); onEffectsVolumeChange(fxVolume) }
                 )
+                Spacer(Modifier.height(12.dp))
+                HorizontalDivider(color = SettingsLine)
+                SettingsTestVoiceRow()
                 Spacer(Modifier.weight(1f))
                 Text("音量は端末のメディア音量と連動します。", color = Color(0xFF9EADBE), fontSize = 12.sp)
             }
         }
     }
+}
+
+
+@Composable
+private fun SettingsTestVoiceRow() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var ready by remember { mutableStateOf(false) }
+    val engine = remember(context) {
+        TextToSpeech(context) { status -> ready = status == TextToSpeech.SUCCESS }
+    }
+    DisposableEffect(engine) {
+        onDispose {
+            engine.stop()
+            engine.shutdown()
+        }
+    }
+    LaunchedEffect(engine, ready) {
+        if (ready) {
+            engine.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
+            )
+            engine.language = Locale.JAPAN
+        }
+    }
+    SettingsActionRow(
+        "テスト音声を再生",
+        "車載スピーカーへの音声出力を確認",
+        {
+            if (ready) {
+                engine.speak(
+                    "ALPINAVの音声出力テストです。車載スピーカーから聞こえますか。",
+                    TextToSpeech.QUEUE_FLUSH,
+                    null,
+                    "alpinav-sound-test"
+                )
+            } else {
+                android.widget.Toast.makeText(context, "音声エンジンを準備中です", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    )
 }
 
 @Composable
