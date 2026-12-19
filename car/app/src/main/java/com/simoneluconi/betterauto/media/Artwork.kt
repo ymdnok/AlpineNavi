@@ -21,6 +21,20 @@ internal object Artwork {
         return BitmapFactory.decodeByteArray(data, 0, data.size, BitmapFactory.Options().apply { inSampleSize = sample })
     }
 
+    /** Downscales a bitmap supplied directly by a legacy Android media session. */
+    fun decode(source: Bitmap, maxPx: Int): Bitmap? {
+        val longest = maxOf(source.width, source.height)
+        if (longest <= 0) return null
+        if (longest <= maxPx) return source
+        val scale = maxPx.toFloat() / longest
+        return Bitmap.createScaledBitmap(
+            source,
+            (source.width * scale).toInt().coerceAtLeast(1),
+            (source.height * scale).toInt().coerceAtLeast(1),
+            true,
+        )
+    }
+
     /** Decodes a local [uri] (content, file, resource) at about [maxPx]; web URIs are not fetched. */
     fun decode(context: Context, uri: Uri, maxPx: Int): Bitmap? {
         if (uri.scheme !in LocalSchemes) return null
