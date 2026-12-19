@@ -2,14 +2,14 @@ package com.simoneluconi.betterauto.ui.apps
 
 import android.Manifest
 import android.content.ContentUris
+import android.content.Intent
+import android.provider.Settings
 import android.media.MediaPlayer
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -81,7 +81,6 @@ fun SdAudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
     var searchQuery by remember { mutableStateOf("") }
     var player by remember { mutableStateOf<MediaPlayer?>(null) }
     var prepared by remember { mutableStateOf(false) }
-    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
 
     val currentPlayer by rememberUpdatedState(player)
     DisposableEffect(Unit) { onDispose { runCatching { currentPlayer?.release() }; player = null } }
@@ -260,7 +259,7 @@ fun SdAudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
                     else loadError ?: "SDカード内に音楽ファイルがありません",
                     14.sp, Color.White
                 )
-                if (!granted) Row(Modifier.carClickable(RoundedCornerShape(8.dp), "許可する") { request.launch(permission) }
+                if (!granted) Row(Modifier.carClickable(RoundedCornerShape(8.dp), "許可する") { openAppPermissionSettings(context) }
                     .background(Color(0xFF176EAA), RoundedCornerShape(8.dp)).padding(8.dp)) {
                     CarLabel("許可する", 15.sp, Color.White, weight = FontWeight.Bold)
                 }
@@ -386,4 +385,11 @@ private fun applySdKanaModifier(current: String, key: String): String {
         else -> null
     } ?: return current
     return current.dropLast(1) + converted
+}
+
+
+private fun openAppPermissionSettings(context: android.content.Context) {
+    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(intent) }
 }
