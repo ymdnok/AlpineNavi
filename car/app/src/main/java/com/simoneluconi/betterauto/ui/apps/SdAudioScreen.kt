@@ -56,6 +56,7 @@ import com.simoneluconi.betterauto.ui.CarLabel
 import com.simoneluconi.betterauto.ui.carClickable
 import com.simoneluconi.betterauto.ui.theme.LocalCarColors
 
+private const val MAX_SD_TRACKS = 3000
 private data class SdTrack(val id: Long, val title: String, val artist: String, val album: String, val albumId: Long)
 private fun formatSdTime(ms: Int): String = "%d:%02d".format(ms / 60000, (ms / 1000) % 60)
 
@@ -100,7 +101,7 @@ fun SdAudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
                     val artistCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
                     val albumCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
                     val albumIdCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
-                    while (cursor.moveToNext()) found += SdTrack(
+                    while (cursor.moveToNext() && found.size < MAX_SD_TRACKS) found += SdTrack(
                         cursor.getLong(idCol), cursor.getString(titleCol) ?: "",
                         cursor.getString(artistCol) ?: "", cursor.getString(albumCol) ?: "",
                         cursor.getLong(albumIdCol)
