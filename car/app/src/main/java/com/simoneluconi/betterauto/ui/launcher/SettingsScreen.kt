@@ -307,6 +307,9 @@ private fun CategoryPane(
             ListPage(open, settings, entry) { refocus = entry }
             return@Column
         }
+        if (category == com.simoneluconi.betterauto.settings.SettingsCategory.ADVANCED) {
+            VoiceAccessibilityExperimentPanel()
+        }
         val items = SettingsCatalog.items(category, SettingsSurface.CAR)
         val main = items.filter { !it.more && it.widget == null }
         val widgets = items.filter { !it.more && it.widget != null }
@@ -326,9 +329,6 @@ private fun CategoryPane(
             Line()
             MoreRow(more, takeEntry()) { more = !more }
             if (more) Rows(extra, settings, { item -> listOfNotNull(opener.takeIf { item == opened }) }, openList)
-        }
-        if (category == com.simoneluconi.betterauto.settings.SettingsCategory.ADVANCED) {
-            VoiceAccessibilityExperimentPanel()
         }
     }
 }
