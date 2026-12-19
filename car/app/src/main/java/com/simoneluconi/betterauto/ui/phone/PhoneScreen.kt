@@ -2,7 +2,6 @@ package com.simoneluconi.betterauto.ui.phone
 
 import com.simoneluconi.betterauto.ui.LazyVerticalGridWithBar
 import com.simoneluconi.betterauto.ui.LazyColumnWithBar
-import android.Manifest
 import android.net.Uri
 import android.content.Intent
 import android.provider.Settings
@@ -110,9 +109,17 @@ fun PhoneScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
     var permissionRevision by remember { mutableStateOf(0) }
     val requestCall: (String) -> Unit = { number ->
         if (PhoneBook.canCall(context)) Calls.place(context, number)
-        else {
-            pendingCall = number
-            permissionLauncher.launch(arrayOf(Manifest.permission.CALL_PHONE))
+        else openPhonePermissionSettings(context)
+    }
+    LaunchedEffect(context) {
+        var previous = ""
+        while (true) {
+            val current = "${PhoneBook.canRead(context)}|${PhoneBook.canReadCallLog(context)}|${PhoneBook.canCall(context)}"
+            if (current != previous) {
+                previous = current
+                permissionRevision++
+            }
+            kotlinx.coroutines.delay(500)
         }
     }
 
