@@ -90,6 +90,10 @@ fun AlpineSettingsScreen(
                 }
             }
             SettingsCardBlock("サウンド設定", Modifier.weight(1f).fillMaxHeight()) {
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                 SettingsVolumeRow(
                     title = "音声案内の音量",
                     description = "案内前の音と音声ガイダンス",
@@ -110,7 +114,7 @@ fun AlpineSettingsScreen(
                 Spacer(Modifier.height(12.dp))
                 HorizontalDivider(color = SettingsLine)
                 SettingsTestVoiceRow()
-                Spacer(Modifier.weight(1f))
+                }
                 Text("音量は端末のメディア音量と連動します。", color = Color(0xFF9EADBE), fontSize = 12.sp)
             }
         }
