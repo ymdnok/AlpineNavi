@@ -684,11 +684,18 @@ object NowPlaying {
      * Covers of thousands of pixels from local players are brought down to a size the screen can use.
      */
     private fun updateArt(metadata: MediaMetadata) {
+        val platform = followed?.metadata
         val data = metadata.artworkData
         val uri = metadata.artworkUri
-        val key: Any? = data ?: uri
-        // Bytes by content: Spotify sends a new copy of the same cover with every update, and taken as a new one
-        // the cover went blank and back, on the screen and in the car, several times a second
+            ?: platform?.getString(android.media.MediaMetadata.METADATA_KEY_ART_URI)?.let(Uri::parse)
+            ?: platform?.getString(android.media.MediaMetadata.METADATA_KEY_ALBUM_ART_URI)?.let(Uri::parse)
+        val platformBitmap = runCatching {
+            platform?.getBitmap(android.media.MediaMetadata.METADATA_KEY_ART)
+                ?: platform?.getBitmap(android.media.MediaMetadata.METADATA_KEY_ALBUM_ART)
+        }.getOrNull()
+        val key: Any? = data ?: uri ?: platformBitmap
+        // Legacy sessions can publish artwork only through platform ART / ALBUM_ART fields.
+        // Keep the bitmap in the key so metadata-only players are not incorrectly treated as artless.
         val old = artKey
         if (key === old || (key != null && key == old) || (key is ByteArray && old is ByteArray && key.contentEquals(old))) return
         artKey = key
@@ -696,8 +703,9 @@ object NowPlaying {
         accent = null
         if (key == null) return
         scope.launch {
-            val (image, color) = withContext(Dispatchers.Default) {
+            val (image, color) = withContext(Dispatchers.IO) {
                 val bitmap = Artwork.decode(appContext, data, uri, ART_PX)
+                    ?: platformBitmap?.let { Artwork.decode(it, ART_PX) }
                 val swatch = bitmap?.let { Palette.from(it).maximumColorCount(16).generate() }
                     ?.let { it.vibrantSwatch ?: it.dominantSwatch }
                 bitmap?.asImageBitmap() to swatch?.rgb?.let { Color(it) }
