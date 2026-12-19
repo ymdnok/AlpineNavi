@@ -327,6 +327,65 @@ private fun CategoryPane(
             MoreRow(more, takeEntry()) { more = !more }
             if (more) Rows(extra, settings, { item -> listOfNotNull(opener.takeIf { item == opened }) }, openList)
         }
+        if (category == com.simoneluconi.betterauto.settings.SettingsCategory.ADVANCED) {
+            VoiceAccessibilityExperimentPanel()
+        }
+    }
+}
+
+@Composable
+private fun VoiceAccessibilityExperimentPanel() {
+    val context = LocalContext.current
+    val colors = LocalCarColors.current
+    val connected by produceState(initialValue = com.simoneluconi.betterauto.voice.AccessibilitySpeechService.isConnected()) {
+        while (true) {
+            value = com.simoneluconi.betterauto.voice.AccessibilitySpeechService.isConnected()
+            kotlinx.coroutines.delay(500)
+        }
+    }
+    Line()
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        CarLabel("音声出力実験（試験機能）", 21.sp, colors.text, weight = FontWeight.Bold)
+        CarLabel(
+            if (connected) "ユーザー補助サービス：有効" else "ユーザー補助サービス：未有効",
+            17.sp, if (connected) colors.focus else colors.text2
+        )
+        CarLabel(
+            "Androidのユーザー補助音声経路でテスト音声を再生します。ナビ案内の音声経路はまだ変更しません。",
+            16.sp, colors.text2, maxLines = 4
+        )
+        Row(
+            Modifier.fillMaxWidth().background(colors.surface2, RowShape)
+                .carClickable(RowShape, "Androidのユーザー補助設定を開く") {
+                    runCatching {
+                        context.startActivity(
+                            android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }.onFailure {
+                        android.widget.Toast.makeText(context, "ユーザー補助設定を開けませんでした", android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }
+                .padding(horizontal = 16.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CarLabel("ユーザー補助設定を開く", 18.sp, colors.text, weight = FontWeight.Bold)
+        }
+        Row(
+            Modifier.fillMaxWidth().background(colors.surface2, RowShape)
+                .carClickable(RowShape, "テスト音声を再生") {
+                    if (!com.simoneluconi.betterauto.voice.AccessibilitySpeechService.playTest()) {
+                        android.widget.Toast.makeText(context, "先にALPICarのユーザー補助サービスを有効にしてください", android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }
+                .padding(horizontal = 16.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CarLabel("テスト音声を再生", 18.sp, colors.text, weight = FontWeight.Bold)
+        }
     }
 }
 
