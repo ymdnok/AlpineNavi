@@ -229,7 +229,7 @@ fun CarAudioHome(onNavi: () -> Unit, initialSection: String? = null) {
                                 mirrorFrame!!.asImageBitmap(),
                                 "Mirror Link",
                                 Modifier.fillMaxSize(),
-                                contentScale = androidx.compose.ui.layout.ContentScale.FillBounds
+                                contentScale = androidx.compose.ui.layout.ContentScale.Fit
                             )
                         } else {
                             Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
