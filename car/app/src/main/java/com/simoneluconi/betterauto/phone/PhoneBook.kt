@@ -48,6 +48,9 @@ data class RecentCall(
 /** Contacts, favorites and call log, read through the phone's providers. */
 object PhoneBook {
     private const val MAX_RECENTS = 150
+    private const val MAX_CONTACTS = 3000
+    private const val MAX_CONTACT_NUMBERS = 5000
+    private const val MAX_COMPANIES = 3000
     private const val MAX_PHOTO_PX = 400
     private const val PHOTO_CACHE_BYTES = 24 * 1024 * 1024
 
@@ -85,7 +88,7 @@ object PhoneBook {
                     ),
                     selection, null, "${order.sortColumn} COLLATE LOCALIZED ASC",
                 )?.use { c ->
-                    while (c.moveToNext()) {
+                    while (c.moveToNext() && result.size < MAX_CONTACTS) {
                         val name = c.getString(1)?.takeIf { it.isNotBlank() } ?: continue
                         result += Contact(
                             c.getLong(0), name, c.getString(2)?.let(Uri::parse), c.getInt(3) == 1,
@@ -108,7 +111,7 @@ object PhoneBook {
                 "${ContactsContract.Data.MIMETYPE} = ?",
                 arrayOf(ContactsContract.CommonDataKinds.Organization.CONTENT_ITEM_TYPE), null,
             )?.use { c ->
-                while (c.moveToNext()) {
+                while (c.moveToNext() && map.size < MAX_COMPANIES) {
                     val company = c.getString(1)?.takeIf { it.isNotBlank() } ?: continue
                     map.putIfAbsent(c.getLong(0), company)
                 }
@@ -126,7 +129,7 @@ object PhoneBook {
                 "${Phone.CONTACT_ID} = ?", arrayOf(contactId.toString()), "${Phone.IS_SUPER_PRIMARY} DESC",
             )?.use { c ->
                 val seen = HashSet<String>()
-                while (c.moveToNext()) {
+                while (c.moveToNext() && result.size < MAX_CONTACT_NUMBERS) {
                     val number = c.getString(0)?.takeIf { it.isNotBlank() } ?: continue
                     // The same number is often stored twice (formatted and not, or by two accounts)
                     if (!seen.add(c.getString(4) ?: PhoneNumberUtils.normalizeNumber(number))) continue
@@ -246,7 +249,7 @@ object PhoneBook {
                 arrayOf(Phone.NUMBER, Phone.NORMALIZED_NUMBER, Phone.CONTACT_ID, nameColumn, Phone.PHOTO_THUMBNAIL_URI),
                 null, null, null,
             )?.use { c ->
-                while (c.moveToNext()) {
+                while (c.moveToNext() && map.size < MAX_CONTACT_NUMBERS) {
                     val name = c.getString(3) ?: continue
                     val contact = Contact(c.getLong(2), name, c.getString(4)?.let(Uri::parse), false)
                     c.getString(1)?.let { map[it] = contact }
