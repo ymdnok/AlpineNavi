@@ -307,7 +307,8 @@ private fun CategoryPane(
             ListPage(open, settings, entry) { refocus = entry }
             return@Column
         }
-        if (category == com.simoneluconi.betterauto.settings.SettingsCategory.VOICE) {
+        if (category == com.simoneluconi.betterauto.settings.SettingsCategory.VOICE ||
+            category == com.simoneluconi.betterauto.settings.SettingsCategory.MUSIC) {
             VoiceAccessibilityExperimentPanel()
         }
         val items = SettingsCatalog.items(category, SettingsSurface.CAR)
