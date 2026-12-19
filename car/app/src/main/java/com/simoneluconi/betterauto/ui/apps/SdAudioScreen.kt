@@ -83,6 +83,14 @@ fun SdAudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
     var prepared by remember { mutableStateOf(false) }
 
     val currentPlayer by rememberUpdatedState(player)
+    LaunchedEffect(context, permission) {
+        var observed = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+        while (true) {
+            val current = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+            if (current != observed) { observed = current; granted = current }
+            kotlinx.coroutines.delay(500)
+        }
+    }
     DisposableEffect(Unit) { onDispose { runCatching { currentPlayer?.release() }; player = null } }
     LaunchedEffect(granted) {
         if (!granted) return@LaunchedEffect
