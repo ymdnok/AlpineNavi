@@ -5,8 +5,8 @@ import android.content.ContentUris
 import android.content.Intent
 import android.provider.Settings
 import android.media.MediaPlayer
+import android.media.MediaMetadataRetriever
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
@@ -55,6 +55,7 @@ import com.simoneluconi.betterauto.ui.CarIcons
 import com.simoneluconi.betterauto.ui.CarLabel
 import com.simoneluconi.betterauto.ui.carClickable
 import com.simoneluconi.betterauto.ui.theme.LocalCarColors
+import com.simoneluconi.betterauto.media.Artwork
 
 private const val MAX_SD_TRACKS = 3000
 private data class SdTrack(val id: Long, val title: String, val artist: String, val album: String, val albumId: Long)
@@ -135,9 +136,21 @@ fun SdAudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
     }
     LaunchedEffect(playingId, tracks) {
         val current = tracks.firstOrNull { it.id == playingId }
-        cover = if (current == null || current.albumId <= 0L) null else runCatching {
-            context.contentResolver.openInputStream(Uri.parse("content://media/external/audio/albumart/${current.albumId}"))?.use { BitmapFactory.decodeStream(it) }
-        }.getOrNull()
+        cover = if (current == null) null else withContext(Dispatchers.IO) {
+            val mediaUri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, current.id)
+            // Read the embedded artwork first, as a media player exposes through standard track metadata.
+            val embedded = runCatching {
+                MediaMetadataRetriever().use { retriever ->
+                    retriever.setDataSource(context, mediaUri)
+                    retriever.embeddedPicture
+                }
+            }.getOrNull()
+            val decoded = embedded?.let { runCatching { Artwork.decode(it, 1024) }.getOrNull() }
+            decoded ?: if (current.albumId > 0L) runCatching {
+                context.contentResolver.openInputStream(Uri.parse("content://media/external/audio/albumart/${current.albumId}"))
+                    ?.use { android.graphics.BitmapFactory.decodeStream(it) }
+            }.getOrNull() else null
+        }
     }
     fun playTrack(selected: SdTrack) {
         runCatching {
