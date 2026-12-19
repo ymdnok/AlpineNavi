@@ -1547,7 +1547,7 @@ fun NaviScreenInner(carProjection: Boolean = false) {
                         // 止まっている・ごく低速のときは、向きがぐるぐる回って見えるのを防ぐため更新しない
                         if (speedMps > 1.2f) {
                             heading = b
-                            if (follow && route != null && mapOrientationMode != 2) {
+                            if (follow && mapOrientationMode != 2) {
                                 m.mapboxMap.easeTo(
                                     CameraOptions.Builder().bearing(b)
                                         .pitch(if (mapOrientationMode == 1) 55.0 else 0.0).build(),
