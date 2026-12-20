@@ -26,12 +26,15 @@ class CarPreviewActivity : ComponentActivity() {
             hide(WindowInsetsCompat.Type.systemBars())
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
-        // The phone-side AUDIO launcher can open a particular ALPICar section for testing.
-        intent.getStringExtra("alpicar_initial_section")?.takeIf { it.isNotBlank() }?.let {
-            com.example.alpinenavi.CarAudioPanelBridge.open(it)
-        }
+        // This is a fully independent phone-side ALPICar session. It must not mutate
+        // CarAudioPanelBridge or consume the head unit's negotiated viewport.
+        val initialSection = intent.getStringExtra("alpicar_initial_section")?.takeIf { it.isNotBlank() }
         setContent {
-            ProjectedLauncher(LauncherFocus())
+            ProjectedLauncher(
+                focus = LauncherFocus(),
+                phonePreview = true,
+                initialAudioSection = initialSection,
+            )
         }
     }
 }
