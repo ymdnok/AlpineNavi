@@ -2909,7 +2909,7 @@ private fun AlpineMainMenu(
                                                 runCatching {
                                                     ctx.startActivity(
                                                         Intent().setClassName(
-                                                            ctx,
+                                                            "com.simoneluconi.betterauto",
                                                             "com.simoneluconi.betterauto.CarPreviewActivity"
                                                         ).putExtra("alpicar_initial_section", targetSection)
                                                     )
