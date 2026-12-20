@@ -1,5 +1,7 @@
 package com.simoneluconi.betterauto.projection
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -7,15 +9,23 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material3.Text
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simoneluconi.betterauto.car.CarState
 import com.simoneluconi.betterauto.ui.launcher.LauncherFocus
@@ -25,6 +35,11 @@ import com.example.alpinenavi.NaviScreen
 /** ALPICar projection viewport. AUDIO is rendered by ALPICar's own surface, not Better Auto's launcher. */
 @Composable
 fun ProjectedLauncher(focus: LauncherFocus) {
+    var mapReady by remember { mutableStateOf(false) }
+    var splashVisible by remember { mutableStateOf(true) }
+    var splashAlpha by remember { mutableFloatStateOf(0f) }
+    val animatedSplashAlpha by animateFloatAsState(splashAlpha, animationSpec = tween(650), label = "alpicarSplashFadeIn")
+    LaunchedEffect(Unit) { splashAlpha = 1f }
     val real by CarState.viewport.collectAsStateWithLifecycle()
     val simulated by CarState.simulatedScreen.collectAsStateWithLifecycle()
     val audioSection = CarAudioPanelBridge.section
@@ -40,7 +55,32 @@ fun ProjectedLauncher(focus: LauncherFocus) {
             // AUDIO sidebar + independent panel state. Removing it here used to
             // destroy that state; returning from CarAudioHome then recreated NaviScreen
             // on the map instead of restoring the exact AUDIO menu the driver opened.
-            NaviScreen(carProjection = true)
+            NaviScreen(carProjection = true, onMapReady = { mapReady = true })
+
+            // ALPICar startup screen stays above the map until Mapbox reports its first loaded frame.
+            if (splashVisible && !mapReady) {
+                Box(
+                    Modifier.fillMaxSize().alpha(animatedSplashAlpha)
+                        .background(Color(0xFF020713)),
+                ) {
+                    Box(Modifier.fillMaxWidth().height(2.dp).background(Color(0xFF168CFF)))
+                    androidx.compose.foundation.layout.Column(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+                        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
+                    ) {
+                        Text("ALPINE", color = Color.White, fontSize = 54.sp, fontWeight = FontWeight.Bold, letterSpacing = 7.sp)
+                        Box(Modifier.fillMaxWidth(0.72f).height(2.dp).background(Color(0xFF168CFF)))
+                        Text("安全運転のために", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 28.dp, bottom = 24.dp))
+                        Text("運転中の操作は危険です。\n必ず安全な場所に停車してから操作してください。", color = Color(0xFFE8EDF7), fontSize = 19.sp, textAlign = TextAlign.Center)
+                        Text("運転者は、走行中に画面を注視しないでください。\n前方の安全を優先してください。", color = Color(0xFFE8EDF7), fontSize = 19.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 22.dp))
+                        Text("ALPINE ELECTRONICS, INC.", color = Color.White, fontSize = 16.sp, letterSpacing = 2.sp, modifier = Modifier.padding(top = 48.dp))
+                    }
+                }
+            } else if (splashVisible && mapReady) {
+                // Remove the startup screen immediately once the map is ready.
+                splashVisible = false
+            }
 
             // Draw the selected ALPICar feature over the still-mounted navigation UI.
             // When ↩ clears CarAudioPanelBridge.section, this overlay disappears and
