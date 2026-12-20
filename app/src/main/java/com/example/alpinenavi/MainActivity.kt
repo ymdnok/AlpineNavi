@@ -3297,14 +3297,12 @@ private fun AlpineMainMenuLegacyPhone(
                                                     .border(if (carHeadUnitDisplay) 2.dp else 1.dp, accent, RoundedCornerShape(7.dp))
                                                     .clickable {
                                                         Sfx.play(Sfx.CLICK)
-                                                        if (isCarPackage) {
-                                                            // ALPICar本体・スマホ上の開発プレビューとも、既存画面内で切り替える。
-                                                            // プレビューActivityを重ねて起動すると地図へ戻るため再起動しない。
+                                                        if (carHeadUnitDisplay) {
+                                                            // 実際の横長車載画面では既存の投影パネルを切り替える。
                                                             CarAudioPanelBridge.open(targetSection)
-                                                            // 親のAUDIOメニューを閉じ、プレビューActivity側の独立パネルを前面に出す。
                                                             onClose()
                                                         } else {
-                                                            // 通常のスマホ版からのみ、車版の開発プレビューを起動する。
+                                                            // ALPICar本体をスマホで操作している場合も、独立した全画面プレビューを開く。
                                                             runCatching {
                                                                 ctx.startActivity(
                                                                     Intent().setClassName(
@@ -3313,7 +3311,7 @@ private fun AlpineMainMenuLegacyPhone(
                                                                     ).putExtra("alpicar_initial_section", targetSection)
                                                                 )
                                                             }.onFailure {
-                                                                Toast.makeText(ctx, "ALPICarの画面を開けませんでした", Toast.LENGTH_SHORT).show()
+                                                                Toast.makeText(ctx, "ALPICarプレビューを開けません。ALPICarを最新版に更新してください。", Toast.LENGTH_LONG).show()
                                                             }
                                                         }
                                                     }.padding(8.dp),
