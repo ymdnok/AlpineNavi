@@ -48,7 +48,9 @@ import com.example.alpinenavi.NaviScreen
 
 /** ALPICar projection viewport. AUDIO is rendered by ALPICar's own surface, not Better Auto's launcher. */
 @Composable
-fun ProjectedLauncher(focus: LauncherFocus) {
+fun ProjectedLauncher(focus: LauncherFocus, phonePreview: Boolean = false, initialAudioSection: String? = null) {
+    // Phone preview owns its own section state; never write to the process-wide bridge used by the head unit.
+    var previewAudioSection by remember(phonePreview) { mutableStateOf(if (phonePreview) initialAudioSection else null) }
     var mapReady by remember { mutableStateOf(false) }
     var splashVisible by remember { mutableStateOf(true) }
     var splashAlpha by remember { mutableFloatStateOf(0f) }
@@ -72,9 +74,13 @@ fun ProjectedLauncher(focus: LauncherFocus) {
     LaunchedEffect(mapReady) { if (mapReady) splashVisible = false }
     val real by CarState.viewport.collectAsStateWithLifecycle()
     val simulated by CarState.simulatedScreen.collectAsStateWithLifecycle()
-    val audioSection = CarAudioPanelBridge.section
+    val audioSection = if (phonePreview) previewAudioSection else CarAudioPanelBridge.section
+    val closeAudio = { if (phonePreview) previewAudioSection = null else CarAudioPanelBridge.close() }
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
-        val viewport = CarState.viewportFor(constraints.maxWidth, constraints.maxHeight, real, simulated)
+        // A phone preview always fills the phone display. Head-unit negotiated/simulated
+        // viewport values must never letterbox or resize the independent preview.
+        val viewport = if (phonePreview) com.simoneluconi.betterauto.car.Viewport.full(constraints.maxWidth, constraints.maxHeight)
+            else CarState.viewportFor(constraints.maxWidth, constraints.maxHeight, real, simulated)
         val density = LocalDensity.current
         Box(
             Modifier
@@ -126,7 +132,7 @@ fun ProjectedLauncher(focus: LauncherFocus) {
             if (audioSection != null) {
                 key(audioSection) {
                     CarAudioHome(
-                        onNavi = { CarAudioPanelBridge.close() },
+                        onNavi = closeAudio,
                         initialSection = audioSection
                     )
                 }
