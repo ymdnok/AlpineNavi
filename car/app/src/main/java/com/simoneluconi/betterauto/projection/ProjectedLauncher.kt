@@ -3,6 +3,13 @@ package com.simoneluconi.betterauto.projection
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -45,6 +52,14 @@ fun ProjectedLauncher(focus: LauncherFocus) {
     var splashVisible by remember { mutableStateOf(true) }
     var splashAlpha by remember { mutableFloatStateOf(0f) }
     val animatedSplashAlpha by animateFloatAsState(splashAlpha, animationSpec = tween(650), label = "alpicarSplashFadeIn")
+    val lightSweep by rememberInfiniteTransition(label = "alpicarLightSweep").animateFloat(
+        initialValue = -0.35f, targetValue = 1.35f,
+        animationSpec = infiniteRepeatable(tween(4200), repeatMode = RepeatMode.Restart), label = "lightSweep"
+    )
+    val pulse by rememberInfiniteTransition(label = "alpicarPulse").animateFloat(
+        initialValue = 0.25f, targetValue = 0.8f,
+        animationSpec = infiniteRepeatable(tween(1800), repeatMode = RepeatMode.Reverse), label = "pulse"
+    )
     val context = LocalContext.current
     LaunchedEffect(Unit) {
         splashAlpha = 1f
@@ -77,6 +92,18 @@ fun ProjectedLauncher(focus: LauncherFocus) {
                     Modifier.fillMaxSize().alpha(animatedSplashAlpha)
                         .background(Color(0xFF020713)),
                 ) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val w = size.width
+                        val h = size.height
+                        val x = w * lightSweep
+                        drawCircle(Color(0xFF0756A8).copy(alpha = 0.12f * pulse), radius = w * 0.42f, center = Offset(w * 0.78f, h * 0.45f))
+                        drawLine(Color(0xFF087DFF).copy(alpha = 0.42f * pulse), Offset(x, h * 0.08f), Offset(x + w * 0.28f, h * 0.92f), strokeWidth = 5f, cap = StrokeCap.Round)
+                        drawLine(Color(0xFF58B8FF).copy(alpha = 0.2f), Offset(x - w * 0.08f, h * 0.08f), Offset(x + w * 0.20f, h * 0.92f), strokeWidth = 18f, cap = StrokeCap.Round)
+                        for (i in 0..5) {
+                            val yy = h * (0.18f + i * 0.13f)
+                            drawLine(Color(0xFF1D8FFF).copy(alpha = 0.10f * pulse), Offset(0f, yy), Offset(w, yy - h * 0.08f), strokeWidth = 1.5f)
+                        }
+                    }
                     Box(Modifier.fillMaxWidth().height(2.dp).background(Color(0xFF168CFF)))
                     androidx.compose.foundation.layout.Column(
                         modifier = Modifier.fillMaxSize(),
@@ -91,6 +118,7 @@ fun ProjectedLauncher(focus: LauncherFocus) {
                         BasicText("ALPINE ELECTRONICS, INC.", style = TextStyle(color = Color.White, fontSize = 16.sp, letterSpacing = 2.sp), modifier = Modifier.padding(top = 48.dp))
                     }
                 }
+            }
             // Draw the selected ALPICar feature over the still-mounted navigation UI.
             // When ↩ clears CarAudioPanelBridge.section, this overlay disappears and
             // the original AUDIO sidebar + independent panel is revealed unchanged.
