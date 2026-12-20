@@ -23,12 +23,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.Text
+import android.media.MediaPlayer
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simoneluconi.betterauto.car.CarState
 import com.simoneluconi.betterauto.ui.launcher.LauncherFocus
@@ -42,7 +44,15 @@ fun ProjectedLauncher(focus: LauncherFocus) {
     var splashVisible by remember { mutableStateOf(true) }
     var splashAlpha by remember { mutableFloatStateOf(0f) }
     val animatedSplashAlpha by animateFloatAsState(splashAlpha, animationSpec = tween(650), label = "alpicarSplashFadeIn")
-    LaunchedEffect(Unit) { splashAlpha = 1f }
+    val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        splashAlpha = 1f
+        MediaPlayer.create(context, com.simoneluconi.betterauto.R.raw.alpicar_startup)?.also { player ->
+            player.setOnCompletionListener { it.release() }
+            player.start()
+        }
+    }
+    LaunchedEffect(mapReady) { if (mapReady) splashVisible = false }
     val real by CarState.viewport.collectAsStateWithLifecycle()
     val simulated by CarState.simulatedScreen.collectAsStateWithLifecycle()
     val audioSection = CarAudioPanelBridge.section
@@ -80,11 +90,6 @@ fun ProjectedLauncher(focus: LauncherFocus) {
                         Text("ALPINE ELECTRONICS, INC.", color = Color.White, fontSize = 16.sp, letterSpacing = 2.sp, modifier = Modifier.padding(top = 48.dp))
                     }
                 }
-            } else if (splashVisible && mapReady) {
-                // Remove the startup screen immediately once the map is ready.
-                splashVisible = false
-            }
-
             // Draw the selected ALPICar feature over the still-mounted navigation UI.
             // When ↩ clears CarAudioPanelBridge.section, this overlay disappears and
             // the original AUDIO sidebar + independent panel is revealed unchanged.
