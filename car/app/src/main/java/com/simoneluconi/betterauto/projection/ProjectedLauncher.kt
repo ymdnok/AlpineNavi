@@ -47,7 +47,7 @@ fun ProjectedLauncher(focus: LauncherFocus) {
     val context = LocalContext.current
     LaunchedEffect(Unit) {
         splashAlpha = 1f
-        MediaPlayer.create(context, com.simoneluconi.betterauto.R.raw.alpicar_startup)?.also { player ->
+        MediaPlayer.create(context, com.example.alpinenavi.R.raw.snd_menu)?.also { player ->
             player.setOnCompletionListener { it.release() }
             player.start()
         }
