@@ -1,5 +1,6 @@
 package com.simoneluconi.betterauto.projection
 
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
