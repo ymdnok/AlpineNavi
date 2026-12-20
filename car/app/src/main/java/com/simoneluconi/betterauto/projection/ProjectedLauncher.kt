@@ -29,7 +29,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.material3.Text
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.text.TextStyle
 import android.media.MediaPlayer
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simoneluconi.betterauto.car.CarState
@@ -82,12 +83,12 @@ fun ProjectedLauncher(focus: LauncherFocus) {
                         verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
                         horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
                     ) {
-                        Text("ALPINE", color = Color.White, fontSize = 54.sp, fontWeight = FontWeight.Bold, letterSpacing = 7.sp)
+                        BasicText("ALPINE", style = TextStyle(color = Color.White, fontSize = 54.sp, fontWeight = FontWeight.Bold, letterSpacing = 7.sp))
                         Box(Modifier.fillMaxWidth(0.72f).height(2.dp).background(Color(0xFF168CFF)))
-                        Text("安全運転のために", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 28.dp, bottom = 24.dp))
-                        Text("運転中の操作は危険です。\n必ず安全な場所に停車してから操作してください。", color = Color(0xFFE8EDF7), fontSize = 19.sp, textAlign = TextAlign.Center)
-                        Text("運転者は、走行中に画面を注視しないでください。\n前方の安全を優先してください。", color = Color(0xFFE8EDF7), fontSize = 19.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 22.dp))
-                        Text("ALPINE ELECTRONICS, INC.", color = Color.White, fontSize = 16.sp, letterSpacing = 2.sp, modifier = Modifier.padding(top = 48.dp))
+                        BasicText("安全運転のために", style = TextStyle(color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold), modifier = Modifier.padding(top = 28.dp, bottom = 24.dp))
+                        BasicText("運転中の操作は危険です。\n必ず安全な場所に停車してから操作してください。", style = TextStyle(color = Color(0xFFE8EDF7), fontSize = 19.sp, textAlign = TextAlign.Center))
+                        BasicText("運転者は、走行中に画面を注視しないでください。\n前方の安全を優先してください。", style = TextStyle(color = Color(0xFFE8EDF7), fontSize = 19.sp, textAlign = TextAlign.Center), modifier = Modifier.padding(top = 22.dp))
+                        BasicText("ALPINE ELECTRONICS, INC.", style = TextStyle(color = Color.White, fontSize = 16.sp, letterSpacing = 2.sp), modifier = Modifier.padding(top = 48.dp))
                     }
                 }
             // Draw the selected ALPICar feature over the still-mounted navigation UI.
