@@ -459,7 +459,7 @@ private fun SearchMenuIcon(label: String, carHeadUnitDisplay: Boolean = false) {
 }
 
 @Composable
-fun NaviScreen(carProjection: Boolean = false) {
+fun NaviScreen(carProjection: Boolean = false, onMapReady: (() -> Unit)? = null) {
     val cfg = LocalConfiguration.current
     val base = LocalDensity.current
     // ATOTO等の9〜11インチ横長カーナビは、スマホより低いdp幅で報告される機種がある。
@@ -480,13 +480,13 @@ fun NaviScreen(carProjection: Boolean = false) {
         else -> 1f
     }
     CompositionLocalProvider(LocalDensity provides Density(base.density * k, base.fontScale)) {
-        NaviScreenInner(carProjection = carProjection)
+        NaviScreenInner(carProjection = carProjection, onMapReady = onMapReady)
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun NaviScreenInner(carProjection: Boolean = false) {
+fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = null) {
     val displayConfig = LocalConfiguration.current
     val displayAspect = displayConfig.screenWidthDp.toFloat() / displayConfig.screenHeightDp.coerceAtLeast(1)
     val carHeadUnitDisplay = displayConfig.screenWidthDp >= 640 &&
@@ -1476,6 +1476,7 @@ fun NaviScreenInner(carProjection: Boolean = false) {
                 MapView(c).also { m ->
                     mv = m
                     attachMapDebugLogging(m)
+                    m.mapboxMap.subscribeMapLoaded { onMapReady?.invoke() }
                     m.scalebar.enabled = false
                     // Mapbox純正コンパスは独自コンパスUIと重なるため、生成時から無効化する。
                     m.compass.enabled = false
