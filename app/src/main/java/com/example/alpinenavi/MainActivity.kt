@@ -1191,18 +1191,19 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             val dd = dist(p, s.loc)
             if (dd < minD) minD = dd
             val stepReached = if (carPackageCountdownUi && !s.highway && isTurn(s)) {
-                val requiredAlong = s.along + 12.0
-                val expectedAlong = (s.along + 18.0).coerceAtMost(r.cum.lastOrNull() ?: requiredAlong)
+                // 交差点を抜けたことを早めに確定し、次の案内へ間を空けず切り替える。
+                val requiredAlong = s.along + 7.0
+                val expectedAlong = (s.along + 12.0).coerceAtMost(r.cum.lastOrNull() ?: requiredAlong)
                 val outgoingIndex = (r.cum.indexOfFirst { it >= expectedAlong }
                     .takeIf { it >= 0 } ?: (r.pts.lastIndex - 1)).coerceIn(0, r.pts.lastIndex - 1)
                 val outgoingBearing = bearingDeg(r.pts[outgoingIndex], r.pts[outgoingIndex + 1])
                 val headingConfirmed = (heading >= 0.0 && angDiff(heading, outgoingBearing) <= 65.0) ||
                     // 低速時などでGPSの方位が曲がる前の値に残っても、曲がった後のルート進捗が
                     // 35m以上進んでいれば通過完了として扱い、右パネルを残し続けない。
-                    myAlong >= s.along + 35.0
-                // 交差点の手前では進めず、通過後にルート進行量と曲がった先の向きが
-                // GPS/デモ走行の両方で一致したときだけ次の案内へ進む。
-                myAlong >= requiredAlong && dd >= 12f && headingConfirmed
+                    myAlong >= s.along + 20.0
+                // GPS方位が遅れている場合も、曲がった先のルート進捗が十分進んだら完了とする。
+                // 手前で次の案内へ飛ばないよう、通過後の距離条件は残す。
+                myAlong >= requiredAlong && dd >= 8f && headingConfirmed
             } else {
                 dd < 12f || (minD < 60f && dd > minD + 30f)
             }
@@ -1419,21 +1420,43 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
         }
     }
 
-    val pNext = route?.steps?.getOrNull(stepIdx)
+    val currentRouteStep = route?.steps?.getOrNull(stepIdx)
+    // 車版はstepIdxの直後にcontinue/new-name等が挟まっていても、次の右左折地点を先読みする。
+    val carCountdownTargetStepIndex = if (
+        carPackageCountdownUi && currentRouteStep?.highway != true
+    ) {
+        route?.steps?.indices?.firstOrNull { index ->
+            index >= stepIdx && route.steps[index].let { isTurn(it) && !it.highway }
+        }
+    } else null
+    val panelStepIndex = if (
+        carPackageCountdownUi && currentRouteStep?.highway != true
+    ) carCountdownTargetStepIndex ?: stepIdx else stepIdx
+    val pNext = route?.steps?.getOrNull(panelStepIndex)
     val pD = if (pNext != null && me != null) dist(me!!, pNext.loc) else Float.MAX_VALUE
     val pRemainingJunctions = pNext?.countdownIntersectionCount(myAlong) ?: Int.MAX_VALUE
-    LaunchedEffect(stepIdx, pRemainingJunctions, route, carPackageCountdownUi) {
-        if (carPackageCountdownUi && pNext != null && isTurn(pNext) && pRemainingJunctions in 1..3) {
-            countdownPanelStartedStep = stepIdx
-        } else if (countdownPanelStartedStep != stepIdx) {
+    LaunchedEffect(route, stepIdx, panelStepIndex, pRemainingJunctions, pD, carPackageCountdownUi) {
+        if (!carPackageCountdownUi) {
+            countdownPanelStartedStep = -1
+        } else if (pNext != null && !pNext.highway && isTurn(pNext) &&
+            (pRemainingJunctions in 1..3 || pD <= 300f)
+        ) {
+            // 3つ目手前、または曲がり地点まで300mを切った時点で表示を確定。
+            countdownPanelStartedStep = panelStepIndex
+        } else if (countdownPanelStartedStep != panelStepIndex) {
             countdownPanelStartedStep = -1
         }
     }
     val carCountdownPanelReady = carPackageCountdownUi && pNext != null && isTurn(pNext) &&
-        (pRemainingJunctions in 1..3 || countdownPanelStartedStep == stepIdx)
-    val navPanelShow = route != null && pNext != null &&
-        (pNext.highway || (isTurn(pNext) && (if (carPackageCountdownUi) carCountdownPanelReady else pD <= 300f))) &&
-        dismissedIdx != stepIdx
+        (pRemainingJunctions in 1..3 || pD <= 300f || countdownPanelStartedStep == panelStepIndex)
+    val navPanelDismissIndex = if (carPackageCountdownUi && currentRouteStep?.highway != true) panelStepIndex else stepIdx
+    val navPanelShow = route != null && (
+        if (carPackageCountdownUi) {
+            currentRouteStep?.highway == true || carCountdownPanelReady
+        } else {
+            pNext != null && (pNext.highway || (isTurn(pNext) && pD <= 300f))
+        }
+    ) && dismissedIdx != navPanelDismissIndex
     // 高速道路区間を走行中かどうかも、縦画面の上下分割判定に含める。
     val portraitHighwayModeActive = route?.steps?.filter { it.highway }?.let { highway ->
         highway.isNotEmpty() && myAlong >= highway.first().along && myAlong <= highway.last().along + 80.0
@@ -2082,7 +2105,13 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                         .clipToBounds()
                 }
             )
-            if (!mapBrowseMoving && !mapBrowseMode && r != null && nextStep != null) {
+            val panelStepIndexForDisplay = if (carPackageCountdownUi && !highwayModeActive) {
+                carCountdownTargetStepIndex ?: stepIdx
+            } else stepIdx
+            val panelStepForDisplay = r?.steps?.getOrNull(panelStepIndexForDisplay) ?: nextStep
+            if (!mapBrowseMoving && !mapBrowseMode && r != null &&
+                (nextStep != null || panelStepForDisplay != null)
+            ) {
                 // キャンセル中もTurnMapをComposition内に保持し、再表示時にMapView/地図タイルを再生成しない。
                 Column(
                     (if (portraitDisplay) {
@@ -2107,7 +2136,14 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                                 lookupMessage = highwayFacilityLookup?.message
                             )
                         } else {
-                            TurnMap(nextStep, me, r.pts, isNight, heading, landmarks[stepIdx]?.second, myAlong, demoMode, currentAddress, carPackageCountdownUi) { dismissedIdx = stepIdx }
+                            val turnStep = panelStepForDisplay ?: nextStep
+                            if (turnStep != null) {
+                                TurnMap(
+                                    turnStep, me, r.pts, isNight, heading,
+                                    landmarks[panelStepIndexForDisplay]?.second, myAlong, demoMode,
+                                    currentAddress, carPackageCountdownUi
+                                ) { dismissedIdx = panelStepIndexForDisplay }
+                            }
                         }
                     }
 
@@ -3777,11 +3813,10 @@ private fun CarCountdownTurnPanel(
         val scale = minOf(maxWidth.value / 350f, maxHeight.value / 470f).coerceIn(0.62f, 1.28f)
         val pad = (10f * scale).dp
         val headerHeight = (44f * scale).dp
-        val signsHeight = (48f * scale).dp
-        val signalHeight = (38f * scale).dp
-        val footerHeight = (58f * scale).dp
+        val laneHeight = (56f * scale).dp
+        val signalHeight = (42f * scale).dp
+        val footerHeight = (68f * scale).dp
         val countHeight = minOf(maxHeight * 0.34f, maxWidth * 0.36f).coerceIn(72.dp, 154.dp)
-        val distanceDigitHeight = minOf(maxHeight * 0.12f, maxWidth * 0.19f).coerceIn(30.dp, 58.dp)
         val aboveCenterOffset = -(maxHeight * 0.045f)
 
         Box(
@@ -3803,14 +3838,15 @@ private fun CarCountdownTurnPanel(
                     "交差点",
                     color = Color(0xFFF4F0EA),
                     fontSize = (25f * scale).sp,
-                    fontWeight = FontWeight.Medium,
+                    fontFamily = FontFamily.SansSerif,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1
                 )
             }
 
-            Spacer(Modifier.height((3f * scale).dp))
-            Box(Modifier.fillMaxWidth().height(signsHeight), contentAlignment = Alignment.Center) {
-                CarCountdownRoadSigns(step.modifier, scale)
+            Spacer(Modifier.height((4f * scale).dp))
+            Box(Modifier.fillMaxWidth().height(laneHeight), contentAlignment = Alignment.Center) {
+                CarCountdownLaneGuidance(step.laneGuidance, step.modifier, scale)
             }
             if (step.turnSignal) {
                 Box(Modifier.fillMaxWidth().height(signalHeight), contentAlignment = Alignment.Center) {
@@ -3877,12 +3913,14 @@ private fun CarCountdownTurnPanel(
                                         "の$junctionWord",
                                         color = Color(0xFFE0D9D1),
                                         fontSize = (25f * scale).sp,
-                                        fontWeight = FontWeight.Bold,
+                                        fontFamily = FontFamily.SansSerif,
+                                        fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.padding(start = (2f * scale).dp, top = (18f * scale).dp),
                                         maxLines = 1,
                                         softWrap = false
                                     )
                                 } else {
+                                    // 曲がる地点のカウント数字の専用フォントは変更しない。
                                     SevenSegmentNumber(
                                         countdownLabel,
                                         height = countHeight,
@@ -3894,7 +3932,8 @@ private fun CarCountdownTurnPanel(
                                         "個目の$junctionWord",
                                         color = Color(0xFFE0D9D1),
                                         fontSize = (24f * scale).sp,
-                                        fontWeight = FontWeight.Bold,
+                                        fontFamily = FontFamily.SansSerif,
+                                        fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.padding(start = (8f * scale).dp, top = (18f * scale).dp),
                                         maxLines = 1,
                                         softWrap = false
@@ -3903,40 +3942,208 @@ private fun CarCountdownTurnPanel(
                             }
                         }
                     }
-                    CarCountdownCancelBubble(
-                        scale = scale,
-                        onClick = onCancel,
-                        modifier = Modifier.padding(end = (3f * scale).dp, top = (18f * scale).dp)
-                    )
                 }
             }
 
-            if (!isCurrentJunction) {
-                Row(
-                    Modifier.fillMaxWidth().height(footerHeight),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    SevenSegmentNumber(
-                        distanceMeters.toString(),
-                        height = distanceDigitHeight,
-                        fillColor = guideColor,
-                        borderColor = null,
-                        inactiveColor = guideColor.copy(alpha = 0.12f)
-                    )
+            // 距離は独立した帯の中へ。キャンセルは帯の右上に置き、数字と重ねない。
+            Box(
+                Modifier.fillMaxWidth().height(footerHeight)
+                    .background(Color(0xE90A192B), RoundedCornerShape(7.dp))
+                    .border(1.5.dp * scale, guideColor.copy(alpha = 0.82f), RoundedCornerShape(7.dp))
+            ) {
+                if (isCurrentJunction) {
                     Text(
-                        "m",
-                        color = guideColor,
-                        fontSize = (28f * scale).sp,
-                        fontFamily = FontFamily.Monospace,
+                        "ここです",
+                        modifier = Modifier.align(Alignment.Center).padding(end = (84f * scale).dp),
+                        color = Color.White,
+                        fontSize = (31f * scale).sp,
+                        fontFamily = FontFamily.SansSerif,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(start = (6f * scale).dp, top = (13f * scale).dp)
+                        maxLines = 1
                     )
+                } else {
+                    Row(
+                        Modifier.align(Alignment.Center).padding(end = (88f * scale).dp)
+                            .offset(y = (5f * scale).dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            distanceMeters.toString(),
+                            color = guideColor,
+                            fontSize = (43f * scale).sp,
+                            fontFamily = FontFamily.SansSerif,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                        Text(
+                            "m",
+                            color = guideColor,
+                            fontSize = (27f * scale).sp,
+                            fontFamily = FontFamily.SansSerif,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(start = (5f * scale).dp, top = (8f * scale).dp)
+                        )
+                    }
                 }
-            } else {
-                Spacer(Modifier.height(footerHeight))
+                CarCountdownCancelBubble(
+                    scale = scale,
+                    onClick = onCancel,
+                    modifier = Modifier.align(Alignment.TopEnd)
+                        .padding(end = (5f * scale).dp, top = (3f * scale).dp)
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun CarCountdownLaneGuidance(
+    lanes: List<RouteLane>,
+    maneuverModifier: String,
+    scale: Float
+) {
+    if (lanes.isEmpty()) {
+        Text(
+            "レーン情報なし",
+            color = Color(0xFF8390A0),
+            fontSize = (14f * scale).sp,
+            fontFamily = FontFamily.SansSerif,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1
+        )
+        return
+    }
+    val hasRecommendedLane = lanes.any { it.active == true }
+    val preferredDirection = when {
+        maneuverModifier.contains("left") -> maneuverModifier
+        maneuverModifier.contains("right") -> maneuverModifier
+        maneuverModifier == "straight" -> "straight"
+        maneuverModifier == "uturn" -> "uturn"
+        else -> ""
+    }
+    Row(
+        Modifier.fillMaxWidth().height((54f * scale).dp),
+        horizontalArrangement = Arrangement.spacedBy((2f * scale).dp)
+    ) {
+        lanes.forEach { lane ->
+            val highlighted = if (hasRecommendedLane) lane.active == true else lane.valid
+            val laneDirections = when {
+                highlighted && !lane.validIndication.isNullOrBlank() ->
+                    listOf(lane.validIndication)
+                highlighted && preferredDirection in lane.indications ->
+                    listOf(preferredDirection)
+                else -> lane.indications
+            }.filter { it != "none" }.take(2)
+            Box(
+                Modifier.weight(1f).fillMaxHeight()
+                    .background(
+                        if (highlighted) Color(0xFF126BD0) else Color(0xFF344357),
+                        RoundedCornerShape((3f * scale).dp)
+                    )
+                    .border(
+                        (1f * scale).dp,
+                        if (highlighted) Color(0xFFE7F3FF) else Color(0xFF8291A3).copy(alpha = 0.72f),
+                        RoundedCornerShape((3f * scale).dp)
+                    )
+                    .padding(horizontal = (2f * scale).dp, vertical = (4f * scale).dp),
+                contentAlignment = Alignment.Center
+            ) {
+                if (laneDirections.isEmpty()) {
+                    Text(
+                        "—",
+                        color = if (highlighted) Color.White else Color(0xFF8997A8),
+                        fontSize = (16f * scale).sp,
+                        fontFamily = FontFamily.SansSerif
+                    )
+                } else {
+                    Row(
+                        Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.spacedBy((1f * scale).dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        laneDirections.forEach { direction ->
+                            CarCountdownLaneArrow(
+                                direction,
+                                if (highlighted) Color.White else Color(0xFF91A0B2),
+                                Modifier.weight(1f).fillMaxHeight()
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CarCountdownLaneArrow(
+    indication: String,
+    color: Color,
+    modifier: Modifier
+) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val shaft = minOf(w, h) * 0.13f
+        val mirror = indication.contains("left")
+        fun x(value: Float) = if (mirror) w * (1f - value) else w * value
+        val path = Path()
+        val head = Path()
+        when {
+            indication == "straight" -> {
+                path.moveTo(x(0.5f), h * 0.93f)
+                path.lineTo(x(0.5f), h * 0.30f)
+                head.moveTo(x(0.22f), h * 0.40f)
+                head.lineTo(x(0.5f), h * 0.08f)
+                head.lineTo(x(0.78f), h * 0.40f)
+                head.close()
+            }
+            indication == "uturn" -> {
+                path.moveTo(x(0.72f), h * 0.94f)
+                path.lineTo(x(0.72f), h * 0.34f)
+                path.lineTo(x(0.32f), h * 0.34f)
+                path.lineTo(x(0.32f), h * 0.72f)
+                head.moveTo(x(0.10f), h * 0.72f)
+                head.lineTo(x(0.32f), h * 0.96f)
+                head.lineTo(x(0.54f), h * 0.72f)
+                head.close()
+            }
+            indication.contains("slight") -> {
+                path.moveTo(x(0.34f), h * 0.94f)
+                path.lineTo(x(0.34f), h * 0.65f)
+                path.lineTo(x(0.66f), h * 0.34f)
+                head.moveTo(x(0.66f), h * 0.08f)
+                head.lineTo(x(0.94f), h * 0.35f)
+                head.lineTo(x(0.66f), h * 0.60f)
+                head.close()
+            }
+            indication.contains("sharp") -> {
+                path.moveTo(x(0.28f), h * 0.94f)
+                path.lineTo(x(0.28f), h * 0.58f)
+                path.lineTo(x(0.66f), h * 0.20f)
+                head.moveTo(x(0.66f), h * 0.00f)
+                head.lineTo(x(0.98f), h * 0.20f)
+                head.lineTo(x(0.66f), h * 0.43f)
+                head.close()
+            }
+            else -> {
+                path.moveTo(x(0.28f), h * 0.94f)
+                path.lineTo(x(0.28f), h * 0.45f)
+                path.lineTo(x(0.72f), h * 0.45f)
+                head.moveTo(x(0.72f), h * 0.16f)
+                head.lineTo(x(0.99f), h * 0.45f)
+                head.lineTo(x(0.72f), h * 0.74f)
+                head.close()
+            }
+        }
+        val style = Stroke(
+            width = shaft,
+            cap = StrokeCap.Square,
+            join = androidx.compose.ui.graphics.StrokeJoin.Miter
+        )
+        drawPath(path, color, style = style)
+        drawPath(head, color)
     }
 }
 
@@ -4062,52 +4269,69 @@ private fun CarCountdownDirectionArrow(modifierCode: String, color: Color, modif
     Canvas(modifier) {
         val w = size.width
         val h = size.height
-        val left = modifierCode.contains("left")
+        val mirror = modifierCode.contains("left")
+        fun x(value: Float) = if (mirror) w * (1f - value) else w * value
         val path = Path()
         val head = Path()
         val stroke = minOf(w, h) * 0.115f
-        // 曲がる手前の道路を横方向に残し、そのまま発光する右左折矢印へ接続する。
-        val roadStart = if (left) w else 0f
-        val roadEnd = if (left) w * 0.53f else w * 0.47f
-        val roadY = h * 0.16f
-        drawLine(
-            Color(0xFF9098A5).copy(alpha = 0.52f),
-            Offset(roadStart, roadY),
-            Offset(roadEnd, roadY),
-            strokeWidth = stroke * 0.62f,
-            cap = StrokeCap.Round
-        )
+        val bendY = when {
+            modifierCode.startsWith("sharp") -> 0.62f
+            modifierCode.startsWith("slight") -> 0.39f
+            else -> 0.48f
+        }
+
         when {
             modifierCode == "straight" || modifierCode.isBlank() -> {
                 path.moveTo(w * 0.50f, h * 0.94f)
-                path.lineTo(w * 0.50f, h * 0.34f)
-                head.moveTo(w * 0.50f, h * 0.08f)
-                head.lineTo(w * 0.29f, h * 0.32f)
-                head.lineTo(w * 0.71f, h * 0.32f)
+                path.lineTo(w * 0.50f, h * 0.30f)
+                head.moveTo(w * 0.28f, h * 0.44f)
+                head.lineTo(w * 0.50f, h * 0.06f)
+                head.lineTo(w * 0.72f, h * 0.44f)
                 head.close()
             }
-            left -> {
-                path.moveTo(w * 0.78f, h * 0.94f)
-                path.cubicTo(w * 0.78f, h * 0.66f, w * 0.70f, h * 0.16f, w * 0.51f, h * 0.16f)
-                path.lineTo(w * 0.27f, h * 0.16f)
-                head.moveTo(w * 0.08f, h * 0.16f)
-                head.lineTo(w * 0.29f, h * 0.00f)
-                head.lineTo(w * 0.29f, h * 0.32f)
+            modifierCode == "uturn" -> {
+                path.moveTo(x(0.75f), h * 0.95f)
+                path.lineTo(x(0.75f), h * 0.28f)
+                path.lineTo(x(0.30f), h * 0.28f)
+                path.lineTo(x(0.30f), h * 0.68f)
+                head.moveTo(x(0.08f), h * 0.68f)
+                head.lineTo(x(0.30f), h * 0.98f)
+                head.lineTo(x(0.52f), h * 0.68f)
                 head.close()
             }
             else -> {
-                path.moveTo(w * 0.22f, h * 0.94f)
-                path.cubicTo(w * 0.22f, h * 0.66f, w * 0.30f, h * 0.16f, w * 0.49f, h * 0.16f)
-                path.lineTo(w * 0.73f, h * 0.16f)
-                head.moveTo(w * 0.92f, h * 0.16f)
-                head.lineTo(w * 0.71f, h * 0.00f)
-                head.lineTo(w * 0.71f, h * 0.32f)
+                // 曲線ではなく、縦→横の明確な折れ線。左折はX座標だけ反転する。
+                val startX = if (modifierCode.startsWith("sharp")) 0.26f else 0.22f
+                val endX = if (modifierCode.startsWith("sharp")) 0.70f else 0.73f
+                path.moveTo(x(startX), h * 0.96f)
+                path.lineTo(x(startX), h * bendY)
+                if (modifierCode.startsWith("slight")) {
+                    path.lineTo(x(startX + 0.16f), h * (bendY - 0.10f))
+                }
+                path.lineTo(x(endX - 0.10f), h * bendY)
+                path.lineTo(x(endX), h * bendY)
+
+                head.moveTo(x(endX - 0.12f), h * (bendY - 0.25f))
+                head.lineTo(x(0.98f), h * bendY)
+                head.lineTo(x(endX - 0.12f), h * (bendY + 0.25f))
                 head.close()
             }
         }
-        drawPath(path, color.copy(alpha = 0.18f), style = Stroke(width = stroke * 2.2f, cap = StrokeCap.Round))
-        drawPath(path, color.copy(alpha = 0.88f), style = Stroke(width = stroke, cap = StrokeCap.Round))
-        drawPath(head, color.copy(alpha = 0.18f))
+
+        // 角張った輪郭を優先し、発光は視認性を損なわない薄い縁だけにする。
+        val glowStyle = Stroke(
+            width = stroke * 1.42f,
+            cap = StrokeCap.Square,
+            join = androidx.compose.ui.graphics.StrokeJoin.Miter
+        )
+        val mainStyle = Stroke(
+            width = stroke,
+            cap = StrokeCap.Square,
+            join = androidx.compose.ui.graphics.StrokeJoin.Miter
+        )
+        drawPath(path, color.copy(alpha = 0.14f), style = glowStyle)
+        drawPath(path, color, style = mainStyle)
+        drawPath(head, color.copy(alpha = 0.14f))
         drawPath(head, color)
     }
 }
@@ -4206,8 +4430,9 @@ private fun CarCountdownCancelBubble(scale: Float, onClick: () -> Unit, modifier
         Text(
             "キャンセル",
             color = Color(0xFF55B7FF),
-            fontSize = (15f * scale).sp,
-            fontWeight = FontWeight.Medium,
+            fontSize = (14f * scale).sp,
+            fontFamily = FontFamily.SansSerif,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             softWrap = false,
             modifier = Modifier.padding(bottom = (5f * scale).dp)
