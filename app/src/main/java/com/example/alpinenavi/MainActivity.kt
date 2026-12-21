@@ -494,6 +494,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     val portraitDisplay = displayConfig.screenHeightDp > displayConfig.screenWidthDp
     val sideControlWidth = if (carHeadUnitDisplay) 92.dp else 80.dp
     val ctx = LocalContext.current
+    val carPackageCountdownUi = ctx.packageName == "com.simoneluconi.betterauto"
     val token = remember { ctx.getString(R.string.mapbox_access_token) }
     val prefs = remember { ctx.getSharedPreferences("navi", Context.MODE_PRIVATE) }
     remember { Sfx.init(ctx) }
@@ -519,6 +520,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     var focusedNearbyPinKey by remember { mutableStateOf<String?>(null) }
     var searchingDestinations by remember { mutableStateOf(false) }
     var dismissedIdx by remember { mutableIntStateOf(-1) }
+    var countdownPanelStartedStep by remember { mutableIntStateOf(-1) }
     var inTunnel by remember { mutableStateOf(false) }
     val spoken = remember { mutableSetOf<String>() }
     var minD by remember { mutableFloatStateOf(Float.MAX_VALUE) }
@@ -1188,7 +1190,24 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
         if (s != null) {
             val dd = dist(p, s.loc)
             if (dd < minD) minD = dd
-            if (dd < 12f || (minD < 60f && dd > minD + 30f)) {
+            val stepReached = if (carPackageCountdownUi && !s.highway && isTurn(s)) {
+                val requiredAlong = s.along + 12.0
+                val expectedAlong = (s.along + 18.0).coerceAtMost(r.cum.lastOrNull() ?: requiredAlong)
+                val outgoingIndex = (r.cum.indexOfFirst { it >= expectedAlong }
+                    .takeIf { it >= 0 } ?: (r.pts.lastIndex - 1)).coerceIn(0, r.pts.lastIndex - 1)
+                val outgoingBearing = bearingDeg(r.pts[outgoingIndex], r.pts[outgoingIndex + 1])
+                val headingConfirmed = if (heading >= 0.0) {
+                    angDiff(heading, outgoingBearing) <= 65.0
+                } else {
+                    myAlong >= s.along + 35.0
+                }
+                // 交差点の手前では進めず、通過後にルート進行量と曲がった先の向きが
+                // GPS/デモ走行の両方で一致したときだけ次の案内へ進む。
+                myAlong >= requiredAlong && dd >= 12f && headingConfirmed
+            } else {
+                dd < 12f || (minD < 60f && dd > minD + 30f)
+            }
+            if (stepReached) {
                 stepIdx++
                 if (s.type == "arrive" && s.leg == arrivedVia && s.leg < r.vias.size) arrivedVia++
                 minD = Float.MAX_VALUE
@@ -1404,10 +1423,19 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     val pNext = route?.steps?.getOrNull(stepIdx)
     val pD = if (pNext != null && me != null) dist(me!!, pNext.loc) else Float.MAX_VALUE
     val pRemain = pNext?.interAlongs?.count { it > myAlong }?.plus(1) ?: Int.MAX_VALUE
-    // 一般道の右パネルは曲がる地点まで300m以内になった時だけ表示する。
-    // 残り交差点数による早出しは行わない。
+    val pRemainingJunctions = pNext?.countdownIntersectionCount(myAlong) ?: Int.MAX_VALUE
+    LaunchedEffect(stepIdx, pRemainingJunctions, route, carPackageCountdownUi) {
+        if (carPackageCountdownUi && pNext != null && isTurn(pNext) && pRemainingJunctions in 1..3) {
+            countdownPanelStartedStep = stepIdx
+        } else if (countdownPanelStartedStep != stepIdx) {
+            countdownPanelStartedStep = -1
+        }
+    }
+    val carCountdownPanelReady = carPackageCountdownUi && pNext != null && isTurn(pNext) &&
+        (pRemainingJunctions in 1..3 || countdownPanelStartedStep == stepIdx)
     val navPanelShow = route != null && pNext != null &&
-        (pNext.highway || (isTurn(pNext) && pD <= 300f)) && dismissedIdx != stepIdx
+        (pNext.highway || (isTurn(pNext) && if (carPackageCountdownUi) carCountdownPanelReady else pD <= 300f)) &&
+        dismissedIdx != stepIdx
     // 高速道路区間を走行中かどうかも、縦画面の上下分割判定に含める。
     val portraitHighwayModeActive = route?.steps?.filter { it.highway }?.let { highway ->
         highway.isNotEmpty() && myAlong >= highway.first().along && myAlong <= highway.last().along + 80.0
@@ -2016,6 +2044,13 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     Box(Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.fillMaxWidth().fillMaxHeight(1f)) {
             val portraitPanelHeight = maxHeight * 0.50f
+            val responsiveCarPanelFraction = when {
+                maxWidth >= 1280.dp -> 0.34f
+                maxWidth >= 1080.dp -> 0.36f
+                maxWidth >= 900.dp -> 0.38f
+                maxWidth >= 760.dp -> 0.40f
+                else -> 0.43f
+            }
             val r = route
             val nextStep = r?.steps?.getOrNull(stepIdx)
             val dNext = if (nextStep != null && me != null) dist(me!!, nextStep.loc).toInt() else Int.MAX_VALUE
@@ -2029,7 +2064,11 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             } else false
             val landscapePanelVisible = !mapBrowseMode && !mapBrowseMoving && (navPanelShow || highwayModeActive)
             // 車版のルート選択も右パネル幅を含めて同じ比率で分割し、地図とパネルの間に空白を作らない。
-            val landscapeMapFraction = if (carHeadUnitDisplay && (landscapePanelVisible || showRouteOptions)) 1.55f / 2.55f else 0.50f
+            val landscapeMapFraction = when {
+                carPackageCountdownUi && (landscapePanelVisible || showRouteOptions) -> 1f - responsiveCarPanelFraction
+                carHeadUnitDisplay && (landscapePanelVisible || showRouteOptions) -> 1.55f / 2.55f
+                else -> 0.50f
+            }
             NavigationMapArea(
                 if (portraitDisplay) {
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth()
@@ -2065,7 +2104,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                                 lookupMessage = highwayFacilityLookup?.message
                             )
                         } else {
-                            TurnMap(nextStep, me, r.pts, isNight, heading, landmarks[stepIdx]?.second, myAlong, demoMode, currentAddress) { dismissedIdx = stepIdx }
+                            TurnMap(nextStep, me, r.pts, isNight, heading, landmarks[stepIdx]?.second, myAlong, demoMode, currentAddress, carPackageCountdownUi) { dismissedIdx = stepIdx }
                         }
                     }
 
@@ -3673,9 +3712,449 @@ private fun TurnPointMarker(modifier: Modifier = Modifier) {
     }
 }
 
-// 右パネルの曲がる位置の地図: 進行方向を上にして、現在地との距離に応じて自動でズームする。操作は効かない
+// Car版だけ動画の交差点カウントダウンUIを使用する。ALPINAVI(スマホ版)は従来のTurnMapを維持。
 @Composable
 fun TurnMap(
+    step: Step, me: Point?, pts: List<Point>, night: Boolean, heading: Double,
+    landmark: Point?, currentProgressMeters: Double, demoMode: Boolean, currentAddress: String,
+    carPackageUi: Boolean = false, onCancel: () -> Unit
+) {
+    if (carPackageUi) {
+        CarCountdownTurnPanel(step, me, currentProgressMeters, onCancel)
+    } else {
+        TurnMapLegacy(step, me, pts, night, heading, landmark, currentProgressMeters, demoMode, currentAddress, onCancel)
+    }
+}
+
+@Composable
+private fun CarCountdownTurnPanel(
+    step: Step,
+    me: Point?,
+    currentProgressMeters: Double,
+    onCancel: () -> Unit
+) {
+    val distNow = if (me != null) dist(me, step.loc) else 80f
+    val guideColor = when {
+        distNow >= 110f -> Color(0xFF20DCA0)
+        distNow >= 30f -> Color(0xFFE6D92B)
+        else -> Color(0xFFFF913C)
+    }
+    val junctionAlongs = remember(step.signalAlongs, step.cornerAlongs) {
+        (step.signalAlongs + step.cornerAlongs)
+            .filter { it.isFinite() && it >= 0.0 }
+            .sorted()
+            .fold(mutableListOf<Double>()) { unique, along ->
+                if (unique.isEmpty() || along - unique.last() > 20.0) unique.add(along)
+                unique
+            }
+    }
+    val remainingJunctions = junctionAlongs.count { it > currentProgressMeters + 5.0 }
+    val junctionWord = if (step.turnSignal) "信号" else "角"
+    val isCurrentJunction = distNow < 30f
+    val countdownLabel = when {
+        isCurrentJunction -> "この$junctionWord"
+        remainingJunctions >= 3 -> "3"
+        remainingJunctions == 2 -> "2"
+        else -> "次"
+    }
+    val distanceMeters = ((distNow / 10f).roundToInt() * 10).coerceAtLeast(0)
+    val isLeft = step.modifier.contains("left")
+    val isRight = step.modifier.contains("right")
+    // 右左折側の端だけを光らせる既存フェードはそのまま維持。
+    val edgeBrush = Brush.horizontalGradient(
+        when {
+            isLeft -> listOf(guideColor.copy(alpha = 0.92f), guideColor.copy(alpha = 0.62f), guideColor.copy(alpha = 0.22f), Color.Transparent, Color.Transparent)
+            isRight -> listOf(Color.Transparent, Color.Transparent, guideColor.copy(alpha = 0.22f), guideColor.copy(alpha = 0.62f), guideColor.copy(alpha = 0.92f))
+            step.modifier == "uturn" -> listOf(guideColor.copy(alpha = 0.55f), guideColor.copy(alpha = 0.30f), Color.Transparent, guideColor.copy(alpha = 0.30f), guideColor.copy(alpha = 0.55f))
+            else -> listOf(Color.Transparent, Color.Transparent)
+        }
+    )
+
+    BoxWithConstraints(Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp))) {
+        val scale = minOf(maxWidth.value / 350f, maxHeight.value / 470f).coerceIn(0.62f, 1.28f)
+        val pad = (10f * scale).dp
+        val headerHeight = (44f * scale).dp
+        val signsHeight = (48f * scale).dp
+        val signalHeight = (38f * scale).dp
+        val footerHeight = (58f * scale).dp
+        val countHeight = minOf(maxHeight * 0.34f, maxWidth * 0.36f).coerceIn(72.dp, 154.dp)
+        val distanceDigitHeight = minOf(maxHeight * 0.12f, maxWidth * 0.19f).coerceIn(30.dp, 58.dp)
+
+        Box(
+            Modifier.fillMaxSize()
+                .background(Brush.verticalGradient(listOf(Color(0xFF050912), Color(0xFF0B1426), Color(0xFF111B30))))
+                .background(edgeBrush)
+        )
+        Column(
+            Modifier.fillMaxSize().padding(horizontal = pad, vertical = pad * 0.75f),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                Modifier.fillMaxWidth().height(headerHeight)
+                    .background(Color(0xFF45474F), RoundedCornerShape(6.dp))
+                    .border(1.2.dp * scale, Color(0xFFE6E3DF), RoundedCornerShape(6.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    "交差点",
+                    color = Color(0xFFF4F0EA),
+                    fontSize = (25f * scale).sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1
+                )
+            }
+
+            Spacer(Modifier.height((3f * scale).dp))
+            Box(Modifier.fillMaxWidth().height(signsHeight), contentAlignment = Alignment.Center) {
+                CarCountdownRoadSigns(step.modifier, scale)
+            }
+            if (step.turnSignal) {
+                Box(Modifier.fillMaxWidth().height(signalHeight), contentAlignment = Alignment.Center) {
+                    CarCountdownTrafficLight(scale)
+                }
+            } else {
+                Spacer(Modifier.height((4f * scale).dp))
+            }
+
+            Box(Modifier.fillMaxWidth().weight(1f)) {
+                CarCountdownDirectionArrow(step.modifier, guideColor, Modifier.fillMaxSize())
+
+                if (isCurrentJunction) {
+                    Box(
+                        Modifier.fillMaxWidth().align(Alignment.Center)
+                            .offset(y = (-maxHeight * 0.045f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            countdownLabel,
+                            color = guideColor,
+                            style = androidx.compose.ui.text.TextStyle(
+                                drawStyle = Stroke(width = 4.5f * scale)
+                            ),
+                            fontSize = (53f * scale).sp,
+                            fontWeight = FontWeight.Black,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        Text(
+                            countdownLabel,
+                            color = Color(0xFFFFF8EE),
+                            fontSize = (53f * scale).sp,
+                            fontWeight = FontWeight.Black,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                } else {
+                    Row(
+                        Modifier.fillMaxWidth().align(Alignment.Center)
+                            .offset(y = (-maxHeight * 0.045f)),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        if (countdownLabel == "次") {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    "次",
+                                    color = guideColor,
+                                    style = androidx.compose.ui.text.TextStyle(drawStyle = Stroke(width = 4.2f * scale)),
+                                    fontSize = (88f * scale).sp,
+                                    fontWeight = FontWeight.Black
+                                )
+                                Text(
+                                    "次",
+                                    color = Color(0xFFFFF9F0),
+                                    fontSize = (88f * scale).sp,
+                                    fontWeight = FontWeight.Black
+                                )
+                            }
+                            Text(
+                                "の$junctionWord",
+                                color = Color(0xFFE0D9D1),
+                                fontSize = (25f * scale).sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(start = (2f * scale).dp, top = (18f * scale).dp),
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        } else {
+                            SevenSegmentNumber(
+                                countdownLabel,
+                                height = countHeight,
+                                fillColor = Color(0xFFF5F7ED),
+                                borderColor = guideColor,
+                                inactiveColor = Color.Transparent
+                            )
+                            Text(
+                                "個目の$junctionWord",
+                                color = Color(0xFFE0D9D1),
+                                fontSize = (24f * scale).sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(start = (8f * scale).dp, top = (18f * scale).dp),
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+
+                CarCountdownCancelBubble(
+                    scale = scale,
+                    onClick = onCancel,
+                    modifier = Modifier.align(Alignment.BottomEnd)
+                        .padding(end = (7f * scale).dp, bottom = (16f * scale).dp)
+                )
+            }
+
+            if (!isCurrentJunction) {
+                Row(
+                    Modifier.fillMaxWidth().height(footerHeight),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SevenSegmentNumber(
+                        distanceMeters.toString(),
+                        height = distanceDigitHeight,
+                        fillColor = guideColor,
+                        borderColor = null,
+                        inactiveColor = guideColor.copy(alpha = 0.12f)
+                    )
+                    Text(
+                        "m",
+                        color = guideColor,
+                        fontSize = (28f * scale).sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(start = (6f * scale).dp, top = (13f * scale).dp)
+                    )
+                }
+            } else {
+                Spacer(Modifier.height(footerHeight))
+            }
+        }
+    }
+}
+
+@Composable
+private fun CarCountdownRoadSigns(modifierCode: String, scale: Float) {
+    Canvas(Modifier.width((126f * scale).dp).height((46f * scale).dp)) {
+        val gap = size.width * 0.035f
+        val tileWidth = (size.width - gap) / 2f
+        val tileHeight = size.height * 0.92f
+        val corner = androidx.compose.ui.geometry.CornerRadius(size.height * 0.08f)
+        drawRoundRect(Color(0xFF34455E), Offset(0f, 0f), androidx.compose.ui.geometry.Size(tileWidth, tileHeight), corner)
+        drawRoundRect(Color(0xFF70849A), Offset(0f, 0f), androidx.compose.ui.geometry.Size(tileWidth, tileHeight), corner,
+            style = Stroke(width = 1.5f))
+        drawRoundRect(Color(0xFF1767CF), Offset(tileWidth + gap, 0f), androidx.compose.ui.geometry.Size(tileWidth, tileHeight), corner)
+        drawRoundRect(Color(0xFFEAF4FF), Offset(tileWidth + gap, 0f), androidx.compose.ui.geometry.Size(tileWidth, tileHeight), corner,
+            style = Stroke(width = 1.8f))
+
+        val muted = Color(0xFF9BA8B8)
+        val active = Color.White
+        // 左側の補助標識(直進＋分岐)。
+        val lx = tileWidth * 0.30f
+        val midY = tileHeight * 0.56f
+        drawLine(muted, Offset(lx, tileHeight * 0.82f), Offset(lx, tileHeight * 0.22f), size.height * 0.12f, cap = StrokeCap.Square)
+        drawLine(muted, Offset(lx, tileHeight * 0.22f), Offset(lx - tileWidth * 0.13f, tileHeight * 0.39f), size.height * 0.12f, cap = StrokeCap.Square)
+        drawLine(muted, Offset(lx, tileHeight * 0.22f), Offset(lx + tileWidth * 0.13f, tileHeight * 0.39f), size.height * 0.12f, cap = StrokeCap.Square)
+        drawLine(muted, Offset(tileWidth * 0.66f, midY), Offset(tileWidth * 0.66f, tileHeight * 0.28f), size.height * 0.12f, cap = StrokeCap.Square)
+        drawLine(muted, Offset(tileWidth * 0.66f, tileHeight * 0.28f), Offset(tileWidth * 0.52f, tileHeight * 0.42f), size.height * 0.12f, cap = StrokeCap.Square)
+
+        // 右側の青い標識は今回の曲がる方向を太い白線で表示。
+        val ox = tileWidth + gap
+        val path = Path().apply {
+            when {
+                modifierCode.contains("left") -> {
+                    moveTo(ox + tileWidth * 0.78f, tileHeight * 0.84f)
+                    lineTo(ox + tileWidth * 0.78f, tileHeight * 0.42f)
+                    cubicTo(ox + tileWidth * 0.78f, tileHeight * 0.29f, ox + tileWidth * 0.69f, tileHeight * 0.23f, ox + tileWidth * 0.54f, tileHeight * 0.23f)
+                    lineTo(ox + tileWidth * 0.30f, tileHeight * 0.23f)
+                }
+                modifierCode == "straight" || modifierCode.isBlank() -> {
+                    moveTo(ox + tileWidth * 0.50f, tileHeight * 0.84f)
+                    lineTo(ox + tileWidth * 0.50f, tileHeight * 0.26f)
+                }
+                else -> {
+                    moveTo(ox + tileWidth * 0.23f, tileHeight * 0.84f)
+                    lineTo(ox + tileWidth * 0.23f, tileHeight * 0.42f)
+                    cubicTo(ox + tileWidth * 0.23f, tileHeight * 0.29f, ox + tileWidth * 0.32f, tileHeight * 0.23f, ox + tileWidth * 0.46f, tileHeight * 0.23f)
+                    lineTo(ox + tileWidth * 0.70f, tileHeight * 0.23f)
+                }
+            }
+        }
+        drawPath(path, active, style = Stroke(width = size.height * 0.12f, cap = StrokeCap.Square))
+        val head = Path().apply {
+            when {
+                modifierCode.contains("left") -> {
+                    moveTo(ox + tileWidth * 0.30f, tileHeight * 0.23f)
+                    lineTo(ox + tileWidth * 0.48f, tileHeight * 0.08f)
+                    lineTo(ox + tileWidth * 0.48f, tileHeight * 0.38f)
+                    close()
+                }
+                modifierCode == "straight" || modifierCode.isBlank() -> {
+                    moveTo(ox + tileWidth * 0.50f, tileHeight * 0.08f)
+                    lineTo(ox + tileWidth * 0.32f, tileHeight * 0.30f)
+                    lineTo(ox + tileWidth * 0.68f, tileHeight * 0.30f)
+                    close()
+                }
+                else -> {
+                    moveTo(ox + tileWidth * 0.70f, tileHeight * 0.23f)
+                    lineTo(ox + tileWidth * 0.52f, tileHeight * 0.08f)
+                    lineTo(ox + tileWidth * 0.52f, tileHeight * 0.38f)
+                    close()
+                }
+            }
+        }
+        drawPath(head, active)
+    }
+}
+
+@Composable
+private fun CarCountdownTrafficLight(scale: Float) {
+    Canvas(Modifier.width((128f * scale).dp).height((36f * scale).dp)) {
+        val h = size.height
+        drawRoundRect(Color(0xFF111A29), Offset(0f, h * 0.08f), androidx.compose.ui.geometry.Size(size.width, h * 0.84f),
+            androidx.compose.ui.geometry.CornerRadius(h * 0.42f))
+        drawRoundRect(Color(0xFF9AA8B6), Offset(0f, h * 0.08f), androidx.compose.ui.geometry.Size(size.width, h * 0.84f),
+            androidx.compose.ui.geometry.CornerRadius(h * 0.42f), style = Stroke(width = h * 0.06f))
+        val radius = h * 0.25f
+        val colors = listOf(Color(0xFF39D9D3), Color(0xFFFFD12B), Color(0xFFE83256))
+        colors.forEachIndexed { index, color ->
+            val x = size.width * (0.25f + index * 0.25f)
+            drawCircle(color.copy(alpha = 0.28f), radius * 1.5f, Offset(x, h * 0.50f))
+            drawCircle(color, radius, Offset(x, h * 0.50f))
+            drawCircle(Color.White.copy(alpha = 0.35f), radius * 0.28f, Offset(x - radius * 0.24f, h * 0.50f - radius * 0.24f))
+        }
+    }
+}
+
+@Composable
+private fun CarCountdownDirectionArrow(modifierCode: String, color: Color, modifier: Modifier) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val right = modifierCode.contains("right")
+        val left = modifierCode.contains("left")
+        val path = Path()
+        val head = Path()
+        val stroke = minOf(w, h) * 0.115f
+        when {
+            modifierCode == "straight" || modifierCode.isBlank() -> {
+                path.moveTo(w * 0.50f, h * 0.92f)
+                path.lineTo(w * 0.50f, h * 0.40f)
+                head.moveTo(w * 0.50f, h * 0.18f)
+                head.lineTo(w * 0.29f, h * 0.43f)
+                head.lineTo(w * 0.71f, h * 0.43f)
+                head.close()
+            }
+            left -> {
+                path.moveTo(w * 0.78f, h * 0.94f)
+                path.cubicTo(w * 0.78f, h * 0.69f, w * 0.70f, h * 0.46f, w * 0.51f, h * 0.46f)
+                path.lineTo(w * 0.27f, h * 0.46f)
+                head.moveTo(w * 0.08f, h * 0.46f)
+                head.lineTo(w * 0.29f, h * 0.25f)
+                head.lineTo(w * 0.29f, h * 0.67f)
+                head.close()
+            }
+            else -> {
+                path.moveTo(w * 0.22f, h * 0.94f)
+                path.cubicTo(w * 0.22f, h * 0.69f, w * 0.30f, h * 0.46f, w * 0.49f, h * 0.46f)
+                path.lineTo(w * 0.73f, h * 0.46f)
+                head.moveTo(w * 0.92f, h * 0.46f)
+                head.lineTo(w * 0.71f, h * 0.25f)
+                head.lineTo(w * 0.71f, h * 0.67f)
+                head.close()
+            }
+        }
+        drawPath(path, color.copy(alpha = 0.18f), style = Stroke(width = stroke * 2.2f, cap = StrokeCap.Round))
+        drawPath(path, color.copy(alpha = 0.88f), style = Stroke(width = stroke, cap = StrokeCap.Round))
+        drawPath(head, color.copy(alpha = 0.18f))
+        drawPath(head, color)
+    }
+}
+
+@Composable
+private fun SevenSegmentNumber(
+    value: String,
+    height: Dp,
+    fillColor: Color,
+    borderColor: Color?,
+    inactiveColor: Color
+) {
+    val segmentMap = mapOf(
+        '0' to setOf(0, 1, 2, 4, 5, 6),
+        '1' to setOf(1, 2),
+        '2' to setOf(0, 1, 3, 4, 6),
+        '3' to setOf(0, 1, 2, 3, 6),
+        '4' to setOf(1, 2, 3, 5),
+        '5' to setOf(0, 2, 3, 5, 6),
+        '6' to setOf(0, 2, 3, 4, 5, 6),
+        '7' to setOf(0, 1, 2),
+        '8' to setOf(0, 1, 2, 3, 4, 5, 6),
+        '9' to setOf(0, 1, 2, 3, 5, 6)
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(height * 0.08f), verticalAlignment = Alignment.CenterVertically) {
+        value.forEach { digit ->
+            val active = segmentMap[digit] ?: emptySet()
+            Canvas(Modifier.width(height * 0.62f).height(height)) {
+                val w = size.width
+                val h = size.height
+                val thickness = minOf(w * 0.19f, h * 0.115f)
+                val radius = androidx.compose.ui.geometry.CornerRadius(thickness * 0.42f)
+                val rects = listOf(
+                    androidx.compose.ui.geometry.Rect(w * 0.20f, h * 0.035f, w * 0.80f, h * 0.035f + thickness),
+                    androidx.compose.ui.geometry.Rect(w * 0.79f, h * 0.11f, w * 0.79f + thickness, h * 0.45f),
+                    androidx.compose.ui.geometry.Rect(w * 0.79f, h * 0.55f, w * 0.79f + thickness, h * 0.89f),
+                    androidx.compose.ui.geometry.Rect(w * 0.20f, h * 0.89f - thickness, w * 0.80f, h * 0.89f),
+                    androidx.compose.ui.geometry.Rect(w * 0.04f, h * 0.55f, w * 0.04f + thickness, h * 0.89f),
+                    androidx.compose.ui.geometry.Rect(w * 0.04f, h * 0.11f, w * 0.04f + thickness, h * 0.45f),
+                    androidx.compose.ui.geometry.Rect(w * 0.20f, h * 0.47f - thickness * 0.5f, w * 0.80f, h * 0.47f + thickness * 0.5f)
+                )
+                rects.forEachIndexed { index, rect ->
+                    val on = index in active
+                    val color = if (on) fillColor else inactiveColor
+                    if (color.alpha > 0f) {
+                        if (on && borderColor != null) {
+                            drawRoundRect(
+                                borderColor,
+                                rect.topLeft,
+                                rect.size,
+                                radius,
+                                style = Stroke(width = thickness * 0.36f)
+                            )
+                            drawRoundRect(fillColor, rect.topLeft, rect.size, radius)
+                        } else {
+                            drawRoundRect(color, rect.topLeft, rect.size, radius)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CarCountdownCancelBubble(scale: Float, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .clickable { Sfx.play(Sfx.CLICK); onClick() }
+            .background(Color(0xAA08172A), RoundedCornerShape(6.dp))
+            .border(1.4.dp * scale, Color(0xFF167DFF), RoundedCornerShape(6.dp))
+            .padding(horizontal = (8f * scale).dp, vertical = (4f * scale).dp)
+    ) {
+        Text(
+            "キャンセル",
+            color = Color(0xFF55B7FF),
+            fontSize = (15f * scale).sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1
+        )
+    }
+}
+
+// 右パネルの曲がる位置の地図: 進行方向を上にして、現在地との距離に応じて自動でズームする。操作は効かない
+@Composable
+private fun TurnMapLegacy(
     step: Step, me: Point?, pts: List<Point>, night: Boolean, heading: Double,
     landmark: Point?, currentProgressMeters: Double, demoMode: Boolean, currentAddress: String, onCancel: () -> Unit
 ) {
