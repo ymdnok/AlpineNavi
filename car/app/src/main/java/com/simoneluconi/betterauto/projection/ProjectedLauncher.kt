@@ -55,11 +55,14 @@ import com.example.alpinenavi.NaviScreen
 fun ProjectedLauncher(focus: LauncherFocus, phonePreview: Boolean = false, initialAudioSection: String? = null) {
     // Phone preview owns its own section state; never write to the process-wide bridge used by the head unit.
     var previewAudioSection by remember(phonePreview) { mutableStateOf(if (phonePreview) initialAudioSection else null) }
-    var mapReady by remember { mutableStateOf(false) }
+    var mapReady by remember(phonePreview) { mutableStateOf(false) }
+    // Do not even compose the map until the opening has become visible.
+    // This prevents a first-frame map flash before Compose starts the splash effect.
+    var mapContentStarted by remember(phonePreview) { mutableStateOf(!phonePreview) }
     // The opening belongs only to the phone-side ALPICar preview. The head-unit
     // projection and the normal ALPINAVI app must not show it or wait for it.
     var splashMinimumTimeElapsed by remember(phonePreview) { mutableStateOf(!phonePreview) }
-    var splashAlpha by remember { mutableFloatStateOf(0f) }
+    var splashAlpha by remember(phonePreview) { mutableFloatStateOf(0f) }
     val animatedSplashAlpha by animateFloatAsState(splashAlpha, animationSpec = tween(650), label = "alpicarSplashFadeIn")
     val wavePhase by rememberInfiniteTransition(label = "alpicarWave").animateFloat(
         initialValue = 0f, targetValue = (2.0 * PI).toFloat(),
@@ -73,18 +76,23 @@ fun ProjectedLauncher(focus: LauncherFocus, phonePreview: Boolean = false, initi
     LaunchedEffect(phonePreview) {
         if (!phonePreview) {
             splashAlpha = 0f
+            mapContentStarted = true
             splashMinimumTimeElapsed = true
             return@LaunchedEffect
         }
+
+        // Fade the opening over a black base while the map is not composed yet.
+        // Wait until the opening is fully on screen before starting audio/map work.
         splashAlpha = 1f
-        MediaPlayer.create(context, com.example.alpinenavi.R.raw.snd_menu)?.also { player ->
+        delay(650)
+        MediaPlayer.create(context, com.simoneluconi.betterauto.R.raw.alpicar_startup)?.also { player ->
             player.setOnCompletionListener { it.release() }
             player.start()
         }
-        // In the phone-only preview, keep the opening visible for about 7 seconds.
-        // NaviScreen keeps loading the map underneath; after 7 seconds the first
-        // loaded map frame is revealed immediately (or as soon as it becomes ready).
-        delay(7_000)
+        mapContentStarted = true
+
+        // Keep the opening for about 7 seconds from its first visible fade-in.
+        delay(6_350)
         splashMinimumTimeElapsed = true
     }
     val real by CarState.viewport.collectAsStateWithLifecycle()
@@ -102,25 +110,24 @@ fun ProjectedLauncher(focus: LauncherFocus, phonePreview: Boolean = false, initi
                 .offset { IntOffset(viewport.left, viewport.top) }
                 .size(with(density) { viewport.width.toDp() }, with(density) { viewport.height.toDp() })
         ) {
-            // Keep NaviScreen composed while an AUDIO feature is open. It owns the
-            // AUDIO sidebar + independent panel state. Removing it here used to
-            // destroy that state; returning from CarAudioHome then recreated NaviScreen
-            // on the map instead of restoring the exact AUDIO menu the driver opened.
-            NaviScreen(
-                carProjection = true,
-                onMapReady = { mapReady = true },
-                onCarAudioSection = if (phonePreview) ({ section: String -> previewAudioSection = section }) else null
-            )
+            // The phone preview starts loading only after the opening is fully visible.
+            // The head-unit projection keeps its original immediate map composition.
+            if (mapContentStarted || !phonePreview) {
+                NaviScreen(
+                    carProjection = true,
+                    onMapReady = { mapReady = true },
+                    onCarAudioSection = if (phonePreview) ({ section: String -> previewAudioSection = section }) else null
+                )
 
-            // Draw the selected ALPICar feature over the still-mounted navigation UI.
-            // When ↩ clears CarAudioPanelBridge.section, this overlay disappears and
-            // the original AUDIO sidebar + independent panel is revealed unchanged.
-            if (audioSection != null) {
-                key(audioSection) {
-                    CarAudioHome(
-                        onNavi = closeAudio,
-                        initialSection = audioSection
-                    )
+                // Keep NaviScreen mounted while an AUDIO feature is open so its own
+                // sidebar/panel state is preserved when the feature overlay is closed.
+                if (audioSection != null) {
+                    key(audioSection) {
+                        CarAudioHome(
+                            onNavi = closeAudio,
+                            initialSection = audioSection
+                        )
+                    }
                 }
             }
             // Only the phone preview gets this topmost opening, including launches into AUDIO.
@@ -134,34 +141,42 @@ fun ProjectedLauncher(focus: LauncherFocus, phonePreview: Boolean = false, initi
                     Canvas(Modifier.fillMaxSize()) {
                         val w = size.width
                         val h = size.height
-                        drawCircle(Color(0xFF0756A8).copy(alpha = 0.12f * pulse), radius = w * 0.42f, center = Offset(w * 0.78f, h * 0.45f))
+                        // Preserve the original upper navy/blue atmosphere.
+                        drawCircle(
+                            Color(0xFF0756A8).copy(alpha = 0.12f * pulse),
+                            radius = w * 0.42f,
+                            center = Offset(w * 0.78f, h * 0.45f)
+                        )
 
-                        // Soft blue ribbons travel across the opening like slow rolling waves.
-                        // Keep the existing navy/blue palette; only the motion changes.
+                        // One soft moving wave. The area below it receives a subtle
+                        // aqua tint; the area above remains the original dark treatment.
                         val tau = (2.0 * PI).toFloat()
-                        for (layer in 0..5) {
-                            val baseY = h * (0.10f + layer * 0.155f)
-                            val amplitude = h * (0.020f + (layer % 3) * 0.006f)
-                            val path = Path()
-                            for (step in 0..72) {
-                                val progress = step / 72f
-                                val x = w * progress
-                                val mainWave = sin(progress * tau * 1.35f + wavePhase + layer * 0.58f)
-                                val slowWave = sin(progress * tau * 0.62f - wavePhase * 0.72f + layer * 0.41f) * 0.42f
-                                val y = baseY + (mainWave + slowWave) * amplitude
-                                if (step == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                        val wave = Path()
+                        val lowerTint = Path()
+                        for (step in 0..96) {
+                            val progress = step / 96f
+                            val x = w * progress
+                            val y = h * 0.52f + sin(progress * tau * 1.18f + wavePhase) * h * 0.026f
+                            if (step == 0) {
+                                wave.moveTo(x, y)
+                                lowerTint.moveTo(0f, h)
+                                lowerTint.lineTo(0f, y)
+                            } else {
+                                wave.lineTo(x, y)
+                                lowerTint.lineTo(x, y)
                             }
-                            drawPath(
-                                path,
-                                color = Color(0xFF087DFF).copy(alpha = 0.095f * pulse),
-                                style = Stroke(width = 16f)
-                            )
-                            drawPath(
-                                path,
-                                color = Color(0xFF58B8FF).copy(alpha = 0.16f * pulse),
-                                style = Stroke(width = 2.2f)
-                            )
                         }
+                        lowerTint.lineTo(w, h)
+                        lowerTint.close()
+                        drawPath(
+                            lowerTint,
+                            color = Color(0xFF58B8FF).copy(alpha = 0.085f)
+                        )
+                        drawPath(
+                            wave,
+                            color = Color(0xFF168CFF).copy(alpha = 0.42f),
+                            style = Stroke(width = 3f)
+                        )
                     }
                     Box(Modifier.fillMaxWidth().height(2.dp).background(Color(0xFF168CFF)))
                     androidx.compose.foundation.layout.Column(
