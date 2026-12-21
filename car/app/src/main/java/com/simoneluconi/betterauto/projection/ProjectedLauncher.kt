@@ -27,6 +27,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.key
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
@@ -52,7 +53,7 @@ fun ProjectedLauncher(focus: LauncherFocus, phonePreview: Boolean = false, initi
     // Phone preview owns its own section state; never write to the process-wide bridge used by the head unit.
     var previewAudioSection by remember(phonePreview) { mutableStateOf(if (phonePreview) initialAudioSection else null) }
     var mapReady by remember { mutableStateOf(false) }
-    var splashVisible by remember { mutableStateOf(true) }
+    var splashMinimumTimeElapsed by remember { mutableStateOf(false) }
     var splashAlpha by remember { mutableFloatStateOf(0f) }
     val animatedSplashAlpha by animateFloatAsState(splashAlpha, animationSpec = tween(650), label = "alpicarSplashFadeIn")
     val lightSweep by rememberInfiniteTransition(label = "alpicarLightSweep").animateFloat(
@@ -70,8 +71,12 @@ fun ProjectedLauncher(focus: LauncherFocus, phonePreview: Boolean = false, initi
             player.setOnCompletionListener { it.release() }
             player.start()
         }
+        // Keep the opening visible for at least 3 seconds even when Mapbox finishes first.
+        // The map is prepared underneath; once both the intro and first map frame are ready,
+        // the overlay is removed immediately.
+        delay(3_000)
+        splashMinimumTimeElapsed = true
     }
-    LaunchedEffect(mapReady) { if (mapReady) splashVisible = false }
     val real by CarState.viewport.collectAsStateWithLifecycle()
     val simulated by CarState.simulatedScreen.collectAsStateWithLifecycle()
     val audioSection = if (phonePreview) previewAudioSection else CarAudioPanelBridge.section
@@ -98,7 +103,7 @@ fun ProjectedLauncher(focus: LauncherFocus, phonePreview: Boolean = false, initi
             )
 
             // ALPICar startup screen stays above the map until Mapbox reports its first loaded frame.
-            if (splashVisible && !mapReady) {
+            if (!splashMinimumTimeElapsed || !mapReady) {
                 Box(
                     Modifier.fillMaxSize().alpha(animatedSplashAlpha)
                         .background(Color(0xFF020713)),
