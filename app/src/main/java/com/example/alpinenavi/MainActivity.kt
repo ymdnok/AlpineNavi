@@ -2457,6 +2457,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             onClose = { showMenu = false },
             onSettings = { showMenu = false; showSettings = true },
             onGuidanceSettings = { showMenu = false; showGuidanceSettings = true },
+            onCarAudioSection = onCarAudioSection,
         )
     }
 
@@ -2825,12 +2826,13 @@ private fun AlpineMainMenu(
     onSettings: () -> Unit,
     onGuidanceSettings: () -> Unit,
     animateEntrance: Boolean = true,
+    onCarAudioSection: ((String) -> Unit)? = null,
 ) {
     val ctx = LocalContext.current
     // 車版も従来MENUの外部サイドバー＋独立パネル構造を使用する。
     // AUDIO source selection in ALPICar must stay within the current preview Activity.
     // phone版の表示・操作は既存分岐のまま維持する。
-    AlpineMainMenuLegacyPhone(onClose, onSettings, onGuidanceSettings, animateEntrance)
+    AlpineMainMenuLegacyPhone(onClose, onSettings, onGuidanceSettings, animateEntrance, onCarAudioSection)
     return
     val displayConfig = LocalConfiguration.current
     val displayAspect = displayConfig.screenWidthDp.toFloat() / displayConfig.screenHeightDp.coerceAtLeast(1)
@@ -3147,6 +3149,7 @@ private fun AlpineMainMenuLegacyPhone(
     onSettings: () -> Unit,
     onGuidanceSettings: () -> Unit,
     animateEntrance: Boolean = true,
+    onCarAudioSection: ((String) -> Unit)? = null,
 ) {
     val ctx = LocalContext.current
     val displayConfig = LocalConfiguration.current
