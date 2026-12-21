@@ -49,7 +49,7 @@ class LauncherPresentation(context: Context, display: Display) :
             // default focus highlight over the whole launcher, 16% white (the gray veil over phone apps, lighter
             // keyboards) until the knob moved. Our own rings show the focus
             defaultFocusHighlightEnabled = false
-            setContent { ProjectedLauncher(focus) }
+            setContent { ProjectedLauncher(focus, headUnitSession = true) }
         }
         setContentView(composeView)
         composeView.requestFocus()

@@ -52,17 +52,18 @@ import com.example.alpinenavi.NaviScreen
 
 /** ALPICar projection viewport. AUDIO is rendered by ALPICar's own surface, not Better Auto's launcher. */
 @Composable
-fun ProjectedLauncher(focus: LauncherFocus, phonePreview: Boolean = false, initialAudioSection: String? = null) {
-    // Phone preview owns its own section state; never write to the process-wide bridge used by the head unit.
+fun ProjectedLauncher(focus: LauncherFocus, phonePreview: Boolean = false, initialAudioSection: String? = null, headUnitSession: Boolean = false) {
+    // The head-unit opening is bound to this Presentation instance: a new Android Auto
+    // connection creates a new Presentation, while switching AUDIO / car screens does not.
+    // The phone preview remains its own independent session and never touches the head unit.
+    val openingEnabled = phonePreview || headUnitSession
     var previewAudioSection by remember(phonePreview) { mutableStateOf(if (phonePreview) initialAudioSection else null) }
-    var mapReady by remember(phonePreview) { mutableStateOf(false) }
+    var mapReady by remember(openingEnabled) { mutableStateOf(false) }
     // Do not even compose the map until the opening has become visible.
     // This prevents a first-frame map flash before Compose starts the splash effect.
-    var mapContentStarted by remember(phonePreview) { mutableStateOf(!phonePreview) }
-    // The opening belongs only to the phone-side ALPICar preview. The head-unit
-    // projection and the normal ALPINAVI app must not show it or wait for it.
-    var splashMinimumTimeElapsed by remember(phonePreview) { mutableStateOf(!phonePreview) }
-    var splashAlpha by remember(phonePreview) { mutableFloatStateOf(0f) }
+    var mapContentStarted by remember(openingEnabled) { mutableStateOf(!openingEnabled) }
+    var splashMinimumTimeElapsed by remember(openingEnabled) { mutableStateOf(!openingEnabled) }
+    var splashAlpha by remember(openingEnabled) { mutableFloatStateOf(0f) }
     val animatedSplashAlpha by animateFloatAsState(splashAlpha, animationSpec = tween(650), label = "alpicarSplashFadeIn")
     val wavePhase by rememberInfiniteTransition(label = "alpicarWave").animateFloat(
         initialValue = 0f, targetValue = (2.0 * PI).toFloat(),
@@ -73,16 +74,16 @@ fun ProjectedLauncher(focus: LauncherFocus, phonePreview: Boolean = false, initi
         animationSpec = infiniteRepeatable(tween(1800), repeatMode = RepeatMode.Reverse), label = "pulse"
     )
     val context = LocalContext.current
-    LaunchedEffect(phonePreview) {
-        if (!phonePreview) {
+    LaunchedEffect(openingEnabled) {
+        if (!openingEnabled) {
             splashAlpha = 0f
             mapContentStarted = true
             splashMinimumTimeElapsed = true
             return@LaunchedEffect
         }
 
-        // Fade the opening over a black base while the map is not composed yet.
-        // Wait until the opening is fully on screen before starting audio/map work.
+        // Both entry points display the opening before any map UI is composed.
+        // On the head unit this effect runs once for each new Android Auto Presentation.
         splashAlpha = 1f
         delay(650)
         MediaPlayer.create(context, com.simoneluconi.betterauto.R.raw.alpicar_startup)?.also { player ->
@@ -110,9 +111,9 @@ fun ProjectedLauncher(focus: LauncherFocus, phonePreview: Boolean = false, initi
                 .offset { IntOffset(viewport.left, viewport.top) }
                 .size(with(density) { viewport.width.toDp() }, with(density) { viewport.height.toDp() })
         ) {
-            // The phone preview starts loading only after the opening is fully visible.
-            // The head-unit projection keeps its original immediate map composition.
-            if (mapContentStarted || !phonePreview) {
+            // The phone preview and head-unit projection both start loading only after
+            // the opening is fully visible. Other uses retain immediate composition.
+            if (mapContentStarted || !openingEnabled) {
                 NaviScreen(
                     carProjection = true,
                     onMapReady = { mapReady = true },
@@ -130,10 +131,9 @@ fun ProjectedLauncher(focus: LauncherFocus, phonePreview: Boolean = false, initi
                     }
                 }
             }
-            // Only the phone preview gets this topmost opening, including launches into AUDIO.
-            // Keep it in front of CarAudioHome as well as the map so it cannot be hidden by
-            // an initially selected AUDIO section.
-            if (phonePreview && (!splashMinimumTimeElapsed || !mapReady)) {
+            // The opening is topmost for both the phone preview and the head-unit session.
+            // It remains above the map / AUDIO overlay until the minimum duration and map load finish.
+            if (openingEnabled && (!splashMinimumTimeElapsed || !mapReady)) {
                 Box(
                     Modifier.fillMaxSize().alpha(animatedSplashAlpha).zIndex(10f)
                         .background(Color(0xFF020713)),
