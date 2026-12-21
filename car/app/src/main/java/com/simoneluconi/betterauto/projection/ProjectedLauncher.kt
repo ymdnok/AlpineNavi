@@ -91,7 +91,11 @@ fun ProjectedLauncher(focus: LauncherFocus, phonePreview: Boolean = false, initi
             // AUDIO sidebar + independent panel state. Removing it here used to
             // destroy that state; returning from CarAudioHome then recreated NaviScreen
             // on the map instead of restoring the exact AUDIO menu the driver opened.
-            NaviScreen(carProjection = true, onMapReady = { mapReady = true })
+            NaviScreen(
+                carProjection = true,
+                onMapReady = { mapReady = true },
+                onCarAudioSection = if (phonePreview) ({ section: String -> previewAudioSection = section }) else null
+            )
 
             // ALPICar startup screen stays above the map until Mapbox reports its first loaded frame.
             if (splashVisible && !mapReady) {
