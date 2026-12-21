@@ -3766,7 +3766,6 @@ fun TurnMap(
     }
 }
 
-@Composable
 private const val NAVIGATION_MAP_TOP_PADDING_FRACTION = 0.30f
 
 @Composable
