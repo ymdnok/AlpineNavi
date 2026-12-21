@@ -2042,11 +2042,16 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     Box(Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.fillMaxWidth().fillMaxHeight(1f)) {
             val portraitPanelHeight = maxHeight * 0.50f
+            // 投影先の縦横比と実表示幅の両方から右パネル幅を決める。
+            // 横長ほど地図を広く、縦に近い投影ほど右パネルを少し広くする。
+            val projectionAspect = maxWidth.value / maxHeight.value.coerceAtLeast(1f)
             val responsiveCarPanelFraction = when {
-                maxWidth >= 1280.dp -> 0.34f
-                maxWidth >= 1080.dp -> 0.36f
-                maxWidth >= 900.dp -> 0.38f
-                maxWidth >= 760.dp -> 0.40f
+                projectionAspect >= 2.25f && maxWidth >= 1280.dp -> 0.31f
+                projectionAspect >= 2.10f -> 0.33f
+                projectionAspect >= 1.85f -> 0.35f
+                projectionAspect >= 1.65f && maxWidth >= 900.dp -> 0.38f
+                projectionAspect >= 1.45f -> 0.40f
+                maxWidth >= 1280.dp -> 0.41f
                 else -> 0.43f
             }
             val r = route
@@ -4048,6 +4053,15 @@ private fun CarCountdownTrafficLight(scale: Float) {
             style = Stroke(width = h * 0.045f)
         )
         val radius = housingHeight * 0.25f
+        // 信号器の下から進行方向を示す小さなグレーのガイドを伸ばす。
+        val pointer = Path().apply {
+            moveTo(size.width * 0.43f, h * 0.78f)
+            lineTo(size.width * 0.57f, h * 0.78f)
+            lineTo(size.width * 0.52f, h * 0.99f)
+            lineTo(size.width * 0.48f, h * 0.99f)
+            close()
+        }
+        drawPath(pointer, Color(0xFF808793).copy(alpha = 0.72f))
         val colors = listOf(Color(0xFF39D9D3), Color(0xFFFFD12B), Color(0xFFE83256))
         colors.forEachIndexed { index, color ->
             val x = housingLeft + housingWidth * (0.25f + index * 0.25f)
@@ -4068,6 +4082,16 @@ private fun CarCountdownDirectionArrow(modifierCode: String, color: Color, modif
         val path = Path()
         val head = Path()
         val stroke = minOf(w, h) * 0.115f
+        // 曲がる手前の道路を横方向に残し、そのまま発光する右左折矢印へ接続する。
+        val roadStart = if (left) w else 0f
+        val roadEnd = if (left) w * 0.53f else w * 0.47f
+        drawLine(
+            Color(0xFF9098A5).copy(alpha = 0.52f),
+            Offset(roadStart, h * 0.46f),
+            Offset(roadEnd, h * 0.46f),
+            strokeWidth = stroke * 0.62f,
+            cap = StrokeCap.Round
+        )
         when {
             modifierCode == "straight" || modifierCode.isBlank() -> {
                 path.moveTo(w * 0.50f, h * 0.92f)
