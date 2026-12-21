@@ -133,16 +133,11 @@
             android:exported="false"
             android:launchMode="singleTop" />
 
-        <!-- ALPINAV is the user-facing entry point. BetterAuto's connection engine stays in this APK. -->
+        <!-- Keep the linked ALPINAVI activity available internally, but ALPICar preview is the phone launcher. -->
         <activity
             android:name="com.example.alpinenavi.MainActivity"
             android:exported="true"
-            android:launchMode="singleTask">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+            android:launchMode="singleTask" />
 
         <activity
             android:name=".UsbAttachActivity"
@@ -211,8 +206,14 @@
         <activity
             android:name=".CarPreviewActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:screenOrientation="sensorLandscape"
-            android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen" />
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
 
         <!-- Notification access lets us read and control the phone's media sessions -->
         <!-- Experimental speech route: Android's accessibility audio usage, tested separately from navigation. -->
