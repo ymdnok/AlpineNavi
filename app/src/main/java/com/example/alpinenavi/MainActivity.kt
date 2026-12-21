@@ -3777,6 +3777,7 @@ private fun CarCountdownTurnPanel(
         val footerHeight = (58f * scale).dp
         val countHeight = minOf(maxHeight * 0.34f, maxWidth * 0.36f).coerceIn(72.dp, 154.dp)
         val distanceDigitHeight = minOf(maxHeight * 0.12f, maxWidth * 0.19f).coerceIn(30.dp, 58.dp)
+        val aboveCenterOffset = -(maxHeight * 0.045f)
 
         Box(
             Modifier.fillMaxSize()
@@ -3820,7 +3821,7 @@ private fun CarCountdownTurnPanel(
                 if (isCurrentJunction) {
                     Box(
                         Modifier.fillMaxWidth().align(Alignment.Center)
-                            .offset(y = (-maxHeight * 0.045f)),
+                            .offset(y = aboveCenterOffset),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -3846,7 +3847,7 @@ private fun CarCountdownTurnPanel(
                 } else {
                     Row(
                         Modifier.fillMaxWidth().align(Alignment.Center)
-                            .offset(y = (-maxHeight * 0.045f)),
+                            .offset(y = aboveCenterOffset),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
