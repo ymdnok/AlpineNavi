@@ -771,9 +771,9 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     }
     LaunchedEffect(nearbyPins) { mv?.mapboxMap?.style?.getSourceAs<GeoJsonSource>("nearby-poi")?.featureCollection(FeatureCollection.fromFeatures(nearbyPins.map { Feature.fromGeometry(it.point) })) }
     // ALPINE風に現在地を画面中央より下へ置き、進行方向の地図を広く見せる。
-    // Mapboxの表示余白だけを変え、GPS座標・位置情報そのものには触れない。
+    // カウントダウンパネルの案内中心位置にも同じ値を使用し、地図の現在地マークと縦位置を揃える。
     fun navigationMapPadding(view: MapView, rightInset: Double = 0.0): EdgeInsets =
-        EdgeInsets(view.height.toDouble() * 0.30, 0.0, 0.0, rightInset)
+        EdgeInsets(view.height.toDouble() * NAVIGATION_MAP_TOP_PADDING_FRACTION, 0.0, 0.0, rightInset)
     // 施設リスト表示中は左側地図の100dpが地上610mになる縮尺に固定する。
     var wasAuxiliaryScreenOpen by remember { mutableStateOf(false) }
     // AndroidViewの位置更新リスナーは生成時の値を捕捉するため、最新の表示状態を参照する。
@@ -3767,6 +3767,9 @@ fun TurnMap(
 }
 
 @Composable
+private const val NAVIGATION_MAP_TOP_PADDING_FRACTION = 0.30f
+
+@Composable
 private fun CarCountdownTurnPanel(
     step: Step,
     me: Point?,
@@ -3818,7 +3821,15 @@ private fun CarCountdownTurnPanel(
         val signalHeight = (42f * scale).dp
         val footerHeight = (68f * scale).dp
         val countHeight = minOf(maxHeight * 0.34f, maxWidth * 0.36f).coerceIn(72.dp, 154.dp)
-        val aboveCenterOffset = -(maxHeight * 0.045f)
+
+        // Mapboxのtop padding 30%により、地図上の現在地マークは表示領域の65%位置に来る。
+        // 見出し・レーン・信号・下部距離帯を除いた案内領域の中心を、その同じY座標へ移動。
+        val topReservedHeight = pad * 0.75f + headerHeight + (4f * scale).dp +
+            laneHeight + (if (step.turnSignal) signalHeight else (4f * scale).dp)
+        val bottomReservedHeight = footerHeight + pad * 0.75f
+        val mapCurrentPositionY = maxHeight * ((1f + NAVIGATION_MAP_TOP_PADDING_FRACTION) / 2f)
+        val guidanceAreaCenterY = (topReservedHeight + (maxHeight - bottomReservedHeight)) / 2f
+        val guidanceCenterOffset = mapCurrentPositionY - guidanceAreaCenterY
 
         Box(
             Modifier.fillMaxSize()
@@ -3861,12 +3872,12 @@ private fun CarCountdownTurnPanel(
                 CarCountdownDirectionArrow(
                     step.modifier,
                     guideColor,
-                    Modifier.fillMaxSize().offset(y = aboveCenterOffset)
+                    Modifier.fillMaxSize().offset(y = guidanceCenterOffset)
                 )
 
                 Row(
                     Modifier.fillMaxWidth().align(Alignment.Center)
-                        .offset(y = aboveCenterOffset),
+                        .offset(y = guidanceCenterOffset),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
