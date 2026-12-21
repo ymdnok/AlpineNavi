@@ -511,10 +511,10 @@ private suspend fun fetchRouteRaw(
         val prevAll = if (i > 0) ixs[i - 1].drop(1) else emptyList()
         val prevCorners = prevAll.filter { it.hasCrossRoad }
         val turnSig = ixs[i].firstOrNull()?.signal == true
-        // ターン地点のレーンは、進入側ステップ末尾のintersectionを優先。
-        // Mapboxの応答差でそちらに無い場合だけ、退出側ステップ先頭を参照する。
-        val turnLaneGuidance = ixs.getOrNull(i - 1)?.lastOrNull()?.laneGuidance
-            .orEmpty().ifEmpty { ixs[i].firstOrNull()?.laneGuidance.orEmpty() }
+        // MapboxのStep.intersections先頭はそのStepの開始交差点(直前のマヌーバ地点)。
+        // ここに付くlanesを優先し、欠けている応答では進入側Step末尾を補助参照する。
+        val turnLaneGuidance = ixs[i].firstOrNull()?.laneGuidance
+            .orEmpty().ifEmpty { ixs.getOrNull(i - 1)?.lastOrNull()?.laneGuidance.orEmpty() }
         val leg = stepObjs[i].first
         val viaName = vias.getOrNull(leg)?.second ?: ""
         Step(
