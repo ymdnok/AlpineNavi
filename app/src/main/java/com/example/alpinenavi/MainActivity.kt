@@ -4113,6 +4113,7 @@ private fun SevenSegmentNumber(
                     val color = if (on) fillColor else inactiveColor
                     if (color.alpha > 0f) {
                         if (on && borderColor != null) {
+                            drawRoundRect(fillColor, rect.topLeft, rect.size, radius)
                             drawRoundRect(
                                 borderColor,
                                 rect.topLeft,
@@ -4120,7 +4121,6 @@ private fun SevenSegmentNumber(
                                 radius,
                                 style = Stroke(width = thickness * 0.36f)
                             )
-                            drawRoundRect(fillColor, rect.topLeft, rect.size, radius)
                         } else {
                             drawRoundRect(color, rect.topLeft, rect.size, radius)
                         }
