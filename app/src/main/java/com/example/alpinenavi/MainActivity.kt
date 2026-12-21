@@ -1421,12 +1421,13 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     }
 
     val currentRouteStep = route?.steps?.getOrNull(stepIdx)
+    val routeStepsForCountdown = route?.steps.orEmpty()
     // 車版はstepIdxの直後にcontinue/new-name等が挟まっていても、次の右左折地点を先読みする。
     val carCountdownTargetStepIndex = if (
         carPackageCountdownUi && currentRouteStep?.highway != true
     ) {
-        route?.steps?.indices?.firstOrNull { index ->
-            index >= stepIdx && route.steps[index].let { isTurn(it) && !it.highway }
+        routeStepsForCountdown.indices.firstOrNull { index ->
+            index >= stepIdx && routeStepsForCountdown[index].let { isTurn(it) && !it.highway }
         }
     } else null
     val panelStepIndex = if (
