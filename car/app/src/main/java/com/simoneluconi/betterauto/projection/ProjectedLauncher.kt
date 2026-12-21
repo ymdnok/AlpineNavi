@@ -9,8 +9,10 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import kotlin.math.PI
+import kotlin.math.sin
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -59,9 +61,9 @@ fun ProjectedLauncher(focus: LauncherFocus, phonePreview: Boolean = false, initi
     var splashMinimumTimeElapsed by remember(phonePreview) { mutableStateOf(!phonePreview) }
     var splashAlpha by remember { mutableFloatStateOf(0f) }
     val animatedSplashAlpha by animateFloatAsState(splashAlpha, animationSpec = tween(650), label = "alpicarSplashFadeIn")
-    val lightSweep by rememberInfiniteTransition(label = "alpicarLightSweep").animateFloat(
-        initialValue = -0.35f, targetValue = 1.35f,
-        animationSpec = infiniteRepeatable(tween(4200), repeatMode = RepeatMode.Restart), label = "lightSweep"
+    val wavePhase by rememberInfiniteTransition(label = "alpicarWave").animateFloat(
+        initialValue = 0f, targetValue = (2.0 * PI).toFloat(),
+        animationSpec = infiniteRepeatable(tween(6_800), repeatMode = RepeatMode.Restart), label = "wavePhase"
     )
     val pulse by rememberInfiniteTransition(label = "alpicarPulse").animateFloat(
         initialValue = 0.25f, targetValue = 0.8f,
@@ -132,13 +134,33 @@ fun ProjectedLauncher(focus: LauncherFocus, phonePreview: Boolean = false, initi
                     Canvas(Modifier.fillMaxSize()) {
                         val w = size.width
                         val h = size.height
-                        val x = w * lightSweep
                         drawCircle(Color(0xFF0756A8).copy(alpha = 0.12f * pulse), radius = w * 0.42f, center = Offset(w * 0.78f, h * 0.45f))
-                        drawLine(Color(0xFF087DFF).copy(alpha = 0.42f * pulse), Offset(x, h * 0.08f), Offset(x + w * 0.28f, h * 0.92f), strokeWidth = 5f, cap = StrokeCap.Round)
-                        drawLine(Color(0xFF58B8FF).copy(alpha = 0.2f), Offset(x - w * 0.08f, h * 0.08f), Offset(x + w * 0.20f, h * 0.92f), strokeWidth = 18f, cap = StrokeCap.Round)
-                        for (i in 0..5) {
-                            val yy = h * (0.18f + i * 0.13f)
-                            drawLine(Color(0xFF1D8FFF).copy(alpha = 0.10f * pulse), Offset(0f, yy), Offset(w, yy - h * 0.08f), strokeWidth = 1.5f)
+
+                        // Soft blue ribbons travel across the opening like slow rolling waves.
+                        // Keep the existing navy/blue palette; only the motion changes.
+                        val tau = (2.0 * PI).toFloat()
+                        for (layer in 0..5) {
+                            val baseY = h * (0.10f + layer * 0.155f)
+                            val amplitude = h * (0.020f + (layer % 3) * 0.006f)
+                            val path = Path()
+                            for (step in 0..72) {
+                                val progress = step / 72f
+                                val x = w * progress
+                                val mainWave = sin(progress * tau * 1.35f + wavePhase + layer * 0.58f)
+                                val slowWave = sin(progress * tau * 0.62f - wavePhase * 0.72f + layer * 0.41f) * 0.42f
+                                val y = baseY + (mainWave + slowWave) * amplitude
+                                if (step == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                            }
+                            drawPath(
+                                path,
+                                color = Color(0xFF087DFF).copy(alpha = 0.095f * pulse),
+                                style = Stroke(width = 16f)
+                            )
+                            drawPath(
+                                path,
+                                color = Color(0xFF58B8FF).copy(alpha = 0.16f * pulse),
+                                style = Stroke(width = 2.2f)
+                            )
                         }
                     }
                     Box(Modifier.fillMaxWidth().height(2.dp).background(Color(0xFF168CFF)))
