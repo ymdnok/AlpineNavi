@@ -932,7 +932,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
         mv?.mapboxMap?.style?.getSourceAs<GeoJsonSource>("route")?.geometry(LineString.fromLngLats(pts))
     }
     fun resetRouteState(resetFollow: Boolean = true) {
-        stepIdx = 0; if (resetFollow) follow = true; dismissedIdx = -1; arrivedVia = 0; showDest = false
+        stepIdx = 0; if (resetFollow) follow = true; dismissedIdx = -1; countdownPanelStartedStep = -1; arrivedVia = 0; showDest = false
         hwPage = 0; minD = Float.MAX_VALUE; spoken.clear(); routeIdx = 0; offSince = 0L
         landmarks.clear(); lmAsked.clear()
     }
@@ -1422,7 +1422,6 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
 
     val pNext = route?.steps?.getOrNull(stepIdx)
     val pD = if (pNext != null && me != null) dist(me!!, pNext.loc) else Float.MAX_VALUE
-    val pRemain = pNext?.interAlongs?.count { it > myAlong }?.plus(1) ?: Int.MAX_VALUE
     val pRemainingJunctions = pNext?.countdownIntersectionCount(myAlong) ?: Int.MAX_VALUE
     LaunchedEffect(stepIdx, pRemainingJunctions, route, carPackageCountdownUi) {
         if (carPackageCountdownUi && pNext != null && isTurn(pNext) && pRemainingJunctions in 1..3) {
@@ -1434,7 +1433,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     val carCountdownPanelReady = carPackageCountdownUi && pNext != null && isTurn(pNext) &&
         (pRemainingJunctions in 1..3 || countdownPanelStartedStep == stepIdx)
     val navPanelShow = route != null && pNext != null &&
-        (pNext.highway || (isTurn(pNext) && if (carPackageCountdownUi) carCountdownPanelReady else pD <= 300f)) &&
+        (pNext.highway || (isTurn(pNext) && (if (carPackageCountdownUi) carCountdownPanelReady else pD <= 300f))) &&
         dismissedIdx != stepIdx
     // 高速道路区間を走行中かどうかも、縦画面の上下分割判定に含める。
     val portraitHighwayModeActive = route?.steps?.filter { it.highway }?.let { highway ->
@@ -4033,7 +4032,6 @@ private fun CarCountdownDirectionArrow(modifierCode: String, color: Color, modif
     Canvas(modifier) {
         val w = size.width
         val h = size.height
-        val right = modifierCode.contains("right")
         val left = modifierCode.contains("left")
         val path = Path()
         val head = Path()
