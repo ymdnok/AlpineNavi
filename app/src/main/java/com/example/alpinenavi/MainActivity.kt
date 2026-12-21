@@ -1196,11 +1196,10 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 val outgoingIndex = (r.cum.indexOfFirst { it >= expectedAlong }
                     .takeIf { it >= 0 } ?: (r.pts.lastIndex - 1)).coerceIn(0, r.pts.lastIndex - 1)
                 val outgoingBearing = bearingDeg(r.pts[outgoingIndex], r.pts[outgoingIndex + 1])
-                val headingConfirmed = if (heading >= 0.0) {
-                    angDiff(heading, outgoingBearing) <= 65.0
-                } else {
+                val headingConfirmed = (heading >= 0.0 && angDiff(heading, outgoingBearing) <= 65.0) ||
+                    // 低速時などでGPSの方位が曲がる前の値に残っても、曲がった後のルート進捗が
+                    // 35m以上進んでいれば通過完了として扱い、右パネルを残し続けない。
                     myAlong >= s.along + 35.0
-                }
                 // 交差点の手前では進めず、通過後にルート進行量と曲がった先の向きが
                 // GPS/デモ走行の両方で一致したときだけ次の案内へ進む。
                 myAlong >= requiredAlong && dd >= 12f && headingConfirmed
