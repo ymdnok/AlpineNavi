@@ -3816,93 +3816,94 @@ private fun CarCountdownTurnPanel(
             }
 
             Box(Modifier.fillMaxWidth().weight(1f)) {
-                CarCountdownDirectionArrow(step.modifier, guideColor, Modifier.fillMaxSize())
+                CarCountdownDirectionArrow(
+                    step.modifier,
+                    guideColor,
+                    Modifier.fillMaxSize().offset(y = aboveCenterOffset)
+                )
 
-                if (isCurrentJunction) {
-                    Box(
-                        Modifier.fillMaxWidth().align(Alignment.Center)
-                            .offset(y = aboveCenterOffset),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            countdownLabel,
-                            color = guideColor,
-                            style = androidx.compose.ui.text.TextStyle(
-                                drawStyle = Stroke(width = 4.5f * scale)
-                            ),
-                            fontSize = (53f * scale).sp,
-                            fontWeight = FontWeight.Black,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                        Text(
-                            countdownLabel,
-                            color = Color(0xFFFFF8EE),
-                            fontSize = (53f * scale).sp,
-                            fontWeight = FontWeight.Black,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                } else {
-                    Row(
-                        Modifier.fillMaxWidth().align(Alignment.Center)
-                            .offset(y = aboveCenterOffset),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        if (countdownLabel == "次") {
+                Row(
+                    Modifier.fillMaxWidth().align(Alignment.Center)
+                        .offset(y = aboveCenterOffset),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        if (isCurrentJunction) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text(
-                                    "次",
+                                    countdownLabel,
                                     color = guideColor,
-                                    style = androidx.compose.ui.text.TextStyle(drawStyle = Stroke(width = 4.2f * scale)),
-                                    fontSize = (88f * scale).sp,
-                                    fontWeight = FontWeight.Black
+                                    style = androidx.compose.ui.text.TextStyle(
+                                        drawStyle = Stroke(width = 4.5f * scale)
+                                    ),
+                                    fontSize = (53f * scale).sp,
+                                    fontWeight = FontWeight.Black,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                                 Text(
-                                    "次",
-                                    color = Color(0xFFFFF9F0),
-                                    fontSize = (88f * scale).sp,
-                                    fontWeight = FontWeight.Black
+                                    countdownLabel,
+                                    color = Color(0xFFFFF8EE),
+                                    fontSize = (53f * scale).sp,
+                                    fontWeight = FontWeight.Black,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
-                            Text(
-                                "の$junctionWord",
-                                color = Color(0xFFE0D9D1),
-                                fontSize = (25f * scale).sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(start = (2f * scale).dp, top = (18f * scale).dp),
-                                maxLines = 1,
-                                softWrap = false
-                            )
                         } else {
-                            SevenSegmentNumber(
-                                countdownLabel,
-                                height = countHeight,
-                                fillColor = Color(0xFFF5F7ED),
-                                borderColor = guideColor,
-                                inactiveColor = Color.Transparent
-                            )
-                            Text(
-                                "個目の$junctionWord",
-                                color = Color(0xFFE0D9D1),
-                                fontSize = (24f * scale).sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(start = (8f * scale).dp, top = (18f * scale).dp),
-                                maxLines = 1,
-                                softWrap = false
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (countdownLabel == "次") {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            "次",
+                                            color = guideColor,
+                                            style = androidx.compose.ui.text.TextStyle(drawStyle = Stroke(width = 4.2f * scale)),
+                                            fontSize = (88f * scale).sp,
+                                            fontWeight = FontWeight.Black
+                                        )
+                                        Text(
+                                            "次",
+                                            color = Color(0xFFFFF9F0),
+                                            fontSize = (88f * scale).sp,
+                                            fontWeight = FontWeight.Black
+                                        )
+                                    }
+                                    Text(
+                                        "の$junctionWord",
+                                        color = Color(0xFFE0D9D1),
+                                        fontSize = (25f * scale).sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(start = (2f * scale).dp, top = (18f * scale).dp),
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                } else {
+                                    SevenSegmentNumber(
+                                        countdownLabel,
+                                        height = countHeight,
+                                        fillColor = Color(0xFFF5F7ED),
+                                        borderColor = guideColor,
+                                        inactiveColor = Color.Transparent
+                                    )
+                                    Text(
+                                        "個目の$junctionWord",
+                                        color = Color(0xFFE0D9D1),
+                                        fontSize = (24f * scale).sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(start = (8f * scale).dp, top = (18f * scale).dp),
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
                         }
                     }
+                    CarCountdownCancelBubble(
+                        scale = scale,
+                        onClick = onCancel,
+                        modifier = Modifier.padding(end = (3f * scale).dp, top = (18f * scale).dp)
+                    )
                 }
-
-                CarCountdownCancelBubble(
-                    scale = scale,
-                    onClick = onCancel,
-                    modifier = Modifier.align(Alignment.BottomEnd)
-                        .padding(end = (7f * scale).dp, bottom = (16f * scale).dp)
-                )
             }
 
             if (!isCurrentJunction) {
@@ -4010,19 +4011,50 @@ private fun CarCountdownRoadSigns(modifierCode: String, scale: Float) {
 
 @Composable
 private fun CarCountdownTrafficLight(scale: Float) {
-    Canvas(Modifier.width((128f * scale).dp).height((36f * scale).dp)) {
+    Canvas(Modifier.fillMaxWidth().height((48f * scale).dp)) {
         val h = size.height
-        drawRoundRect(Color(0xFF111A29), Offset(0f, h * 0.08f), androidx.compose.ui.geometry.Size(size.width, h * 0.84f),
-            androidx.compose.ui.geometry.CornerRadius(h * 0.42f))
-        drawRoundRect(Color(0xFF9AA8B6), Offset(0f, h * 0.08f), androidx.compose.ui.geometry.Size(size.width, h * 0.84f),
-            androidx.compose.ui.geometry.CornerRadius(h * 0.42f), style = Stroke(width = h * 0.06f))
-        val radius = h * 0.25f
+        val centerX = size.width * 0.5f
+        val housingWidth = (128f * scale).dp.toPx()
+        val housingHeight = h * 0.72f
+        val housingLeft = centerX - housingWidth * 0.5f
+        // 信号機の下に、動画と同じ交差点の支柱と左側へ伸びる道路ライン。
+        val roadY = h * 0.78f
+        drawLine(
+            Color(0xFF737984).copy(alpha = 0.58f),
+            Offset(0f, roadY),
+            Offset(centerX, roadY),
+            strokeWidth = h * 0.12f,
+            cap = StrokeCap.Square
+        )
+        val support = Path().apply {
+            moveTo(centerX - housingWidth * 0.15f, roadY)
+            lineTo(centerX, h)
+            lineTo(centerX + housingWidth * 0.15f, roadY)
+            close()
+        }
+        drawPath(support, Color(0xFF737984).copy(alpha = 0.72f))
+        val housingTop = h * 0.02f
+        drawRoundRect(
+            Color(0xFF111A29),
+            Offset(housingLeft, housingTop),
+            androidx.compose.ui.geometry.Size(housingWidth, housingHeight),
+            androidx.compose.ui.geometry.CornerRadius(housingHeight * 0.42f)
+        )
+        drawRoundRect(
+            Color(0xFF9AA8B6),
+            Offset(housingLeft, housingTop),
+            androidx.compose.ui.geometry.Size(housingWidth, housingHeight),
+            androidx.compose.ui.geometry.CornerRadius(housingHeight * 0.42f),
+            style = Stroke(width = h * 0.045f)
+        )
+        val radius = housingHeight * 0.25f
         val colors = listOf(Color(0xFF39D9D3), Color(0xFFFFD12B), Color(0xFFE83256))
         colors.forEachIndexed { index, color ->
-            val x = size.width * (0.25f + index * 0.25f)
-            drawCircle(color.copy(alpha = 0.28f), radius * 1.5f, Offset(x, h * 0.50f))
-            drawCircle(color, radius, Offset(x, h * 0.50f))
-            drawCircle(Color.White.copy(alpha = 0.35f), radius * 0.28f, Offset(x - radius * 0.24f, h * 0.50f - radius * 0.24f))
+            val x = housingLeft + housingWidth * (0.25f + index * 0.25f)
+            val y = housingTop + housingHeight * 0.50f
+            drawCircle(color.copy(alpha = 0.28f), radius * 1.5f, Offset(x, y))
+            drawCircle(color, radius, Offset(x, y))
+            drawCircle(Color.White.copy(alpha = 0.35f), radius * 0.28f, Offset(x - radius * 0.24f, y - radius * 0.24f))
         }
     }
 }
@@ -4135,17 +4167,41 @@ private fun SevenSegmentNumber(
 private fun CarCountdownCancelBubble(scale: Float, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
         modifier
-            .clickable { Sfx.play(Sfx.CLICK); onClick() }
-            .background(Color(0xAA08172A), RoundedCornerShape(6.dp))
-            .border(1.4.dp * scale, Color(0xFF167DFF), RoundedCornerShape(6.dp))
-            .padding(horizontal = (8f * scale).dp, vertical = (4f * scale).dp)
+            .width((94f * scale).dp)
+            .height((43f * scale).dp)
+            .clickable { Sfx.play(Sfx.CLICK); onClick() },
+        contentAlignment = Alignment.Center
     ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val radius = h * 0.19f
+            val bubble = Path().apply {
+                moveTo(radius, 0f)
+                lineTo(w - radius, 0f)
+                quadraticTo(w, 0f, w, radius)
+                lineTo(w, h * 0.57f)
+                quadraticTo(w, h * 0.76f, w - radius, h * 0.76f)
+                lineTo(w * 0.84f, h * 0.76f)
+                lineTo(w * 0.91f, h * 0.98f)
+                lineTo(w * 0.66f, h * 0.76f)
+                lineTo(radius, h * 0.76f)
+                quadraticTo(0f, h * 0.76f, 0f, h * 0.76f - radius)
+                lineTo(0f, radius)
+                quadraticTo(0f, 0f, radius, 0f)
+                close()
+            }
+            drawPath(bubble, Color(0xCC08172A))
+            drawPath(bubble, Color(0xFF167DFF), style = Stroke(width = 1.6f * scale))
+        }
         Text(
             "キャンセル",
             color = Color(0xFF55B7FF),
             fontSize = (15f * scale).sp,
             fontWeight = FontWeight.Medium,
-            maxLines = 1
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.padding(bottom = (5f * scale).dp)
         )
     }
 }
