@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -53,7 +54,9 @@ fun ProjectedLauncher(focus: LauncherFocus, phonePreview: Boolean = false, initi
     // Phone preview owns its own section state; never write to the process-wide bridge used by the head unit.
     var previewAudioSection by remember(phonePreview) { mutableStateOf(if (phonePreview) initialAudioSection else null) }
     var mapReady by remember { mutableStateOf(false) }
-    var splashMinimumTimeElapsed by remember { mutableStateOf(false) }
+    // The opening belongs only to the phone-side ALPICar preview. The head-unit
+    // projection and the normal ALPINAVI app must not show it or wait for it.
+    var splashMinimumTimeElapsed by remember(phonePreview) { mutableStateOf(!phonePreview) }
     var splashAlpha by remember { mutableFloatStateOf(0f) }
     val animatedSplashAlpha by animateFloatAsState(splashAlpha, animationSpec = tween(650), label = "alpicarSplashFadeIn")
     val lightSweep by rememberInfiniteTransition(label = "alpicarLightSweep").animateFloat(
@@ -65,16 +68,21 @@ fun ProjectedLauncher(focus: LauncherFocus, phonePreview: Boolean = false, initi
         animationSpec = infiniteRepeatable(tween(1800), repeatMode = RepeatMode.Reverse), label = "pulse"
     )
     val context = LocalContext.current
-    LaunchedEffect(Unit) {
+    LaunchedEffect(phonePreview) {
+        if (!phonePreview) {
+            splashAlpha = 0f
+            splashMinimumTimeElapsed = true
+            return@LaunchedEffect
+        }
         splashAlpha = 1f
         MediaPlayer.create(context, com.example.alpinenavi.R.raw.snd_menu)?.also { player ->
             player.setOnCompletionListener { it.release() }
             player.start()
         }
-        // Keep the opening visible for at least 3 seconds even when Mapbox finishes first.
-        // The map is prepared underneath; once both the intro and first map frame are ready,
-        // the overlay is removed immediately.
-        delay(3_000)
+        // In the phone-only preview, keep the opening visible for about 7 seconds.
+        // NaviScreen keeps loading the map underneath; after 7 seconds the first
+        // loaded map frame is revealed immediately (or as soon as it becomes ready).
+        delay(7_000)
         splashMinimumTimeElapsed = true
     }
     val real by CarState.viewport.collectAsStateWithLifecycle()
@@ -102,10 +110,23 @@ fun ProjectedLauncher(focus: LauncherFocus, phonePreview: Boolean = false, initi
                 onCarAudioSection = if (phonePreview) ({ section: String -> previewAudioSection = section }) else null
             )
 
-            // ALPICar startup screen stays above the map until Mapbox reports its first loaded frame.
-            if (!splashMinimumTimeElapsed || !mapReady) {
+            // Draw the selected ALPICar feature over the still-mounted navigation UI.
+            // When ↩ clears CarAudioPanelBridge.section, this overlay disappears and
+            // the original AUDIO sidebar + independent panel is revealed unchanged.
+            if (audioSection != null) {
+                key(audioSection) {
+                    CarAudioHome(
+                        onNavi = closeAudio,
+                        initialSection = audioSection
+                    )
+                }
+            }
+            // Only the phone preview gets this topmost opening, including launches into AUDIO.
+            // Keep it in front of CarAudioHome as well as the map so it cannot be hidden by
+            // an initially selected AUDIO section.
+            if (phonePreview && (!splashMinimumTimeElapsed || !mapReady)) {
                 Box(
-                    Modifier.fillMaxSize().alpha(animatedSplashAlpha)
+                    Modifier.fillMaxSize().alpha(animatedSplashAlpha).zIndex(10f)
                         .background(Color(0xFF020713)),
                 ) {
                     Canvas(Modifier.fillMaxSize()) {
@@ -133,17 +154,6 @@ fun ProjectedLauncher(focus: LauncherFocus, phonePreview: Boolean = false, initi
                         BasicText("運転者は、走行中に画面を注視しないでください。\n前方の安全を優先してください。", style = TextStyle(color = Color(0xFFE8EDF7), fontSize = 19.sp, textAlign = TextAlign.Center), modifier = Modifier.padding(top = 22.dp))
                         BasicText("ALPINE ELECTRONICS, INC.", style = TextStyle(color = Color.White, fontSize = 16.sp, letterSpacing = 2.sp), modifier = Modifier.padding(top = 48.dp))
                     }
-                }
-            }
-            // Draw the selected ALPICar feature over the still-mounted navigation UI.
-            // When ↩ clears CarAudioPanelBridge.section, this overlay disappears and
-            // the original AUDIO sidebar + independent panel is revealed unchanged.
-            if (audioSection != null) {
-                key(audioSection) {
-                    CarAudioHome(
-                        onNavi = closeAudio,
-                        initialSection = audioSection
-                    )
                 }
             }
         }
