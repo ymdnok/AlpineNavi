@@ -16,7 +16,15 @@ data class Step(
     val label: String = "", val exits: String = "", val along: Double = 0.0, val leg: Int = 0,
     val interAlongs: List<Double> = emptyList(),
     val signalAlongs: List<Double> = emptyList(),
-    val cornerAlongs: List<Double> = emptyList()
+    val cornerAlongs: List<Double> = emptyList(),
+    val laneGuidance: List<RouteLane> = emptyList()
+)
+
+data class RouteLane(
+    val indications: List<String>,
+    val valid: Boolean,
+    val active: Boolean?,
+    val validIndication: String?
 )
 
 // 音声案内と右パネルで同じ交差点列を参照する。
@@ -308,7 +316,15 @@ suspend fun searchNearbyDestinations(categoryId: String, near: Point, token: Str
     }
 }
 
-private class Ix(val loc: Point, val signal: Boolean, val tunnel: Boolean, val lanes: Int = 0, val motorway: Boolean = false, val hasCrossRoad: Boolean = false)
+private class Ix(
+    val loc: Point,
+    val signal: Boolean,
+    val tunnel: Boolean,
+    val lanes: Int = 0,
+    val motorway: Boolean = false,
+    val hasCrossRoad: Boolean = false,
+    val laneGuidance: List<RouteLane> = emptyList()
+)
 
 private class RoutePointIndex(private val pts: List<Point>) {
     private val cellSize = 0.002
@@ -448,8 +464,32 @@ private suspend fun fetchRouteRaw(
             val hasCrossRoad = entry != null && (0 until entry.length()).any { roadIndex ->
                 entry.optBoolean(roadIndex, false) && roadIndex != inIndex && roadIndex != outIndex
             }
-            Ix(Point.fromLngLat(l.getDouble(0), l.getDouble(1)), o.optBoolean("traffic_signal", false), tun,
-                o.optJSONArray("lanes")?.length() ?: 0, mot, hasCrossRoad)
+            // Mapbox Directions の intersection.lanes は道路上の左→右順。
+            // valid はルートを進めるレーン、active は特に推奨されるレーンを示す。
+            val laneArray = o.optJSONArray("lanes")
+            val laneGuidance = if (laneArray == null) emptyList() else List(laneArray.length()) { laneIndex ->
+                val lane = laneArray.getJSONObject(laneIndex)
+                val indications = lane.optJSONArray("indications")?.let { array ->
+                    List(array.length()) { array.optString(it).trim() }.filter { it.isNotBlank() && it != "none" }
+                }.orEmpty()
+                val active = if (lane.has("active") && !lane.isNull("active")) lane.optBoolean("active") else null
+                val validIndication = lane.optString("valid_indication").trim().takeIf { it.isNotBlank() }
+                RouteLane(
+                    indications = indications,
+                    valid = lane.optBoolean("valid", false),
+                    active = active,
+                    validIndication = validIndication
+                )
+            }
+            Ix(
+                Point.fromLngLat(l.getDouble(0), l.getDouble(1)),
+                o.optBoolean("traffic_signal", false),
+                tun,
+                laneArray?.length() ?: 0,
+                mot,
+                hasCrossRoad,
+                laneGuidance
+            )
         }
     }
 
@@ -471,6 +511,10 @@ private suspend fun fetchRouteRaw(
         val prevAll = if (i > 0) ixs[i - 1].drop(1) else emptyList()
         val prevCorners = prevAll.filter { it.hasCrossRoad }
         val turnSig = ixs[i].firstOrNull()?.signal == true
+        // ターン地点のレーンは、進入側ステップ末尾のintersectionを優先。
+        // Mapboxの応答差でそちらに無い場合だけ、退出側ステップ先頭を参照する。
+        val turnLaneGuidance = ixs.getOrNull(i - 1)?.lastOrNull()?.laneGuidance
+            .orEmpty().ifEmpty { ixs[i].firstOrNull()?.laneGuidance.orEmpty() }
         val leg = stepObjs[i].first
         val viaName = vias.getOrNull(leg)?.second ?: ""
         Step(
@@ -487,7 +531,8 @@ private suspend fun fetchRouteRaw(
             along = cum[pointIndex.nearest(Point.fromLngLat(l.getDouble(0), l.getDouble(1)))],
             interAlongs = prevCorners.map { cum[pointIndex.nearest(it.loc)] },
             signalAlongs = prevAll.filter { it.signal }.map { cum[pointIndex.nearest(it.loc)] },
-            cornerAlongs = prevCorners.map { cum[pointIndex.nearest(it.loc)] }
+            cornerAlongs = prevCorners.map { cum[pointIndex.nearest(it.loc)] },
+            laneGuidance = turnLaneGuidance
         )
     }
 
