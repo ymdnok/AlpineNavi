@@ -4024,13 +4024,6 @@ private fun CarCountdownTrafficLight(scale: Float) {
         val housingLeft = centerX - housingWidth * 0.5f
         // 信号機の下に、動画と同じ交差点の支柱と左側へ伸びる道路ライン。
         val roadY = h * 0.78f
-        drawLine(
-            Color(0xFF737984).copy(alpha = 0.58f),
-            Offset(0f, roadY),
-            Offset(centerX, roadY),
-            strokeWidth = h * 0.12f,
-            cap = StrokeCap.Square
-        )
         val support = Path().apply {
             moveTo(centerX - housingWidth * 0.15f, roadY)
             lineTo(centerX, h)
@@ -4053,15 +4046,6 @@ private fun CarCountdownTrafficLight(scale: Float) {
             style = Stroke(width = h * 0.045f)
         )
         val radius = housingHeight * 0.25f
-        // 信号器の下から進行方向を示す小さなグレーのガイドを伸ばす。
-        val pointer = Path().apply {
-            moveTo(size.width * 0.43f, h * 0.78f)
-            lineTo(size.width * 0.57f, h * 0.78f)
-            lineTo(size.width * 0.52f, h * 0.99f)
-            lineTo(size.width * 0.48f, h * 0.99f)
-            close()
-        }
-        drawPath(pointer, Color(0xFF808793).copy(alpha = 0.72f))
         val colors = listOf(Color(0xFF39D9D3), Color(0xFFFFD12B), Color(0xFFE83256))
         colors.forEachIndexed { index, color ->
             val x = housingLeft + housingWidth * (0.25f + index * 0.25f)
@@ -4085,38 +4069,39 @@ private fun CarCountdownDirectionArrow(modifierCode: String, color: Color, modif
         // 曲がる手前の道路を横方向に残し、そのまま発光する右左折矢印へ接続する。
         val roadStart = if (left) w else 0f
         val roadEnd = if (left) w * 0.53f else w * 0.47f
+        val roadY = h * 0.16f
         drawLine(
             Color(0xFF9098A5).copy(alpha = 0.52f),
-            Offset(roadStart, h * 0.46f),
-            Offset(roadEnd, h * 0.46f),
+            Offset(roadStart, roadY),
+            Offset(roadEnd, roadY),
             strokeWidth = stroke * 0.62f,
             cap = StrokeCap.Round
         )
         when {
             modifierCode == "straight" || modifierCode.isBlank() -> {
-                path.moveTo(w * 0.50f, h * 0.92f)
-                path.lineTo(w * 0.50f, h * 0.40f)
-                head.moveTo(w * 0.50f, h * 0.18f)
-                head.lineTo(w * 0.29f, h * 0.43f)
-                head.lineTo(w * 0.71f, h * 0.43f)
+                path.moveTo(w * 0.50f, h * 0.94f)
+                path.lineTo(w * 0.50f, h * 0.34f)
+                head.moveTo(w * 0.50f, h * 0.08f)
+                head.lineTo(w * 0.29f, h * 0.32f)
+                head.lineTo(w * 0.71f, h * 0.32f)
                 head.close()
             }
             left -> {
                 path.moveTo(w * 0.78f, h * 0.94f)
-                path.cubicTo(w * 0.78f, h * 0.69f, w * 0.70f, h * 0.46f, w * 0.51f, h * 0.46f)
-                path.lineTo(w * 0.27f, h * 0.46f)
-                head.moveTo(w * 0.08f, h * 0.46f)
-                head.lineTo(w * 0.29f, h * 0.25f)
-                head.lineTo(w * 0.29f, h * 0.67f)
+                path.cubicTo(w * 0.78f, h * 0.66f, w * 0.70f, h * 0.16f, w * 0.51f, h * 0.16f)
+                path.lineTo(w * 0.27f, h * 0.16f)
+                head.moveTo(w * 0.08f, h * 0.16f)
+                head.lineTo(w * 0.29f, h * 0.00f)
+                head.lineTo(w * 0.29f, h * 0.32f)
                 head.close()
             }
             else -> {
                 path.moveTo(w * 0.22f, h * 0.94f)
-                path.cubicTo(w * 0.22f, h * 0.69f, w * 0.30f, h * 0.46f, w * 0.49f, h * 0.46f)
-                path.lineTo(w * 0.73f, h * 0.46f)
-                head.moveTo(w * 0.92f, h * 0.46f)
-                head.lineTo(w * 0.71f, h * 0.25f)
-                head.lineTo(w * 0.71f, h * 0.67f)
+                path.cubicTo(w * 0.22f, h * 0.66f, w * 0.30f, h * 0.16f, w * 0.49f, h * 0.16f)
+                path.lineTo(w * 0.73f, h * 0.16f)
+                head.moveTo(w * 0.92f, h * 0.16f)
+                head.lineTo(w * 0.71f, h * 0.00f)
+                head.lineTo(w * 0.71f, h * 0.32f)
                 head.close()
             }
         }
