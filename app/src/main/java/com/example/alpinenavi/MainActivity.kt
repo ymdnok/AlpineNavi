@@ -459,7 +459,7 @@ private fun SearchMenuIcon(label: String, carHeadUnitDisplay: Boolean = false) {
 }
 
 @Composable
-fun NaviScreen(carProjection: Boolean = false, onMapReady: (() -> Unit)? = null) {
+fun NaviScreen(carProjection: Boolean = false, onMapReady: (() -> Unit)? = null, onCarAudioSection: ((String) -> Unit)? = null) {
     val cfg = LocalConfiguration.current
     val base = LocalDensity.current
     // ATOTO等の9〜11インチ横長カーナビは、スマホより低いdp幅で報告される機種がある。
@@ -480,13 +480,13 @@ fun NaviScreen(carProjection: Boolean = false, onMapReady: (() -> Unit)? = null)
         else -> 1f
     }
     CompositionLocalProvider(LocalDensity provides Density(base.density * k, base.fontScale)) {
-        NaviScreenInner(carProjection = carProjection, onMapReady = onMapReady)
+        NaviScreenInner(carProjection = carProjection, onMapReady = onMapReady, onCarAudioSection = onCarAudioSection)
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = null) {
+fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = null, onCarAudioSection: ((String) -> Unit)? = null) {
     val displayConfig = LocalConfiguration.current
     val displayAspect = displayConfig.screenWidthDp.toFloat() / displayConfig.screenHeightDp.coerceAtLeast(1)
     val carHeadUnitDisplay = displayConfig.screenWidthDp >= 640 &&
@@ -2903,10 +2903,10 @@ private fun AlpineMainMenu(
                                         } else {
                                             // In the ALPICar preview/projected NaviScreen, switch the AUDIO overlay in-place.
                                             // Only the ordinary phone app should launch the separate preview Activity.
-                                            if (carHeadUnitDisplay) {
-                                                CarAudioPanelBridge.open(targetSection)
-                                            } else {
-                                                runCatching {
+                                            when {
+                                                onCarAudioSection != null -> onCarAudioSection(targetSection)
+                                                carHeadUnitDisplay -> CarAudioPanelBridge.open(targetSection)
+                                                else -> runCatching {
                                                     ctx.startActivity(
                                                         Intent().setClassName(
                                                             "com.simoneluconi.betterauto",
@@ -2914,7 +2914,7 @@ private fun AlpineMainMenu(
                                                         ).putExtra("alpicar_initial_section", targetSection)
                                                     )
                                                 }.onFailure {
-                                                    Toast.makeText(ctx, "ALPICarの画面を開けませんでした", Toast.LENGTH_SHORT).show()
+                                                    Toast.makeText(ctx, "ALPICarプレビューを開けません。ALPICarを最新版に更新してください。", Toast.LENGTH_LONG).show()
                                                 }
                                             }
                                         }
@@ -3297,13 +3297,16 @@ private fun AlpineMainMenuLegacyPhone(
                                                     .border(if (carHeadUnitDisplay) 2.dp else 1.dp, accent, RoundedCornerShape(7.dp))
                                                     .clickable {
                                                         Sfx.play(Sfx.CLICK)
-                                                        if (carHeadUnitDisplay) {
-                                                            // 実際の横長車載画面では既存の投影パネルを切り替える。
-                                                            CarAudioPanelBridge.open(targetSection)
-                                                            onClose()
-                                                        } else {
-                                                            // ALPICar本体をスマホで操作している場合も、独立した全画面プレビューを開く。
-                                                            runCatching {
+                                                        when {
+                                                            onCarAudioSection != null -> {
+                                                                onCarAudioSection(targetSection)
+                                                                onClose()
+                                                            }
+                                                            carHeadUnitDisplay -> {
+                                                                CarAudioPanelBridge.open(targetSection)
+                                                                onClose()
+                                                            }
+                                                            else -> runCatching {
                                                                 ctx.startActivity(
                                                                     Intent().setClassName(
                                                                         "com.simoneluconi.betterauto",
