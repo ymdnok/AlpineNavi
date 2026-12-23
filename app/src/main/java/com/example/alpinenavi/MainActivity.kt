@@ -1156,8 +1156,8 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     LaunchedEffect(me, demoMode) {
         val r = route ?: return@LaunchedEffect
         val p = me ?: return@LaunchedEffect
-        // 曲がった直後の0.5秒は、位置の照合を休ませる(向きが落ち着くまで待つ)
-        if (System.currentTimeMillis() < turningUntil) return@LaunchedEffect
+        // スマホ版の既存挙動は維持。車版は曲がり後の次案内を遅らせないため待機しない。
+        if (!carPackageCountdownUi && System.currentTimeMillis() < turningUntil) return@LaunchedEffect
 
         // 今走っている道を保つ: ルート上の「少し前後」だけを、進行方向が近い区間を優先して探す
         // (高架の下の道や、Uターン・合流で対向側の区間に飛ばないようにする)
@@ -1191,19 +1191,17 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             val dd = dist(p, s.loc)
             if (dd < minD) minD = dd
             val stepReached = if (carPackageCountdownUi && !s.highway && isTurn(s)) {
-                // 交差点を抜けたことを早めに確定し、次の案内へ間を空けず切り替える。
-                val requiredAlong = s.along + 7.0
-                val expectedAlong = (s.along + 12.0).coerceAtMost(r.cum.lastOrNull() ?: requiredAlong)
+                // 車版は曲がり地点を通過し、曲がった先の方位が合った最初の測位で次案内へ進む。
+                // maneuver地点からの直線距離(dd)は、カーブで離れるほど増えるため完了条件に使わない。
+                val passedManeuver = myAlong >= s.along + 3.0
+                val expectedAlong = (s.along + 8.0).coerceAtMost(r.cum.lastOrNull() ?: (s.along + 8.0))
                 val outgoingIndex = (r.cum.indexOfFirst { it >= expectedAlong }
                     .takeIf { it >= 0 } ?: (r.pts.lastIndex - 1)).coerceIn(0, r.pts.lastIndex - 1)
                 val outgoingBearing = bearingDeg(r.pts[outgoingIndex], r.pts[outgoingIndex + 1])
-                val headingConfirmed = (heading >= 0.0 && angDiff(heading, outgoingBearing) <= 65.0) ||
-                    // 低速時などでGPSの方位が曲がる前の値に残っても、曲がった後のルート進捗が
-                    // 35m以上進んでいれば通過完了として扱い、右パネルを残し続けない。
-                    myAlong >= s.along + 20.0
-                // GPS方位が遅れている場合も、曲がった先のルート進捗が十分進んだら完了とする。
-                // 手前で次の案内へ飛ばないよう、通過後の距離条件は残す。
-                myAlong >= requiredAlong && dd >= 8f && headingConfirmed
+                val headingConfirmed = heading >= 0.0 && angDiff(heading, outgoingBearing) <= 80.0
+                // GPS方位が取得できない低速時だけ、曲がった先へ十分進んだルート進捗で補完。
+                val progressFallback = myAlong >= s.along + 14.0 && dd >= 6f
+                passedManeuver && (headingConfirmed || progressFallback)
             } else {
                 dd < 12f || (minD < 60f && dd > minD + 30f)
             }
