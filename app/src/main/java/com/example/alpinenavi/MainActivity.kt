@@ -3821,14 +3821,8 @@ private fun CarCountdownTurnPanel(
         val footerHeight = (68f * scale).dp
         val countHeight = minOf(maxHeight * 0.34f, maxWidth * 0.36f).coerceIn(72.dp, 154.dp)
 
-        // Mapboxのtop padding 30%により、地図上の現在地マークは表示領域の65%位置に来る。
-        // 見出し・レーン・信号・下部距離帯を除いた案内領域の中心を、その同じY座標へ移動。
-        val topReservedHeight = pad * 0.75f + headerHeight + (4f * scale).dp +
-            laneHeight + (if (step.turnSignal) signalHeight else (4f * scale).dp)
-        val bottomReservedHeight = footerHeight + pad * 0.75f
-        val mapCurrentPositionY = maxHeight * ((1f + NAVIGATION_MAP_TOP_PADDING_FRACTION) / 2f)
-        val guidanceAreaCenterY = (topReservedHeight + (maxHeight - bottomReservedHeight)) / 2f
-        val guidanceCenterOffset = mapCurrentPositionY - guidanceAreaCenterY
+        // 案内UIの表示位置は変更前の位置を維持する。地図の現在地マークに合わせてUI全体を移動しない。
+        val aboveCenterOffset = -(maxHeight * 0.045f)
 
         Box(
             Modifier.fillMaxSize()
@@ -3871,12 +3865,12 @@ private fun CarCountdownTurnPanel(
                 CarCountdownDirectionArrow(
                     step.modifier,
                     guideColor,
-                    Modifier.fillMaxSize().offset(y = guidanceCenterOffset)
+                    Modifier.fillMaxSize().offset(y = aboveCenterOffset)
                 )
 
                 Row(
                     Modifier.fillMaxWidth().align(Alignment.Center)
-                        .offset(y = guidanceCenterOffset),
+                        .offset(y = aboveCenterOffset),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
