@@ -639,14 +639,6 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     val focus = remember {
         AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(attrs).build()
     }
-    var pendingVoiceClipUtterance by remember { mutableStateOf<String?>(null) }
-    var pendingVoiceClipResource by remember { mutableStateOf<Int?>(null) }
-    var pendingVoiceClipSuffix by remember { mutableStateOf("") }
-    var pendingVoiceClipFallback by remember { mutableStateOf("") }
-    var pendingVoiceClipFinalId by remember { mutableStateOf("") }
-    var activeNavigationClipPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
-    var playNavigationVoiceClip: ((Int, String, String, String) -> Unit)? = null
-
     val tts = remember {
         TextToSpeech(ctx) { }.also { t ->
             t.language = Locale.JAPAN
@@ -654,163 +646,20 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(id: String?) {}
                 override fun onDone(id: String?) {
-                    if (id != null && id == pendingVoiceClipUtterance) {
-                        val resource = pendingVoiceClipResource
-                        val suffix = pendingVoiceClipSuffix
-                        val fallback = pendingVoiceClipFallback
-                        val finalId = pendingVoiceClipFinalId
-                        pendingVoiceClipUtterance = null
-                        pendingVoiceClipResource = null
-                        pendingVoiceClipSuffix = ""
-                        pendingVoiceClipFallback = ""
-                        pendingVoiceClipFinalId = ""
-                        if (resource != null) {
-                            playNavigationVoiceClip?.invoke(resource, suffix, fallback, finalId)
-                        } else {
-                            t.speak(fallback, TextToSpeech.QUEUE_FLUSH, Bundle().apply {
-                                putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, navigationVolume.coerceIn(0f, 1f))
-                            }, finalId)
-                        }
-                        return
-                    }
                     am.abandonAudioFocusRequest(focus)
                     if (id == "route_start") startAnnouncementPending = false
                 }
                 override fun onError(id: String?) {
-                    if (id != null && id == pendingVoiceClipUtterance) {
-                        val fallback = pendingVoiceClipFallback
-                        val finalId = pendingVoiceClipFinalId
-                        pendingVoiceClipUtterance = null
-                        pendingVoiceClipResource = null
-                        pendingVoiceClipSuffix = ""
-                        pendingVoiceClipFallback = ""
-                        pendingVoiceClipFinalId = ""
-                        t.speak(fallback, TextToSpeech.QUEUE_FLUSH, Bundle().apply {
-                            putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, navigationVolume.coerceIn(0f, 1f))
-                        }, finalId)
-                        return
-                    }
                     am.abandonAudioFocusRequest(focus)
                     if (id == "route_start") startAnnouncementPending = false
                 }
             })
         }
     }
-
-    fun voiceVolumeParams() = Bundle().apply {
-        putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, navigationVolume.coerceIn(0f, 1f))
-    }
-
-    playNavigationVoiceClip = { resourceId, suffix, fallback, finalId ->
-        activeNavigationClipPlayer?.let { old ->
-            runCatching { old.stop() }
-            runCatching { old.release() }
-        }
-        activeNavigationClipPlayer = null
-        val player = runCatching { MediaPlayer.create(ctx, resourceId) }.getOrNull()
-        if (player == null) {
-            tts.speak(fallback, TextToSpeech.QUEUE_FLUSH, voiceVolumeParams(), finalId)
-        } else {
-            runCatching { player.setAudioAttributes(attrs) }
-            val volume = navigationVolume.coerceIn(0f, 1f)
-            player.setVolume(volume, volume)
-            activeNavigationClipPlayer = player
-            player.setOnCompletionListener { completed ->
-                if (activeNavigationClipPlayer === completed) activeNavigationClipPlayer = null
-                completed.release()
-                if (suffix.isNotBlank()) {
-                    tts.speak(suffix, TextToSpeech.QUEUE_FLUSH, voiceVolumeParams(), finalId)
-                } else {
-                    am.abandonAudioFocusRequest(focus)
-                    if (finalId == "route_start") startAnnouncementPending = false
-                }
-            }
-            player.setOnErrorListener { failed, _, _ ->
-                if (activeNavigationClipPlayer === failed) activeNavigationClipPlayer = null
-                runCatching { failed.release() }
-                tts.speak(fallback, TextToSpeech.QUEUE_FLUSH, voiceVolumeParams(), finalId)
-                true
-            }
-            runCatching { player.start() }.onFailure {
-                if (activeNavigationClipPlayer === player) activeNavigationClipPlayer = null
-                runCatching { player.release() }
-                tts.speak(fallback, TextToSpeech.QUEUE_FLUSH, voiceVolumeParams(), finalId)
-            }
-        }
-    }
-
-    fun navigationVoiceClipPlan(text: String, id: String): Triple<Int, String, String>? {
-        val speech = text.replace("角", "かど")
-        if (id == "route_start") {
-            return Triple(R.raw.nav_start, "", speech.substringAfter("。", "").trim())
-        }
-        if (id.startsWith("straight")) {
-            return Triple(R.raw.nav_go_straight, "", "")
-        }
-
-        val directionMatch = Regex("(斜め左|斜め右|やや左|やや右|大きく左|大きく右|左|右)(?:方向)?です[。]?")
-            .find(speech) ?: return null
-        val direction = directionMatch.value.removeSuffix("。")
-        val isLeft = direction.contains("左")
-        val isKeep = direction.startsWith("斜め") || direction.startsWith("やや")
-        val currentStepType = route?.steps?.getOrNull(stepIdx)?.type.orEmpty()
-        val isExit = speech.contains("出口") || currentStepType == "off ramp"
-        val isCountdownTurn = id.startsWith("count") &&
-            (id.contains("-blue-") || id.contains("-yellow"))
-        val isPreparedTurn = id.startsWith("s") || id.startsWith("near")
-        if (!isExit && !isCountdownTurn && !isPreparedTurn) return null
-
-        val resource = when {
-            isExit -> if (isLeft) R.raw.nav_prepare_exit_left else R.raw.nav_prepare_exit_right
-            isKeep -> if (isLeft) R.raw.nav_keep_left else R.raw.nav_keep_right
-            isCountdownTurn -> if (isLeft) R.raw.nav_turn_left else R.raw.nav_turn_right
-            else -> if (isLeft) R.raw.nav_prepare_turn_left else R.raw.nav_prepare_turn_right
-        }
-        val before = speech.substring(0, directionMatch.range.first).trimEnd().let { prefix ->
-            when {
-                prefix.isBlank() -> ""
-                prefix.endsWith("を") -> "$prefix、"
-                prefix.endsWith("、") -> prefix
-                else -> "$prefix、"
-            }
-        }
-        val after = speech.substring(directionMatch.range.last + 1).trimStart('、', ' ')
-        return Triple(resource, before, after)
-    }
-
     fun say(text: String, id: String) {
         if (!voiceOn || (startAnnouncementPending && id != "route_start")) return
-        activeNavigationClipPlayer?.let { old ->
-            runCatching { old.stop() }
-            runCatching { old.release() }
-            activeNavigationClipPlayer = null
-        }
-        pendingVoiceClipUtterance = null
-        pendingVoiceClipResource = null
-        pendingVoiceClipSuffix = ""
-        pendingVoiceClipFallback = ""
-        pendingVoiceClipFinalId = ""
         am.requestAudioFocus(focus)
         val speech = text.replace("角", "かど")
-
-        val clipPlan = navigationVoiceClipPlan(speech, id)
-        if (clipPlan != null) {
-            val (resource, before, after) = clipPlan
-            if (before.isBlank()) {
-                playNavigationVoiceClip?.invoke(resource, after, speech, id)
-            } else {
-                val prefixId = "$id-voicepack-prefix"
-                pendingVoiceClipUtterance = prefixId
-                pendingVoiceClipResource = resource
-                pendingVoiceClipSuffix = after
-                pendingVoiceClipFallback = speech
-                pendingVoiceClipFinalId = id
-                tts.speak(before, TextToSpeech.QUEUE_FLUSH, voiceVolumeParams(), prefixId)
-            }
-            return
-        }
-
-        // パックにない案内文・料金・到着時刻・ランドマーク名などは従来の日本語TTSを維持する。
         val mp = runCatching {
             MediaPlayer().apply {
                 setAudioAttributes(attrs)
@@ -821,14 +670,18 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             }
         }.getOrNull()
         if (mp == null) {
-            tts.speak(speech, TextToSpeech.QUEUE_FLUSH, voiceVolumeParams(), id)
+            tts.speak(speech, TextToSpeech.QUEUE_FLUSH, Bundle().apply {
+                putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, navigationVolume.coerceIn(0f, 1f))
+            }, id)
         } else {
-            val volume = navigationVolume.coerceIn(0f, 1f)
-            mp.setVolume(volume, volume)
-            mp.setOnCompletionListener { it.release(); tts.speak(speech, TextToSpeech.QUEUE_FLUSH, voiceVolumeParams(), id) }
+            mp.setVolume(navigationVolume.coerceIn(0f, 1f), navigationVolume.coerceIn(0f, 1f))
+            mp.setOnCompletionListener { it.release(); tts.speak(speech, TextToSpeech.QUEUE_FLUSH, Bundle().apply {
+                putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, navigationVolume.coerceIn(0f, 1f))
+            }, id) }
             mp.start()
         }
     }
+
     fun announceRouteStart(r: Route) {
         if (!voiceOn) { startAnnouncementPending = false; return }
         val arrival = SimpleDateFormat("a hh時mm分", Locale.JAPAN)

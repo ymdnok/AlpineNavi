@@ -20,35 +20,6 @@ jobs:
         with:
           # workflow_run events can arrive out of order; always build the current main commit.
           ref: ${{ github.sha }}
-      - name: Install navigation voice clips
-        run: |
-          python3 - <<'PY'
-          import pathlib
-          import shutil
-          import zipfile
-
-          archive_path = pathlib.Path("tools/voicepack/alpine_navigation_voicepack_10clips.zip")
-          output_dir = pathlib.Path("app/src/main/res/raw")
-          output_dir.mkdir(parents=True, exist_ok=True)
-          required = [
-              "start", "go_straight",
-              "prepare_turn_left", "prepare_turn_right",
-              "turn_left", "turn_right",
-              "keep_left", "keep_right",
-              "prepare_exit_left", "prepare_exit_right",
-          ]
-          with zipfile.ZipFile(archive_path) as archive:
-              names = archive.namelist()
-              for stem in required:
-                  matches = [name for name in names if name.endswith("/" + stem + ".ogg")]
-                  if len(matches) != 1:
-                      raise SystemExit(f"Expected exactly one {stem}.ogg in {archive_path}; found {len(matches)}")
-                  target = output_dir / f"nav_{stem}.ogg"
-                  with archive.open(matches[0]) as source, target.open("wb") as destination:
-                      shutil.copyfileobj(source, destination)
-                  if target.stat().st_size == 0:
-                      raise SystemExit(f"Extracted voice clip is empty: {target}")
-                  print(f"Installed {target} ({target.stat().st_size} bytes)")
       - name: Restore nationwide highway datasets
         run: |
           sudo apt-get update
