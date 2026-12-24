@@ -7,10 +7,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import android.graphics.BitmapFactory
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.RepeatMode
@@ -39,6 +35,8 @@ import kotlinx.coroutines.delay
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
@@ -95,14 +93,6 @@ fun ProjectedLauncher(focus: LauncherFocus, phonePreview: Boolean = false, initi
         }
         preferences.registerOnSharedPreferenceChangeListener(listener)
         onDispose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
-    }
-    val kenwoodStartupImage = remember(context) {
-        runCatching {
-            BitmapFactory.decodeResource(
-                context.resources,
-                R.drawable.kenwood_startup_illustration
-            )?.asImageBitmap()
-        }.getOrNull()
     }
     LaunchedEffect(openingEnabled) {
         if (!openingEnabled) {
@@ -164,13 +154,9 @@ fun ProjectedLauncher(focus: LauncherFocus, phonePreview: Boolean = false, initi
             // The opening is topmost for both the phone preview and the head-unit session.
             // It remains above the map / AUDIO overlay until the minimum duration and map load finish.
             if (openingEnabled && (!splashMinimumTimeElapsed || !mapReady)) {
-                if (kenwoodStartupSelected && kenwoodStartupImage != null) {
-                    Image(
-                        bitmap = kenwoodStartupImage,
-                        contentDescription = "KENWOOD opening screen",
-                        modifier = Modifier.fillMaxSize().alpha(animatedSplashAlpha)
-                            .zIndex(10f).background(Color.Black),
-                        contentScale = ContentScale.Crop,
+                if (kenwoodStartupSelected) {
+                    KenwoodIllustratedOpeningScreen(
+                        Modifier.fillMaxSize().alpha(animatedSplashAlpha).zIndex(10f)
                     )
                 } else {
                 Box(
@@ -234,5 +220,115 @@ fun ProjectedLauncher(focus: LauncherFocus, phonePreview: Boolean = false, initi
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun KenwoodIllustratedOpeningScreen(modifier: Modifier = Modifier) {
+    BoxWithConstraints(modifier.background(Color(0xFF02091C))) {
+        val w = maxWidth
+        val h = maxHeight
+        Canvas(Modifier.fillMaxSize()) {
+            drawRect(
+                Brush.verticalGradient(
+                    listOf(Color(0xFF010718), Color(0xFF06143C), Color(0xFF020A26))
+                )
+            )
+            drawCircle(
+                Brush.radialGradient(
+                    listOf(Color(0xFF075FE6).copy(alpha = 0.62f), Color(0xFF063B9B).copy(alpha = 0.20f), Color.Transparent)
+                ),
+                radius = size.width * 0.82f,
+                center = Offset(size.width * 0.77f, size.height * 0.68f)
+            )
+            // Broad cobalt light ribbons recreate the sweeping blue illumination of the reference.
+            val upperSweep = Path().apply {
+                moveTo(size.width * 0.47f, size.height * 0.42f)
+                cubicTo(size.width * 0.70f, size.height * 0.34f, size.width * 0.84f, size.height * 0.21f, size.width * 1.08f, -size.height * 0.06f)
+            }
+            drawPath(
+                upperSweep,
+                Brush.linearGradient(listOf(Color(0xFF082B89).copy(alpha = 0.12f), Color(0xFF075CFA).copy(alpha = 0.72f), Color(0xFF159BFF).copy(alpha = 0.16f))),
+                style = Stroke(width = size.height * 0.16f, cap = StrokeCap.Round)
+            )
+            val mainSweep = Path().apply {
+                moveTo(-size.width * 0.08f, size.height * 0.82f)
+                cubicTo(size.width * 0.28f, size.height * 0.73f, size.width * 0.43f, size.height * 0.56f, size.width * 0.78f, size.height * 0.54f)
+                cubicTo(size.width * 0.94f, size.height * 0.53f, size.width * 1.00f, size.height * 0.44f, size.width * 1.08f, size.height * 0.39f)
+            }
+            drawPath(
+                mainSweep,
+                Brush.linearGradient(listOf(Color(0xFF063BCE).copy(alpha = 0.10f), Color(0xFF006BFF).copy(alpha = 0.80f), Color(0xFF28B8FF).copy(alpha = 0.34f))),
+                style = Stroke(width = size.height * 0.105f, cap = StrokeCap.Round)
+            )
+            val lowerSweep = Path().apply {
+                moveTo(-size.width * 0.08f, size.height * 1.02f)
+                cubicTo(size.width * 0.23f, size.height * 0.89f, size.width * 0.43f, size.height * 0.68f, size.width * 0.68f, size.height * 0.72f)
+                cubicTo(size.width * 0.85f, size.height * 0.75f, size.width * 0.95f, size.height * 0.86f, size.width * 1.08f, size.height * 0.77f)
+            }
+            drawPath(
+                lowerSweep,
+                Brush.linearGradient(listOf(Color(0xFF003CBE).copy(alpha = 0.18f), Color(0xFF087DFF).copy(alpha = 0.55f), Color(0xFF20B4FF).copy(alpha = 0.20f))),
+                style = Stroke(width = size.height * 0.075f, cap = StrokeCap.Round)
+            )
+            // Fine luminous filaments sit on top of the soft ribbons.
+            for (i in 0..4) {
+                val path = Path().apply {
+                    moveTo(-size.width * 0.05f, size.height * (0.78f + i * 0.035f))
+                    cubicTo(size.width * 0.26f, size.height * (0.69f + i * 0.025f), size.width * 0.52f, size.height * (0.63f + i * 0.018f), size.width * 1.06f, size.height * (0.48f + i * 0.02f))
+                }
+                drawPath(
+                    path,
+                    Color(0xFF2C9DFF).copy(alpha = 0.15f + (4 - i) * 0.035f),
+                    style = Stroke(width = (1.2f + (4 - i) * 0.55f).dp.toPx(), cap = StrokeCap.Round)
+                )
+            }
+        }
+        BasicText(
+            "KENWOOD",
+            style = TextStyle(
+                color = Color.White,
+                fontSize = (h.value * 0.125f).coerceIn(40f, 88f).sp,
+                fontWeight = FontWeight.Light,
+                letterSpacing = 2.4.sp
+            ),
+            modifier = Modifier.align(androidx.compose.ui.Alignment.TopStart)
+                .padding(start = w * 0.055f, top = h * 0.055f)
+        )
+        Canvas(
+            Modifier.align(androidx.compose.ui.Alignment.TopStart)
+                .offset(x = w * 0.286f, y = h * 0.071f)
+                .size(w * 0.025f, h * 0.058f)
+        ) {
+            val mark = Path().apply {
+                moveTo(size.width * 0.06f, 0f)
+                lineTo(size.width * 0.94f, 0f)
+                lineTo(size.width * 0.50f, size.height)
+                close()
+            }
+            drawPath(mark, Color(0xFFE53945))
+        }
+        BasicText(
+            "安全のために、運転される方は\\n走行中に操作しないでください。\\n走行する際は、実際の交通規制に\\n必ず従ってください。",
+            style = TextStyle(
+                color = Color(0xFFF8F9FF),
+                fontSize = (h.value * 0.052f).coerceIn(17f, 34f).sp,
+                lineHeight = (h.value * 0.102f).coerceIn(32f, 66f).sp,
+                fontWeight = FontWeight.Normal
+            ),
+            modifier = Modifier.align(androidx.compose.ui.Alignment.CenterStart)
+                .padding(start = w * 0.215f)
+                .offset(y = h * 0.045f)
+        )
+        BasicText(
+            "© 2023 JVCKENWOOD Corporation",
+            style = TextStyle(
+                color = Color(0xFFDAE2F2).copy(alpha = 0.72f),
+                fontSize = (h.value * 0.025f).coerceIn(10f, 18f).sp,
+                letterSpacing = 0.3.sp
+            ),
+            modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter)
+                .padding(bottom = h * 0.045f)
+        )
     }
 }
