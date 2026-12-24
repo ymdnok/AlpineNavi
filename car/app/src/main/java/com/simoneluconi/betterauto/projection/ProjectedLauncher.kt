@@ -297,7 +297,7 @@ private fun KenwoodIllustratedOpeningScreen(modifier: Modifier = Modifier) {
         )
         Canvas(
             Modifier.align(androidx.compose.ui.Alignment.TopStart)
-                .offset(x = w * 0.286f, y = h * 0.071f)
+                .offset(x = w * 0.205f, y = h * 0.071f)
                 .size(w * 0.025f, h * 0.058f)
         ) {
             val mark = Path().apply {
@@ -309,7 +309,7 @@ private fun KenwoodIllustratedOpeningScreen(modifier: Modifier = Modifier) {
             drawPath(mark, Color(0xFFE53945))
         }
         BasicText(
-            "安全のために、運転される方は\\n走行中に操作しないでください。\\n走行する際は、実際の交通規制に\\n必ず従ってください。",
+            "安全のために、運転される方は\n走行中に操作しないでください。\n走行する際は、実際の交通規制に\n必ず従ってください。",
             style = TextStyle(
                 color = Color(0xFFF8F9FF),
                 fontSize = (h.value * 0.052f).coerceIn(17f, 34f).sp,
