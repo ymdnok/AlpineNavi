@@ -1223,7 +1223,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
         }
     }
 
-    LaunchedEffect(me, demoMode, effectSoundProfile, voiceOn, startAnnouncementPending) {
+    LaunchedEffect(me, demoMode) {
         val r = route ?: return@LaunchedEffect
         val p = me ?: return@LaunchedEffect
         // スマホ版の既存挙動は維持。車版は曲がり後の次案内を遅らせないため待機しない。
@@ -1259,12 +1259,6 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
         val s = r.steps.getOrNull(stepIdx)
         if (s != null) {
             val dd = dist(p, s.loc)
-            if (voiceOn && !startAnnouncementPending && Sfx.isKenwood &&
-                isTurn(s) && s.type != "arrive" && dd <= 30f &&
-                spoken.add("$stepIdx-kenwood-turn-warning")
-            ) {
-                Sfx.play(Sfx.TURN_WARNING)
-            }
             if (dd < minD) minD = dd
             val stepReached = if (carPackageCountdownUi && !s.highway && isTurn(s)) {
                 // 車版は曲がり地点を通過し、曲がった先の方位が合った最初の測位で次案内へ進む。
@@ -1446,6 +1440,28 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             }
         }
     }
+
+    // KENWOOD turn alert is independent of spoken-voice enablement.
+    // It plays once when the active route maneuver enters the 30m zone,
+    // and is suppressed while browsing the map or selecting a route.
+    LaunchedEffect(
+        me, route, stepIdx, effectSoundProfile, startAnnouncementPending,
+        mapBrowseMode, mapBrowseMoving, showRouteOptions
+    ) {
+        if (!Sfx.isKenwood || startAnnouncementPending ||
+            mapBrowseMode || mapBrowseMoving || showRouteOptions
+        ) return@LaunchedEffect
+        val position = me ?: return@LaunchedEffect
+        val activeRoute = route ?: return@LaunchedEffect
+        val step = activeRoute.steps.getOrNull(stepIdx) ?: return@LaunchedEffect
+        if (isTurn(step) && step.type != "arrive" &&
+            dist(position, step.loc) <= 30f &&
+            spoken.add("$stepIdx-kenwood-turn-warning")
+        ) {
+            Sfx.play(Sfx.TURN_WARNING)
+        }
+    }
+
     LaunchedEffect(estimating) {
         mv?.location?.updateSettings {
             enabled = !estimating
