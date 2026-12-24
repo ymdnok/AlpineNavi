@@ -758,7 +758,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
         if (!voiceOn) return
         am.requestAudioFocus(focus)
         tts.speak(text, TextToSpeech.QUEUE_ADD, Bundle().apply {
-            putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, guideVolume)
+            putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, navigationVolume.coerceIn(0f, 1f))
         }, id)
     }
 
