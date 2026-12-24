@@ -2714,7 +2714,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 }
             )
         }
-        if (portraitDisplay) {
+        if (portraitDisplay && !useKenwoodMapUi) {
             Row(
                 Modifier.align(Alignment.TopStart).zIndex(100f).fillMaxWidth().height(52.dp)
                     .background(Color.Transparent).padding(horizontal = 6.dp, vertical = 5.dp),
