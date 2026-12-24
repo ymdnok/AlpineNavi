@@ -1,5 +1,7 @@
 package com.simoneluconi.betterauto.projection
 
+import com.simoneluconi.betterauto.R
+
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -97,7 +99,7 @@ fun ProjectedLauncher(focus: LauncherFocus, phonePreview: Boolean = false, initi
     }
     val kenwoodStartupImage = remember(context) {
         runCatching {
-            val encoded = listOf(
+            val encoded = listOf<Int>(
                 R.raw.kenwood_splash_b64_1,
                 R.raw.kenwood_splash_b64_2,
                 R.raw.kenwood_splash_b64_3,
