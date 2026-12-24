@@ -28,15 +28,13 @@ object KenwoodSpectrum {
                     override fun onWaveFormDataCapture(
                         visualizer: Visualizer?,
                         waveform: ByteArray?,
-                        samplingRate: Int,
-                        captureSize: Int
+                        samplingRate: Int
                     ) = Unit
 
                     override fun onFftDataCapture(
                         visualizer: Visualizer?,
                         fft: ByteArray?,
-                        samplingRate: Int,
-                        captureSize: Int
+                        samplingRate: Int
                     ) {
                         if (fft == null || fft.size < 8) return
                         _levels.value = buildBands(fft, 48)

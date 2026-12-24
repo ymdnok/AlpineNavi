@@ -173,7 +173,7 @@ fun KenwoodMapDashboard(
             Box(
                 Modifier.fillMaxWidth().height(16.dp)
                     .background(Color(0xA90B1822))
-                    .pointerInput(ratio, maxHeight) {
+                    .pointerInput(ratio) {
                         detectVerticalDragGestures { change, dragAmount ->
                             change.consume()
                             val delta = dragAmount / size.height.coerceAtLeast(1)
