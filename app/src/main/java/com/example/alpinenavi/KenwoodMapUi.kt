@@ -268,10 +268,11 @@ private fun KenwoodTripWeatherWidget(
             .border(1.dp, Color(0x6674B7C9)),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(
+        Row(
             Modifier.weight(0.64f).fillMaxHeight()
                 .padding(start = 8.dp, end = 5.dp, top = 8.dp, bottom = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             if (nextVia != null) {
                 KenwoodEtaCard(
@@ -280,7 +281,7 @@ private fun KenwoodTripWeatherWidget(
                     direction = kenwoodDirectionArrow(currentPosition, nextVia.first, headingDegrees),
                     flag = if (remainingVias.size >= 2) "⚑ " + remainingVias.size else "⚑",
                     highlight = Color(0xFFFFD15A),
-                    modifier = Modifier.weight(1f).fillMaxWidth()
+                    modifier = Modifier.weight(1f).fillMaxHeight()
                 )
             }
             KenwoodEtaCard(
@@ -289,7 +290,7 @@ private fun KenwoodTripWeatherWidget(
                 direction = kenwoodDirectionArrow(currentPosition, route.pts.lastOrNull(), headingDegrees),
                 flag = "🏁",
                 highlight = Color(0xFF63D7FF),
-                modifier = Modifier.weight(1f).fillMaxWidth()
+                modifier = Modifier.weight(1f).fillMaxHeight()
             )
         }
         Column(
