@@ -141,11 +141,13 @@ private val Teal = Color(0xFF19D3B5)
 private val Blue = Color(0xFF1E9BFF)
 
 // 外部投影(大画面)では現在地マークだけを拡大する。スマートフォンは従来サイズを維持。
-private fun alpineLocationPuck(ctx: Context): LocationPuck2D {
+private fun navigationLocationPuck(ctx: Context, kenwoodProfile: Boolean): LocationPuck2D {
     val cfg = ctx.resources.configuration
     val projectedDisplay = cfg.smallestScreenWidthDp >= 600 || cfg.screenWidthDp >= 1000
     return LocationPuck2D(
-        bearingImage = ImageHolder.from(R.drawable.alpine_puck),
+        bearingImage = ImageHolder.from(
+            if (kenwoodProfile) R.drawable.kenwood_puck else R.drawable.alpine_puck
+        ),
         scaleExpression = if (projectedDisplay) "1.6" else null
     )
 }
@@ -648,7 +650,9 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
         Sfx.setVolume(effectsVolume)
         Sfx.setProfile(effectSoundProfile)
     }
-    val useKenwoodMapUi = carHeadUnitDisplay && effectSoundProfile == "KENWOOD" &&
+    // ALPICarの実機表示とスマホ上の車載プレビューの両方で、KENWOODは通常ナビUIを完全に差し替える。
+    // 物理ディスプレイのLocalConfigurationがスマホ寸法でもcarProjectionなら車載画面として扱う。
+    val useKenwoodMapUi = (carProjection || carHeadUnitDisplay) && effectSoundProfile == "KENWOOD" &&
         !showRouteOptions && !showSearch && !showMenu && !mapBrowseMode && !mapBrowseMoving
     var musicTitle by remember { mutableStateOf("") }
     var musicArtist by remember { mutableStateOf("") }
@@ -1171,7 +1175,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 enabled = true
                 puckBearingEnabled = true
                 puckBearing = PuckBearing.COURSE
-                locationPuck = alpineLocationPuck(ctx)
+                locationPuck = navigationLocationPuck(ctx, effectSoundProfile == "KENWOOD")
             }
         }
         drawRoute(null)
@@ -1505,7 +1509,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             enabled = !estimating
             puckBearingEnabled = true
             puckBearing = PuckBearing.COURSE
-            locationPuck = alpineLocationPuck(ctx)
+            locationPuck = navigationLocationPuck(ctx, effectSoundProfile == "KENWOOD")
         }
     }
     LaunchedEffect(demoMode, route) {
@@ -1684,7 +1688,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                             enabled = true
                             puckBearingEnabled = true
                             puckBearing = PuckBearing.COURSE
-                            locationPuck = alpineLocationPuck(ctx)
+                            locationPuck = navigationLocationPuck(ctx, effectSoundProfile == "KENWOOD")
                         }
                         mapStyleTick++
                     }
@@ -1786,7 +1790,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 }
             })
             // 目的地候補のピンは候補画面だけに表示し、ルート選択画面では全て消す。
-            if (!showRouteOptions) {
+            if (!useKenwoodMapUi && !showRouteOptions) {
                 // 検索リストの全件は維持し、地図上のピン描画だけ最大40件に制限する。
                 // 大量の施設検索結果を一度にMapboxへ渡してUIが詰まるのを防ぐ。
                 nearbyPins.take(40).forEach { candidate ->
@@ -1804,7 +1808,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             }
             // 目的地ピンは地図操作中も地理座標に追従させる。
             // camTickをキーにカメラ移動のたびに画面座標を再計算する。
-            route?.let { rt ->
+            if (!useKenwoodMapUi) route?.let { rt ->
                 MapFlag(mv, rt.pts.last(), Color(0xFFE53935), null, camTick, me)
                 rt.steps.drop(stepIdx).firstOrNull { isTurn(it) }?.let { nextTurn ->
                     MapTurnPointMarker(mv, nextTurn.loc, camTick, me)
@@ -1847,12 +1851,12 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             if (!mapBrowseMoving && !mapBrowseMode) {
             // MapView上には診断表示を置かず、親Boxの最前面に表示する
             if (inTunnel) Box(Modifier.fillMaxSize().background(Color(0xAA000000)))
-            if (estimating && !useKenwoodMapUi) Image(
-                painterResource(R.drawable.alpine_puck), null,
+            if (estimating) Image(
+                painterResource(if (effectSoundProfile == "KENWOOD") R.drawable.kenwood_puck else R.drawable.alpine_puck), null,
                 Modifier.size(64.dp).align(Alignment.Center)
                     .offset { IntOffset(0, (mv?.height ?: 0) * 15 / 100) }
             )
-            route?.let { rt ->
+            if (!useKenwoodMapUi) route?.let { rt ->
                 val t1 = camTick
                 val t2 = me
                 for ((i, v) in rt.vias.withIndex()) {
