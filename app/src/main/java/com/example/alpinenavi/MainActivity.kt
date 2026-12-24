@@ -1321,7 +1321,8 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 // 距離計算そのものやルート進捗は変更せず、音声の発火判定だけを後ろへずらす。
                 val remainingMeters = (cur.along - myAlong - 50.0).coerceAtLeast(0.0)
                 // 交差点の表示カウントは地図と同じ進捗を使い、音声の発火距離だけを50m遅らせる。
-                val remainingIntersections = cur.countdownIntersectionCount(myAlong)
+                val countdownState = cur.countdownGuidanceState(myAlong, remainingMeters, dd.toDouble())
+                val remainingIntersections = countdownState.remainingIntersections
                 if (remainingMeters > 3000.0 && spoken.add("$stepIdx-straight")) {
                     say("この先、しばらく道なりです。次の案内ポイントに近づいたら案内します。", "straight$stepIdx")
                 }
@@ -1345,16 +1346,16 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 // 右パネル下部の帯色と音声を同期する。
                 // 水色: 従来の交差点数カウント、黄色:「次の信号/角」、オレンジ:「この信号/角」。
                 if (dir != "" && remainingIntersections in 1..3) {
-                    if (remainingMeters <= 500.0 && remainingMeters > 110.0 &&
+                    if (countdownState.numberStage &&
                         spoken.add("$stepIdx-count-blue-$remainingIntersections")) {
                         say(countdownGuideText(cur, remainingIntersections),
                             "count$stepIdx-blue-$remainingIntersections")
                     }
-                    if (remainingMeters <= 110.0 && remainingMeters > 30.0 &&
+                    if (countdownState.nextStage &&
                         spoken.add("$stepIdx-count-yellow")) {
                         say(nextIntersectionGuideText(cur), "count$stepIdx-yellow")
                     }
-                    if (dd <= 30f &&
+                    if (countdownState.currentStage &&
                         spoken.add("$stepIdx-count-orange")) {
                         say(currentIntersectionGuideText(cur), "count$stepIdx-orange")
                     }
@@ -1481,6 +1482,14 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     }
 
     val currentRouteStep = route?.steps?.getOrNull(stepIdx)
+    // The panel cue follows the active voice-guidance step, not the panel's look-ahead arrow step.
+    val voiceCountdownCue = currentRouteStep?.let { voiceStep ->
+        if (!voiceStep.highway && isTurn(voiceStep) && dirWord(voiceStep.modifier).isNotBlank()) {
+            val distanceToVoiceStep = me?.let { dist(it, voiceStep.loc).toDouble() } ?: Double.MAX_VALUE
+            val voiceRemainingMeters = (voiceStep.along - myAlong - 50.0).coerceAtLeast(0.0)
+            voiceStep.countdownGuidanceState(myAlong, voiceRemainingMeters, distanceToVoiceStep).panelCue
+        } else CountdownPanelCue.NONE
+    } ?: CountdownPanelCue.NONE
     val routeStepsForCountdown = route?.steps.orEmpty()
     // 車版はstepIdxの直後にcontinue/new-name等が挟まっていても、次の右左折地点を先読みする。
     val carCountdownTargetStepIndex = if (
@@ -2263,7 +2272,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                                 TurnMap(
                                     turnStep, me, r.pts, isNight, heading,
                                     landmarks[panelStepIndexForDisplay]?.second, myAlong, demoMode,
-                                    currentAddress, carPackageCountdownUi
+                                    currentAddress, carPackageCountdownUi, voiceCountdownCue
                                 ) { dismissedIdx = panelStepIndexForDisplay }
                             }
                         }
@@ -3878,10 +3887,12 @@ private fun TurnPointMarker(modifier: Modifier = Modifier) {
 fun TurnMap(
     step: Step, me: Point?, pts: List<Point>, night: Boolean, heading: Double,
     landmark: Point?, currentProgressMeters: Double, demoMode: Boolean, currentAddress: String,
-    carPackageUi: Boolean = false, onCancel: () -> Unit
+    carPackageUi: Boolean = false,
+    countdownCue: CountdownPanelCue = CountdownPanelCue.NONE,
+    onCancel: () -> Unit
 ) {
     if (carPackageUi) {
-        CarCountdownTurnPanel(step, me, currentProgressMeters, onCancel)
+        CarCountdownTurnPanel(step, me, currentProgressMeters, countdownCue, onCancel)
     } else {
         TurnMapLegacy(step, me, pts, night, heading, landmark, currentProgressMeters, demoMode, currentAddress, onCancel)
     }
@@ -3894,6 +3905,7 @@ private fun CarCountdownTurnPanel(
     step: Step,
     me: Point?,
     currentProgressMeters: Double,
+    countdownCue: CountdownPanelCue,
     onCancel: () -> Unit
 ) {
     val distNow = if (me != null) dist(me, step.loc) else 80f
@@ -3902,23 +3914,15 @@ private fun CarCountdownTurnPanel(
         distNow >= 30f -> Color(0xFFE6D92B)
         else -> Color(0xFFFF913C)
     }
-    val junctionAlongs = remember(step.signalAlongs, step.cornerAlongs) {
-        (step.signalAlongs + step.cornerAlongs)
-            .filter { it.isFinite() && it >= 0.0 }
-            .sorted()
-            .fold(mutableListOf<Double>()) { unique, along ->
-                if (unique.isEmpty() || along - unique.last() > 20.0) unique.add(along)
-                unique
-            }
-    }
-    val remainingJunctions = junctionAlongs.count { it > currentProgressMeters + 5.0 }
+    // Count/Next/Current is driven by the active voice step and its exact speech thresholds.
     val junctionWord = if (step.turnSignal) "信号" else "角"
     val isCurrentJunction = distNow < 30f
-    val countdownLabel = when {
-        isCurrentJunction -> "この$junctionWord"
-        remainingJunctions >= 3 -> "3"
-        remainingJunctions == 2 -> "2"
-        else -> "次"
+    val countdownLabel = when (countdownCue) {
+        CountdownPanelCue.THIRD -> "3"
+        CountdownPanelCue.SECOND -> "2"
+        CountdownPanelCue.CURRENT -> "この$junctionWord"
+        CountdownPanelCue.NEXT -> "次"
+        CountdownPanelCue.NONE -> ""
     }
     val distanceMeters = ((distNow / 10f).roundToInt() * 10).coerceAtLeast(0)
     val isLeft = step.modifier.contains("left")
@@ -3995,7 +3999,7 @@ private fun CarCountdownTurnPanel(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        if (isCurrentJunction) {
+                        if (countdownCue == CountdownPanelCue.CURRENT) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text(
                                     countdownLabel,
@@ -4017,9 +4021,11 @@ private fun CarCountdownTurnPanel(
                                     softWrap = false
                                 )
                             }
+                        } else if (countdownCue == CountdownPanelCue.NONE) {
+                            Spacer(Modifier.size(1.dp))
                         } else {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (countdownLabel == "次") {
+                                if (countdownCue == CountdownPanelCue.NEXT) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Text(
                                             "次",

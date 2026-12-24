@@ -43,6 +43,46 @@ fun Step.countdownIntersectionCount(progressMeters: Double): Int {
     return junctions.count { it > progressMeters + 5.0 }
 }
 
+// The panel reads the exact same stage boundaries as voice guidance.
+// Distance-number announcements (3km/1km/700m/500m/300m) intentionally remain separate.
+enum class CountdownPanelCue { NONE, THIRD, SECOND, CURRENT, NEXT }
+
+data class CountdownGuidanceState(
+    val remainingIntersections: Int,
+    val numberStage: Boolean,
+    val nextStage: Boolean,
+    val currentStage: Boolean
+) {
+    val panelCue: CountdownPanelCue
+        get() = when {
+            currentStage -> CountdownPanelCue.CURRENT
+            nextStage -> CountdownPanelCue.NEXT
+            numberStage -> when (remainingIntersections) {
+                3 -> CountdownPanelCue.THIRD
+                2 -> CountdownPanelCue.SECOND
+                1 -> CountdownPanelCue.CURRENT
+                else -> CountdownPanelCue.NONE
+            }
+            else -> CountdownPanelCue.NONE
+        }
+}
+
+fun Step.countdownGuidanceState(
+    progressMeters: Double,
+    remainingMeters: Double,
+    distanceToManeuverMeters: Double
+): CountdownGuidanceState {
+    val remaining = countdownIntersectionCount(progressMeters)
+    val eligible = remaining in 1..3
+    return CountdownGuidanceState(
+        remainingIntersections = remaining,
+        numberStage = eligible && remainingMeters <= 500.0 && remainingMeters > 110.0,
+        nextStage = eligible && remainingMeters <= 110.0 && remainingMeters > 30.0,
+        currentStage = eligible && distanceToManeuverMeters <= 30.0
+    )
+}
+
+
 data class Route(
     val pts: List<Point>, val sec: Double, val meters: Double, val steps: List<Step>, val dest: String,
     val tunnels: List<IntRange> = emptyList(), val cum: List<Double> = emptyList(),
