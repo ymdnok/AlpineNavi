@@ -139,7 +139,7 @@ fun AlpineSettingsScreen(
                 Spacer(Modifier.height(4.dp))
                 SettingsVolumeRow(
                     title = "効果音の音量",
-                    description = "メニュー・パネル・長押し・案内前の音",
+                    description = if (effectSoundProfile == "KENWOOD") "クリック・メニュー・案内前・右左折警告音" else "メニュー・パネル・長押し・案内前の音",
                     value = fxVolume,
                     onValueChange = { fxVolume = it },
                     onValueChangeFinished = { onUiClick(); onEffectsVolumeChange(fxVolume) }
