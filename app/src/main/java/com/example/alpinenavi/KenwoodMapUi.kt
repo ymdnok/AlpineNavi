@@ -283,7 +283,8 @@ private fun KenwoodTripWeatherWidget(
                     title = nextVia.second.ifBlank { "経由地" },
                     arrival = arrivalClock.format(Date(viaArrival)),
                     direction = kenwoodDirectionArrow(currentPosition, nextVia.first, headingDegrees),
-                    flag = if (remainingVias.size >= 2) "⚑ " + remainingVias.size else "⚑",
+                    flagCount = remainingVias.size.takeIf { it >= 2 },
+                    isDestination = false,
                     highlight = Color(0xFFFFD15A),
                     modifier = Modifier.weight(1f).fillMaxHeight()
                 )
@@ -292,7 +293,8 @@ private fun KenwoodTripWeatherWidget(
                 title = route.dest.ifBlank { "目的地" },
                 arrival = arrivalClock.format(Date(destinationArrival)),
                 direction = kenwoodDirectionArrow(currentPosition, route.pts.lastOrNull(), headingDegrees),
-                flag = "🏁",
+                flagCount = null,
+                isDestination = true,
                 highlight = Color(0xFF63D7FF),
                 modifier = Modifier.weight(1f).fillMaxHeight()
             )
@@ -355,7 +357,8 @@ private fun KenwoodEtaCard(
     title: String,
     arrival: String,
     direction: String,
-    flag: String,
+    flagCount: Int?,
+    isDestination: Boolean,
     highlight: Color,
     modifier: Modifier = Modifier
 ) {
@@ -367,7 +370,39 @@ private fun KenwoodEtaCard(
         horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(flag, color = highlight, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val poleX = size.width * 0.22f
+                    drawLine(highlight, Offset(poleX, size.height * 0.08f),
+                        Offset(poleX, size.height * 0.94f), 1.8.dp.toPx())
+                    if (isDestination) {
+                        val left = size.width * 0.28f
+                        val top = size.height * 0.13f
+                        val cellW = size.width * 0.25f
+                        val cellH = size.height * 0.19f
+                        for (row in 0..2) for (col in 0..2) {
+                            val dark = (row + col) % 2 == 0
+                            drawRect(
+                                if (dark) Color(0xFFEAF7FF) else Color(0xFF247BB2),
+                                topLeft = Offset(left + col * cellW, top + row * cellH),
+                                size = Size(cellW, cellH)
+                            )
+                        }
+                    } else {
+                        val pennant = Path().apply {
+                            moveTo(poleX, size.height * 0.12f)
+                            lineTo(size.width * 0.93f, size.height * 0.25f)
+                            lineTo(poleX, size.height * 0.57f)
+                            close()
+                        }
+                        drawPath(pennant, highlight)
+                    }
+                }
+                flagCount?.let {
+                    Text(it.toString(), color = Color(0xFF152735), fontSize = 9.sp, fontWeight = FontWeight.Black,
+                        modifier = Modifier.offset(x = 3.dp, y = (-2).dp), maxLines = 1)
+                }
+            }
             Text(direction, color = Color(0xFF55D5FF), fontSize = 25.sp, fontWeight = FontWeight.Bold)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
