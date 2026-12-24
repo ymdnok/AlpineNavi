@@ -721,6 +721,8 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
         if (!voiceOn || (startAnnouncementPending && id != "route_start")) return
         am.requestAudioFocus(focus)
         val speech = text.replace("角", "かど")
+        // The pre-guidance sound follows the navigation-volume slider, not effects volume.
+        val guideVolume = navigationVolume.coerceIn(0f, 1f)
         val mp = runCatching {
             MediaPlayer().apply {
                 setAudioAttributes(attrs)
@@ -733,12 +735,12 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
         }.getOrNull()
         if (mp == null) {
             tts.speak(speech, TextToSpeech.QUEUE_FLUSH, Bundle().apply {
-                putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, navigationVolume.coerceIn(0f, 1f))
+                putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, guideVolume)
             }, id)
         } else {
-            mp.setVolume(navigationVolume.coerceIn(0f, 1f), navigationVolume.coerceIn(0f, 1f))
+            mp.setVolume(guideVolume, guideVolume)
             mp.setOnCompletionListener { it.release(); tts.speak(speech, TextToSpeech.QUEUE_FLUSH, Bundle().apply {
-                putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, navigationVolume.coerceIn(0f, 1f))
+                putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, guideVolume)
             }, id) }
             mp.start()
         }
@@ -756,7 +758,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
         if (!voiceOn) return
         am.requestAudioFocus(focus)
         tts.speak(text, TextToSpeech.QUEUE_ADD, Bundle().apply {
-            putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, navigationVolume.coerceIn(0f, 1f))
+            putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, guideVolume)
         }, id)
     }
 
@@ -5556,7 +5558,8 @@ object Sfx {
     fun play(i: Int) {
         if (i !in 0 until 6) return
         val id = if (isKenwood) kenwoodIds[i] else alpineIds[i]
-        val v = volume
+        // Slight KENWOOD lift (+22%) with a hard 1.0 ceiling to avoid digital overdrive.
+        val v = if (isKenwood) (volume * 1.22f).coerceAtMost(1f) else volume
         if (id != 0) pool?.play(id, v, v, 1, 0, 1f)
     }
 }
