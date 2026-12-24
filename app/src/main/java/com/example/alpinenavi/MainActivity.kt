@@ -648,6 +648,23 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
         Sfx.setVolume(effectsVolume)
         Sfx.setProfile(effectSoundProfile)
     }
+    val useKenwoodMapUi = carHeadUnitDisplay && effectSoundProfile == "KENWOOD" &&
+        !showRouteOptions && !showSearch && !showMenu && !mapBrowseMode && !mapBrowseMoving
+    var musicTitle by remember { mutableStateOf("") }
+    var musicArtist by remember { mutableStateOf("") }
+    var musicAlbum by remember { mutableStateOf("") }
+    var musicArtwork by remember { mutableStateOf<Bitmap?>(null) }
+    var kenwoodMusicRatio by remember { mutableFloatStateOf(0.48f) }
+    var kenwoodAudioPermission by remember {
+        mutableStateOf(ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+    }
+    var kenwoodAudioPermissionAsked by remember {
+        mutableStateOf(prefs.getBoolean("kenwood_fft_permission_asked", false))
+    }
+    val kenwoodAudioPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted -> kenwoodAudioPermission = granted }
+    val kenwoodSpectrum by KenwoodSpectrum.levels.collectAsState()
     // Only the projected-display NaviScreen observes this signal. The phone-side
     // NaviScreen is composed in the same process and must not overwrite the
     // projected screen's return destination through a process-global callback.
@@ -766,26 +783,42 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(10_000) } }
     LaunchedEffect(Unit) {
         while (true) {
-            if (carHeadUnitDisplay) {
-                val controller = activeMusicController(ctx)
-                val md = controller?.metadata
-                val title = md?.getString(MediaMetadata.METADATA_KEY_TITLE)
-                val artist = md?.getString(MediaMetadata.METADATA_KEY_ARTIST)
-                nowPlaying = if (title.isNullOrBlank()) "" else if (artist.isNullOrBlank()) title else "$title - $artist"
-                musicIsPlaying = controller?.playbackState?.state == PlaybackState.STATE_PLAYING
+            val controller = if (carHeadUnitDisplay) {
+                activeMusicController(ctx)
             } else {
-                nowPlaying = runCatching {
-                    val msm = ctx.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
-                    val c = msm.getActiveSessions(ComponentName(ctx, MusicListener::class.java))
+                runCatching {
+                    val manager = ctx.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
+                    manager.getActiveSessions(ComponentName(ctx, MusicListener::class.java))
                         .firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
-                    val md = c?.metadata
-                    val title = md?.getString(MediaMetadata.METADATA_KEY_TITLE)
-                    val artist = md?.getString(MediaMetadata.METADATA_KEY_ARTIST)
-                    if (title.isNullOrBlank()) "" else if (artist.isNullOrBlank()) title else "$title - $artist"
-                }.getOrDefault("")
+                }.getOrNull()
             }
-            // 音楽セッション照会を2秒間隔から10秒間隔にし、不要なOS問い合わせを減らす。
-            delay(10_000)
+            val metadata = controller?.metadata
+            val title = metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
+            val artist = metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST).orEmpty()
+            musicTitle = title
+            musicArtist = artist
+            musicAlbum = metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM).orEmpty()
+            musicArtwork = metadata?.getBitmap(MediaMetadata.METADATA_KEY_ART)
+                ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+            nowPlaying = if (title.isBlank()) "" else if (artist.isBlank()) title else "$title - $artist"
+            if (carHeadUnitDisplay) {
+                musicIsPlaying = controller?.playbackState?.state == PlaybackState.STATE_PLAYING
+            }
+            delay(if (carHeadUnitDisplay) 2_000 else 10_000)
+        }
+    }
+    LaunchedEffect(useKenwoodMapUi, musicIsPlaying, kenwoodAudioPermission) {
+        if (useKenwoodMapUi && musicIsPlaying && !kenwoodAudioPermission && !kenwoodAudioPermissionAsked) {
+            kenwoodAudioPermissionAsked = true
+            prefs.edit().putBoolean("kenwood_fft_permission_asked", true).apply()
+            kenwoodAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+    LaunchedEffect(useKenwoodMapUi, musicIsPlaying, kenwoodAudioPermission) {
+        if (useKenwoodMapUi && musicIsPlaying && kenwoodAudioPermission) {
+            KenwoodSpectrum.start()
+        } else {
+            KenwoodSpectrum.stop()
         }
     }
     LaunchedEffect(
@@ -1856,7 +1889,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                     }
                 }
             }
-            Column(Modifier.align(Alignment.TopStart)
+            if (!useKenwoodMapUi) Column(Modifier.align(Alignment.TopStart)
                 .padding(start = 8.dp, top = if (showEntranceIcPanel) 112.dp else 8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 // 時計を隠しても同じ42dpの領域を確保し、案内中の到着時刻・距離を動かさない。
@@ -1901,7 +1934,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             }
             }
             // 地図を閲覧・移動している間は、右上の案内ポップアップも時計と同期して隠す。
-            if (route != null && !showRouteOptions && !showSearch && !mapBrowseMode && !mapBrowseMoving) {
+            if (!useKenwoodMapUi && route != null && !showRouteOptions && !showSearch && !mapBrowseMode && !mapBrowseMoving) {
                 val upcomingTurns = route!!.steps.drop(stepIdx).filter { isTurn(it) }.take(2)
                 Column(
                     Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 12.dp),
@@ -1960,7 +1993,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             }
 
             // 地図エリア内に重ねるため、右パネル表示中も時計や案内ポップアップの位置は変えない。
-            val roadWarningCanShow = !showRouteOptions && !showSearch && !mapBrowseMode && !mapBrowseMoving
+            val roadWarningCanShow = !useKenwoodMapUi && !showRouteOptions && !showSearch && !mapBrowseMode && !mapBrowseMoving
             val roadWarningTurnCount = if (route != null && roadWarningCanShow) {
                 route!!.steps.drop(stepIdx).filter { isTurn(it) }.take(2).size
             } else 0
@@ -2063,7 +2096,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                     contentAlignment = Alignment.Center
                 ) { Text("↩", modifier = Modifier.offset(y = (-5).dp), color = Color.White, fontSize = 44.sp, fontWeight = FontWeight.Bold) }
             }
-            if (mapBrowseMode || !mapBrowseMoving) {
+            if ((mapBrowseMode || !mapBrowseMoving) && !useKenwoodMapUi) {
                 val density = LocalDensity.current.density
                 val map = mv?.mapboxMap
                 val camera = map?.cameraState
@@ -2251,9 +2284,9 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 val lastHighwayAlong = highwaySteps.last().along
                 myAlong >= firstHighwayAlong && myAlong <= lastHighwayAlong + 80.0
             } else false
-            val landscapePanelVisible = !mapBrowseMode && !mapBrowseMoving && (navPanelShow || highwayModeActive)
+            val landscapePanelVisible = !useKenwoodMapUi && !mapBrowseMode && !mapBrowseMoving && (navPanelShow || highwayModeActive)
             // 車版のルート選択も右パネル幅を含めて同じ比率で分割し、地図とパネルの間に空白を作らない。
-            val landscapeMapFraction = when {
+            val landscapeMapFraction = if (useKenwoodMapUi) 1f else when {
                 carPackageCountdownUi && (landscapePanelVisible || showRouteOptions) -> 1f - responsiveCarPanelFraction
                 carHeadUnitDisplay && (landscapePanelVisible || showRouteOptions) -> 1.55f / 2.55f
                 else -> 0.50f
@@ -2272,7 +2305,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 carCountdownTargetStepIndex ?: stepIdx
             } else stepIdx
             val panelStepForDisplay = r?.steps?.getOrNull(panelStepIndexForDisplay) ?: nextStep
-            if (!mapBrowseMoving && !mapBrowseMode && r != null &&
+            if (!useKenwoodMapUi && !mapBrowseMoving && !mapBrowseMode && r != null &&
                 (nextStep != null || panelStepForDisplay != null)
             ) {
                 // キャンセル中もTurnMapをComposition内に保持し、再表示時にMapView/地図タイルを再生成しない。
@@ -2423,7 +2456,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 }
             }
         }
-        if (!mapBrowseMoving && !showRouteOptions && !mapBrowseMode && !showSearch) Row(
+        if (!useKenwoodMapUi && !mapBrowseMoving && !showRouteOptions && !mapBrowseMode && !showSearch) Row(
             Modifier.align(Alignment.BottomStart)
                 .fillMaxWidth(if (portraitDisplay) 1f else if (navPanelShow) { if (carHeadUnitDisplay) 0.61f else 0.18f } else 1f)
                 .height(if (carHeadUnitDisplay) 82.dp else 72.dp).background(Brush.verticalGradient(listOf(Color(0xFF858585), Color(0xFF353535)))),
@@ -2581,6 +2614,82 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 BarBtn("NAVI", sound = Sfx.MENU) { if (demoMode) openMenuOrNavi(openNavi = true) else showSearch = true }
             }
             }
+        }
+        if (useKenwoodMapUi) {
+            val cameraStateForKenwood = mv?.mapboxMap?.cameraState
+            val densityForKenwood = LocalDensity.current.density
+            val centerLatForKenwood = Math.toRadians(cameraStateForKenwood?.center?.latitude() ?: 0.0)
+            val scaleMetersForKenwood = if (cameraStateForKenwood != null) {
+                (40075016.686 * kotlin.math.cos(centerLatForKenwood) * (100.0 * densityForKenwood) /
+                    (512.0 * Math.pow(2.0, cameraStateForKenwood.zoom))).roundToInt().coerceAtLeast(1)
+            } else 100
+            val nextTurnForKenwood = route?.steps?.drop(stepIdx)?.firstOrNull { isTurn(it) }
+            val turnMetersForKenwood = if (nextTurnForKenwood != null && me != null) {
+                dist(me!!, nextTurnForKenwood.loc).toInt()
+            } else Int.MAX_VALUE
+            val turnDistanceForKenwood = if (turnMetersForKenwood == Int.MAX_VALUE) null else {
+                if (turnMetersForKenwood >= 1000) "%.1f km".format(turnMetersForKenwood / 1000.0)
+                else turnMetersForKenwood.toString() + " m"
+            }
+            var kenwoodWeather by remember { mutableStateOf<KenwoodWeatherForecast?>(null) }
+            val destinationPointForKenwood = route?.pts?.lastOrNull()
+            val destinationWeatherKey = destinationPointForKenwood?.let {
+                it.longitude().toString() + "," + it.latitude().toString()
+            }
+            LaunchedEffect(destinationWeatherKey) {
+                kenwoodWeather = destinationPointForKenwood?.let { loadKenwoodWeatherForecast(it) }
+            }
+            KenwoodMapDashboard(
+                route = route,
+                arrivedVia = arrivedVia,
+                progressMeters = myAlong,
+                now = now,
+                currentSpeedKmh = (speedMps * 3.6f).roundToInt().coerceAtLeast(0),
+                speedLimitText = "--",
+                currentAddress = currentAddress,
+                currentPosition = me,
+                headingDegrees = heading,
+                cameraBearing = cameraStateForKenwood?.bearing ?: heading.coerceAtLeast(0.0),
+                scaleMeters = scaleMetersForKenwood,
+                turnPlace = nextTurnForKenwood?.let(::turnPanelPlaceLabel),
+                turnDistance = turnDistanceForKenwood,
+                turnModifier = nextTurnForKenwood?.modifier,
+                weather = kenwoodWeather,
+                musicTitle = musicTitle,
+                musicAlbum = musicAlbum,
+                musicArtist = musicArtist,
+                musicArtwork = musicArtwork,
+                musicPlaying = musicIsPlaying,
+                spectrum = kenwoodSpectrum,
+                musicRatio = kenwoodMusicRatio,
+                onMusicRatioChange = { kenwoodMusicRatio = it },
+                onZoomOut = {
+                    mv?.mapboxMap?.let { map ->
+                        val cs = map.cameraState
+                        val lat = Math.toRadians(cs.center.latitude())
+                        val current = 40075016.686 * kotlin.math.cos(lat) * (100.0 * densityForKenwood) /
+                            (512.0 * Math.pow(2.0, cs.zoom))
+                        val target = current + 100.0
+                        val zoom = kotlin.math.ln((40075016.686 * kotlin.math.cos(lat) * (100.0 * densityForKenwood)) /
+                            (512.0 * target)) / kotlin.math.ln(2.0)
+                        map.setCamera(CameraOptions.Builder().zoom(zoom.coerceIn(1.0, 22.0)).build())
+                        camTick++
+                    }
+                },
+                onZoomIn = {
+                    mv?.mapboxMap?.let { map ->
+                        val cs = map.cameraState
+                        val lat = Math.toRadians(cs.center.latitude())
+                        val current = 40075016.686 * kotlin.math.cos(lat) * (100.0 * densityForKenwood) /
+                            (512.0 * Math.pow(2.0, cs.zoom))
+                        val target = (current - 100.0).coerceAtLeast(10.0)
+                        val zoom = kotlin.math.ln((40075016.686 * kotlin.math.cos(lat) * (100.0 * densityForKenwood)) /
+                            (512.0 * target)) / kotlin.math.ln(2.0)
+                        map.setCamera(CameraOptions.Builder().zoom(zoom.coerceIn(1.0, 22.0)).build())
+                        camTick++
+                    }
+                }
+            )
         }
         if (portraitDisplay) {
             Row(
