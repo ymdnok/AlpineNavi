@@ -2838,7 +2838,8 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 prefs.edit().putFloat("navigation_volume", navigationVolume).apply()
                 runCatching {
                     val player = MediaPlayer()
-                    val afd = ctx.resources.openRawResourceFd(R.raw.snd_guide)
+                    val guidePreviewRes = if (Sfx.isKenwood) R.raw.snd_guide_kenwood else R.raw.snd_guide
+                    val afd = ctx.resources.openRawResourceFd(guidePreviewRes)
                     player.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
                     player.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
