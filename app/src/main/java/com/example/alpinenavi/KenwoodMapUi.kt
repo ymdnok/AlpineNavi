@@ -130,6 +130,7 @@ fun KenwoodMapDashboard(
     headingDegrees: Double,
     cameraBearing: Double,
     scaleMeters: Int,
+    onCompassClick: () -> Unit,
     turnPlace: String?,
     turnDistance: String?,
     turnModifier: String?,
@@ -211,6 +212,7 @@ fun KenwoodMapDashboard(
         KenwoodRightControls(
             bearing = cameraBearing,
             scaleMeters = scaleMeters,
+            onCompassClick = onCompassClick,
             onZoomOut = onZoomOut,
             onZoomIn = onZoomIn,
             modifier = Modifier.align(Alignment.TopEnd).fillMaxHeight()
