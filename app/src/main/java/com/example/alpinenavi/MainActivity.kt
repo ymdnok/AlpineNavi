@@ -2646,11 +2646,26 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 now = now,
                 currentSpeedKmh = (speedMps * 3.6f).roundToInt().coerceAtLeast(0),
                 speedLimitText = "--",
-                currentAddress = currentAddress,
+                currentAddress = listOf(currentAddress, currentRoadName).filter { it.isNotBlank() }.joinToString(" "),
                 currentPosition = me,
                 headingDegrees = heading,
                 cameraBearing = cameraStateForKenwood?.bearing ?: heading.coerceAtLeast(0.0),
                 scaleMeters = scaleMetersForKenwood,
+                onCompassClick = {
+                    mapOrientationMode = (mapOrientationMode + 1) % 3
+                    val mapNow = mv?.mapboxMap
+                    if (mapNow != null) {
+                        val cameraNow = mapNow.cameraState
+                        val targetBearing = if (mapOrientationMode == 2) 0.0
+                            else heading.takeIf { it >= 0.0 } ?: cameraNow.bearing
+                        val targetPitch = if (mapOrientationMode == 1) 55.0 else 0.0
+                        mapNow.easeTo(
+                            CameraOptions.Builder().bearing(targetBearing).pitch(targetPitch).build(),
+                            MapAnimationOptions.Builder().duration(650).build()
+                        )
+                        camTick++
+                    }
+                },
                 turnPlace = nextTurnForKenwood?.let(::turnPanelPlaceLabel),
                 turnDistance = turnDistanceForKenwood,
                 turnModifier = nextTurnForKenwood?.modifier,

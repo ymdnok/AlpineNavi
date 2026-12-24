@@ -464,6 +464,9 @@ private fun KenwoodTurnBanner(
     modifier: String?,
     modifierBox: Modifier
 ) {
+    val trimmedDistance = distance.trim()
+    val distanceUnit = if (trimmedDistance.endsWith("km")) "km" else "m"
+    val distanceValue = trimmedDistance.removeSuffix("km").removeSuffix("m").trim()
     Row(
         modifierBox.background(Color(0xE9000000)).border(1.dp, Color(0x665E8498))
             .padding(horizontal = 10.dp, vertical = 7.dp),
@@ -477,8 +480,8 @@ private fun KenwoodTurnBanner(
         Column(Modifier.width(126.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(turnArrow(modifier), color = Color(0xFF259BFF), fontSize = 46.sp, fontWeight = FontWeight.Black, lineHeight = 46.sp)
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(distance.removeSuffix("m").trim(), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-                Text("m", color = Color.White, fontSize = 17.sp, modifier = Modifier.padding(start = 3.dp, bottom = 4.dp))
+                Text(distanceValue, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                Text(distanceUnit, color = Color.White, fontSize = 17.sp, modifier = Modifier.padding(start = 3.dp, bottom = 4.dp))
             }
         }
     }
@@ -499,13 +502,14 @@ private fun turnArrow(modifier: String?): String = when (modifier) {
 private fun KenwoodRightControls(
     bearing: Double,
     scaleMeters: Int,
+    onCompassClick: () -> Unit,
     onZoomOut: () -> Unit,
     onZoomIn: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Top) {
         Row(
-            Modifier.fillMaxWidth().height(46.dp)
+            Modifier.fillMaxWidth().height(46.dp).clickable(onClick = onCompassClick)
                 .background(Color(0xDB161D25), RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp))
                 .border(1.dp, Color(0xFF9BA7B1), RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp)),
             verticalAlignment = Alignment.CenterVertically,
