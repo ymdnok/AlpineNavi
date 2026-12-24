@@ -426,9 +426,9 @@ private fun KenwoodMusicWidget(
                 .padding(start = maxWidth * 0.285f, end = 8.dp, top = 28.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            KenwoodMusicLine("♟", artist.ifBlank { "アーティスト" })
-            KenwoodMusicLine("◉", album.ifBlank { "アルバム" })
-            KenwoodMusicLine("♫", title.ifBlank { if (playing) "タイトル取得中" else "再生中の曲はありません" })
+            KenwoodMusicLine("artist", artist.ifBlank { "アーティスト" })
+            KenwoodMusicLine("album", album.ifBlank { "アルバム" })
+            KenwoodMusicLine("title", title.ifBlank { if (playing) "タイトル取得中" else "再生中の曲はありません" })
         }
         Canvas(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(34.dp)
@@ -455,7 +455,37 @@ private fun KenwoodMusicWidget(
 @Composable
 private fun KenwoodMusicLine(icon: String, value: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(icon, color = Color(0xFFE9F4FA), fontSize = 21.sp, fontWeight = FontWeight.Bold)
+        Canvas(Modifier.size(22.dp)) {
+            val ink = Color(0xFFE9F4FA)
+            when (icon) {
+                "artist" -> {
+                    drawCircle(ink, radius = size.minDimension * 0.19f,
+                        center = Offset(size.width * 0.50f, size.height * 0.27f))
+                    drawRoundRect(
+                        ink,
+                        topLeft = Offset(size.width * 0.17f, size.height * 0.55f),
+                        size = Size(size.width * 0.66f, size.height * 0.38f),
+                        cornerRadius = CornerRadius(size.width * 0.22f, size.width * 0.22f)
+                    )
+                }
+                "album" -> {
+                    drawCircle(ink, radius = size.minDimension * 0.45f, center = Offset(size.width / 2f, size.height / 2f))
+                    drawCircle(Color(0xFF193044), radius = size.minDimension * 0.24f, center = Offset(size.width / 2f, size.height / 2f))
+                    drawCircle(ink, radius = size.minDimension * 0.075f, center = Offset(size.width / 2f, size.height / 2f))
+                }
+                else -> {
+                    val stemX = size.width * 0.64f
+                    val note = Path().apply {
+                        moveTo(stemX, size.height * 0.10f)
+                        lineTo(stemX, size.height * 0.70f)
+                        lineTo(size.width * 0.92f, size.height * 0.60f)
+                    }
+                    drawPath(note, ink, style = Stroke(width = 2.2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                    drawCircle(ink, radius = size.width * 0.15f, center = Offset(size.width * 0.36f, size.height * 0.79f))
+                    drawCircle(ink, radius = size.width * 0.13f, center = Offset(size.width * 0.80f, size.height * 0.67f))
+                }
+            }
+        }
         Text(value, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Medium,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
