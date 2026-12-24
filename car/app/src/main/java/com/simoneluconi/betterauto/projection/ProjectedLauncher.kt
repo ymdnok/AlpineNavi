@@ -11,7 +11,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import android.graphics.BitmapFactory
-import android.util.Base64
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.RepeatMode
@@ -99,29 +98,10 @@ fun ProjectedLauncher(focus: LauncherFocus, phonePreview: Boolean = false, initi
     }
     val kenwoodStartupImage = remember(context) {
         runCatching {
-            val encoded = listOf<Int>(
-                R.raw.kenwood_splash_b64_1,
-                R.raw.kenwood_splash_b64_2,
-                R.raw.kenwood_splash_b64_3,
-                R.raw.kenwood_splash_b64_4,
-                R.raw.kenwood_splash_b64_5,
-                R.raw.kenwood_splash_b64_6,
-                R.raw.kenwood_splash_b64_7,
-                R.raw.kenwood_splash_b64_8a,
-                R.raw.kenwood_splash_b64_8b,
-                R.raw.kenwood_splash_b64_8c,
-                R.raw.kenwood_splash_b64_9a,
-                R.raw.kenwood_splash_b64_9b,
-                R.raw.kenwood_splash_b64_9c,
-                R.raw.kenwood_splash_b64_10a,
-                R.raw.kenwood_splash_b64_10b,
-                R.raw.kenwood_splash_b64_10c,
-                R.raw.kenwood_splash_b64_11,
-            ).joinToString("") { id ->
-                context.resources.openRawResource(id).bufferedReader().use { it.readText().trim() }
-            }
-            val imageBytes = Base64.decode(encoded, Base64.DEFAULT)
-            BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size)?.asImageBitmap()
+            BitmapFactory.decodeResource(
+                context.resources,
+                R.drawable.kenwood_startup_illustration
+            )?.asImageBitmap()
         }.getOrNull()
     }
     LaunchedEffect(openingEnabled) {
@@ -190,7 +170,7 @@ fun ProjectedLauncher(focus: LauncherFocus, phonePreview: Boolean = false, initi
                         contentDescription = "KENWOOD opening screen",
                         modifier = Modifier.fillMaxSize().alpha(animatedSplashAlpha)
                             .zIndex(10f).background(Color.Black),
-                        contentScale = ContentScale.Fit,
+                        contentScale = ContentScale.Crop,
                     )
                 } else {
                 Box(
