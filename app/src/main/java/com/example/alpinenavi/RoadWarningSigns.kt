@@ -1,0 +1,263 @@
+package com.example.alpinenavi
+
+import android.util.Log
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import kotlin.math.*
+
+enum class RoadWarningKind { MERGE, MERGE_LEFT, MERGE_RIGHT, LEVEL_CROSSING, STOP }
+data class RoadWarningDisplay(val id: String, val kind: RoadWarningKind, val distanceMeters: Double)
+data class RoadWarningEvaluation(val visible: List<RoadWarningDisplay>, val currentRoadId: String?)
+data class RoadWarningSnapshot(val marks: List<RoadWarningMark>, val roads: List<RoadWarningWay>) {
+    companion object { val EMPTY = RoadWarningSnapshot(emptyList(), emptyList()) }
+}
+data class RoadWarningMark(val id: String, val kind: RoadWarningKind, val lat: Double, val lon: Double, val node: Long? = null, val direction: String? = null)
+data class RoadWarningWay(val id: String, val highway: String, val nodes: List<Long>, val points: List<Pair<Double, Double>>, val tags: Map<String, String>) {
+    val rank get() = when (highway) {
+        "motorway", "motorway_link" -> 6
+        "trunk", "trunk_link" -> 5
+        "primary", "primary_link" -> 4
+        "secondary", "secondary_link" -> 3
+        "tertiary", "tertiary_link" -> 2
+        else -> 1
+    }
+    val major get() = rank >= 3
+    val fast get() = highway in setOf("motorway", "motorway_link", "trunk", "trunk_link")
+    val general get() = !fast
+    fun project(lat: Double, lon: Double): RoadProjection? {
+        if (points.size < 2) return null
+        val cosLat = cos(Math.toRadians(lat))
+        fun xy(p: Pair<Double, Double>) = Math.toRadians(p.second - lon) * cosLat * 6371000.0 to Math.toRadians(p.first - lat) * 6371000.0
+        var along = 0.0; var best = Double.MAX_VALUE; var bestAlong = 0.0; var bearing = 0.0
+        for (i in 0 until points.lastIndex) {
+            val a = xy(points[i]); val b = xy(points[i + 1]); val dx = b.first - a.first; val dy = b.second - a.second
+            val len2 = dx * dx + dy * dy
+            if (len2 < 0.000001) continue
+            val len = sqrt(len2); val t = ((-a.first * dx - a.second * dy) / len2).coerceIn(0.0, 1.0)
+            val d = hypot(a.first + dx * t, a.second + dy * t)
+            if (d < best) { best = d; bestAlong = along + len * t; bearing = roadWarningNorm(Math.toDegrees(atan2(dx, dy))) }
+            along += len
+        }
+        return if (best == Double.MAX_VALUE) null else RoadProjection(best, bestAlong, bearing)
+    }
+    fun cumulative(): List<Double> = points.indices.map { i ->
+        if (i == 0) 0.0 else (1..i).sumOf { roadDistance(points[it - 1], points[it]) }
+    }
+}
+data class RoadProjection(val cross: Double, val along: Double, val bearing: Double)
+
+object RoadWarningSigns {
+    private const val RADIUS = 850
+    private const val ROAD_MATCH = 38.0
+    private const val SIGN_MATCH = 24.0
+
+    suspend fun load(lat: Double, lon: Double): RoadWarningSnapshot = withContext(Dispatchers.IO) {
+        val query = """
+            [out:json][timeout:25];
+            (
+              node(around:$RADIUS,$lat,$lon)["highway"="stop"];
+              node(around:$RADIUS,$lat,$lon)["railway"="level_crossing"];
+              node(around:$RADIUS,$lat,$lon)["traffic_sign"~"JP:(210|211)"];
+              node(around:$RADIUS,$lat,$lon)["traffic_sign:forward"~"JP:(210|211)"];
+              node(around:$RADIUS,$lat,$lon)["traffic_sign:backward"~"JP:(210|211)"];
+              way(around:$RADIUS,$lat,$lon)["highway"~"^(motorway|motorway_link|trunk|trunk_link|primary|primary_link|secondary|secondary_link|tertiary|tertiary_link|unclassified|residential|living_street|service)$"];
+            );
+            out body geom;
+        """.trimIndent()
+        val elements = post(query).optJSONArray("elements") ?: return@withContext RoadWarningSnapshot.EMPTY
+        val roads = mutableListOf<RoadWarningWay>(); val marks = mutableListOf<RoadWarningMark>()
+        for (i in 0 until elements.length()) {
+            val e = elements.optJSONObject(i) ?: continue
+            val id = e.optLong("id", -1L); if (id < 0L) continue
+            val tagsObject = e.optJSONObject("tags") ?: JSONObject()
+            val tags = buildMap { val it = tagsObject.keys(); while (it.hasNext()) { val k = it.next(); put(k, tagsObject.optString(k)) } }
+            when (e.optString("type")) {
+                "way" -> {
+                    val h = tags["highway"].orEmpty()
+                    val geometry = e.optJSONArray("geometry") ?: continue
+                    val points = (0 until geometry.length()).mapNotNull { j ->
+                        val p = geometry.optJSONObject(j) ?: return@mapNotNull null
+                        val a = p.optDouble("lat", Double.NaN); val b = p.optDouble("lon", Double.NaN)
+                        if (a.isFinite() && b.isFinite()) a to b else null
+                    }
+                    val nodeArray = e.optJSONArray("nodes")
+                    val nodes = if (nodeArray == null) emptyList() else (0 until nodeArray.length()).mapNotNull { j ->
+                        nodeArray.optLong(j, -1L).takeIf { it >= 0L }
+                    }
+                    if (points.size >= 2) roads += RoadWarningWay("way/$id", h, nodes, points, tags)
+                }
+                "node" -> {
+                    val a = e.optDouble("lat", Double.NaN); val b = e.optDouble("lon", Double.NaN)
+                    if (!a.isFinite() || !b.isFinite()) continue
+                    val sign = tags["traffic_sign"]
+                    val kind = when {
+                        tags["highway"] == "stop" -> RoadWarningKind.STOP
+                        tags["railway"] == "level_crossing" -> RoadWarningKind.LEVEL_CROSSING
+                        isMerge(sign) || isMerge(tags["traffic_sign:forward"]) || isMerge(tags["traffic_sign:backward"]) -> RoadWarningKind.MERGE
+                        else -> null
+                    } ?: continue
+                    marks += RoadWarningMark("node/$id/${kind.name}", kind, a, b, id,
+                        (tags["traffic_sign:direction"] ?: tags["direction"])?.lowercase()?.takeIf { it == "forward" || it == "backward" || it.toDoubleOrNull() != null })
+                }
+            }
+        }
+        RoadWarningSnapshot(marks.distinctBy { it.id }, roads.distinctBy { it.id })
+    }
+
+    fun evaluate(s: RoadWarningSnapshot, lat: Double, lon: Double, heading: Double, previousRoadId: String?): RoadWarningEvaluation {
+        if (!lat.isFinite() || !lon.isFinite() || !heading.isFinite() || heading !in 0.0..359.999) return RoadWarningEvaluation(emptyList(), null)
+        val candidates = s.roads.mapNotNull { road ->
+            val p = road.project(lat, lon) ?: return@mapNotNull null
+            if (p.cross > ROAD_MATCH) return@mapNotNull null
+            val geometryForward = angle(heading, p.bearing) <= 90.0
+            val bearing = if (geometryForward) p.bearing else norm(p.bearing + 180.0)
+            val alignment = angle(heading, bearing)
+            if (alignment > 48.0) return@mapNotNull null
+            val oneway = road.tags["oneway"]?.lowercase()
+            if ((oneway == "yes" && !geometryForward) || (oneway == "-1" && geometryForward)) return@mapNotNull null
+            Triple(road, p, geometryForward to (p.cross + alignment * 0.18))
+        }.sortedBy { it.third.second }
+        val best = candidates.firstOrNull() ?: return RoadWarningEvaluation(emptyList(), null)
+        val selected = candidates.firstOrNull { it.first.id == previousRoadId && it.third.second <= best.third.second + 8.0 } ?: best
+        val road = selected.first; val here = selected.second; val forward = selected.third.first
+        val entered = previousRoadId != null && previousRoadId != road.id
+        val visible = mutableListOf<RoadWarningDisplay>()
+        for (mark in s.marks) {
+            val approach = s.roads.firstOrNull { r ->
+                r.id == road.id && ((mark.node != null && mark.node in r.nodes) || (r.project(mark.lat, mark.lon)?.cross ?: Double.MAX_VALUE) <= SIGN_MATCH)
+            } ?: continue
+            if (mark.direction == "forward" && !forward || mark.direction == "backward" && forward) continue
+            val target = approach.project(mark.lat, mark.lon) ?: continue
+            if (target.cross > SIGN_MATCH) continue
+            val ahead = if (forward) target.along - here.along else here.along - target.along
+            if (ahead < -12.0) continue
+            when (mark.kind) {
+                RoadWarningKind.LEVEL_CROSSING -> if (approach.general && (ahead <= 150.0 || (entered && ahead <= 300.0))) {
+                    visible += RoadWarningDisplay(mark.id, mark.kind, ahead.coerceAtLeast(0.0))
+                }
+                RoadWarningKind.STOP -> if (approach.general && (ahead < 100.0 || (entered && ahead <= 150.0))) {
+                    visible += RoadWarningDisplay(mark.id, mark.kind, ahead.coerceAtLeast(0.0))
+                }
+                RoadWarningKind.MERGE -> {
+                    val side = inferMergeSide(approach, target.along, forward, s.roads) ?: continue
+                    val limit = if (approach.fast) 300.0 else 150.0
+                    if (approach.major && ahead <= limit) visible += RoadWarningDisplay(mark.id, side, ahead.coerceAtLeast(0.0))
+                }
+                else -> Unit
+            }
+        }
+        for (main in s.roads) {
+            if (main.id != road.id || !main.major) continue
+            val hazardMerge = main.tags["hazard"]?.split(';')?.any { it.trim() == "merge" } == true
+            val forwardSign = isMerge(main.tags["traffic_sign:forward"])
+            val backwardSign = isMerge(main.tags["traffic_sign:backward"])
+            val generalSign = isMerge(main.tags["traffic_sign"])
+            if (!hazardMerge && !forwardSign && !backwardSign && !generalSign) continue
+            if (forwardSign && !backwardSign && !forward) continue
+            if (backwardSign && !forwardSign && forward) continue
+            val next = nextMergeAhead(main, here.along, forward, s.roads) ?: continue
+            val limit = if (main.fast) 300.0 else 150.0
+            if (next.first <= limit) visible += RoadWarningDisplay("${main.id}/merge/${next.second}", next.third, next.first)
+        }
+        return RoadWarningEvaluation(visible.distinctBy { it.kind }.sortedBy { it.distanceMeters }.take(4), road.id)
+    }
+
+    private fun inferMergeSide(main: RoadWarningWay, at: Double, forward: Boolean, roads: List<RoadWarningWay>): RoadWarningKind? {
+        if (main.nodes.size < 2 || main.nodes.size != main.points.size) return null
+        val distances = main.cumulative()
+        var best = Double.MAX_VALUE; var side: RoadWarningKind? = null
+        for (i in main.nodes.indices) {
+            val ahead = if (forward) distances[i] - at else at - distances[i]
+            if (abs(ahead) > 100.0 || abs(ahead) >= best) continue
+            val candidate = inferAtNode(main, i, forward, roads) ?: continue
+            best = abs(ahead); side = candidate
+        }
+        return side
+    }
+
+    private fun nextMergeAhead(main: RoadWarningWay, at: Double, forward: Boolean, roads: List<RoadWarningWay>): Triple<Double, Long, RoadWarningKind>? {
+        if (main.nodes.size < 2 || main.nodes.size != main.points.size) return null
+        val distances = main.cumulative()
+        return main.nodes.indices.mapNotNull { i ->
+            val ahead = if (forward) distances[i] - at else at - distances[i]
+            if (ahead < -8.0 || ahead > 450.0) return@mapNotNull null
+            val side = inferAtNode(main, i, forward, roads) ?: return@mapNotNull null
+            Triple(ahead.coerceAtLeast(0.0), main.nodes[i], side)
+        }.minByOrNull { it.first }
+    }
+
+    private fun inferAtNode(main: RoadWarningWay, index: Int, forward: Boolean, roads: List<RoadWarningWay>): RoadWarningKind? {
+        val nextMain = if (forward) index + 1 else index - 1
+        if (nextMain !in main.points.indices) return null
+        val base = bearing(main.points[index], main.points[nextMain])
+        val mainNodes = main.nodes.toHashSet()
+        val join = main.nodes[index]
+        val choices = mutableListOf<Pair<Double, RoadWarningKind>>()
+        for (branch in roads) {
+            if (branch.id == main.id || branch.rank > main.rank || branch.nodes.size < 2 || branch.nodes.size != branch.points.size) continue
+            val j = branch.nodes.indexOf(join)
+            if (j < 0) continue
+            for (n in listOf(j - 1, j + 1)) {
+                if (n !in branch.points.indices || branch.nodes[n] in mainNodes) continue
+                val before = n < j
+                val oneway = branch.tags["oneway"]?.lowercase()
+                if (oneway == "yes" && !before || oneway == "-1" && before) continue
+                val delta = signed(bearing(main.points[index], branch.points[n]) - base)
+                if (abs(delta) !in 24.0..156.0) continue
+                choices += abs(delta) to if (delta < 0) RoadWarningKind.MERGE_LEFT else RoadWarningKind.MERGE_RIGHT
+            }
+        }
+        return choices.minByOrNull { it.first }?.second
+    }
+
+    private fun isMerge(value: String?) = value.orEmpty().split(';').any { it.trim().let { code -> code.contains("JP:210") || code.contains("JP:211") } }
+    private fun post(query: String): JSONObject {
+        var last: Exception? = null
+        for (endpoint in listOf("https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter")) {
+            var c: HttpURLConnection? = null
+            try {
+                c = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"; connectTimeout = 10_000; readTimeout = 28_000; doOutput = true
+                    setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
+                    setRequestProperty("User-Agent", "AlpineNavi-RoadWarnings/1.0")
+                }
+                c.outputStream.use { it.write(("data=" + URLEncoder.encode(query, "UTF-8")).toByteArray(Charsets.UTF_8)) }
+                val code = c.responseCode
+                val stream = if (code in 200..299) c.inputStream else c.errorStream
+                val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                if (code !in 200..299) throw IllegalStateException("Overpass HTTP $code")
+                return JSONObject(response)
+            } catch (e: Exception) {
+                last = e; Log.w("RoadWarningSigns", "Overpass query failed at $endpoint", e)
+            } finally { c?.disconnect() }
+        }
+        throw IllegalStateException("標識データを取得できませんでした", last)
+    }
+    private fun distance(a: Pair<Double, Double>, b: Pair<Double, Double>): Double {
+        val p = Math.toRadians(b.first - a.first); val q = Math.toRadians(b.second - a.second)
+        val h = sin(p / 2).pow(2) + cos(Math.toRadians(a.first)) * cos(Math.toRadians(b.first)) * sin(q / 2).pow(2)
+        return 2.0 * 6_371_000.0 * atan2(sqrt(h), sqrt(1.0 - h))
+    }
+    private fun bearing(a: Pair<Double, Double>, b: Pair<Double, Double>): Double {
+        val p1 = Math.toRadians(a.first); val p2 = Math.toRadians(b.first); val dLon = Math.toRadians(b.second - a.second)
+        return norm(Math.toDegrees(atan2(sin(dLon) * cos(p2), cos(p1) * sin(p2) - sin(p1) * cos(p2) * cos(dLon))))
+    }
+    private fun norm(v: Double) = ((v % 360.0) + 360.0) % 360.0
+    private fun angle(a: Double, b: Double): Double { val d = abs(norm(a) - norm(b)); return min(d, 360.0 - d) }
+    private fun signed(v: Double): Double { var x = v % 360.0; if (x > 180) x -= 360.0; if (x < -180) x += 360.0; return x }
+}
+private fun hasMergeSign(value: String?) = value.orEmpty().split(';').any { it.trim().contains("JP:210") }
+private const val ROAD_WARNING_EARTH_RADIUS_M = 6_371_000.0
+
+private fun roadDistance(a: Pair<Double, Double>, b: Pair<Double, Double>): Double {
+    val p = Math.toRadians(b.first - a.first)
+    val q = Math.toRadians(b.second - a.second)
+    val h = sin(p / 2).pow(2) + cos(Math.toRadians(a.first)) * cos(Math.toRadians(b.first)) * sin(q / 2).pow(2)
+    return 2.0 * 6_371_000.0 * atan2(sqrt(h), sqrt(1.0 - h))
+}
+
+private fun roadWarningNorm(value: Double): Double = ((value % 360.0) + 360.0) % 360.0

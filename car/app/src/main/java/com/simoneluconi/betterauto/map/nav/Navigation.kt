@@ -712,6 +712,14 @@ object Navigation {
         }
     }
 
+    /** Road warning signs use the same negotiated car guidance sink and voice preference as route prompts. */
+    fun sayRoadWarning(text: String) {
+        val context = appContext ?: return
+        if (screens == 0) return
+        if (voice == null) voice = NavVoice(context)
+        say(text, alert = true, queue = true)
+    }
+
     /** Says [text] as the voice setting allows: everything, only the arrivals ([alert]), or nothing; never with no screen. */
     private fun say(text: String, alert: Boolean, queue: Boolean = false) {
         val context = appContext ?: return

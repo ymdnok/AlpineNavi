@@ -582,6 +582,60 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     var verifiedEntranceIcName by remember { mutableStateOf<String?>(null) }
     var routeOptionsFromBrowse by remember { mutableStateOf(false) }
     var voiceOn by remember { mutableStateOf(prefs.getBoolean("voice", true)) }
+    var roadWarningSnapshot by remember { mutableStateOf(RoadWarningSnapshot.EMPTY) }
+    var roadWarningDisplays by remember { mutableStateOf<List<RoadWarningDisplay>>(emptyList()) }
+    var roadWarningRoadId by remember { mutableStateOf<String?>(null) }
+    val roadWarningSpokenAt = remember { mutableMapOf<String, Long>() }
+    val latestRoadWarningPosition by rememberUpdatedState(me)
+
+    LaunchedEffect(Unit) {
+        var lastLoadedLatitude = Double.NaN
+        var lastLoadedLongitude = Double.NaN
+        var lastAttemptAt = 0L
+        while (true) {
+            val position = latestRoadWarningPosition
+            val nowMs = System.currentTimeMillis()
+            if (position != null) {
+                val movedMeters = if (lastLoadedLatitude.isNaN()) Double.MAX_VALUE else {
+                    val result = FloatArray(1)
+                    android.location.Location.distanceBetween(
+                        lastLoadedLatitude, lastLoadedLongitude,
+                        position.latitude(), position.longitude(), result
+                    )
+                    result[0].toDouble()
+                }
+                if (movedMeters >= 220.0 || nowMs - lastAttemptAt >= 45_000L) {
+                    lastAttemptAt = nowMs
+                    try {
+                        roadWarningSnapshot = RoadWarningSigns.load(position.latitude(), position.longitude())
+                        lastLoadedLatitude = position.latitude()
+                        lastLoadedLongitude = position.longitude()
+                    } catch (error: Exception) {
+                        android.util.Log.w("RoadWarningSigns", "標識データの更新に失敗しました", error)
+                    }
+                }
+            }
+            delay(4_000L)
+        }
+    }
+
+    LaunchedEffect(me, heading, roadWarningSnapshot) {
+        val position = me
+        if (position == null || heading < 0.0) {
+            roadWarningDisplays = emptyList()
+            roadWarningRoadId = null
+        } else {
+            val evaluated = RoadWarningSigns.evaluate(
+                roadWarningSnapshot,
+                position.latitude(),
+                position.longitude(),
+                heading,
+                roadWarningRoadId
+            )
+            roadWarningRoadId = evaluated.currentRoadId
+            roadWarningDisplays = evaluated.visible
+        }
+    }
     var navigationVolume by remember { mutableFloatStateOf(prefs.getFloat("navigation_volume", 0.85f)) }
     var effectsVolume by remember { mutableFloatStateOf(prefs.getFloat("effects_volume", 0.75f)) }
     SideEffect {
@@ -688,6 +742,14 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             .format(Date(System.currentTimeMillis() + (r.sec * 1000.0).toLong()))
         startAnnouncementPending = true
         say("ルート案内を開始します。目的地への到着予想時刻は${arrival}です。", "route_start")
+    }
+
+    fun sayRoadWarning(text: String, id: String) {
+        if (!voiceOn) return
+        am.requestAudioFocus(focus)
+        tts.speak(text, TextToSpeech.QUEUE_ADD, Bundle().apply {
+            putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, navigationVolume.coerceIn(0f, 1f))
+        }, id)
     }
 
     // 時計・到着予定時刻・住所キャッシュ判定は10秒単位で十分。毎秒の画面全体再描画を避ける。
@@ -1835,6 +1897,67 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                     }
                 }
             }
+            LaunchedEffect(roadWarningDisplays, voiceOn) {
+                if (voiceOn) {
+                    val nowMs = System.currentTimeMillis()
+                    for (warning in roadWarningDisplays) {
+                        val lastSpokenAt = roadWarningSpokenAt[warning.id] ?: 0L
+                        if (nowMs - lastSpokenAt < 5 * 60 * 1000L) continue
+                        val phrase = when (warning.kind) {
+                            RoadWarningKind.LEVEL_CROSSING -> "この先、踏切です。"
+                            RoadWarningKind.STOP -> "この先、一時停止です。"
+                            RoadWarningKind.MERGE_LEFT -> "この先、左からの合流があります"
+                            RoadWarningKind.MERGE_RIGHT -> "この先、右からの合流があります"
+                            RoadWarningKind.MERGE -> continue
+                        }
+                        roadWarningSpokenAt[warning.id] = nowMs
+                        sayRoadWarning(phrase, "road_warning_${warning.id}")
+                    }
+                }
+                val cutoff = System.currentTimeMillis() - 30 * 60 * 1000L
+                roadWarningSpokenAt.entries.removeAll { it.value < cutoff }
+            }
+
+            // 地図エリア内に重ねるため、右パネル表示中も時計や案内ポップアップの位置は変えない。
+            val roadWarningCanShow = !showRouteOptions && !showSearch && !mapBrowseMode && !mapBrowseMoving
+            val roadWarningTurnCount = if (route != null && roadWarningCanShow) {
+                route!!.steps.drop(stepIdx).filter { isTurn(it) }.take(2).size
+            } else 0
+            val roadWarningTop = if (roadWarningTurnCount > 0) {
+                (12 + roadWarningTurnCount * 54 + (roadWarningTurnCount - 1) * 6 + 6).dp
+            } else 12.dp
+            val roadWarningSignSize = if (carHeadUnitDisplay) 128.dp else 108.dp
+            if (roadWarningCanShow && roadWarningDisplays.isNotEmpty()) {
+                Row(
+                    Modifier.align(Alignment.TopEnd)
+                        .padding(top = roadWarningTop, end = 8.dp)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    roadWarningDisplays.forEach { warning ->
+                        val icon = when (warning.kind) {
+                            RoadWarningKind.MERGE_LEFT -> R.drawable.road_sign_merge_left
+                            RoadWarningKind.MERGE_RIGHT -> R.drawable.road_sign_merge_right
+                            RoadWarningKind.LEVEL_CROSSING -> R.drawable.road_sign_level_crossing
+                            RoadWarningKind.STOP -> R.drawable.road_sign_stop
+                            RoadWarningKind.MERGE -> R.drawable.road_sign_merge_left
+                        }
+                        Box(Modifier.size(roadWarningSignSize).background(Color.Black)) {
+                            Image(
+                                painter = painterResource(id = icon),
+                                contentDescription = when (warning.kind) {
+                                    RoadWarningKind.MERGE_LEFT, RoadWarningKind.MERGE_RIGHT, RoadWarningKind.MERGE -> "合流注意"
+                                    RoadWarningKind.LEVEL_CROSSING -> "踏切注意"
+                                    RoadWarningKind.STOP -> "一時停止"
+                                },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                    }
+                }
+            }
+
             if (mapBrowseMode && !showSearch && !showFacilityList && !showRouteOptions) {
                 // 施設リスト中は左半分の地図領域の中央、それ以外は全画面中央に表示。
                 // 施設リストが右半分を覆うため、見えている左半分の中央に十字を置く。
