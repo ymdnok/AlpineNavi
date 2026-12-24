@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.pow
 import kotlin.math.sqrt
+import kotlin.math.exp
 
 /**
  * Android's output-mix Visualizer FFT, so every band follows the current sound output.
@@ -69,9 +70,9 @@ object KenwoodSpectrum {
         return List(count) { band ->
             val startFraction = band.toDouble() / count
             val endFraction = (band + 1).toDouble() / count
-            val start = (1.0 + 2.0.pow(startFraction * kotlin.math.ln(usable.toDouble()))).toInt()
+            val start = (1.0 + exp(startFraction * kotlin.math.ln(usable.toDouble()))).toInt()
                 .coerceIn(1, bins - 1)
-            val end = (1.0 + 2.0.pow(endFraction * kotlin.math.ln(usable.toDouble()))).toInt()
+            val end = (1.0 + exp(endFraction * kotlin.math.ln(usable.toDouble()))).toInt()
                 .coerceIn(start, bins - 1)
             var sum = 0.0
             var samples = 0
