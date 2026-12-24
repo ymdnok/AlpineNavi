@@ -1847,7 +1847,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             if (!mapBrowseMoving && !mapBrowseMode) {
             // MapView上には診断表示を置かず、親Boxの最前面に表示する
             if (inTunnel) Box(Modifier.fillMaxSize().background(Color(0xAA000000)))
-            if (estimating) Image(
+            if (estimating && !useKenwoodMapUi) Image(
                 painterResource(R.drawable.alpine_puck), null,
                 Modifier.size(64.dp).align(Alignment.Center)
                     .offset { IntOffset(0, (mv?.height ?: 0) * 15 / 100) }
@@ -2627,8 +2627,8 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                     (512.0 * Math.pow(2.0, cameraStateForKenwood.zoom))).roundToInt().coerceAtLeast(1)
             } else 100
             val nextTurnForKenwood = route?.steps?.drop(stepIdx)?.firstOrNull { isTurn(it) }
-            val turnMetersForKenwood = if (nextTurnForKenwood != null && me != null) {
-                dist(me!!, nextTurnForKenwood.loc).toInt()
+            val turnMetersForKenwood = if (nextTurnForKenwood != null) {
+                (nextTurnForKenwood.along - myAlong).coerceAtLeast(0.0).roundToInt()
             } else Int.MAX_VALUE
             val roundedTurnMetersForKenwood = if (turnMetersForKenwood == Int.MAX_VALUE) {
                 Int.MAX_VALUE

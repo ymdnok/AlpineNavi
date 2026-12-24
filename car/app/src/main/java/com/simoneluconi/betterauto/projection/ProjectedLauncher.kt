@@ -5,6 +5,11 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import android.graphics.BitmapFactory
+import android.util.Base64
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.RepeatMode
@@ -74,6 +79,49 @@ fun ProjectedLauncher(focus: LauncherFocus, phonePreview: Boolean = false, initi
         animationSpec = infiniteRepeatable(tween(1800), repeatMode = RepeatMode.Reverse), label = "pulse"
     )
     val context = LocalContext.current
+    var kenwoodStartupSelected by remember(context) {
+        mutableStateOf(
+            context.getSharedPreferences("navi", android.content.Context.MODE_PRIVATE)
+                .getString("effect_sound_profile", "ALPINE") == "KENWOOD"
+        )
+    }
+    androidx.compose.runtime.DisposableEffect(context) {
+        val preferences = context.getSharedPreferences("navi", android.content.Context.MODE_PRIVATE)
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { shared, key ->
+            if (key == "effect_sound_profile") {
+                kenwoodStartupSelected = shared?.getString(key, "ALPINE") == "KENWOOD"
+            }
+        }
+        preferences.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    val kenwoodStartupImage = remember(context) {
+        runCatching {
+            val encoded = listOf(
+                R.raw.kenwood_splash_b64_1,
+                R.raw.kenwood_splash_b64_2,
+                R.raw.kenwood_splash_b64_3,
+                R.raw.kenwood_splash_b64_4,
+                R.raw.kenwood_splash_b64_5,
+                R.raw.kenwood_splash_b64_6,
+                R.raw.kenwood_splash_b64_7,
+                R.raw.kenwood_splash_b64_8a,
+                R.raw.kenwood_splash_b64_8b,
+                R.raw.kenwood_splash_b64_8c,
+                R.raw.kenwood_splash_b64_9a,
+                R.raw.kenwood_splash_b64_9b,
+                R.raw.kenwood_splash_b64_9c,
+                R.raw.kenwood_splash_b64_10a,
+                R.raw.kenwood_splash_b64_10b,
+                R.raw.kenwood_splash_b64_10c,
+                R.raw.kenwood_splash_b64_11,
+            ).joinToString("") { id ->
+                context.resources.openRawResource(id).bufferedReader().use { it.readText().trim() }
+            }
+            val imageBytes = Base64.decode(encoded, Base64.DEFAULT)
+            BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size)?.asImageBitmap()
+        }.getOrNull()
+    }
     LaunchedEffect(openingEnabled) {
         if (!openingEnabled) {
             splashAlpha = 0f
@@ -134,6 +182,15 @@ fun ProjectedLauncher(focus: LauncherFocus, phonePreview: Boolean = false, initi
             // The opening is topmost for both the phone preview and the head-unit session.
             // It remains above the map / AUDIO overlay until the minimum duration and map load finish.
             if (openingEnabled && (!splashMinimumTimeElapsed || !mapReady)) {
+                if (kenwoodStartupSelected && kenwoodStartupImage != null) {
+                    Image(
+                        bitmap = kenwoodStartupImage,
+                        contentDescription = "KENWOOD opening screen",
+                        modifier = Modifier.fillMaxSize().alpha(animatedSplashAlpha)
+                            .zIndex(10f).background(Color.Black),
+                        contentScale = ContentScale.Fit,
+                    )
+                } else {
                 Box(
                     Modifier.fillMaxSize().alpha(animatedSplashAlpha).zIndex(10f)
                         .background(Color(0xFF020713)),
@@ -191,6 +248,7 @@ fun ProjectedLauncher(focus: LauncherFocus, phonePreview: Boolean = false, initi
                         BasicText("運転者は、走行中に画面を注視しないでください。\n前方の安全を優先してください。", style = TextStyle(color = Color(0xFFE8EDF7), fontSize = 19.sp, textAlign = TextAlign.Center), modifier = Modifier.padding(top = 22.dp))
                         BasicText("ALPINE ELECTRONICS, INC.", style = TextStyle(color = Color.White, fontSize = 16.sp, letterSpacing = 2.sp), modifier = Modifier.padding(top = 48.dp))
                     }
+                }
                 }
             }
         }

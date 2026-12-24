@@ -56,7 +56,7 @@ import kotlin.math.sin
 data class KenwoodWeatherSample(
     val timeMillis: Long,
     val temperatureC: Double,
-    val humidity: Int,
+    val precipitationProbability: Int,
     val weatherCode: Int
 )
 
@@ -71,7 +71,7 @@ suspend fun loadKenwoodWeatherForecast(destination: Point): KenwoodWeatherForeca
         val longitude = String.format(Locale.US, "%.5f", destination.longitude())
         val url = java.net.URL(
             "https://api.open-meteo.com/v1/forecast?latitude=" + latitude + "&longitude=" + longitude +
-                "&hourly=temperature_2m,relative_humidity_2m,weather_code&forecast_days=7&timezone=auto"
+                "&hourly=temperature_2m,precipitation_probability,weather_code&forecast_days=7&timezone=auto"
         )
         val connection = (url.openConnection() as java.net.HttpURLConnection).apply {
             connectTimeout = 8_000
@@ -84,7 +84,7 @@ suspend fun loadKenwoodWeatherForecast(destination: Point): KenwoodWeatherForeca
             val hourly = root.optJSONObject("hourly") ?: return@withContext null
             val times = hourly.optJSONArray("time") ?: return@withContext null
             val temperatures = hourly.optJSONArray("temperature_2m") ?: return@withContext null
-            val humidities = hourly.optJSONArray("relative_humidity_2m") ?: return@withContext null
+            val precipitation = hourly.optJSONArray("precipitation_probability") ?: return@withContext null
             val codes = hourly.optJSONArray("weather_code") ?: return@withContext null
             val parser = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm", Locale.US)
             val zone = runCatching {
@@ -96,14 +96,14 @@ suspend fun loadKenwoodWeatherForecast(destination: Point): KenwoodWeatherForeca
                         java.time.LocalDateTime.parse(times.optString(index), parser)
                     }.getOrNull() ?: continue
                     val temperature = temperatures.optDouble(index, Double.NaN)
-                    val humidity = humidities.optInt(index, -1)
+                    val precipitationChance = precipitation.optInt(index, -1)
                     val weatherCode = codes.optInt(index, -1)
-                    if (!temperature.isFinite() || humidity < 0 || weatherCode < 0) continue
+                    if (!temperature.isFinite() || precipitationChance < 0 || weatherCode < 0) continue
                     add(
                         KenwoodWeatherSample(
                             localTime.atZone(zone).toInstant().toEpochMilli(),
                             temperature,
-                            humidity,
+                            precipitationChance,
                             weatherCode
                         )
                     )
@@ -335,9 +335,9 @@ private fun KenwoodTripWeatherWidget(
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("％", color = Color(0xFF9EDCFF), fontSize = 17.sp)
+                    Text("☂", color = Color(0xFF9EDCFF), fontSize = 17.sp)
                     Text(
-                        destinationWeather?.let { it.humidity.toString() + "%" } ?: "--%",
+                        destinationWeather?.let { it.precipitationProbability.toString() + "%" } ?: "--%",
                         color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium
                     )
                 }
