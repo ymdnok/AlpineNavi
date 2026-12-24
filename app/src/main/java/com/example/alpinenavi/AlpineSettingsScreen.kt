@@ -27,12 +27,14 @@ fun AlpineSettingsScreen(
     landmarkOptions: List<Pair<String, String>>,
     navigationVolume: Float,
     effectsVolume: Float,
+    effectSoundProfile: String,
     onClose: () -> Unit,
     onDayModeChange: (String) -> Unit,
     onLandmarkChange: (String, Boolean) -> Unit,
     onHomeLauncher: () -> Unit,
     onNavigationVolumeChange: (Float) -> Unit,
     onEffectsVolumeChange: (Float) -> Unit,
+    onEffectSoundProfileChange: (String) -> Unit,
     onUiClick: () -> Unit
 ) {
     var showLandmarks by remember { mutableStateOf(false) }
@@ -103,7 +105,38 @@ fun AlpineSettingsScreen(
                 )
                 Spacer(Modifier.height(14.dp))
                 HorizontalDivider(color = SettingsLine)
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(12.dp))
+                Text("効果音タイプ", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("ALPINE", "KENWOOD").forEach { profile ->
+                        val selected = effectSoundProfile == profile
+                        Surface(
+                            onClick = {
+                                if (!selected) {
+                                    onUiClick()
+                                    onEffectSoundProfileChange(profile)
+                                }
+                            },
+                            color = if (selected) SettingsAccent.copy(alpha = .22f) else SettingsBg,
+                            shape = RoundedCornerShape(7.dp),
+                            border = BorderStroke(
+                                1.dp,
+                                if (selected) SettingsAccent else SettingsLine
+                            ),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Box(Modifier.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
+                                Text(
+                                    profile,
+                                    color = if (selected) SettingsAccent else Color.LightGray,
+                                    fontSize = 15.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
                 SettingsVolumeRow(
                     title = "効果音の音量",
                     description = "メニュー・パネル・長押し・案内前の音",

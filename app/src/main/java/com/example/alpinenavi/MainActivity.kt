@@ -638,8 +638,15 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     }
     var navigationVolume by remember { mutableFloatStateOf(prefs.getFloat("navigation_volume", 0.85f)) }
     var effectsVolume by remember { mutableFloatStateOf(prefs.getFloat("effects_volume", 0.75f)) }
+    var effectSoundProfile by remember {
+        mutableStateOf(
+            prefs.getString("effect_sound_profile", "ALPINE")
+                ?.takeIf { it == "ALPINE" || it == "KENWOOD" } ?: "ALPINE"
+        )
+    }
     SideEffect {
         Sfx.setVolume(effectsVolume)
+        Sfx.setProfile(effectSoundProfile)
     }
     // Only the projected-display NaviScreen observes this signal. The phone-side
     // NaviScreen is composed in the same process and must not overwrite the
@@ -717,7 +724,8 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
         val mp = runCatching {
             MediaPlayer().apply {
                 setAudioAttributes(attrs)
-                val afd = ctx.resources.openRawResourceFd(R.raw.snd_guide)
+                val guideSoundRes = if (Sfx.isKenwood) R.raw.snd_guide_kenwood else R.raw.snd_guide
+                val afd = ctx.resources.openRawResourceFd(guideSoundRes)
                 setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
                 afd.close()
                 prepare()
@@ -1215,7 +1223,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
         }
     }
 
-    LaunchedEffect(me, demoMode) {
+    LaunchedEffect(me, demoMode, effectSoundProfile, voiceOn, startAnnouncementPending) {
         val r = route ?: return@LaunchedEffect
         val p = me ?: return@LaunchedEffect
         // スマホ版の既存挙動は維持。車版は曲がり後の次案内を遅らせないため待機しない。
@@ -1251,6 +1259,12 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
         val s = r.steps.getOrNull(stepIdx)
         if (s != null) {
             val dd = dist(p, s.loc)
+            if (voiceOn && !startAnnouncementPending && Sfx.isKenwood &&
+                isTurn(s) && s.type != "arrive" && dd <= 30f &&
+                spoken.add("$stepIdx-kenwood-turn-warning")
+            ) {
+                Sfx.play(Sfx.TURN_WARNING)
+            }
             if (dd < minD) minD = dd
             val stepReached = if (carPackageCountdownUi && !s.highway && isTurn(s)) {
                 // 車版は曲がり地点を通過し、曲がった先の方位が合った最初の測位で次案内へ進む。
@@ -2787,6 +2801,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             landmarkOptions = LM.map { it.first to it.second },
             navigationVolume = navigationVolume,
             effectsVolume = effectsVolume,
+            effectSoundProfile = effectSoundProfile,
             onClose = { showSettings = false },
             onDayModeChange = { mode ->
                 dayMode = mode
@@ -2826,6 +2841,11 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 prefs.edit().putFloat("effects_volume", effectsVolume).apply()
                 Sfx.setVolume(effectsVolume)
                 Sfx.play(Sfx.MENU)
+            },
+            onEffectSoundProfileChange = { value ->
+                effectSoundProfile = if (value == "KENWOOD") "KENWOOD" else "ALPINE"
+                prefs.edit().putString("effect_sound_profile", effectSoundProfile).apply()
+                Sfx.setProfile(effectSoundProfile)
             },
             onUiClick = { Sfx.play(Sfx.CLICK) }
         )
@@ -5472,28 +5492,54 @@ object Sfx {
     const val MENU = 2
     const val CLICK = 3
     const val LONGPRESS = 4
+    const val TURN_WARNING = 5
+
     private var pool: SoundPool? = null
-    private val ids = IntArray(5)
+    private val alpineIds = IntArray(6)
+    private val kenwoodIds = IntArray(6)
     @Volatile private var volume = 0.75f
+    @Volatile private var activeProfile = "ALPINE"
 
-    fun setVolume(value: Float) { volume = value.coerceIn(0f, 1f) }
+    val isKenwood: Boolean
+        get() = activeProfile == "KENWOOD"
 
+    fun setProfile(value: String) {
+        activeProfile = if (value == "KENWOOD") "KENWOOD" else "ALPINE"
+    }
+
+    fun setVolume(value: Float) {
+        volume = value.coerceIn(0f, 1f)
+    }
+
+    @Synchronized
     fun init(ctx: Context) {
         if (pool != null) return
-        val p = SoundPool.Builder().setMaxStreams(4)
-            .setAudioAttributes(AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_MEDIA)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+        val p = SoundPool.Builder().setMaxStreams(6)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
             .build()
-        ids[PANEL] = p.load(ctx, R.raw.snd_panel, 1)
-        ids[MENU] = p.load(ctx, R.raw.snd_menu, 1)
-        ids[CLICK] = p.load(ctx, R.raw.snd_click, 1)
-        ids[LONGPRESS] = p.load(ctx, R.raw.snd_longpress, 1)
+
+        // ALPINE: retain the existing sounds unchanged.
+        alpineIds[PANEL] = p.load(ctx, R.raw.snd_panel, 1)
+        alpineIds[MENU] = p.load(ctx, R.raw.snd_menu, 1)
+        alpineIds[CLICK] = p.load(ctx, R.raw.snd_click, 1)
+        alpineIds[LONGPRESS] = p.load(ctx, R.raw.snd_longpress, 1)
+
+        // KENWOOD: its own click/menu/turn-warning sounds.
+        // PANEL and LONGPRESS intentionally stay zero (silent) in this profile.
+        kenwoodIds[MENU] = p.load(ctx, R.raw.snd_menu_kenwood, 1)
+        kenwoodIds[CLICK] = p.load(ctx, R.raw.snd_click_kenwood, 1)
+        kenwoodIds[TURN_WARNING] = p.load(ctx, R.raw.snd_turn_warning_kenwood, 1)
         pool = p
     }
 
     fun play(i: Int) {
-        val id = ids[i]
+        if (i !in 0 until 6) return
+        val id = if (isKenwood) kenwoodIds[i] else alpineIds[i]
         val v = volume
         if (id != 0) pool?.play(id, v, v, 1, 0, 1f)
     }
