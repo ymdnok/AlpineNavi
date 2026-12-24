@@ -1504,7 +1504,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
         }
     }
 
-    LaunchedEffect(estimating) {
+    LaunchedEffect(estimating, effectSoundProfile) {
         mv?.location?.updateSettings {
             enabled = !estimating
             puckBearingEnabled = true
