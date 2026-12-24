@@ -38,6 +38,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -146,6 +147,7 @@ fun KenwoodMapDashboard(
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val leftWidth = maxWidth * 0.445f
+        val availableHeightPx = with(LocalDensity.current) { maxHeight.toPx().coerceAtLeast(1f) }
         val bottomBarHeight = 40.dp
         val ratio = musicRatio.coerceIn(0.25f, 0.72f)
         Column(
@@ -173,10 +175,10 @@ fun KenwoodMapDashboard(
             Box(
                 Modifier.fillMaxWidth().height(16.dp)
                     .background(Color(0xA90B1822))
-                    .pointerInput(ratio) {
+                    .pointerInput(ratio, availableHeightPx) {
                         detectVerticalDragGestures { change, dragAmount ->
                             change.consume()
-                            val delta = dragAmount / size.height.coerceAtLeast(1)
+                            val delta = dragAmount / availableHeightPx
                             onMusicRatioChange((ratio - delta).coerceIn(0.25f, 0.72f))
                         }
                     },

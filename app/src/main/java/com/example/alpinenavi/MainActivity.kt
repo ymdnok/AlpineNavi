@@ -821,6 +821,9 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             KenwoodSpectrum.stop()
         }
     }
+    DisposableEffect(Unit) {
+        onDispose { KenwoodSpectrum.stop() }
+    }
     LaunchedEffect(
         me?.latitude()?.let { (it * 100.0).toInt() },
         me?.longitude()?.let { (it * 100.0).toInt() },
@@ -2627,9 +2630,14 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             val turnMetersForKenwood = if (nextTurnForKenwood != null && me != null) {
                 dist(me!!, nextTurnForKenwood.loc).toInt()
             } else Int.MAX_VALUE
-            val turnDistanceForKenwood = if (turnMetersForKenwood == Int.MAX_VALUE) null else {
-                if (turnMetersForKenwood >= 1000) "%.1f km".format(turnMetersForKenwood / 1000.0)
-                else turnMetersForKenwood.toString() + " m"
+            val roundedTurnMetersForKenwood = if (turnMetersForKenwood == Int.MAX_VALUE) {
+                Int.MAX_VALUE
+            } else {
+                ((turnMetersForKenwood + 5) / 10) * 10
+            }
+            val turnDistanceForKenwood = if (roundedTurnMetersForKenwood == Int.MAX_VALUE) null else {
+                if (roundedTurnMetersForKenwood >= 1000) "%.1f km".format(roundedTurnMetersForKenwood / 1000.0)
+                else roundedTurnMetersForKenwood.toString() + " m"
             }
             var kenwoodWeather by remember { mutableStateOf<KenwoodWeatherForecast?>(null) }
             val destinationPointForKenwood = route?.pts?.lastOrNull()
