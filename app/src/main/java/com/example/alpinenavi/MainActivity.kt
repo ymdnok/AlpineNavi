@@ -2728,13 +2728,18 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 (40075016.686 * kotlin.math.cos(centerLatForKenwood) * (100.0 * densityForKenwood) /
                     (512.0 * Math.pow(2.0, cameraStateForKenwood.zoom))).roundToInt().coerceAtLeast(1)
             } else 100
-            val nextTurnStepIndexForKenwood = route?.steps?.indices?.firstOrNull { index ->
-                index >= stepIdx && isTurn(route.steps[index])
+            val kenwoodRouteForTurns = route
+            val nextTurnStepIndexForKenwood = kenwoodRouteForTurns?.steps?.let { steps ->
+                steps.indices.firstOrNull { index ->
+                    index >= stepIdx && isTurn(steps[index])
+                }
             }
-            val nextTurnForKenwood = nextTurnStepIndexForKenwood?.let { route?.steps?.getOrNull(it) }
+            val nextTurnForKenwood = nextTurnStepIndexForKenwood?.let {
+                kenwoodRouteForTurns?.steps?.getOrNull(it)
+            }
             // 次の次に曲がる地点も同じルート進行順から取得。直進ステップを誤って次矢印にしない。
             val nextNextTurnForKenwood = nextTurnStepIndexForKenwood?.let { index ->
-                route?.steps?.drop(index + 1)?.firstOrNull { isTurn(it) }
+                kenwoodRouteForTurns?.steps?.drop(index + 1)?.firstOrNull { isTurn(it) }
             }
             val turnMetersForKenwood = if (nextTurnForKenwood != null) {
                 (nextTurnForKenwood.along - myAlong).coerceAtLeast(0.0).roundToInt()
