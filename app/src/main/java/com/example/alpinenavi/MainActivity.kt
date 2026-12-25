@@ -719,7 +719,8 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     var lastReroute by remember { mutableLongStateOf(0L) }
     var demoMode by remember { mutableStateOf(false) }
     val currentDemoMode by rememberUpdatedState(demoMode)
-    val currentKenwoodUiMode by rememberUpdatedState(useKenwoodMapUi && kenwoodWidgetsVisible)
+    val demoModeState = rememberUpdatedState(demoMode)
+    val currentKenwoodUiMode = rememberUpdatedState(useKenwoodMapUi && kenwoodWidgetsVisible)
     val clock = remember { SimpleDateFormat("H:mm", Locale.JAPAN) }
 
     val attrs = remember {
@@ -1584,7 +1585,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
         me = pos
         while (demoMode) {
             // KENWOODは左ウィジェットを重ねた状態でも、パックと地図を滑らかに動かす。
-            val frameMillis = if (currentKenwoodUiMode) 50L else 300L
+            val frameMillis = if (currentKenwoodUiMode.value) 50L else 300L
             delay(frameMillis)
             val demoHighway = r.steps.getOrNull(stepIdx)?.highway == true
             val demoSpeedKmh = if (demoHighway) 100.0 else 30.0
@@ -1798,7 +1799,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                             }
                             lastFixMs = t
                             // デモ用位置情報を受け取っている間は推定モードを解除しない。
-                            if (!demoMode) estimating = false
+                            if (!demoModeState.value) estimating = false
                             me = p
                             if (follow && !showRouteOptions) {
                                 // ルート選択・IC変更プレビュー中は現在地追従で全体表示を上書きしない。
@@ -3142,7 +3143,6 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 },
                 onUiClick = { Sfx.play(Sfx.CLICK) }
             )
-        }
     }
     if (kenwoodSystemActive) {
         androidx.compose.animation.AnimatedVisibility(
