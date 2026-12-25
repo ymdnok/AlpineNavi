@@ -172,15 +172,21 @@ fun KenwoodSystemMenu(
                         targetState = page,
                         modifier = Modifier.fillMaxSize().padding(horizontal = 64.dp, vertical = 16.dp),
                         transitionSpec = {
-                            val enter = if (targetState > initialState) {
-                                slideInHorizontally(tween(420)) { -it } + fadeIn(tween(300))
-                            } else {
+                            // Home -> destination search enters from the right and travels left,
+                            // matching the right-to-left navigation motion of the KENWOOD unit.
+                            val movingLeft = (initialState == 0 && targetState == 2) ||
+                                (initialState == 2 && targetState == 0) ||
+                                (initialState == 0 && targetState == 1) ||
+                                (initialState == 1 && targetState == 0)
+                            val enter = if (movingLeft) {
                                 slideInHorizontally(tween(420)) { it } + fadeIn(tween(300))
-                            }
-                            val exit = if (targetState > initialState) {
-                                slideOutHorizontally(tween(420)) { it } + fadeOut(tween(250))
                             } else {
+                                slideInHorizontally(tween(420)) { -it } + fadeIn(tween(300))
+                            }
+                            val exit = if (movingLeft) {
                                 slideOutHorizontally(tween(420)) { -it } + fadeOut(tween(250))
+                            } else {
+                                slideOutHorizontally(tween(420)) { it } + fadeOut(tween(250))
                             }
                             enter togetherWith exit
                         },
