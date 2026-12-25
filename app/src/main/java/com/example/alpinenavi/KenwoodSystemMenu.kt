@@ -141,13 +141,17 @@ fun KenwoodSystemMenu(
                     KenwoodEdgeArrow(
                         label = "≫",
                         modifier = Modifier.align(Alignment.CenterStart).width(52.dp).height(100.dp),
-                        enabled = page != 1
-                    ) { page = 1 }
+                        enabled = page == 0 || page == 2
+                    ) {
+                        page = if (page == 0) 1 else 0
+                    }
                     KenwoodEdgeArrow(
                         label = "≪",
                         modifier = Modifier.align(Alignment.CenterEnd).width(52.dp).height(100.dp),
-                        enabled = page != 2
-                    ) { page = 2 }
+                        enabled = page == 0 || page == 1
+                    ) {
+                        page = if (page == 0) 2 else 0
+                    }
 
                     AnimatedContent(
                         targetState = page,
@@ -171,7 +175,7 @@ fun KenwoodSystemMenu(
                             0 -> KenwoodHomeMenuPage(
                                 onSource = { page = 1 },
                                 onCustom = onGuidanceSettings,
-                                onSearch = onDestinationSearch,
+                                onSearch = { page = 2 },
                                 onSubMenu = onSettings,
                                 onPhone = { onAudioSection("PHONE") }
                             )
