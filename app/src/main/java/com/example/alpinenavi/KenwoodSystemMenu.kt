@@ -13,6 +13,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -151,7 +152,33 @@ fun KenwoodSystemMenu(
                     ) { onRoute() }
                 }
 
-                Box(Modifier.fillMaxSize()) {
+                Box(
+                    Modifier.fillMaxSize().pointerInput(page) {
+                        var horizontalDrag = 0f
+                        detectHorizontalDragGestures(
+                            onHorizontalDrag = { change, dragAmount ->
+                                horizontalDrag += dragAmount
+                                change.consume()
+                            },
+                            onDragEnd = {
+                                when (page) {
+                                    0 -> when {
+                                        horizontalDrag < -72f -> { Sfx.play(Sfx.CLICK); page = 2 }
+                                        horizontalDrag > 72f -> { Sfx.play(Sfx.CLICK); page = 1 }
+                                    }
+                                    1 -> if (horizontalDrag < -72f) {
+                                        Sfx.play(Sfx.CLICK); page = 0
+                                    }
+                                    2 -> if (horizontalDrag > 72f) {
+                                        Sfx.play(Sfx.CLICK); page = 0
+                                    }
+                                }
+                                horizontalDrag = 0f
+                            },
+                            onDragCancel = { horizontalDrag = 0f }
+                        )
+                    }
+                ) {
                     // The side chevrons move between the three real KENWOOD menu surfaces.
                     KenwoodEdgeArrow(
                         label = "≫",
@@ -175,19 +202,18 @@ fun KenwoodSystemMenu(
                             // Home -> destination search enters from the right and travels left,
                             // matching the right-to-left navigation motion of the KENWOOD unit.
                             val enteringDestination = initialState == 0 && targetState == 2
-                            val enter = if (enteringDestination) {
-                                slideInHorizontally(tween(420)) { it } + fadeIn(tween(300))
-                            } else if (targetState > initialState) {
-                                slideInHorizontally(tween(420)) { -it } + fadeIn(tween(300))
-                            } else {
-                                slideInHorizontally(tween(420)) { it } + fadeIn(tween(300))
+                            val returningFromDestination = initialState == 2 && targetState == 0
+                            val enter = when {
+                                enteringDestination -> slideInHorizontally(tween(420)) { it } + fadeIn(tween(300))
+                                returningFromDestination -> slideInHorizontally(tween(420)) { -it } + fadeIn(tween(300))
+                                targetState > initialState -> slideInHorizontally(tween(420)) { -it } + fadeIn(tween(300))
+                                else -> slideInHorizontally(tween(420)) { it } + fadeIn(tween(300))
                             }
-                            val exit = if (enteringDestination) {
-                                slideOutHorizontally(tween(420)) { -it } + fadeOut(tween(250))
-                            } else if (targetState > initialState) {
-                                slideOutHorizontally(tween(420)) { it } + fadeOut(tween(250))
-                            } else {
-                                slideOutHorizontally(tween(420)) { -it } + fadeOut(tween(250))
+                            val exit = when {
+                                enteringDestination -> slideOutHorizontally(tween(420)) { -it } + fadeOut(tween(250))
+                                returningFromDestination -> slideOutHorizontally(tween(420)) { it } + fadeOut(tween(250))
+                                targetState > initialState -> slideOutHorizontally(tween(420)) { it } + fadeOut(tween(250))
+                                else -> slideOutHorizontally(tween(420)) { -it } + fadeOut(tween(250))
                             }
                             enter togetherWith exit
                         },
