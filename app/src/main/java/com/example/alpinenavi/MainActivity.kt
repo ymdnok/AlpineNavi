@@ -146,7 +146,7 @@ private fun navigationLocationPuck(ctx: Context, kenwoodProfile: Boolean): Locat
     val projectedDisplay = cfg.smallestScreenWidthDp >= 600 || cfg.screenWidthDp >= 1000
     return LocationPuck2D(
         bearingImage = ImageHolder.from(
-            if (kenwoodProfile) R.drawable.kenwood_puck else R.drawable.alpine_puck
+            if (kenwoodProfile) R.drawable.alpine_puck_no_ring else R.drawable.alpine_puck
         ),
         scaleExpression = if (projectedDisplay) "1.6" else null
     )
@@ -655,6 +655,12 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     val kenwoodSystemActive = (carProjection || carHeadUnitDisplay) && effectSoundProfile == "KENWOOD"
     val useKenwoodMapUi = kenwoodSystemActive &&
         !showRouteOptions && !showSearch && !showMenu && !mapBrowseMode && !mapBrowseMoving
+    var kenwoodWidgetsVisible by remember { mutableStateOf(true) }
+    val kenwoodWidgetProgress by animateFloatAsState(
+        targetValue = if (kenwoodWidgetsVisible) 1f else 0f,
+        animationSpec = tween(420),
+        label = "kenwoodWidgetMapSync"
+    )
     var musicTitle by remember { mutableStateOf("") }
     var musicArtist by remember { mutableStateOf("") }
     var musicAlbum by remember { mutableStateOf("") }
@@ -887,13 +893,27 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     // カウントダウンパネルの案内中心位置にも同じ値を使用し、地図の現在地マークと縦位置を揃える。
     fun navigationMapPadding(view: MapView, rightInset: Double = 0.0): EdgeInsets {
         // KENWOOD画面では左側ウィジェットの幅を避け、地図の視覚中心を右側エリアの中央へ移す。
-        val kenwoodLeftInset = if (useKenwoodMapUi && !portraitDisplay) view.width.toDouble() * 0.445 else 0.0
+        val kenwoodLeftInset = if (useKenwoodMapUi && !portraitDisplay) {
+            view.width.toDouble() * 0.445 * kenwoodWidgetProgress.coerceIn(0f, 1f)
+        } else 0.0
         return EdgeInsets(
             view.height.toDouble() * NAVIGATION_MAP_TOP_PADDING_FRACTION,
             kenwoodLeftInset,
             0.0,
             rightInset
         )
+    }
+    // KENWOODの左ウィジェットのスライドと、Mapboxの現在地表示位置を同じ進捗値で同期させる。
+    // 16msごとのComposeアニメーション進捗に合わせて左右余白を更新することで、地図だけ遅れて動くのを防ぐ。
+    LaunchedEffect(useKenwoodMapUi, kenwoodWidgetProgress, mv, me) {
+        val view = mv
+        val position = me
+        if (useKenwoodMapUi && view != null && position != null && view.width > 0 && view.height > 0) {
+            view.mapboxMap.setCamera(
+                CameraOptions.Builder().center(position).padding(navigationMapPadding(view)).build()
+            )
+            camTick++
+        }
     }
     // 施設リスト表示中は左側地図の100dpが地上610mになる縮尺に固定する。
     var wasAuxiliaryScreenOpen by remember { mutableStateOf(false) }
@@ -1871,7 +1891,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             // MapView上には診断表示を置かず、親Boxの最前面に表示する
             if (inTunnel) Box(Modifier.fillMaxSize().background(Color(0xAA000000)))
             if (estimating) Image(
-                painterResource(if (effectSoundProfile == "KENWOOD") R.drawable.kenwood_puck else R.drawable.alpine_puck), null,
+                painterResource(if (effectSoundProfile == "KENWOOD") R.drawable.alpine_puck_no_ring else R.drawable.alpine_puck), null,
                 Modifier.size(64.dp).align(Alignment.Center)
                     .offset { IntOffset(0, (mv?.height ?: 0) * 15 / 100) }
             )
@@ -2683,8 +2703,11 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 cameraBearing = cameraStateForKenwood?.bearing ?: heading.coerceAtLeast(0.0),
                 scaleMeters = scaleMetersForKenwood,
                 roadWarnings = roadWarningDisplays,
+                widgetVisibility = kenwoodWidgetProgress,
+                onHideWidgets = { kenwoodWidgetsVisible = false },
+                onShowWidgets = { kenwoodWidgetsVisible = true },
                 onMenuClick = {
-                    Sfx.play(Sfx.MENU)
+                    Sfx.play(Sfx.CLICK)
                     showMenu = true
                     showSearch = false
                 },
