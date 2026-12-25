@@ -627,40 +627,12 @@ private fun KenwoodVehicleRadar(
 
 @Composable
 private fun KenwoodTopViewCar(modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        drawRoundRect(
-            Color(0xFF101A23),
-            Offset(w * 0.14f, h * 0.04f),
-            Size(w * 0.72f, h * 0.92f),
-            CornerRadius(w * 0.20f, w * 0.20f)
-        )
-        drawRoundRect(
-            Color(0xFFD8E0E5),
-            Offset(w * 0.20f, h * 0.04f),
-            Size(w * 0.60f, h * 0.92f),
-            CornerRadius(w * 0.18f, w * 0.18f)
-        )
-        drawRoundRect(
-            Color(0xFF233C4B),
-            Offset(w * 0.27f, h * 0.20f),
-            Size(w * 0.46f, h * 0.34f),
-            CornerRadius(w * 0.12f, w * 0.12f)
-        )
-        drawRoundRect(
-            Color(0xFF8FA5B3),
-            Offset(w * 0.28f, h * 0.59f),
-            Size(w * 0.44f, h * 0.20f),
-            CornerRadius(w * 0.08f, w * 0.08f)
-        )
-        drawRoundRect(Color(0xFFB3C1C9), Offset(w * 0.31f, h * 0.09f), Size(w * 0.38f, h * 0.08f), CornerRadius(w * 0.04f, w * 0.04f))
-        drawRoundRect(Color(0xFFB3C1C9), Offset(w * 0.31f, h * 0.83f), Size(w * 0.38f, h * 0.08f), CornerRadius(w * 0.04f, w * 0.04f))
-        for (y in listOf(0.19f, 0.68f)) {
-            drawRoundRect(Color(0xFF17232C), Offset(w * 0.08f, h * y), Size(w * 0.12f, h * 0.17f), CornerRadius(w * 0.05f, w * 0.05f))
-            drawRoundRect(Color(0xFF17232C), Offset(w * 0.80f, h * y), Size(w * 0.12f, h * 0.17f), CornerRadius(w * 0.05f, w * 0.05f))
-        }
-    }
+    Image(
+        painter = painterResource(R.drawable.kenwood_vehicle_photo),
+        contentDescription = null,
+        modifier = modifier,
+        contentScale = ContentScale.Fit
+    )
 }
 
 private fun kenwoodBearing(from: Point?, to: Point?): Double {
