@@ -501,6 +501,8 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     val prefs = remember { ctx.getSharedPreferences("navi", Context.MODE_PRIVATE) }
     remember { Sfx.init(ctx) }
     val scope = rememberCoroutineScope()
+    val filteredLocationProvider = remember(ctx) { FilteredLocationProvider(ctx) }
+    val demoLocationProvider = remember { DemoLocationProvider() }
     var mv by remember { mutableStateOf<MapView?>(null) }
     var me by remember { mutableStateOf<Point?>(null) }
     var route by remember { mutableStateOf<Route?>(null) }
@@ -717,6 +719,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     var lastReroute by remember { mutableLongStateOf(0L) }
     var demoMode by remember { mutableStateOf(false) }
     val currentDemoMode by rememberUpdatedState(demoMode)
+    val currentKenwoodUiMode by rememberUpdatedState(useKenwoodMapUi && kenwoodWidgetsVisible)
     val clock = remember { SimpleDateFormat("H:mm", Locale.JAPAN) }
 
     val attrs = remember {
@@ -1559,9 +1562,14 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
         }
     }
 
-    LaunchedEffect(estimating, effectSoundProfile) {
-        mv?.location?.updateSettings {
-            enabled = !estimating
+    LaunchedEffect(estimating, effectSoundProfile, demoMode, mv) {
+        val mapView = mv ?: return@LaunchedEffect
+        // デモ中は専用Providerから現在地パックへ座標・方位を流し込む。
+        mapView.location.setLocationProvider(
+            if (demoMode) demoLocationProvider else filteredLocationProvider
+        )
+        mapView.location.updateSettings {
+            enabled = !estimating || demoMode
             puckBearingEnabled = true
             puckBearing = PuckBearing.COURSE
             locationPuck = navigationLocationPuck(ctx, effectSoundProfile == "KENWOOD")
@@ -1572,17 +1580,23 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
         val r = route ?: return@LaunchedEffect
         var idx = 0
         var pos = r.pts.first()
+        demoLocationProvider.update(pos, heading.takeIf { it >= 0.0 })
+        me = pos
         while (demoMode) {
-            delay(300)
+            // KENWOODは左ウィジェットを重ねた状態でも、パックと地図を滑らかに動かす。
+            val frameMillis = if (currentKenwoodUiMode) 50L else 300L
+            delay(frameMillis)
             val demoHighway = r.steps.getOrNull(stepIdx)?.highway == true
             val demoSpeedKmh = if (demoHighway) 100.0 else 30.0
-            val stepMeters = ((demoSpeedKmh / 3.6) * 0.3).toFloat()
+            val stepMeters = ((demoSpeedKmh / 3.6) * (frameMillis / 1000.0)).toFloat()
             val (np, hd, nIdx) = advanceAlong(r.pts, idx, pos, stepMeters)
             idx = nIdx
             pos = np
+            speedMps = (demoSpeedKmh / 3.6).toFloat()
             me = np
             heading = hd.toDouble()
-            // デモ走行ループは開始時のfollow値を保持しない。地図操作で追従解除された状態を毎回参照する。
+            demoLocationProvider.update(np, hd.toDouble())
+            // デモ走行ループは開始時のfollow値を保持せず、地図操作で追従解除された状態を毎回参照する。
             if (currentFollow) mv?.let { view ->
                 view.mapboxMap.setCamera(CameraOptions.Builder().center(np)
                     .bearing(if (mapOrientationMode == 2) 0.0 else hd.toDouble())
@@ -1592,6 +1606,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             if (idx >= r.pts.lastIndex && dist(np, r.pts.last()) < 15f) {
                 demoMode = false
                 estimating = false
+                speedMps = 0f
             }
         }
     }
@@ -1744,7 +1759,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                                 (512.0 * 200.0)
                         ) / kotlin.math.ln(2.0)
                         m.mapboxMap.setCamera(CameraOptions.Builder().zoom(initialZoom.coerceIn(1.0, 22.0)).build())
-                        m.location.setLocationProvider(FilteredLocationProvider(c))
+                        m.location.setLocationProvider(filteredLocationProvider)
                         m.location.updateSettings {
                             enabled = true
                             puckBearingEnabled = true
@@ -1782,7 +1797,8 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                                 speedMps = speedMps * 0.75f + measuredSpeed * 0.25f
                             }
                             lastFixMs = t
-                            estimating = false
+                            // デモ用位置情報を受け取っている間は推定モードを解除しない。
+                            if (!demoMode) estimating = false
                             me = p
                             if (follow && !showRouteOptions) {
                                 // ルート選択・IC変更プレビュー中は現在地追従で全体表示を上書きしない。
@@ -2706,11 +2722,18 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             }
             var kenwoodWeather by remember { mutableStateOf<KenwoodWeatherForecast?>(null) }
             val destinationPointForKenwood = route?.pts?.lastOrNull()
-            val destinationWeatherKey = destinationPointForKenwood?.let {
+            // 目的地未設定時は現在地を予報地点にする。0.01度単位に丸め、GPS更新ごとの再取得を防ぐ。
+            val weatherPointForKenwood = (destinationPointForKenwood ?: me)?.let { point ->
+                Point.fromLngLat(
+                    Math.round(point.longitude() * 100.0) / 100.0,
+                    Math.round(point.latitude() * 100.0) / 100.0
+                )
+            }
+            val destinationWeatherKey = weatherPointForKenwood?.let {
                 it.longitude().toString() + "," + it.latitude().toString()
             }
             LaunchedEffect(destinationWeatherKey) {
-                kenwoodWeather = destinationPointForKenwood?.let { loadKenwoodWeatherForecast(it) }
+                kenwoodWeather = weatherPointForKenwood?.let { loadKenwoodWeatherForecast(it) }
             }
             KenwoodMapDashboard(
                 route = route,
@@ -2735,6 +2758,10 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                     Sfx.play(Sfx.CLICK)
                     showMenu = true
                     showSearch = false
+                },
+                onOpenSettings = {
+                    Sfx.play(Sfx.MENU)
+                    showSettings = true
                 },
                 onCompassClick = {
                     mapOrientationMode = (mapOrientationMode + 1) % 3
@@ -3057,62 +3084,80 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
         )
     }
 
-    if (showSettings) {
+
+    val settingsContent: @Composable () -> Unit = {
         AlpineSettingsScreen(
             dayMode = dayMode,
-            landmarkSet = lmSet,
-            landmarkOptions = LM.map { it.first to it.second },
-            navigationVolume = navigationVolume,
-            effectsVolume = effectsVolume,
-            effectSoundProfile = effectSoundProfile,
-            onClose = { showSettings = false },
-            onDayModeChange = { mode ->
-                dayMode = mode
-                prefs.edit().putString("daynight", mode).apply()
-            },
-            onLandmarkChange = { key, enabled ->
-                lmSet = if (enabled) lmSet + key else lmSet - key
-                prefs.edit().putString("lm", if (lmSet.size == LM.size) "ALL" else lmSet.joinToString(",")).apply()
-            },
-            onHomeLauncher = {
-                runCatching { ctx.startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
-                    .onFailure { Toast.makeText(ctx, "ホームアプリ設定を開けませんでした", Toast.LENGTH_SHORT).show() }
-            },
-            onNavigationVolumeChange = { value ->
-                navigationVolume = value.coerceIn(0f, 1f)
-                prefs.edit().putFloat("navigation_volume", navigationVolume).apply()
-                runCatching {
-                    val player = MediaPlayer()
-                    val guidePreviewRes = if (Sfx.isKenwood) R.raw.snd_guide_kenwood else R.raw.snd_guide
-                    val afd = ctx.resources.openRawResourceFd(guidePreviewRes)
-                    player.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
-                    player.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
-                    afd.close()
-                    player.setVolume(navigationVolume.coerceIn(0f, 1f),
-                        navigationVolume.coerceIn(0f, 1f))
-                    player.setOnCompletionListener { mp ->
-                        mp.release()
-                        val params = Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, navigationVolume) }
-                        tts.speak("この音量で案内します。", TextToSpeech.QUEUE_FLUSH, params, "settings_volume_preview")
+                landmarkSet = lmSet,
+                landmarkOptions = LM.map { it.first to it.second },
+                navigationVolume = navigationVolume,
+                effectsVolume = effectsVolume,
+                effectSoundProfile = effectSoundProfile,
+                onClose = { showSettings = false },
+                enableKenwoodSwipeClose = kenwoodSystemActive,
+                onDayModeChange = { mode ->
+                    dayMode = mode
+                    prefs.edit().putString("daynight", mode).apply()
+                },
+                onLandmarkChange = { key, enabled ->
+                    lmSet = if (enabled) lmSet + key else lmSet - key
+                    prefs.edit().putString("lm", if (lmSet.size == LM.size) "ALL" else lmSet.joinToString(",")).apply()
+                },
+                onHomeLauncher = {
+                    runCatching { ctx.startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
+                        .onFailure { Toast.makeText(ctx, "ホームアプリ設定を開けませんでした", Toast.LENGTH_SHORT).show() }
+                },
+                onNavigationVolumeChange = { value ->
+                    navigationVolume = value.coerceIn(0f, 1f)
+                    prefs.edit().putFloat("navigation_volume", navigationVolume).apply()
+                    runCatching {
+                        val player = MediaPlayer()
+                        val guidePreviewRes = if (Sfx.isKenwood) R.raw.snd_guide_kenwood else R.raw.snd_guide
+                        val afd = ctx.resources.openRawResourceFd(guidePreviewRes)
+                        player.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                        player.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                        afd.close()
+                        player.setVolume(navigationVolume.coerceIn(0f, 1f),
+                            navigationVolume.coerceIn(0f, 1f))
+                        player.setOnCompletionListener { mp ->
+                            mp.release()
+                            val params = Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, navigationVolume) }
+                            tts.speak("この音量で案内します。", TextToSpeech.QUEUE_FLUSH, params, "settings_volume_preview")
+                        }
+                        player.prepare()
+                        player.start()
                     }
-                    player.prepare()
-                    player.start()
-                }
-            },
-            onEffectsVolumeChange = { value ->
-                effectsVolume = value.coerceIn(0f, 1f)
-                prefs.edit().putFloat("effects_volume", effectsVolume).apply()
-                Sfx.setVolume(effectsVolume)
-                Sfx.play(Sfx.MENU)
-            },
-            onEffectSoundProfileChange = { value ->
-                effectSoundProfile = if (value == "KENWOOD") "KENWOOD" else "ALPINE"
-                prefs.edit().putString("effect_sound_profile", effectSoundProfile).apply()
-                Sfx.setProfile(effectSoundProfile)
-            },
-            onUiClick = { Sfx.play(Sfx.CLICK) }
-        )
+                },
+                onEffectsVolumeChange = { value ->
+                    effectsVolume = value.coerceIn(0f, 1f)
+                    prefs.edit().putFloat("effects_volume", effectsVolume).apply()
+                    Sfx.setVolume(effectsVolume)
+                    Sfx.play(Sfx.MENU)
+                },
+                onEffectSoundProfileChange = { value ->
+                    effectSoundProfile = if (value == "KENWOOD") "KENWOOD" else "ALPINE"
+                    prefs.edit().putString("effect_sound_profile", effectSoundProfile).apply()
+                    Sfx.setProfile(effectSoundProfile)
+                },
+                onUiClick = { Sfx.play(Sfx.CLICK) }
+            )
+        }
+    }
+    if (kenwoodSystemActive) {
+        androidx.compose.animation.AnimatedVisibility(
+            visible = showSettings,
+            enter = androidx.compose.animation.slideInVertically(
+                animationSpec = tween(420)
+            ) { -it } + androidx.compose.animation.fadeIn(animationSpec = tween(260)),
+            exit = androidx.compose.animation.slideOutVertically(
+                animationSpec = tween(420)
+            ) { -it } + androidx.compose.animation.fadeOut(animationSpec = tween(200))
+        ) {
+            settingsContent()
+        }
+    } else if (showSettings) {
+        settingsContent()
     }
 
     if (showLm) {

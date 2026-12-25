@@ -106,9 +106,12 @@ fun ProjectedLauncher(focus: LauncherFocus, phonePreview: Boolean = false, initi
         // On the head unit this effect runs once for each new Android Auto Presentation.
         splashAlpha = 1f
         delay(650)
-        MediaPlayer.create(context, com.simoneluconi.betterauto.R.raw.alpicar_startup)?.also { player ->
-            player.setOnCompletionListener { it.release() }
-            player.start()
+        // KENWOOD opening is silent; the ALPINE startup sound belongs only to ALPINE profile.
+        if (!kenwoodStartupSelected) {
+            MediaPlayer.create(context, com.simoneluconi.betterauto.R.raw.alpicar_startup)?.also { player ->
+                player.setOnCompletionListener { it.release() }
+                player.start()
+            }
         }
         mapContentStarted = true
 

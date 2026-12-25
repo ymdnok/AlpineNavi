@@ -118,12 +118,10 @@ fun KenwoodSystemMenu(
             }
 
             Column(Modifier.fillMaxSize()) {
-                Row(
+                Box(
                     Modifier.fillMaxWidth().height(62.dp)
                         .background(Color(0xAA020813))
                         .border(1.dp, Color(0x557CB7E3))
-                        .padding(horizontal = 24.dp),
-                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         "MENU",
@@ -131,26 +129,51 @@ fun KenwoodSystemMenu(
                         fontSize = 24.sp,
                         fontWeight = FontWeight.Light,
                         letterSpacing = 1.8.sp,
-                        modifier = Modifier.clickable { Sfx.play(Sfx.MENU); onClose() }
+                        modifier = Modifier.align(Alignment.CenterStart).padding(start = 24.dp)
+                            .clickable { Sfx.play(Sfx.MENU); onClose() }
                     )
-                    Spacer(Modifier.weight(1f))
-                    KenwoodHeaderButton(
-                        text = "⌄\n情報・設定",
-                        enabled = true,
-                        modifier = Modifier.width(104.dp).height(54.dp)
-                    ) { page = 0; onSettings() }
-                    Spacer(Modifier.width(12.dp))
-                    KenwoodHeaderButton(
-                        text = "案内終了",
-                        enabled = navigating,
-                        modifier = Modifier.width(132.dp).height(44.dp)
-                    ) { onEndGuidance() }
-                    Spacer(Modifier.width(8.dp))
-                    KenwoodHeaderButton(
-                        text = "ルート",
-                        enabled = navigating,
-                        modifier = Modifier.width(112.dp).height(44.dp)
-                    ) { onRoute() }
+                    // 独立した四角いボタンをなくし、写真どおり中央に下向きダブルシェブロンと文字。
+                    Column(
+                        Modifier.align(Alignment.Center).clickable {
+                            Sfx.play(Sfx.CLICK)
+                            page = 0
+                            onSettings()
+                        }.padding(horizontal = 14.dp, vertical = 2.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Canvas(Modifier.width(34.dp).height(13.dp)) {
+                            val ink = Color(0xFFB5ECFF)
+                            val stroke = 1.8.dp.toPx()
+                            drawLine(ink, Offset(size.width * 0.10f, 0f), Offset(size.width * 0.50f, size.height * 0.72f), stroke)
+                            drawLine(ink, Offset(size.width * 0.50f, size.height * 0.72f), Offset(size.width * 0.90f, 0f), stroke)
+                            drawLine(ink.copy(alpha = 0.72f), Offset(size.width * 0.10f, size.height * 0.30f), Offset(size.width * 0.50f, size.height), stroke)
+                            drawLine(ink.copy(alpha = 0.72f), Offset(size.width * 0.50f, size.height), Offset(size.width * 0.90f, size.height * 0.30f), stroke)
+                        }
+                        Text(
+                            "情報・設定",
+                            color = Color.White,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                    Row(
+                        Modifier.align(Alignment.CenterEnd).padding(end = 24.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        KenwoodHeaderButton(
+                            text = "案内終了",
+                            enabled = navigating,
+                            modifier = Modifier.width(132.dp).height(44.dp)
+                        ) { onEndGuidance() }
+                        KenwoodHeaderButton(
+                            text = "ルート",
+                            enabled = navigating,
+                            modifier = Modifier.width(112.dp).height(44.dp)
+                        ) { onRoute() }
+                    }
                 }
 
                 Box(
@@ -394,10 +417,50 @@ private fun KenwoodMainTileIcon(type: String, modifier: Modifier = Modifier) {
         val glow = Brush.linearGradient(listOf(Color(0xFF0B3158), Color(0xFF6BD7F5), Color(0xFF0A2B50)))
         when (type) {
             "source" -> {
-                drawRoundRect(glow, Offset(w * 0.18f, h * 0.22f), Size(w * 0.62f, h * 0.58f), CornerRadius(w * 0.07f))
-                drawRoundRect(Color(0xFF0E1F36), Offset(w * 0.25f, h * 0.29f), Size(w * 0.48f, h * 0.42f), CornerRadius(w * 0.04f))
-                drawLine(Color(0xFFB5ECFF), Offset(w * 0.32f, h * 0.39f), Offset(w * 0.64f, h * 0.61f), w * 0.07f)
-                drawLine(Color(0xFFB5ECFF), Offset(w * 0.64f, h * 0.39f), Offset(w * 0.32f, h * 0.61f), w * 0.07f)
+                val frame = Color(0xFF77DFFF)
+                val glass = Brush.linearGradient(
+                    listOf(Color(0xFF2B83B8).copy(alpha = 0.82f), Color(0xFF071C36).copy(alpha = 0.94f))
+                )
+                // 上段: MUSIC。ガラス面の中に譜符を独自ベクターで描く。
+                val music = Offset(w * 0.34f, h * 0.04f)
+                val musicSize = Size(w * 0.32f, h * 0.35f)
+                drawRoundRect(glass, music, musicSize, CornerRadius(w * 0.025f))
+                drawRoundRect(frame.copy(alpha = 0.75f), music, musicSize, CornerRadius(w * 0.025f), style = Stroke(w * 0.018f))
+                val stemX = w * 0.53f
+                val stemTop = h * 0.11f
+                drawLine(Color(0xFFFF8CD8), Offset(stemX, stemTop), Offset(stemX, h * 0.28f), w * 0.035f)
+                drawLine(Color(0xFFFF8CD8), Offset(stemX, stemTop), Offset(w * 0.63f, h * 0.09f), w * 0.035f)
+                drawCircle(Color(0xFFFF8CD8), w * 0.045f, Offset(w * 0.48f, h * 0.29f))
+                drawCircle(Color(0xFFFF8CD8), w * 0.045f, Offset(w * 0.58f, h * 0.25f))
+
+                // 左下: film strip。両端のパーフォレーションと中央の再生画面を描く。
+                val film = Offset(w * 0.06f, h * 0.53f)
+                val filmSize = Size(w * 0.39f, h * 0.35f)
+                drawRoundRect(glass, film, filmSize, CornerRadius(w * 0.025f))
+                drawRoundRect(frame.copy(alpha = 0.75f), film, filmSize, CornerRadius(w * 0.025f), style = Stroke(w * 0.018f))
+                for (row in 0..3) {
+                    val y = h * (0.58f + row * 0.075f)
+                    drawRoundRect(Color(0xFFBFEFFF), Offset(w * 0.095f, y), Size(w * 0.045f, h * 0.045f), CornerRadius(w * 0.008f))
+                    drawRoundRect(Color(0xFFBFEFFF), Offset(w * 0.36f, y), Size(w * 0.045f, h * 0.045f), CornerRadius(w * 0.008f))
+                }
+                drawRoundRect(Color(0xFF0A2948), Offset(w * 0.16f, h * 0.59f), Size(w * 0.18f, h * 0.23f), CornerRadius(w * 0.015f))
+                val play = Path().apply {
+                    moveTo(w * 0.225f, h * 0.635f)
+                    lineTo(w * 0.225f, h * 0.785f)
+                    lineTo(w * 0.315f, h * 0.710f)
+                    close()
+                }
+                drawPath(play, Color(0xFFBFEFFF))
+
+                // 右下: radio/tuner。周波数表示と目盛りを使い、文字や絵文字にはしない。
+                val radio = Offset(w * 0.55f, h * 0.53f)
+                val radioSize = Size(w * 0.39f, h * 0.35f)
+                drawRoundRect(glass, radio, radioSize, CornerRadius(w * 0.025f))
+                drawRoundRect(frame.copy(alpha = 0.75f), radio, radioSize, CornerRadius(w * 0.025f), style = Stroke(w * 0.018f))
+                drawLine(Color(0xFF9DEFFF), Offset(w * 0.61f, h * 0.64f), Offset(w * 0.88f, h * 0.64f), w * 0.018f)
+                drawCircle(Color(0xFF6AD5FF), w * 0.07f, Offset(w * 0.68f, h * 0.75f), style = Stroke(w * 0.022f))
+                drawLine(Color(0xFFBFEFFF), Offset(w * 0.79f, h * 0.71f), Offset(w * 0.87f, h * 0.71f), w * 0.020f)
+                drawLine(Color(0xFFBFEFFF), Offset(w * 0.79f, h * 0.78f), Offset(w * 0.87f, h * 0.78f), w * 0.020f)
             }
             "custom" -> {
                 for (row in 0..2) for (col in 0..2) {

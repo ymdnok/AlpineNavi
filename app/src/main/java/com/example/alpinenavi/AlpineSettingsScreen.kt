@@ -14,6 +14,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 
 private val SettingsBg = Color(0xFF0B1424)
 private val SettingsCard = Color(0xFF15243A)
@@ -29,6 +33,7 @@ fun AlpineSettingsScreen(
     effectsVolume: Float,
     effectSoundProfile: String,
     onClose: () -> Unit,
+    enableKenwoodSwipeClose: Boolean = false,
     onDayModeChange: (String) -> Unit,
     onLandmarkChange: (String, Boolean) -> Unit,
     onHomeLauncher: () -> Unit,
@@ -46,12 +51,19 @@ fun AlpineSettingsScreen(
             landmarkSet = landmarkSet,
             landmarkOptions = landmarkOptions,
             onBack = { onUiClick(); showLandmarks = false },
+            enableKenwoodSwipeClose = enableKenwoodSwipeClose,
+            onSwipeClose = onClose,
             onLandmarkChange = { key, enabled -> onUiClick(); onLandmarkChange(key, enabled) }
         )
         return
     }
 
-    Column(Modifier.fillMaxSize().background(SettingsBg).padding(horizontal = 22.dp, vertical = 14.dp)) {
+    Column(
+        Modifier.fillMaxSize()
+            .kenwoodSwipeUpToClose(enableKenwoodSwipeClose, onClose)
+            .background(SettingsBg)
+            .padding(horizontal = 22.dp, vertical = 14.dp)
+    ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("設定", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
@@ -245,10 +257,14 @@ private fun AlpineLandmarkSettingsScreen(
     landmarkSet: Set<String>,
     landmarkOptions: List<Pair<String, String>>,
     onBack: () -> Unit,
+    enableKenwoodSwipeClose: Boolean = false,
+    onSwipeClose: (() -> Unit)? = null,
     onLandmarkChange: (String, Boolean) -> Unit
 ) {
     Column(
-        Modifier.fillMaxSize().background(SettingsBg)
+        Modifier.fillMaxSize()
+            .kenwoodSwipeUpToClose(enableKenwoodSwipeClose, onSwipeClose ?: onBack)
+            .background(SettingsBg)
             .padding(horizontal = 22.dp, vertical = 14.dp)
     ) {
         Row(
@@ -298,5 +314,31 @@ private fun AlpineLandmarkSettingsScreen(
                 }
             }
         }
+    }
+}
+
+
+private fun Modifier.kenwoodSwipeUpToClose(
+    enabled: Boolean,
+    onClose: () -> Unit
+): Modifier = if (!enabled) this else pointerInput(enabled, onClose) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        var previousY = down.position.y
+        var upwardDistance = 0f
+        var closed = false
+        do {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+            val deltaY = change.position.y - previousY
+            previousY = change.position.y
+            if (deltaY < 0f) upwardDistance += deltaY
+            else if (deltaY > 0f) upwardDistance = 0f
+            if (!closed && upwardDistance <= -96.dp.toPx()) {
+                change.consume()
+                closed = true
+                onClose()
+            }
+        } while (event.changes.any { it.pressed })
     }
 }
