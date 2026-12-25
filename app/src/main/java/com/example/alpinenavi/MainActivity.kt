@@ -898,6 +898,12 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             labelsAndLandmarks(style, if (kenwoodProfile || lmSet.size == LM.size) null else lmSet)
         }
     }
+    // 案内ルートはKENWOOD選択時だけ一般道・高速道路を別色で描画する。
+    LaunchedEffect(route, mapStyleTick, effectSoundProfile) {
+        mv?.mapboxMap?.style?.let { style ->
+            updateKenwoodRouteLayers(style, route, effectSoundProfile == "KENWOOD")
+        }
+    }
     LaunchedEffect(nearbyPins) { mv?.mapboxMap?.style?.getSourceAs<GeoJsonSource>("nearby-poi")?.featureCollection(FeatureCollection.fromFeatures(nearbyPins.map { Feature.fromGeometry(it.point) })) }
     // ALPINE風に現在地を画面中央より下へ置き、進行方向の地図を広く見せる。
     // カウントダウンパネルの案内中心位置にも同じ値を使用し、地図の現在地マークと縦位置を揃える。
@@ -4130,6 +4136,28 @@ private fun applyStyle(m: MapView, night: Boolean, pts: List<Point>, lm: Set<Str
         st.addSource(geoJsonSource("route") { if (pts.isNotEmpty()) geometry(LineString.fromLngLats(pts)) })
         st.addLayer(lineLayer("route-casing", "route") { lineColor("#0A3D91"); lineWidth(13.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND) })
         st.addLayer(lineLayer("route-line", "route") { lineColor("#1E9BFF"); lineWidth(8.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND) })
+        // KENWOOD専用ルート線。一般道＝エメラルド＋濃緑、高速道路＝水色＋紺。
+        st.addSource(geoJsonSource("route-kenwood-general") {})
+        st.addLayer(lineLayer("route-kenwood-general-casing", "route-kenwood-general") {
+            lineColor("#075C43"); lineWidth(13.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND)
+        })
+        st.addLayer(lineLayer("route-kenwood-general-line", "route-kenwood-general") {
+            lineColor("#00D6A0"); lineWidth(8.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND)
+        })
+        st.addSource(geoJsonSource("route-kenwood-highway") {})
+        st.addLayer(lineLayer("route-kenwood-highway-casing", "route-kenwood-highway") {
+            lineColor("#142F59"); lineWidth(13.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND)
+        })
+        st.addLayer(lineLayer("route-kenwood-highway-line", "route-kenwood-highway") {
+            lineColor("#75DDF5"); lineWidth(8.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND)
+        })
+        // KENWOOD専用レイヤーは初期状態では隠し、プロファイルに応じて切り替える。
+        listOf(
+            "route-kenwood-general-casing", "route-kenwood-general-line",
+            "route-kenwood-highway-casing", "route-kenwood-highway-line"
+        ).forEach { id ->
+            st.setStyleLayerProperty(id, "visibility", Value.valueOf("none"))
+        }
         // 全画面地図用。現在地マークの先端付近から目的地へ細いピンク線を引く。
         st.addSource(geoJsonSource("destination-guide") {})
         st.addLayer(lineLayer("destination-guide-line", "destination-guide") {
@@ -5239,6 +5267,87 @@ private fun colorizeKenwoodDynamic(st: Style, night: Boolean) {
             }
         }
     }
+}
+
+// ルート座標をMapboxの累積距離で走査し、直前のDirections stepに付くhighway判定で色分けする。
+private fun updateKenwoodRouteLayers(st: Style, route: Route?, kenwoodEnabled: Boolean) {
+    fun visibility(id: String, visible: Boolean) {
+        runCatching {
+            st.setStyleLayerProperty(id, "visibility", Value.valueOf(if (visible) "visible" else "none"))
+        }
+    }
+
+    val baseVisible = !kenwoodEnabled
+    visibility("route-casing", baseVisible)
+    visibility("route-line", baseVisible)
+    visibility("route-kenwood-general-casing", kenwoodEnabled)
+    visibility("route-kenwood-general-line", kenwoodEnabled)
+    visibility("route-kenwood-highway-casing", kenwoodEnabled)
+    visibility("route-kenwood-highway-line", kenwoodEnabled)
+
+    if (!kenwoodEnabled) return
+
+    val points = route?.pts.orEmpty()
+    val generalFeatures = ArrayList<Feature>()
+    val highwayFeatures = ArrayList<Feature>()
+    if (points.size >= 2) {
+        val savedCum = route?.cum.orEmpty()
+        val cumulative = if (
+            savedCum.size == points.size &&
+            savedCum.firstOrNull()?.let { it.isFinite() && it >= 0.0 } == true &&
+            savedCum.zipWithNext().all { (a, b) -> a.isFinite() && b.isFinite() && b >= a }
+        ) {
+            savedCum
+        } else {
+            buildList {
+                add(0.0)
+                for (index in 1 until points.size) {
+                    add(last() + dm(points[index - 1], points[index]))
+                }
+            }
+        }
+
+        val steps = route?.steps.orEmpty().filter { it.along.isFinite() }.sortedBy { it.along }
+        var stepIndex = -1
+        var segmentIsHighway: Boolean? = null
+        var segmentPoints = ArrayList<Point>()
+
+        fun flushSegment() {
+            if (segmentPoints.size >= 2) {
+                val feature = Feature.fromGeometry(LineString.fromLngLats(segmentPoints))
+                if (segmentIsHighway == true) highwayFeatures.add(feature)
+                else generalFeatures.add(feature)
+            }
+            segmentPoints = ArrayList()
+        }
+
+        for (index in 0 until points.lastIndex) {
+            val midpointProgress = (cumulative[index] + cumulative[index + 1]) / 2.0
+            while (stepIndex + 1 < steps.size && steps[stepIndex + 1].along <= midpointProgress) {
+                stepIndex++
+            }
+            val step = steps.getOrNull(stepIndex)
+            // ランプ区間も高速道路色に含める。通常の一般道はエメラルドで表示。
+            val isHighway = step?.let {
+                it.highway || it.type == "on ramp" || it.type == "off ramp"
+            } ?: false
+
+            if (segmentIsHighway == null || segmentIsHighway != isHighway) {
+                flushSegment()
+                segmentIsHighway = isHighway
+                segmentPoints.add(points[index])
+                segmentPoints.add(points[index + 1])
+            } else {
+                segmentPoints.add(points[index + 1])
+            }
+        }
+        flushSegment()
+    }
+
+    st.getSourceAs<GeoJsonSource>("route-kenwood-general")
+        ?.featureCollection(FeatureCollection.fromFeatures(generalFeatures))
+    st.getSourceAs<GeoJsonSource>("route-kenwood-highway")
+        ?.featureCollection(FeatureCollection.fromFeatures(highwayFeatures))
 }
 
 private val LM = listOf(
