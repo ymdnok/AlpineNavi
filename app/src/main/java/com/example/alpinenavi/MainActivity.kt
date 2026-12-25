@@ -4213,17 +4213,17 @@ private fun applyStyle(m: MapView, night: Boolean, pts: List<Point>, lm: Set<Str
         // KENWOOD専用ルート線。一般道＝エメラルド＋濃緑、高速道路＝水色＋紺。
         st.addSource(geoJsonSource("route-kenwood-general") {})
         st.addLayer(lineLayer("route-kenwood-general-casing", "route-kenwood-general") {
-            lineColor("#075C43"); lineWidth(13.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND)
+            lineColor("#009B78"); lineWidth(13.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND)
         })
         st.addLayer(lineLayer("route-kenwood-general-line", "route-kenwood-general") {
-            lineColor("#00D6A0"); lineWidth(8.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND)
+            lineColor("#C8F04A"); lineWidth(8.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND)
         })
         st.addSource(geoJsonSource("route-kenwood-highway") {})
         st.addLayer(lineLayer("route-kenwood-highway-casing", "route-kenwood-highway") {
-            lineColor("#142F59"); lineWidth(13.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND)
+            lineColor("#1769D2"); lineWidth(13.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND)
         })
         st.addLayer(lineLayer("route-kenwood-highway-line", "route-kenwood-highway") {
-            lineColor("#75DDF5"); lineWidth(8.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND)
+            lineColor("#8DEBFF"); lineWidth(8.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND)
         })
         // KENWOOD専用レイヤーは初期状態では隠し、プロファイルに応じて切り替える。
         listOf(

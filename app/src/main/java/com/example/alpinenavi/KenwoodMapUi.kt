@@ -1007,7 +1007,10 @@ private fun KenwoodTurnBanner(
                 modifierCode = modifier,
                 color = Color(0xFF168BFF),
                 outline = Color.White,
-                modifier = Modifier.weight(1f).fillMaxHeight().padding(2.dp)
+                modifier = Modifier.weight(1f).fillMaxHeight().padding(5.dp).graphicsLayer {
+                    scaleX = 0.82f
+                    scaleY = 0.82f
+                }
             )
             if (nextModifier != null) {
                 // その次の曲がり矢印は、主矢印のちょうど半分のサイズで白く表示。
@@ -1175,8 +1178,8 @@ private fun KenwoodRightControls(
         KenwoodScaleButton("詳細", onZoomIn)
         Spacer(Modifier.weight(1f))
         Column(
-            Modifier.fillMaxWidth().height(82.dp).background(Color(0xE9001C2B))
-                .border(2.dp, Color(0xFF11A8C8)).clickable(onClick = onMenuClick),
+            Modifier.fillMaxWidth().height(82.dp).background(Color(0xE9275267))
+                .border(2.dp, Color(0xFF55D9F0)).clickable(onClick = onMenuClick),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
