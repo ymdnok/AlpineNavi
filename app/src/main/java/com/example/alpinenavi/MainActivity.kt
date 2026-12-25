@@ -663,6 +663,8 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
         animationSpec = tween(420),
         label = "kenwoodWidgetMapSync"
     )
+    // Demo loop captures the helper function; read the latest animated widget progress from inside it.
+    val currentKenwoodWidgetProgress = rememberUpdatedState(kenwoodWidgetProgress)
     var musicTitle by remember { mutableStateOf("") }
     var musicArtist by remember { mutableStateOf("") }
     var musicAlbum by remember { mutableStateOf("") }
@@ -755,6 +757,9 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
         val speech = text.replace("角", "かど")
         // The pre-guidance sound follows the navigation-volume slider, not effects volume.
         val guideVolume = navigationVolume.coerceIn(0f, 1f)
+        val guideSoundVolume = if (Sfx.isKenwood) {
+            (guideVolume * 1.45f).coerceAtMost(1f)
+        } else guideVolume
         val mp = runCatching {
             MediaPlayer().apply {
                 setAudioAttributes(attrs)
@@ -770,7 +775,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, guideVolume)
             }, id)
         } else {
-            mp.setVolume(guideVolume, guideVolume)
+            mp.setVolume(guideSoundVolume, guideSoundVolume)
             mp.setOnCompletionListener { it.release(); tts.speak(speech, TextToSpeech.QUEUE_FLUSH, Bundle().apply {
                 putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, guideVolume)
             }, id) }
@@ -788,6 +793,13 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
 
     fun sayRoadWarning(text: String, id: String) {
         if (!voiceOn) return
+        // Road-sign speech is media audio: it must follow media volume and remain audible in silent mode.
+        tts.setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                .build()
+        )
         am.requestAudioFocus(focus)
         tts.speak(text, TextToSpeech.QUEUE_ADD, Bundle().apply {
             putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, navigationVolume.coerceIn(0f, 1f))
@@ -914,7 +926,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     fun navigationMapPadding(view: MapView, rightInset: Double = 0.0): EdgeInsets {
         // KENWOOD画面では左側ウィジェットの幅を避け、地図の視覚中心を右側エリアの中央へ移す。
         val kenwoodLeftInset = if (useKenwoodMapUi && !portraitDisplay) {
-            view.width.toDouble() * 0.445 * kenwoodWidgetProgress.coerceIn(0f, 1f)
+            view.width.toDouble() * 0.445 * currentKenwoodWidgetProgress.value.coerceIn(0f, 1f)
         } else 0.0
         return EdgeInsets(
             view.height.toDouble() * NAVIGATION_MAP_TOP_PADDING_FRACTION,
@@ -1929,7 +1941,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             if (!mapBrowseMoving && !mapBrowseMode) {
             // MapView上には診断表示を置かず、親Boxの最前面に表示する
             if (inTunnel) Box(Modifier.fillMaxSize().background(Color(0xAA000000)))
-            if (estimating) Image(
+            if (estimating && !demoMode) Image(
                 painterResource(if (effectSoundProfile == "KENWOOD") R.drawable.alpine_puck_no_ring else R.drawable.alpine_puck), null,
                 Modifier.size(64.dp).align(Alignment.Center)
                     .offset { IntOffset(0, (mv?.height ?: 0) * 15 / 100) }
@@ -2759,10 +2771,6 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                     Sfx.play(Sfx.CLICK)
                     showMenu = true
                     showSearch = false
-                },
-                onOpenSettings = {
-                    Sfx.play(Sfx.MENU)
-                    showSettings = true
                 },
                 onCompassClick = {
                     mapOrientationMode = (mapOrientationMode + 1) % 3
@@ -6092,8 +6100,10 @@ object Sfx {
     fun play(i: Int) {
         if (i !in 0 until 6) return
         val id = if (isKenwood) kenwoodIds[i] else alpineIds[i]
-        // Slight KENWOOD lift (+22%) with a hard 1.0 ceiling to avoid digital overdrive.
-        val v = if (isKenwood) (volume * 1.22f).coerceAtMost(1f) else volume
+        // KENWOOD source clips were noticeably quieter; use a stronger playback gain while retaining mute.
+        val v = if (isKenwood) {
+            if (volume <= 0f) 0f else (volume * 1.60f).coerceAtMost(1f)
+        } else volume
         if (id != 0) pool?.play(id, v, v, 1, 0, 1f)
     }
 }

@@ -926,7 +926,7 @@ internal class NavVoice(private val context: Context) {
         tts.language = AppLocales.voice(context)
         tts.setAudioAttributes(
             android.media.AudioAttributes.Builder()
-                .setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+                .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
                 .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
                 .build(),
         )

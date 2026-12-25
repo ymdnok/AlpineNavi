@@ -151,7 +151,6 @@ fun KenwoodMapDashboard(
     scaleMeters: Int,
     onCompassClick: () -> Unit,
     onMenuClick: () -> Unit,
-    onOpenSettings: () -> Unit,
     turnPlace: String?,
     turnDistance: String?,
     turnModifier: String?,
@@ -171,31 +170,7 @@ fun KenwoodMapDashboard(
     onZoomOut: () -> Unit,
     onZoomIn: () -> Unit
 ) {
-    BoxWithConstraints(
-        Modifier.fillMaxSize().pointerInput(onOpenSettings) {
-            awaitEachGesture {
-                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                // 上端からの下向きスワイプだけを設定画面に割り当て、地図の通常操作を妨げない。
-                if (down.position.y <= size.height * 0.14f) {
-                    var previousY = down.position.y
-                    var draggedDown = 0f
-                    var opened = false
-                    do {
-                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        val deltaY = change.position.y - previousY
-                        previousY = change.position.y
-                        if (deltaY > 0f) draggedDown += deltaY else if (deltaY < 0f) draggedDown = 0f
-                        if (!opened && draggedDown >= 76.dp.toPx()) {
-                            change.consume()
-                            opened = true
-                            onOpenSettings()
-                        }
-                    } while (event.changes.any { it.pressed })
-                }
-            }
-        }
-    ) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
         val leftWidth = maxWidth * 0.445f
         val availableHeightPx = with(LocalDensity.current) { maxHeight.toPx().coerceAtLeast(1f) }
         val bottomBarHeight = 40.dp
@@ -625,36 +600,35 @@ private fun KenwoodVehicleRadar(
     ) {
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
 
+            // 円形リングへ戻す。Canvasの配置・占有サイズは現在のまま維持する。
             Canvas(
                 Modifier.fillMaxWidth(0.98f).fillMaxHeight(0.92f).graphicsLayer(rotationZ = outerRotation)
             ) {
                 val cx = size.width / 2f
                 val cy = size.height / 2f
-                val rx = size.width * 0.475f
-                val ry = size.height * 0.46f
-                val ovalTopLeft = Offset(cx - rx, cy - ry)
-                val ovalSize = Size(rx * 2f, ry * 2f)
-                // 外周の色・光り方は維持し、写真のような横長リングにする。
-                drawOval(Color(0xFF0A2737).copy(alpha = 0.72f), ovalTopLeft, ovalSize)
-                drawOval(Color(0xFF42B8B0).copy(alpha = 0.72f), ovalTopLeft, ovalSize,
-                    style = Stroke(size.minDimension * 0.028f))
-                val innerInsetX = rx * 0.10f
-                val innerInsetY = ry * 0.10f
-                drawOval(
+                val radius = size.minDimension * 0.475f
+                drawCircle(Color(0xFF0A2737).copy(alpha = 0.72f), radius, Offset(cx, cy))
+                drawCircle(
+                    Color(0xFF42B8B0).copy(alpha = 0.72f),
+                    radius * 0.92f,
+                    Offset(cx, cy),
+                    style = Stroke(size.minDimension * 0.028f)
+                )
+                drawCircle(
                     Color(0xFF8DE8D2).copy(alpha = 0.26f),
-                    Offset(cx - rx + innerInsetX, cy - ry + innerInsetY),
-                    Size((rx - innerInsetX) * 2f, (ry - innerInsetY) * 2f),
+                    radius * 0.83f,
+                    Offset(cx, cy),
                     style = Stroke(size.minDimension * 0.012f)
                 )
                 for (i in 0 until 32) {
                     val angle = Math.toRadians(i * 11.25 - 90.0)
                     val major = i % 4 == 0
-                    val inner = if (major) 0.78f else 0.84f
-                    val outer = 0.91f
+                    val inner = radius * if (major) 0.78f else 0.84f
+                    val outer = radius * 0.91f
                     drawLine(
                         if (major) Color(0xFFB8F6E7).copy(alpha = 0.88f) else Color(0xFF79CDBE).copy(alpha = 0.52f),
-                        Offset(cx + kotlin.math.cos(angle).toFloat() * rx * inner, cy + kotlin.math.sin(angle).toFloat() * ry * inner),
-                        Offset(cx + kotlin.math.cos(angle).toFloat() * rx * outer, cy + kotlin.math.sin(angle).toFloat() * ry * outer),
+                        Offset(cx + kotlin.math.cos(angle).toFloat() * inner, cy + kotlin.math.sin(angle).toFloat() * inner),
+                        Offset(cx + kotlin.math.cos(angle).toFloat() * outer, cy + kotlin.math.sin(angle).toFloat() * outer),
                         if (major) size.minDimension * 0.018f else size.minDimension * 0.009f
                     )
                 }
@@ -663,22 +637,27 @@ private fun KenwoodVehicleRadar(
                 Canvas(
                     Modifier.fillMaxWidth(0.78f).fillMaxHeight(0.70f).graphicsLayer(rotationZ = destinationRotation)
                 ) {
-                    val rx = size.width * 0.47f
-                    val ry = size.height * 0.47f
+                    val radius = size.minDimension * 0.47f
                     val stroke = size.minDimension * 0.065f
-                    val topLeft = Offset(size.width / 2f - rx, size.height / 2f - ry)
-                    val ringSize = Size(rx * 2f, ry * 2f)
                     for (i in 0 until 20) {
                         val color = if (i == 0) Color(0xFFB9F7FF) else Color(0xFF249FCA).copy(alpha = 0.46f)
                         if (i == 0) {
-                            drawArc(
-                                Color(0xFF75E9FF).copy(alpha = 0.28f), -99f, 18f, false,
-                                Offset(topLeft.x - stroke * 0.34f, topLeft.y - stroke * 0.34f),
-                                Size(ringSize.width + stroke * 0.68f, ringSize.height + stroke * 0.68f),
+                            drawCircle(
+                                Color(0xFF75E9FF).copy(alpha = 0.28f),
+                                radius + stroke * 0.34f,
+                                Offset(size.width / 2f, size.height / 2f),
                                 style = Stroke(stroke * 1.9f)
                             )
                         }
-                        drawArc(color, -98f + i * 18f, 11f, false, topLeft, ringSize, style = Stroke(stroke))
+                        drawArc(
+                            color,
+                            -98f + i * 18f,
+                            11f,
+                            false,
+                            Offset(size.width / 2f - radius, size.height / 2f - radius),
+                            Size(radius * 2f, radius * 2f),
+                            style = Stroke(stroke)
+                        )
                     }
                 }
             }
@@ -686,22 +665,27 @@ private fun KenwoodVehicleRadar(
                 Canvas(
                     Modifier.fillMaxWidth(0.62f).fillMaxHeight(0.54f).graphicsLayer(rotationZ = viaRotation)
                 ) {
-                    val rx = size.width * 0.47f
-                    val ry = size.height * 0.47f
+                    val radius = size.minDimension * 0.47f
                     val stroke = size.minDimension * 0.075f
-                    val topLeft = Offset(size.width / 2f - rx, size.height / 2f - ry)
-                    val ringSize = Size(rx * 2f, ry * 2f)
                     for (i in 0 until 16) {
                         val color = if (i == 0) Color(0xFF9AFFCF) else Color(0xFF10B981).copy(alpha = 0.40f)
                         if (i == 0) {
-                            drawArc(
-                                Color(0xFF42F5A5).copy(alpha = 0.26f), -101f, 23f, false,
-                                Offset(topLeft.x - stroke * 0.30f, topLeft.y - stroke * 0.30f),
-                                Size(ringSize.width + stroke * 0.60f, ringSize.height + stroke * 0.60f),
+                            drawCircle(
+                                Color(0xFF42F5A5).copy(alpha = 0.26f),
+                                radius + stroke * 0.30f,
+                                Offset(size.width / 2f, size.height / 2f),
                                 style = Stroke(stroke * 1.8f)
                             )
                         }
-                        drawArc(color, -101f + i * 22.5f, 14f, false, topLeft, ringSize, style = Stroke(stroke))
+                        drawArc(
+                            color,
+                            -101f + i * 22.5f,
+                            14f,
+                            false,
+                            Offset(size.width / 2f - radius, size.height / 2f - radius),
+                            Size(radius * 2f, radius * 2f),
+                            style = Stroke(stroke)
+                        )
                     }
                 }
             }

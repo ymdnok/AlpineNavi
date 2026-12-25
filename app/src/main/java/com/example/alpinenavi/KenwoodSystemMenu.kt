@@ -14,6 +14,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -40,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -84,7 +87,35 @@ fun KenwoodSystemMenu(
     }
 
     // Cover the map immediately, then fade in the KENWOOD system surface.
-    Box(Modifier.fillMaxSize().background(Color.Black).zIndex(1000f)) {
+    Box(
+        Modifier.fillMaxSize().background(Color.Black).zIndex(1000f)
+            .pointerInput(onSettings) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    // 下向きスワイプはメニュー画面の上端からのみ受け付ける。
+                    if (down.position.y <= size.height * 0.14f) {
+                        var previousY = down.position.y
+                        var draggedDown = 0f
+                        var opened = false
+                        do {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            val deltaY = change.position.y - previousY
+                            previousY = change.position.y
+                            if (deltaY > 0f) draggedDown += deltaY
+                            else if (deltaY < 0f) draggedDown = 0f
+                            if (!opened && draggedDown >= 76.dp.toPx()) {
+                                change.consume()
+                                opened = true
+                                Sfx.play(Sfx.MENU)
+                                page = 0
+                                onSettings()
+                            }
+                        } while (event.changes.any { it.pressed })
+                    }
+                }
+            }
+    ) {
         BoxWithConstraints(
             Modifier.fillMaxSize().alpha(fade)
                 .background(
