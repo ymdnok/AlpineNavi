@@ -8,8 +8,10 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: build-car-main-v2
-  cancel-in-progress: true
+  # Keep the release/publish step alive; a newer phone workflow must not cancel
+  # a car build after its APK artifact has already been uploaded.
+  group: build-car-${{ github.event.workflow_run.head_sha || github.sha }}
+  cancel-in-progress: false
 jobs:
   build:
     # A phone build must succeed before the linked Car build starts.
