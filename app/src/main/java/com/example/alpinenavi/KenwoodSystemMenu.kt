@@ -1,7 +1,7 @@
 package com.example.alpinenavi
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.ContentTransform
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -32,6 +32,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -70,8 +72,14 @@ fun KenwoodSystemMenu(
     onAudioSection: (String) -> Unit
 ) {
     var page by remember { mutableIntStateOf(0) }
+    var fadeTarget by remember { mutableFloatStateOf(0f) }
     val context = LocalContext.current
-    val fade by animateFloatAsState(1f, animationSpec = tween(420), label = "kenwoodMenuFade")
+    val fade by animateFloatAsState(fadeTarget, animationSpec = tween(420), label = "kenwoodMenuFade")
+    LaunchedEffect(Unit) { fadeTarget = 1f }
+    BackHandler(enabled = true) {
+        Sfx.play(Sfx.MENU)
+        onClose()
+    }
 
     // Cover the map immediately, then fade in the KENWOOD system surface.
     Box(Modifier.fillMaxSize().background(Color.Black).zIndex(1000f)) {
@@ -115,7 +123,14 @@ fun KenwoodSystemMenu(
                         .padding(horizontal = 24.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("MENU", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Light, letterSpacing = 1.8.sp)
+                    Text(
+                        "MENU",
+                        color = Color.White,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Light,
+                        letterSpacing = 1.8.sp,
+                        modifier = Modifier.clickable { Sfx.play(Sfx.MENU); onClose() }
+                    )
                     Spacer(Modifier.weight(1f))
                     KenwoodHeaderButton(
                         text = "⌄\n情報・設定",
@@ -174,7 +189,9 @@ fun KenwoodSystemMenu(
                         when (currentPage) {
                             0 -> KenwoodHomeMenuPage(
                                 onSource = { page = 1 },
-                                onCustom = onGuidanceSettings,
+                                onCustom = {
+                                    Toast.makeText(context, "カスタムメニューは後ほど実装します", Toast.LENGTH_SHORT).show()
+                                },
                                 onSearch = { page = 2 },
                                 onSubMenu = onSettings,
                                 onPhone = { onAudioSection("PHONE") }
@@ -192,7 +209,9 @@ fun KenwoodSystemMenu(
                                 onWireless = { onAudioSection("MIRROR") }
                             )
                             else -> KenwoodDestinationMenuPage(
-                                onSearch = onDestinationSearch
+                                onSearch = {
+                                    Toast.makeText(context, "目的地検索の内容は後ほど実装します", Toast.LENGTH_SHORT).show()
+                                }
                             )
                         }
                     }
