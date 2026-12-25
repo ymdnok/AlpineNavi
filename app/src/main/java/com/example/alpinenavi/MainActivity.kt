@@ -882,10 +882,20 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     }
     // テーマ・ランドマーク設定の変更ではスタイル全体を再読込せず、読み込み済みStyleだけを更新する。
     // loadStyle()を再度呼ぶと地図タイルやラベルの再読み込みが発生するため、初回生成時だけに限定する。
-    LaunchedEffect(isNight, lmSet) {
+    LaunchedEffect(isNight, lmSet, effectSoundProfile, mapStyleTick) {
+        val kenwoodProfile = effectSoundProfile == "KENWOOD"
+        // KENWOOD中はWikimedia Commons由来のブランドロゴを使わず、Mapbox純正Makiへ戻す。
+        commonsBrandLogosEnabled = !kenwoodProfile
         mv?.mapboxMap?.style?.let { style ->
-            colorize(style, isNight)
-            labelsAndLandmarks(style, if (lmSet.size == LM.size) null else lmSet)
+            if (kenwoodProfile) {
+                colorizeKenwoodDynamic(style, isNight)
+                applyBrandIconExpression(style)
+            } else {
+                colorize(style, isNight)
+                BRAND_LOGOS.forEach { logo -> mv?.let { loadBrandLogo(it, logo) } }
+            }
+            // KENWOODではカテゴリ設定でMapbox POIを間引かず、Mapbox標準のランドマークを残す。
+            labelsAndLandmarks(style, if (kenwoodProfile || lmSet.size == LM.size) null else lmSet)
         }
     }
     LaunchedEffect(nearbyPins) { mv?.mapboxMap?.style?.getSourceAs<GeoJsonSource>("nearby-poi")?.featureCollection(FeatureCollection.fromFeatures(nearbyPins.map { Feature.fromGeometry(it.point) })) }
@@ -1713,7 +1723,13 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                     m.gestures.updateSettings { doubleTapToZoomInEnabled = false }
                     // 地図とルート線を先に用意してから、現在地マーク(パック)を有効にする
                     // (順番が逆だと、現在地マークがルート線の下に隠れることがある)
-                    applyStyle(m, isNight, route?.pts ?: emptyList(), if (lmSet.size == LM.size) null else lmSet) {
+                    applyStyle(
+                        m,
+                        isNight,
+                        route?.pts ?: emptyList(),
+                        if (lmSet.size == LM.size) null else lmSet,
+                        kenwoodProfile = effectSoundProfile == "KENWOOD"
+                    ) {
                         // 画面サイズや表示先のDPIに左右されず、スマホと同じ100dp=約200mを基準にする。
                         val initialLat = Math.toRadians(35.68)
                         val mapDensity = c.resources.displayMetrics.density.toDouble()
@@ -4090,16 +4106,22 @@ fun HomeIcon(modifier: Modifier = Modifier) {
 }
 
 // 地図のスタイルとルート線を先に用意してから、onReady で現在地マークなどを有効にする
-private fun applyStyle(m: MapView, night: Boolean, pts: List<Point>, lm: Set<String>? = null, hideTextLabels: Boolean = false, onReady: () -> Unit = {}) {
+private fun applyStyle(m: MapView, night: Boolean, pts: List<Point>, lm: Set<String>? = null, hideTextLabels: Boolean = false, kenwoodProfile: Boolean = false, onReady: () -> Unit = {}) {
     // スタイル再読込後にもMapbox標準コンパスを表示させない。
     m.compass.enabled = false
+    commonsBrandLogosEnabled = !kenwoodProfile
     m.mapboxMap.loadStyle(Style.MAPBOX_STREETS) { st ->
         m.compass.enabled = false
         Log.d("MapboxDebug", "Mapbox style loaded: ${Style.MAPBOX_STREETS}")
-        colorize(st, night)
-        // Commons掲載ロゴをブランド別に登録。未対応ブランドはMapbox標準Makiアイコンを使う。
-        BRAND_LOGOS.forEach { logo -> loadBrandLogo(m, logo) }
-        labelsAndLandmarks(st, lm)
+        if (kenwoodProfile) {
+            colorizeKenwoodDynamic(st, night)
+            applyBrandIconExpression(st)
+        } else {
+            colorize(st, night)
+            // ALPINE選択中は従来どおりCommons掲載ロゴを使い、未対応ブランドはMapbox標準Makiへ。
+            BRAND_LOGOS.forEach { logo -> loadBrandLogo(m, logo) }
+        }
+        labelsAndLandmarks(st, if (kenwoodProfile || lm?.size == LM.size) null else lm)
         if (hideTextLabels) {
             st.styleLayers.filter { it.type == "symbol" }.forEach { layer ->
                 st.setStyleLayerProperty(layer.id, "text-opacity", Value(0.0))
@@ -5097,6 +5119,128 @@ private fun colorize(st: Style, night: Boolean) {
         }
     }
 }
+// KENWOOD公式「ダイナミックカラー（地図色2）」を参考にした専用配色。
+// Mapbox Streetsのfeature classを使い、背景・土地利用・道路クラスを個別に着色する。
+// カラーコードは公式RGB値ではなく、公式掲載地図の見た目に合わせた実装用近似値。
+private fun colorizeKenwoodDynamic(st: Style, night: Boolean) {
+    val land = if (night) "#27343C" else "#E7E9E8"
+    val water = if (night) "#183F55" else "#B5CEDD"
+    val building = if (night) "#3D414B" else "#E8D8DE"
+    val school = if (night) "#514D4B" else "#EDE0C9"
+    val park = if (night) "#284C3D" else "#BBD8C1"
+    val grass = if (night) "#315442" else "#CBE2C6"
+    val wood = if (night) "#294A37" else "#B0CFAF"
+    val cemetery = if (night) "#354D3B" else "#C8DCC3"
+    val residential = if (night) "#3E3F4A" else "#E7E0E5"
+    val commercial = if (night) "#494352" else "#E5DDED"
+    val industrial = if (night) "#41474D" else "#E3E6E8"
+    val farmland = if (night) "#4B4A3B" else "#E9E3C7"
+
+    fun set(id: String, prop: String, value: String) {
+        runCatching { st.setStyleLayerProperty(id, prop, Value.valueOf(value)) }
+    }
+    fun setExpr(id: String, prop: String, json: String) {
+        runCatching { Value.fromJson(json).value?.let { st.setStyleLayerProperty(id, prop, it) } }
+    }
+
+    set("land", "background-color", land)
+    set("background", "background-color", land)
+    set("water", "fill-color", water)
+
+    val landuseKind = """["coalesce",["get","class"],["get","type"],["get","kind"]]"""
+    val landuseColor = """["match",$landuseKind,
+        "park","$park",
+        "grass","$grass",
+        "wood","$wood",
+        "forest","$wood",
+        "cemetery","$cemetery",
+        "school","$school",
+        "kindergarten","$school",
+        "college","$school",
+        "education","$school",
+        "residential","$residential",
+        "commercial","$commercial",
+        "industrial","$industrial",
+        "farmland","$farmland",
+        "agriculture","$farmland",
+        "$land"]"""
+
+    val roadColor = if (night) {
+        """["match",["get","class"],
+            "motorway","#E78D4C",
+            "trunk","#789EC3",
+            "primary","#9890CD",
+            "secondary","#95A8B6",
+            "tertiary","#7F909A",
+            "street","#7F909A",
+            "street_limited","#7F909A",
+            "service","#7F909A",
+            "#7F909A"]"""
+    } else {
+        """["match",["get","class"],
+            "motorway","#E98A43",
+            "trunk","#7DA9D2",
+            "primary","#9B94D2",
+            "secondary","#B4C6D2",
+            "tertiary","#D7DEE2",
+            "street","#F5F6F6",
+            "street_limited","#F0F2F3",
+            "service","#F5F6F6",
+            "#F5F6F6"]"""
+    }
+    val roadCasing = if (night) {
+        """["match",["get","class"],
+            "motorway","#9E6036",
+            "trunk","#4A6889",
+            "primary","#665E9A",
+            "secondary","#667985",
+            "#495963"]"""
+    } else {
+        """["match",["get","class"],
+            "motorway","#B56B36",
+            "trunk","#567C9F",
+            "primary","#726EAB",
+            "secondary","#8C9FAD",
+            "#B7C0C5"]"""
+    }
+
+    for (layer in st.styleLayers) {
+        val id = layer.id.lowercase()
+        when (layer.type) {
+            "background" -> set(layer.id, "background-color", land)
+            "fill" -> {
+                when {
+                    id.contains("water") -> set(layer.id, "fill-color", water)
+                    id.contains("building") -> set(layer.id, "fill-color", building)
+                    id.contains("school") || id.contains("education") ->
+                        set(layer.id, "fill-color", school)
+                    id.contains("landuse") || id.contains("landcover") || id.contains("park") -> {
+                        setExpr(layer.id, "fill-color", landuseColor)
+                        if (id.contains("landuse")) set(layer.id, "fill-opacity", "1")
+                    }
+                }
+            }
+            "line" -> {
+                when {
+                    id.startsWith("road-") || id.contains("motorway") ||
+                        id.contains("trunk") || id.contains("primary") ||
+                        id.contains("secondary") || id.contains("tertiary") ||
+                        id.contains("street") -> {
+                        val casing = id.contains("case")
+                        setExpr(layer.id, "line-color", if (casing) roadCasing else roadColor)
+                    }
+                    id.contains("waterway") ->
+                        set(layer.id, "line-color", if (night) "#2A5368" else "#A9C5D5")
+                }
+            }
+            "symbol" -> if (id.contains("label")) {
+                set(layer.id, "text-color", if (night) "#E4EBEF" else "#45515A")
+                set(layer.id, "text-halo-color", if (night) "#283640" else "#F7F8F8")
+            }
+        }
+    }
+}
+
 private val LM = listOf(
     Triple("conv", "コンビニ・スーパー", listOf("convenience", "grocery", "shop")),
     Triple("fuel", "ガソリンスタンド・充電", listOf("fuel", "charging-station")),
@@ -5144,6 +5288,7 @@ private val BRAND_LOGOS = listOf(
     BrandLogo(listOf("gusto"), "すかいらーくロゴsvg.svg")
 )
 
+@Volatile private var commonsBrandLogosEnabled = true
 private val brandLogoCache = java.util.concurrent.ConcurrentHashMap<String, Bitmap>()
 
 // 透過余白を先に切り取り、横長ロゴも正方形に押し込まず読み取れる大きさで表示する。
@@ -5198,6 +5343,16 @@ private val DEDICATED_MAKI = listOf(
 
 // 専用Makiアイコンまたは取得済みブランドロゴがある施設だけアイコン表示。
 private fun applyBrandIconExpression(st: Style) {
+    if (!commonsBrandLogosEnabled) {
+        // KENWOODでは外部ロゴを使わず、Mapbox Streets標準のMakiアイコンだけを表示する。
+        val nativeMaki = Value.fromJson("""["image",["get","maki"]]""").value
+        if (nativeMaki != null) {
+            st.setStyleLayerProperty("poi-label", "icon-image", nativeMaki)
+        } else {
+            Log.w("BrandLogo", "Native Mapbox Maki icon expression could not be parsed")
+        }
+        return
+    }
     val pairs = BRAND_LOGOS.flatMap { logo ->
         logo.keys.map { key ->
             key to ("brand-" + key.replace(Regex("[^a-z0-9-]"), ""))
@@ -5233,6 +5388,7 @@ private fun applyFacilityTextExpression(st: Style) {
 
 // Commons APIからPNGサムネイルURLを取得してBitmap化する。取得失敗時は標準アイコンを維持。
 private fun loadBrandLogo(mapView: MapView, logo: BrandLogo) {
+    if (!commonsBrandLogosEnabled) return
     for (key in logo.keys) {
         val imageId = "brand-" + key.replace(Regex("[^a-z0-9-]"), "")
         val cached = brandLogoCache[logo.fileName]
