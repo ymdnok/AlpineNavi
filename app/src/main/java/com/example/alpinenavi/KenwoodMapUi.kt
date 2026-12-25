@@ -393,7 +393,7 @@ private fun KenwoodVehicleRadar(
 ) {
     val safeHeading = headingDegrees.takeIf { it >= 0.0 } ?: cameraBearing
     val outerRotation by animateFloatAsState(
-        targetValue = cameraBearing.toFloat(),
+        targetValue = safeHeading.toFloat(),
         animationSpec = tween(450),
         label = "kenwoodCompassRotation"
     )
