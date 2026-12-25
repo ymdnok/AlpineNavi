@@ -24,6 +24,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.alpha
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -132,10 +140,12 @@ fun KenwoodMapDashboard(
     cameraBearing: Double,
     scaleMeters: Int,
     onCompassClick: () -> Unit,
+    onMenuClick: () -> Unit,
     turnPlace: String?,
     turnDistance: String?,
     turnModifier: String?,
     weather: KenwoodWeatherForecast?,
+    roadWarnings: List<RoadWarningDisplay>,
     musicTitle: String,
     musicAlbum: String,
     musicArtist: String,
@@ -156,23 +166,21 @@ fun KenwoodMapDashboard(
             Modifier.align(Alignment.TopStart).width(leftWidth).fillMaxHeight()
                 .padding(bottom = bottomBarHeight)
         ) {
-            val upperRatio = 1f - ratio
-            if (route != null) {
-                Box(Modifier.weight(upperRatio).fillMaxWidth()) {
-                    KenwoodTripWeatherWidget(
-                        route = route,
-                        arrivedVia = arrivedVia,
-                        progressMeters = progressMeters,
-                        now = now,
-                        currentSpeedKmh = currentSpeedKmh,
-                        speedLimitText = speedLimitText,
-                        currentPosition = currentPosition,
-                        headingDegrees = headingDegrees,
-                        weather = weather
-                    )
-                }
-            } else {
-                Spacer(Modifier.weight(upperRatio).fillMaxWidth())
+            Box(Modifier.weight(1f - ratio).fillMaxWidth()) {
+                // 上段ウィジェットは目的地未設定でも常時表示。ETA/天気のみ案内中に表示する。
+                KenwoodTripWeatherWidget(
+                    route = route,
+                    arrivedVia = arrivedVia,
+                    progressMeters = progressMeters,
+                    now = now,
+                    currentSpeedKmh = currentSpeedKmh,
+                    speedLimitText = speedLimitText,
+                    currentPosition = currentPosition,
+                    headingDegrees = headingDegrees,
+                    cameraBearing = cameraBearing,
+                    weather = weather,
+                    roadWarnings = roadWarnings
+                )
             }
             Box(
                 Modifier.fillMaxWidth().height(16.dp)
@@ -216,6 +224,7 @@ fun KenwoodMapDashboard(
             onCompassClick = onCompassClick,
             onZoomOut = onZoomOut,
             onZoomIn = onZoomIn,
+            onMenuClick = onMenuClick,
             modifier = Modifier.align(Alignment.TopEnd).fillMaxHeight()
                 .width(84.dp).padding(top = 100.dp, bottom = bottomBarHeight)
         )
@@ -229,7 +238,7 @@ fun KenwoodMapDashboard(
 
 @Composable
 private fun KenwoodTripWeatherWidget(
-    route: Route,
+    route: Route?,
     arrivedVia: Int,
     progressMeters: Double,
     now: Long,
@@ -237,27 +246,27 @@ private fun KenwoodTripWeatherWidget(
     speedLimitText: String,
     currentPosition: Point?,
     headingDegrees: Double,
-    weather: KenwoodWeatherForecast?
+    cameraBearing: Double,
+    weather: KenwoodWeatherForecast?,
+    roadWarnings: List<RoadWarningDisplay>
 ) {
-    val remainingVias = route.vias.drop(arrivedVia.coerceAtLeast(0))
+    val remainingVias = route?.vias?.drop(arrivedVia.coerceAtLeast(0)).orEmpty()
     val nextVia = remainingVias.firstOrNull()
     val viaLegIndex = arrivedVia.coerceAtLeast(0)
-    val viaStartMeters = route.legMeters.take(viaLegIndex).sum()
-    val viaLengthMeters = route.legMeters.getOrNull(viaLegIndex)
-        ?: (route.meters - viaStartMeters).coerceAtLeast(0.0)
+    val viaStartMeters = route?.legMeters?.take(viaLegIndex)?.sum() ?: 0.0
+    val viaLengthMeters = route?.legMeters?.getOrNull(viaLegIndex)
+        ?: ((route?.meters ?: 0.0) - viaStartMeters).coerceAtLeast(0.0)
     val viaRemainMeters = (viaStartMeters + viaLengthMeters - progressMeters).coerceAtLeast(0.0)
-    val viaLegSeconds = route.legSec.getOrNull(viaLegIndex) ?: 0.0
-    val viaRemainSeconds = if (viaLengthMeters > 0.0) {
-        viaLegSeconds * (viaRemainMeters / viaLengthMeters)
-    } else 0.0
+    val viaLegSeconds = route?.legSec?.getOrNull(viaLegIndex) ?: 0.0
+    val viaRemainSeconds = if (viaLengthMeters > 0.0) viaLegSeconds * (viaRemainMeters / viaLengthMeters) else 0.0
     val viaArrival = now + (viaRemainSeconds.coerceAtLeast(0.0) * 1000.0).toLong()
 
-    val destinationRemainMeters = (route.meters - progressMeters).coerceAtLeast(0.0)
-    val destinationRemainSeconds = if (route.meters > 0.0) {
-        route.sec * destinationRemainMeters / route.meters
+    val destinationRemainMeters = ((route?.meters ?: 0.0) - progressMeters).coerceAtLeast(0.0)
+    val destinationRemainSeconds = if ((route?.meters ?: 0.0) > 0.0) {
+        (route?.sec ?: 0.0) * destinationRemainMeters / (route?.meters ?: 1.0)
     } else 0.0
     val destinationArrival = now + (destinationRemainSeconds.coerceAtLeast(0.0) * 1000.0).toLong()
-    val destinationWeather = weather?.nearest(destinationArrival)
+    val destinationWeather = if (route != null) weather?.nearest(destinationArrival) else null
     val arrivalClock = remember { SimpleDateFormat("H:mm", Locale.JAPAN) }
     val arrivalHour = remember { SimpleDateFormat("H", Locale.JAPAN) }
     val monthDay = remember { SimpleDateFormat("M月 d日", Locale.JAPAN) }
@@ -273,84 +282,300 @@ private fun KenwoodTripWeatherWidget(
             .border(1.dp, Color(0x6674B7C9)),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        Box(Modifier.weight(0.34f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+            KenwoodVehicleRadar(
+                currentPosition = currentPosition,
+                headingDegrees = headingDegrees,
+                cameraBearing = cameraBearing,
+                destination = route?.pts?.lastOrNull(),
+                nextVia = nextVia?.first,
+                roadWarnings = roadWarnings
+            )
+        }
         Row(
-            Modifier.weight(0.64f).fillMaxHeight()
-                .padding(start = 8.dp, end = 5.dp, top = 8.dp, bottom = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            Modifier.weight(0.37f).fillMaxHeight().padding(horizontal = 2.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (nextVia != null) {
+            if (route != null && nextVia != null) {
                 KenwoodEtaCard(
                     title = nextVia.second.ifBlank { "経由地" },
                     arrival = arrivalClock.format(Date(viaArrival)),
                     direction = kenwoodDirectionArrow(currentPosition, nextVia.first, headingDegrees),
                     flagCount = remainingVias.size.takeIf { it >= 2 },
                     isDestination = false,
-                    highlight = Color(0xFFFFD15A),
+                    highlight = Color(0xFF42E8B0),
                     modifier = Modifier.weight(1f).fillMaxHeight()
                 )
             }
-            KenwoodEtaCard(
-                title = route.dest.ifBlank { "目的地" },
-                arrival = arrivalClock.format(Date(destinationArrival)),
-                direction = kenwoodDirectionArrow(currentPosition, route.pts.lastOrNull(), headingDegrees),
-                flagCount = null,
-                isDestination = true,
-                highlight = Color(0xFF63D7FF),
-                modifier = Modifier.weight(1f).fillMaxHeight()
-            )
+            if (route != null) {
+                KenwoodEtaCard(
+                    title = route.dest.ifBlank { "目的地" },
+                    arrival = arrivalClock.format(Date(destinationArrival)),
+                    direction = kenwoodDirectionArrow(currentPosition, route.pts.lastOrNull(), headingDegrees),
+                    flagCount = null,
+                    isDestination = true,
+                    highlight = Color(0xFF63D7FF),
+                    modifier = Modifier.weight(1f).fillMaxHeight()
+                )
+            }
         }
         Column(
-            Modifier.weight(0.36f).fillMaxHeight()
+            Modifier.weight(0.29f).fillMaxHeight()
                 .background(Color(0x68101820))
-                .padding(horizontal = 8.dp, vertical = 7.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp)
+                .padding(horizontal = 7.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Row(
-                Modifier.fillMaxWidth().height(40.dp),
+                Modifier.fillMaxWidth().height(34.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(currentSpeedKmh.toString(), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                    Text(currentSpeedKmh.toString(), color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                     Text("km/h", color = Color(0xFFB5CAD7), fontSize = 9.sp)
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("制限速度", color = Color(0xFFB5CAD7), fontSize = 9.sp)
-                    Text(speedLimitText.ifBlank { "--" }, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text(speedLimitText.ifBlank { "--" }, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 }
             }
             Column(
                 Modifier.fillMaxWidth().weight(1f)
                     .background(Color(0x4F07131D), RoundedCornerShape(3.dp))
-                    .padding(horizontal = 6.dp, vertical = 5.dp),
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(
-                    "目的地  " + arrivalHour.format(Date(destinationArrival)) + "時",
-                    color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1
-                )
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(weatherIcon(destinationWeather?.weatherCode ?: -1), color = Color(0xFFFFD45C), fontSize = 24.sp)
+                if (route != null) {
                     Text(
-                        destinationWeather?.let { it.temperatureC.toInt().toString() + "℃" } ?: "--℃",
-                        color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold
+                        "目的地  " + arrivalHour.format(Date(destinationArrival)) + "時",
+                        color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1
                     )
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("☂", color = Color(0xFF9EDCFF), fontSize = 17.sp)
-                    Text(
-                        destinationWeather?.let { it.precipitationProbability.toString() + "%" } ?: "--%",
-                        color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium
-                    )
-                }
-                Column {
-                    Text(monthDay.format(Date(destinationArrival)), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Text(weekday.format(Date(destinationArrival)), color = Color(0xFFB9CED9), fontSize = 11.sp)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(weatherIcon(destinationWeather?.weatherCode ?: -1), color = Color(0xFFFFD45C), fontSize = 22.sp)
+                        Text(
+                            destinationWeather?.let { it.temperatureC.toInt().toString() + "℃" } ?: "--℃",
+                            color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("☂", color = Color(0xFF9EDCFF), fontSize = 16.sp)
+                        Text(
+                            destinationWeather?.let { it.precipitationProbability.toString() + "%" } ?: "--%",
+                            color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium
+                        )
+                    }
+                    Column {
+                        Text(monthDay.format(Date(destinationArrival)), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text(weekday.format(Date(destinationArrival)), color = Color(0xFFB9CED9), fontSize = 10.sp)
+                    }
+                } else {
+                    Text("目的地", color = Color(0xFF9FB0BD), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(3.dp))
+                    Text("未設定", color = Color(0xFF9FB0BD), fontSize = 14.sp)
+                    Spacer(Modifier.weight(1f))
                 }
             }
         }
     }
+}
+
+@Composable
+private fun KenwoodVehicleRadar(
+    currentPosition: Point?,
+    headingDegrees: Double,
+    cameraBearing: Double,
+    destination: Point?,
+    nextVia: Point?,
+    roadWarnings: List<RoadWarningDisplay>
+) {
+    val safeHeading = headingDegrees.takeIf { it >= 0.0 } ?: cameraBearing
+    val outerRotation by animateFloatAsState(
+        targetValue = cameraBearing.toFloat(),
+        animationSpec = tween(450),
+        label = "kenwoodCompassRotation"
+    )
+    val destinationBearing = kenwoodBearing(currentPosition, destination)
+    val destinationRotation by animateFloatAsState(
+        targetValue = (destinationBearing - safeHeading).toFloat(),
+        animationSpec = tween(520),
+        label = "kenwoodDestinationRotation"
+    )
+    val viaBearing = kenwoodBearing(currentPosition, nextVia)
+    val viaRotation by animateFloatAsState(
+        targetValue = (viaBearing - safeHeading).toFloat(),
+        animationSpec = tween(520),
+        label = "kenwoodViaRotation"
+    )
+    val warning = roadWarnings.firstOrNull()
+    val signAlpha by animateFloatAsState(
+        targetValue = if (warning == null) 0f else 1f,
+        animationSpec = tween(380),
+        label = "kenwoodWarningSignFade"
+    )
+    val carAlpha = 1f - signAlpha
+    val pulse by rememberInfiniteTransition(label = "kenwoodWarningPulse").animateFloat(
+        initialValue = 0.62f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1050), repeatMode = RepeatMode.Reverse),
+        label = "kenwoodWarningTextPulse"
+    )
+    val warningText = when (warning?.kind) {
+        RoadWarningKind.LEVEL_CROSSING -> "この先、踏切があります"
+        RoadWarningKind.STOP -> "この先、一時停止です"
+        RoadWarningKind.MERGE_LEFT, RoadWarningKind.MERGE_RIGHT, RoadWarningKind.MERGE -> "この先、合流があります"
+        null -> ""
+    }
+    val warningIcon = when (warning?.kind) {
+        RoadWarningKind.LEVEL_CROSSING -> R.drawable.road_sign_level_crossing
+        RoadWarningKind.STOP -> R.drawable.road_sign_stop
+        RoadWarningKind.MERGE_LEFT -> R.drawable.road_sign_merge_left
+        RoadWarningKind.MERGE_RIGHT, RoadWarningKind.MERGE -> R.drawable.road_sign_merge_right
+        null -> R.drawable.road_sign_stop
+    }
+    Column(
+        Modifier.fillMaxSize().padding(vertical = 3.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Canvas(
+                Modifier.fillMaxHeight(0.98f).aspectRatio(1f).graphicsLayer(rotationZ = outerRotation)
+            ) {
+                val cx = size.width / 2f
+                val cy = size.height / 2f
+                val radius = size.minDimension * 0.475f
+                // Outer 3D compass rings, with a shaded lower rim and heading ticks.
+                drawCircle(Color(0xFF0A2737).copy(alpha = 0.72f), radius * 0.98f, Offset(cx, cy))
+                drawCircle(Color(0xFF42B8B0).copy(alpha = 0.72f), radius * 0.92f, Offset(cx, cy), style = Stroke(size.minDimension * 0.028f))
+                drawCircle(Color(0xFF8DE8D2).copy(alpha = 0.26f), radius * 0.83f, Offset(cx, cy), style = Stroke(size.minDimension * 0.012f))
+                for (i in 0 until 32) {
+                    val angle = Math.toRadians(i * 11.25 - 90.0)
+                    val major = i % 4 == 0
+                    val inner = radius * if (major) 0.78f else 0.84f
+                    val outer = radius * 0.91f
+                    drawLine(
+                        if (major) Color(0xFFB8F6E7).copy(alpha = 0.88f) else Color(0xFF79CDBE).copy(alpha = 0.52f),
+                        Offset(cx + cos(angle).toFloat() * inner, cy + sin(angle).toFloat() * inner),
+                        Offset(cx + cos(angle).toFloat() * outer, cy + sin(angle).toFloat() * outer),
+                        if (major) size.minDimension * 0.018f else size.minDimension * 0.009f
+                    )
+                }
+            }
+            if (destination != null) {
+                Canvas(
+                    Modifier.fillMaxHeight(0.70f).aspectRatio(1f).graphicsLayer(rotationZ = destinationRotation)
+                ) {
+                    val radius = size.minDimension * 0.49f
+                    val stroke = size.minDimension * 0.065f
+                    for (i in 0 until 20) {
+                        val color = if (i == 0) Color(0xFFB9F7FF) else Color(0xFF249FCA).copy(alpha = 0.46f)
+                        if (i == 0) {
+                            drawArc(Color(0xFF75E9FF).copy(alpha = 0.28f), -99f, 18f, false,
+                                Offset(size.width * 0.5f - radius - stroke * 0.34f, size.height * 0.5f - radius - stroke * 0.34f),
+                                Size((radius + stroke * 0.34f) * 2f, (radius + stroke * 0.34f) * 2f),
+                                style = Stroke(stroke * 1.9f))
+                        }
+                        drawArc(color, -98f + i * 18f, 11f, false,
+                            Offset(size.width * 0.5f - radius, size.height * 0.5f - radius),
+                            Size(radius * 2f, radius * 2f), style = Stroke(stroke))
+                    }
+                }
+            }
+            if (nextVia != null) {
+                Canvas(
+                    Modifier.fillMaxHeight(0.54f).aspectRatio(1f).graphicsLayer(rotationZ = viaRotation)
+                ) {
+                    val radius = size.minDimension * 0.49f
+                    val stroke = size.minDimension * 0.075f
+                    for (i in 0 until 16) {
+                        val color = if (i == 0) Color(0xFF9AFFCF) else Color(0xFF10B981).copy(alpha = 0.40f)
+                        if (i == 0) {
+                            drawArc(Color(0xFF42F5A5).copy(alpha = 0.26f), -101f, 23f, false,
+                                Offset(size.width * 0.5f - radius - stroke * 0.3f, size.height * 0.5f - radius - stroke * 0.3f),
+                                Size((radius + stroke * 0.3f) * 2f, (radius + stroke * 0.3f) * 2f),
+                                style = Stroke(stroke * 1.8f))
+                        }
+                        drawArc(color, -101f + i * 22.5f, 14f, false,
+                            Offset(size.width * 0.5f - radius, size.height * 0.5f - radius),
+                            Size(radius * 2f, radius * 2f), style = Stroke(stroke))
+                    }
+                }
+            }
+            KenwoodTopViewCar(
+                Modifier.fillMaxHeight(0.28f).aspectRatio(0.62f).alpha(carAlpha)
+            )
+            if (warning != null) {
+                Image(
+                    painter = painterResource(warningIcon),
+                    contentDescription = warningText,
+                    modifier = Modifier.fillMaxHeight(0.48f).aspectRatio(1f).alpha(signAlpha),
+                    contentScale = ContentScale.Fit
+                )
+            }
+        }
+        if (warning != null) {
+            Text(
+                warningText,
+                color = Color(0xFFFFB347).copy(alpha = pulse),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                textAlign = TextAlign.Center,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth().alpha(signAlpha * pulse)
+            )
+        } else {
+            Spacer(Modifier.height(2.dp))
+        }
+    }
+}
+
+@Composable
+private fun KenwoodTopViewCar(modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        drawRoundRect(
+            Color(0xFF101A23),
+            Offset(w * 0.14f, h * 0.04f),
+            Size(w * 0.72f, h * 0.92f),
+            CornerRadius(w * 0.20f, w * 0.20f)
+        )
+        drawRoundRect(
+            Color(0xFFD8E0E5),
+            Offset(w * 0.20f, h * 0.04f),
+            Size(w * 0.60f, h * 0.92f),
+            CornerRadius(w * 0.18f, w * 0.18f)
+        )
+        drawRoundRect(
+            Color(0xFF233C4B),
+            Offset(w * 0.27f, h * 0.20f),
+            Size(w * 0.46f, h * 0.34f),
+            CornerRadius(w * 0.12f, w * 0.12f)
+        )
+        drawRoundRect(
+            Color(0xFF8FA5B3),
+            Offset(w * 0.28f, h * 0.59f),
+            Size(w * 0.44f, h * 0.20f),
+            CornerRadius(w * 0.08f, w * 0.08f)
+        )
+        drawRoundRect(Color(0xFFB3C1C9), Offset(w * 0.31f, h * 0.09f), Size(w * 0.38f, h * 0.08f), CornerRadius(w * 0.04f, w * 0.04f))
+        drawRoundRect(Color(0xFFB3C1C9), Offset(w * 0.31f, h * 0.83f), Size(w * 0.38f, h * 0.08f), CornerRadius(w * 0.04f, w * 0.04f))
+        for (y in listOf(0.19f, 0.68f)) {
+            drawRoundRect(Color(0xFF17232C), Offset(w * 0.08f, h * y), Size(w * 0.12f, h * 0.17f), CornerRadius(w * 0.05f, w * 0.05f))
+            drawRoundRect(Color(0xFF17232C), Offset(w * 0.80f, h * y), Size(w * 0.12f, h * 0.17f), CornerRadius(w * 0.05f, w * 0.05f))
+        }
+    }
+}
+
+private fun kenwoodBearing(from: Point?, to: Point?): Double {
+    if (from == null || to == null) return 0.0
+    val lat1 = Math.toRadians(from.latitude())
+    val lat2 = Math.toRadians(to.latitude())
+    val deltaLon = Math.toRadians(to.longitude() - from.longitude())
+    val y = sin(deltaLon) * cos(lat2)
+    val x = cos(lat1) * sin(lat2) - sin(lat1) * cos(lat2) * cos(deltaLon)
+    return (Math.toDegrees(atan2(y, x)) + 360.0) % 360.0
 }
 
 @Composable
@@ -575,6 +800,7 @@ private fun KenwoodRightControls(
     onCompassClick: () -> Unit,
     onZoomOut: () -> Unit,
     onZoomIn: () -> Unit,
+    onMenuClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Top) {
@@ -622,7 +848,7 @@ private fun KenwoodRightControls(
         Spacer(Modifier.weight(1f))
         Column(
             Modifier.fillMaxWidth().height(82.dp).background(Color(0xE9001C2B))
-                .border(2.dp, Color(0xFF11A8C8)),
+                .border(2.dp, Color(0xFF11A8C8)).clickable(onClick = onMenuClick),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
