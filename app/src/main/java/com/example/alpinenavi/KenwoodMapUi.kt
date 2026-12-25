@@ -37,6 +37,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,6 +50,9 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -168,14 +172,39 @@ fun KenwoodMapDashboard(
         val availableHeightPx = with(LocalDensity.current) { maxHeight.toPx().coerceAtLeast(1f) }
         val bottomBarHeight = 40.dp
         val ratio = musicRatio.coerceIn(0.25f, 0.72f)
-        Column(
+        val latestRatio = rememberUpdatedState(ratio)
+        val latestRatioChange = rememberUpdatedState(onMusicRatioChange)
+        val handleHeight = 32.dp
+        val contentHeightPx = (availableHeightPx - with(LocalDensity.current) {
+            bottomBarHeight.toPx() + handleHeight.toPx()
+        }).coerceAtLeast(1f)
+
+        // 左ウィジェット表示中は、左側タッチをCompose側で受け止めMapViewへ通さない。
+        // Final passで未処理イベントだけを消費するため、子のボタンや上下ドラッグはそのまま動作する。
+        Box(
             Modifier.align(Alignment.TopStart).width(leftWidth).fillMaxHeight()
-                .graphicsLayer {
-                    translationX = -size.width * (1f - widgetVisibility.coerceIn(0f, 1f))
+                .pointerInput(widgetVisibility) {
+                    if (widgetVisibility > 0.04f) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false)
+                            do {
+                                val event = awaitPointerEvent(PointerEventPass.Final)
+                                event.changes.forEach { change ->
+                                    if (!change.isConsumed) change.consume()
+                                }
+                            } while (event.changes.any { it.pressed })
+                        }
+                    }
                 }
-                .padding(bottom = bottomBarHeight)
         ) {
-            Box(Modifier.weight(1f - ratio).fillMaxWidth()) {
+            Column(
+                Modifier.fillMaxSize()
+                    .graphicsLayer {
+                        translationX = -size.width * (1f - widgetVisibility.coerceIn(0f, 1f))
+                    }
+                    .padding(bottom = bottomBarHeight)
+            ) {
+                Box(Modifier.weight(1f - ratio).fillMaxWidth()) {
                 // 上段ウィジェットは目的地未設定でも常時表示。ETA/天気のみ案内中に表示する。
                 KenwoodTripWeatherWidget(
                     route = route,
@@ -205,15 +234,45 @@ fun KenwoodMapDashboard(
             ) {
                 Text("◆  ⇅  ◆", color = Color(0xFFD5E6EF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
-            Box(Modifier.weight(ratio).fillMaxWidth()) {
-                KenwoodMusicWidget(
-                    title = musicTitle,
-                    album = musicAlbum,
-                    artist = musicArtist,
-                    artwork = musicArtwork,
-                    playing = musicPlaying,
-                    spectrum = spectrum
-                )
+                Box(
+                    Modifier.fillMaxWidth().height(handleHeight)
+                        .background(Color(0xA90B1822))
+                        .pointerInput(contentHeightPx) {
+                            var startRatio = latestRatio.value
+                            var totalDragPx = 0f
+                            detectVerticalDragGestures(
+                                onDragStart = {
+                                    startRatio = latestRatio.value
+                                    totalDragPx = 0f
+                                },
+                                onVerticalDrag = { change, dragAmount ->
+                                    change.consume()
+                                    totalDragPx += dragAmount
+                                    val nextRatio = (startRatio - totalDragPx / contentHeightPx)
+                                        .coerceIn(0.25f, 0.72f)
+                                    latestRatioChange.value(nextRatio)
+                                },
+                                onDragEnd = { totalDragPx = 0f },
+                                onDragCancel = { totalDragPx = 0f }
+                            )
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        Modifier.width(56.dp).height(4.dp)
+                            .background(Color(0xFFB5CAD8), RoundedCornerShape(50))
+                    )
+                }
+                Box(Modifier.weight(ratio).fillMaxWidth()) {
+                    KenwoodMusicWidget(
+                        title = musicTitle,
+                        album = musicAlbum,
+                        artist = musicArtist,
+                        artwork = musicArtwork,
+                        playing = musicPlaying,
+                        spectrum = spectrum
+                    )
+                }
             }
         }
 
