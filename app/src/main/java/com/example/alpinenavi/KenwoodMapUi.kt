@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
@@ -148,6 +149,9 @@ fun KenwoodMapDashboard(
     turnModifier: String?,
     weather: KenwoodWeatherForecast?,
     roadWarnings: List<RoadWarningDisplay>,
+    widgetVisibility: Float,
+    onHideWidgets: () -> Unit,
+    onShowWidgets: () -> Unit,
     musicTitle: String,
     musicAlbum: String,
     musicArtist: String,
@@ -166,6 +170,9 @@ fun KenwoodMapDashboard(
         val ratio = musicRatio.coerceIn(0.25f, 0.72f)
         Column(
             Modifier.align(Alignment.TopStart).width(leftWidth).fillMaxHeight()
+                .graphicsLayer {
+                    translationX = -size.width * (1f - widgetVisibility.coerceIn(0f, 1f))
+                }
                 .padding(bottom = bottomBarHeight)
         ) {
             Box(Modifier.weight(1f - ratio).fillMaxWidth()) {
@@ -208,6 +215,47 @@ fun KenwoodMapDashboard(
                     spectrum = spectrum
                 )
             }
+        }
+
+        // 表示中はウィジェット右端から左スワイプで閉じ、閉じている時は左端から右スワイプで戻す。
+        if (widgetVisibility > 0.96f) {
+            Box(
+                Modifier.align(Alignment.TopStart).offset(x = leftWidth - 20.dp)
+                    .width(28.dp).fillMaxHeight().background(Color.Transparent)
+                    .pointerInput(widgetVisibility) {
+                        var drag = 0f
+                        detectHorizontalDragGestures(
+                            onHorizontalDrag = { change, amount ->
+                                drag += amount
+                                change.consume()
+                            },
+                            onDragEnd = {
+                                if (drag < -64f) onHideWidgets()
+                                drag = 0f
+                            },
+                            onDragCancel = { drag = 0f }
+                        )
+                    }
+            )
+        } else if (widgetVisibility < 0.04f) {
+            Box(
+                Modifier.align(Alignment.TopStart).width(32.dp).fillMaxHeight()
+                    .background(Color.Transparent)
+                    .pointerInput(widgetVisibility) {
+                        var drag = 0f
+                        detectHorizontalDragGestures(
+                            onHorizontalDrag = { change, amount ->
+                                drag += amount
+                                change.consume()
+                            },
+                            onDragEnd = {
+                                if (drag > 64f) onShowWidgets()
+                                drag = 0f
+                            },
+                            onDragCancel = { drag = 0f }
+                        )
+                    }
+            )
         }
 
         if (route != null && !turnPlace.isNullOrBlank()) {
