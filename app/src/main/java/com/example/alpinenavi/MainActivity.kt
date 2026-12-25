@@ -665,6 +665,8 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     )
     // Demo loop captures the helper function; read the latest animated widget progress from inside it.
     val currentKenwoodWidgetProgress = rememberUpdatedState(kenwoodWidgetProgress)
+    // MapView listeners and the demo coroutine outlive recompositions; always read the latest KENWOOD map layout.
+    val currentKenwoodMapLayout = rememberUpdatedState(useKenwoodMapUi && !portraitDisplay)
     var musicTitle by remember { mutableStateOf("") }
     var musicArtist by remember { mutableStateOf("") }
     var musicAlbum by remember { mutableStateOf("") }
@@ -925,14 +927,20 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     // カウントダウンパネルの案内中心位置にも同じ値を使用し、地図の現在地マークと縦位置を揃える。
     fun navigationMapPadding(view: MapView, rightInset: Double = 0.0): EdgeInsets {
         // KENWOOD画面では左側ウィジェットの幅を避け、地図の視覚中心を右側エリアの中央へ移す。
-        val kenwoodLeftInset = if (useKenwoodMapUi && !portraitDisplay) {
+        val kenwoodMapLayout = currentKenwoodMapLayout.value
+        val kenwoodLeftInset = if (kenwoodMapLayout) {
             view.width.toDouble() * 0.445 * currentKenwoodWidgetProgress.value.coerceIn(0f, 1f)
+        } else 0.0
+        // The vertical KENWOOD controls cover 84dp on the right; center the puck in the actually visible map area,
+        // not in the underlying full-width MapView (left widget and right control rail are both excluded).
+        val kenwoodRightInset = if (kenwoodMapLayout) {
+            84.0 * view.context.resources.displayMetrics.density
         } else 0.0
         return EdgeInsets(
             view.height.toDouble() * NAVIGATION_MAP_TOP_PADDING_FRACTION,
             kenwoodLeftInset,
             0.0,
-            rightInset
+            maxOf(rightInset, kenwoodRightInset)
         )
     }
     // KENWOODの左ウィジェットのスライドと、Mapboxの現在地表示位置を同じ進捗値で同期させる。
@@ -2720,7 +2728,14 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 (40075016.686 * kotlin.math.cos(centerLatForKenwood) * (100.0 * densityForKenwood) /
                     (512.0 * Math.pow(2.0, cameraStateForKenwood.zoom))).roundToInt().coerceAtLeast(1)
             } else 100
-            val nextTurnForKenwood = route?.steps?.drop(stepIdx)?.firstOrNull { isTurn(it) }
+            val nextTurnStepIndexForKenwood = route?.steps?.indices?.firstOrNull { index ->
+                index >= stepIdx && isTurn(route.steps[index])
+            }
+            val nextTurnForKenwood = nextTurnStepIndexForKenwood?.let { route?.steps?.getOrNull(it) }
+            // 次の次に曲がる地点も同じルート進行順から取得。直進ステップを誤って次矢印にしない。
+            val nextNextTurnForKenwood = nextTurnStepIndexForKenwood?.let { index ->
+                route?.steps?.drop(index + 1)?.firstOrNull { isTurn(it) }
+            }
             val turnMetersForKenwood = if (nextTurnForKenwood != null) {
                 (nextTurnForKenwood.along - myAlong).coerceAtLeast(0.0).roundToInt()
             } else Int.MAX_VALUE
@@ -2790,6 +2805,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 turnPlace = nextTurnForKenwood?.let(::turnPanelPlaceLabel),
                 turnDistance = turnDistanceForKenwood,
                 turnModifier = nextTurnForKenwood?.modifier,
+                turnNextModifier = nextNextTurnForKenwood?.modifier,
                 weather = kenwoodWeather,
                 musicTitle = musicTitle,
                 musicAlbum = musicAlbum,

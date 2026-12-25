@@ -154,6 +154,7 @@ fun KenwoodMapDashboard(
     turnPlace: String?,
     turnDistance: String?,
     turnModifier: String?,
+    turnNextModifier: String?,
     weather: KenwoodWeatherForecast?,
     roadWarnings: List<RoadWarningDisplay>,
     widgetVisibility: Float,
@@ -307,14 +308,35 @@ fun KenwoodMapDashboard(
             )
         }
 
-        if (route != null && !turnPlace.isNullOrBlank()) {
-            KenwoodTurnBanner(
-                place = turnPlace,
-                distance = turnDistance ?: "-- m",
-                modifier = turnModifier,
-                modifierBox = Modifier.align(Alignment.TopEnd)
-                    .fillMaxWidth(0.455f).padding(top = 8.dp)
-            )
+        if (route != null && !turnDistance.isNullOrBlank()) {
+            // 住所帯と案内ポップアップは独立した面。2つを一体の枠にせず、画面上端に並べて右端へ固定。
+            Row(
+                Modifier.align(Alignment.TopEnd).fillMaxWidth(0.455f).height(88.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                Box(
+                    Modifier.weight(0.70f).fillMaxHeight()
+                        .background(Color(0xB9000710))
+                        .border(width = 0.6.dp, color = Color(0x554D6678)),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Text(
+                        turnPlace.orEmpty(),
+                        color = Color.White,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp)
+                    )
+                }
+                KenwoodTurnBanner(
+                    distance = turnDistance,
+                    modifier = turnModifier,
+                    nextModifier = turnNextModifier,
+                    modifierBox = Modifier.weight(0.30f).fillMaxHeight()
+                )
+            }
         }
 
         KenwoodRightControls(
@@ -956,67 +978,147 @@ private fun KenwoodMusicLine(icon: String, value: String) {
 }
 
 
+
 @Composable
 private fun KenwoodTurnBanner(
-    place: String,
     distance: String,
     modifier: String?,
+    nextModifier: String?,
     modifierBox: Modifier
 ) {
     val trimmedDistance = distance.trim()
     val distanceUnit = if (trimmedDistance.endsWith("km")) "km" else "m"
     val distanceValue = trimmedDistance.removeSuffix("km").removeSuffix("m").trim()
-    Row(
-        modifierBox.background(Color(0xE9000000)).border(1.dp, Color(0x665E8498))
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    Column(
+        modifierBox
+            .background(Color(0xE915202B))
+            .border(1.dp, Color(0x887B9CAF))
+            .padding(horizontal = 5.dp, vertical = 3.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
-        // 曲がる地点の名称は左側に細く一行で置く。
-        Text(
-            place,
-            color = Color.White,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
-        // 矢印と距離は写真2枚目のように、ひとまとまりの横長パネルへ。
         Row(
-            Modifier.width(164.dp).height(58.dp)
-                .background(Color(0xAA12202C), RoundedCornerShape(2.dp))
-                .border(1.dp, Color(0x887CA9C4), RoundedCornerShape(2.dp))
-                .padding(horizontal = 8.dp, vertical = 3.dp),
+            Modifier.fillMaxWidth().weight(1f),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp)
+            horizontalArrangement = Arrangement.Center
+        ) {
+            // 次の曲がり矢印は青い本体に白い縁取り。大きさを優先する。
+            KenwoodTurnArrow(
+                modifierCode = modifier,
+                color = Color(0xFF168BFF),
+                outline = Color.White,
+                modifier = Modifier.weight(1f).fillMaxHeight().padding(2.dp)
+            )
+            if (nextModifier != null) {
+                // その次の曲がり矢印は、主矢印のちょうど半分のサイズで白く表示。
+                KenwoodTurnArrow(
+                    modifierCode = nextModifier,
+                    color = Color.White,
+                    outline = null,
+                    modifier = Modifier.size(24.dp).padding(1.dp)
+                )
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().height(31.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                turnArrow(modifier),
-                color = Color(0xFF259BFF),
-                fontSize = 39.sp,
-                fontWeight = FontWeight.Black,
-                lineHeight = 40.sp
+                distanceValue,
+                color = Color.White,
+                fontSize = 25.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false
             )
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.Center) {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(distanceValue, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    Text(distanceUnit, color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(start = 3.dp, bottom = 3.dp))
-                }
-            }
+            Text(
+                " $distanceUnit",
+                color = Color.White,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(start = 2.dp, top = 5.dp)
+            )
         }
     }
 }
 
-private fun turnArrow(modifier: String?): String = when (modifier) {
-    "uturn" -> "↶"
-    "sharp left" -> "↙"
-    "sharp right" -> "↘"
-    "slight left" -> "↖"
-    "slight right" -> "↗"
-    "left" -> "↰"
-    "right" -> "↱"
-    else -> "↑"
+@Composable
+private fun KenwoodTurnArrow(
+    modifierCode: String?,
+    color: Color,
+    outline: Color?,
+    modifier: Modifier
+) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val stroke = minOf(w, h) * 0.16f
+        val arrowPath = Path()
+        val headPath = Path()
+        val code = modifierCode.orEmpty().lowercase()
+        when {
+            code.contains("uturn") -> {
+                arrowPath.moveTo(w * 0.78f, h * 0.94f)
+                arrowPath.lineTo(w * 0.78f, h * 0.42f)
+                arrowPath.cubicTo(w * 0.78f, h * 0.13f, w * 0.31f, h * 0.10f, w * 0.27f, h * 0.41f)
+                headPath.moveTo(w * 0.27f, h * 0.12f)
+                headPath.lineTo(w * 0.07f, h * 0.42f)
+                headPath.lineTo(w * 0.46f, h * 0.42f)
+            }
+            code.contains("left") && code.contains("slight") -> {
+                arrowPath.moveTo(w * 0.70f, h * 0.96f)
+                arrowPath.lineTo(w * 0.70f, h * 0.70f)
+                arrowPath.lineTo(w * 0.32f, h * 0.30f)
+                headPath.moveTo(w * 0.05f, h * 0.30f)
+                headPath.lineTo(w * 0.33f, h * 0.06f)
+                headPath.lineTo(w * 0.55f, h * 0.48f)
+            }
+            code.contains("right") && code.contains("slight") -> {
+                arrowPath.moveTo(w * 0.30f, h * 0.96f)
+                arrowPath.lineTo(w * 0.30f, h * 0.70f)
+                arrowPath.lineTo(w * 0.68f, h * 0.30f)
+                headPath.moveTo(w * 0.95f, h * 0.30f)
+                headPath.lineTo(w * 0.67f, h * 0.06f)
+                headPath.lineTo(w * 0.45f, h * 0.48f)
+            }
+            code.contains("left") -> {
+                arrowPath.moveTo(w * 0.76f, h * 0.96f)
+                arrowPath.lineTo(w * 0.76f, h * 0.56f)
+                arrowPath.lineTo(w * 0.38f, h * 0.56f)
+                headPath.moveTo(w * 0.10f, h * 0.56f)
+                headPath.lineTo(w * 0.40f, h * 0.25f)
+                headPath.moveTo(w * 0.10f, h * 0.56f)
+                headPath.lineTo(w * 0.40f, h * 0.87f)
+            }
+            code.contains("right") -> {
+                arrowPath.moveTo(w * 0.24f, h * 0.96f)
+                arrowPath.lineTo(w * 0.24f, h * 0.56f)
+                arrowPath.lineTo(w * 0.62f, h * 0.56f)
+                headPath.moveTo(w * 0.90f, h * 0.56f)
+                headPath.lineTo(w * 0.60f, h * 0.25f)
+                headPath.moveTo(w * 0.90f, h * 0.56f)
+                headPath.lineTo(w * 0.60f, h * 0.87f)
+            }
+            else -> {
+                arrowPath.moveTo(w * 0.50f, h * 0.96f)
+                arrowPath.lineTo(w * 0.50f, h * 0.22f)
+                headPath.moveTo(w * 0.18f, h * 0.48f)
+                headPath.lineTo(w * 0.50f, h * 0.12f)
+                headPath.lineTo(w * 0.82f, h * 0.48f)
+            }
+        }
+        val strokeCap = androidx.compose.ui.graphics.StrokeCap.Round
+        val strokeJoin = androidx.compose.ui.graphics.StrokeJoin.Round
+        if (outline != null) {
+            val outlineStyle = Stroke(width = stroke + 3.dp.toPx(), cap = strokeCap, join = strokeJoin)
+            drawPath(arrowPath, outline, style = outlineStyle)
+            drawPath(headPath, outline, style = outlineStyle)
+        }
+        val innerStyle = Stroke(width = stroke, cap = strokeCap, join = strokeJoin)
+        drawPath(arrowPath, color, style = innerStyle)
+        drawPath(headPath, color, style = innerStyle)
+    }
 }
 
 @Composable
