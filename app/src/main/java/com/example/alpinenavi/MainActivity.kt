@@ -652,7 +652,8 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     }
     // ALPICarの実機表示とスマホ上の車載プレビューの両方で、KENWOODは通常ナビUIを完全に差し替える。
     // 物理ディスプレイのLocalConfigurationがスマホ寸法でもcarProjectionなら車載画面として扱う。
-    val useKenwoodMapUi = (carProjection || carHeadUnitDisplay) && effectSoundProfile == "KENWOOD" &&
+    val kenwoodSystemActive = (carProjection || carHeadUnitDisplay) && effectSoundProfile == "KENWOOD"
+    val useKenwoodMapUi = kenwoodSystemActive &&
         !showRouteOptions && !showSearch && !showMenu && !mapBrowseMode && !mapBrowseMoving
     var musicTitle by remember { mutableStateOf("") }
     var musicArtist by remember { mutableStateOf("") }
@@ -884,8 +885,16 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     LaunchedEffect(nearbyPins) { mv?.mapboxMap?.style?.getSourceAs<GeoJsonSource>("nearby-poi")?.featureCollection(FeatureCollection.fromFeatures(nearbyPins.map { Feature.fromGeometry(it.point) })) }
     // ALPINE風に現在地を画面中央より下へ置き、進行方向の地図を広く見せる。
     // カウントダウンパネルの案内中心位置にも同じ値を使用し、地図の現在地マークと縦位置を揃える。
-    fun navigationMapPadding(view: MapView, rightInset: Double = 0.0): EdgeInsets =
-        EdgeInsets(view.height.toDouble() * NAVIGATION_MAP_TOP_PADDING_FRACTION, 0.0, 0.0, rightInset)
+    fun navigationMapPadding(view: MapView, rightInset: Double = 0.0): EdgeInsets {
+        // KENWOOD画面では左側ウィジェットの幅を避け、地図の視覚中心を右側エリアの中央へ移す。
+        val kenwoodLeftInset = if (useKenwoodMapUi && !portraitDisplay) view.width.toDouble() * 0.445 else 0.0
+        return EdgeInsets(
+            view.height.toDouble() * NAVIGATION_MAP_TOP_PADDING_FRACTION,
+            kenwoodLeftInset,
+            0.0,
+            rightInset
+        )
+    }
     // 施設リスト表示中は左側地図の100dpが地上610mになる縮尺に固定する。
     var wasAuxiliaryScreenOpen by remember { mutableStateOf(false) }
     // AndroidViewの位置更新リスナーは生成時の値を捕捉するため、最新の表示状態を参照する。
@@ -910,6 +919,16 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             view.mapboxMap.setCamera(CameraOptions.Builder().center(position)
                 .zoom(zoom.coerceIn(1.0, 22.0))
                 .padding(navigationMapPadding(view)).build())
+            camTick++
+        }
+    }
+    LaunchedEffect(useKenwoodMapUi, me, mv) {
+        val view = mv
+        val position = me
+        if (useKenwoodMapUi && view != null && position != null) {
+            view.mapboxMap.setCamera(
+                CameraOptions.Builder().center(position).padding(navigationMapPadding(view)).build()
+            )
             camTick++
         }
     }
@@ -2663,6 +2682,12 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 headingDegrees = heading,
                 cameraBearing = cameraStateForKenwood?.bearing ?: heading.coerceAtLeast(0.0),
                 scaleMeters = scaleMetersForKenwood,
+                roadWarnings = roadWarningDisplays,
+                onMenuClick = {
+                    Sfx.play(Sfx.MENU)
+                    showMenu = true
+                    showSearch = false
+                },
                 onCompassClick = {
                     mapOrientationMode = (mapOrientationMode + 1) % 3
                     val mapNow = mv?.mapboxMap
@@ -2828,7 +2853,43 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
         }
     }
 
-    if (showMenu) {
+    if (showMenu && kenwoodSystemActive) {
+        KenwoodSystemMenu(
+            navigating = route != null,
+            onClose = { showMenu = false },
+            onSettings = {
+                showMenu = false
+                showSettings = true
+            },
+            onEndGuidance = {
+                showMenu = false
+                cancel()
+            },
+            onRoute = {
+                showMenu = false
+                if (routeOptions.isNotEmpty()) {
+                    selectedRoute = route
+                    showRouteOptions = true
+                    follow = false
+                } else {
+                    floatingNotice = "ルート情報を取得できません"
+                }
+            },
+            onDestinationSearch = {
+                showMenu = false
+                showSearch = true
+            },
+            onGuidanceSettings = {
+                showMenu = false
+                showGuidanceSettings = true
+            },
+            onAudioSection = { section ->
+                showMenu = false
+                if (onCarAudioSection != null) onCarAudioSection(section)
+                else CarAudioPanelBridge.open(section)
+            }
+        )
+    } else if (showMenu) {
         AlpineMainMenu(
             animateEntrance = !navPanelShow,
             onClose = { showMenu = false },
