@@ -678,7 +678,6 @@ private fun KenwoodTopViewCar(modifier: Modifier = Modifier) {
             }
         }
     }
-    }
 }
 
 private fun kenwoodBearing(from: Point?, to: Point?): Double {
