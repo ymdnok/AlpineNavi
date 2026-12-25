@@ -1,6 +1,7 @@
 package com.example.alpinenavi
 
 import android.media.audiofx.Visualizer
+import android.os.SystemClock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.PI
@@ -26,9 +27,19 @@ object KenwoodSpectrum {
     private var active = false
     @Volatile
     private var visualizer: Visualizer? = null
+    @Volatile
+    private var lastVisualizerSignalMs = 0L
 
-    /** True when CarAudio should provide PCM as the fallback source. */
-    val isActive: Boolean get() = active && visualizer == null
+    /**
+     * A Visualizer(0) can initialize successfully on some devices while returning only silence.
+     * In that case let ALPICar's already-captured system-playback PCM drive the spectrum instead.
+     */
+    private fun hasFreshVisualizerSignal(): Boolean =
+        visualizer != null && lastVisualizerSignalMs != 0L &&
+            SystemClock.elapsedRealtime() - lastVisualizerSignalMs < 800L
+
+    /** True when CarAudio should provide PCM because output-mix capture is unavailable or silent. */
+    val isActive: Boolean get() = active && !hasFreshVisualizerSignal()
 
     private val ring = FloatArray(FFT_SIZE)
     private val smoothed = FloatArray(BAND_COUNT)
@@ -42,6 +53,7 @@ object KenwoodSpectrum {
         if (!active) {
             active = true
             reset()
+            lastVisualizerSignalMs = 0L
         }
         // RECORD_AUDIO is an Android privacy gate for Visualizer; the captured source is still
         // the device's playback output, not the physical microphone.
@@ -53,6 +65,7 @@ object KenwoodSpectrum {
         active = false
         val current = visualizer
         visualizer = null
+        lastVisualizerSignalMs = 0L
         runCatching { current?.enabled = false }
         runCatching { current?.release() }
         reset()
@@ -79,6 +92,10 @@ object KenwoodSpectrum {
                         samplingRate: Int
                     ) {
                         if (!active || this@KenwoodSpectrum.visualizer == null || fft == null || fft.size < 8) return
+                        // Do not let a successfully-created but silent output-mix Visualizer block
+                        // the PCM fallback from CarAudio.
+                        val hasSignal = fft.asSequence().drop(2).any { (it.toInt() and 0xff) > 2 }
+                        if (hasSignal) lastVisualizerSignalMs = SystemClock.elapsedRealtime()
                         _levels.value = calculateVisualizerBands(fft)
                     }
                 },
@@ -105,7 +122,7 @@ object KenwoodSpectrum {
         bits: Int,
         silent: Boolean
     ) {
-        if (!active || visualizer != null || sampleRate <= 0 || channels <= 0 ||
+        if (!active || hasFreshVisualizerSignal() || sampleRate <= 0 || channels <= 0 ||
             (bits != 16 && bits != 24 && bits != 32)
         ) return
         val bytesPerSample = bits / 8
