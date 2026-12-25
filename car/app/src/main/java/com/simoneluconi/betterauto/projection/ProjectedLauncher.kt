@@ -297,7 +297,7 @@ private fun KenwoodIllustratedOpeningScreen(modifier: Modifier = Modifier) {
         )
         Canvas(
             Modifier.align(androidx.compose.ui.Alignment.TopStart)
-                .offset(x = w * 0.205f, y = h * 0.071f)
+                .offset(x = w * 0.240f, y = h * 0.071f)
                 .size(w * 0.025f, h * 0.058f)
         ) {
             val mark = Path().apply {
