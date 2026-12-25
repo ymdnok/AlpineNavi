@@ -2705,7 +2705,10 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 roadWarnings = roadWarningDisplays,
                 widgetVisibility = kenwoodWidgetProgress,
                 onHideWidgets = { kenwoodWidgetsVisible = false },
-                onShowWidgets = { kenwoodWidgetsVisible = true },
+                onShowWidgets = {
+                    Sfx.play(Sfx.MENU)
+                    kenwoodWidgetsVisible = true
+                },
                 onMenuClick = {
                     Sfx.play(Sfx.CLICK)
                     showMenu = true
