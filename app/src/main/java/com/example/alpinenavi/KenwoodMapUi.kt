@@ -220,20 +220,6 @@ fun KenwoodMapDashboard(
                     roadWarnings = roadWarnings
                 )
             }
-            Box(
-                Modifier.fillMaxWidth().height(16.dp)
-                    .background(Color(0xA90B1822))
-                    .pointerInput(ratio, availableHeightPx) {
-                        detectVerticalDragGestures { change, dragAmount ->
-                            change.consume()
-                            val delta = dragAmount / availableHeightPx
-                            onMusicRatioChange((ratio - delta).coerceIn(0.25f, 0.72f))
-                        }
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Text("◆  ⇅  ◆", color = Color(0xFFD5E6EF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            }
                 Box(
                     Modifier.fillMaxWidth().height(handleHeight)
                         .background(Color(0xA90B1822))
