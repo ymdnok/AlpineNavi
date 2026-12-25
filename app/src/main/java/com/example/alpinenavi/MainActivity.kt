@@ -666,15 +666,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     var musicAlbum by remember { mutableStateOf("") }
     var musicArtwork by remember { mutableStateOf<Bitmap?>(null) }
     var kenwoodMusicRatio by remember { mutableFloatStateOf(0.48f) }
-    var kenwoodAudioPermission by remember {
-        mutableStateOf(ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
-    }
-    var kenwoodAudioPermissionAsked by remember {
-        mutableStateOf(prefs.getBoolean("kenwood_fft_permission_asked", false))
-    }
-    val kenwoodAudioPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted -> kenwoodAudioPermission = granted }
+    // The spectrum is fed from ALPICar's internal playback PCM route, never the physical microphone.
     val kenwoodSpectrum by KenwoodSpectrum.levels.collectAsState()
     // Only the projected-display NaviScreen observes this signal. The phone-side
     // NaviScreen is composed in the same process and must not overwrite the
@@ -818,15 +810,8 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             delay(if (carHeadUnitDisplay) 2_000 else 10_000)
         }
     }
-    LaunchedEffect(useKenwoodMapUi, musicIsPlaying, kenwoodAudioPermission) {
-        if (useKenwoodMapUi && musicIsPlaying && !kenwoodAudioPermission && !kenwoodAudioPermissionAsked) {
-            kenwoodAudioPermissionAsked = true
-            prefs.edit().putBoolean("kenwood_fft_permission_asked", true).apply()
-            kenwoodAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-        }
-    }
-    LaunchedEffect(useKenwoodMapUi, musicIsPlaying, kenwoodAudioPermission) {
-        if (useKenwoodMapUi && musicIsPlaying && kenwoodAudioPermission) {
+    LaunchedEffect(useKenwoodMapUi, musicIsPlaying) {
+        if (useKenwoodMapUi && musicIsPlaying) {
             KenwoodSpectrum.start()
         } else {
             KenwoodSpectrum.stop()
