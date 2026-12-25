@@ -203,7 +203,7 @@ fun KenwoodMapDashboard(
         val latestRatio = rememberUpdatedState(ratio)
         val latestRatioChange = rememberUpdatedState(onMusicRatioChange)
         // 上下ウィジェットの境界全幅を大きなドラッグ領域にする。
-        val handleHeight = 64.dp
+        val handleHeight = 32.dp
         val contentHeightPx = (availableHeightPx - with(LocalDensity.current) {
             bottomBarHeight.toPx() + handleHeight.toPx()
         }).coerceAtLeast(1f)
