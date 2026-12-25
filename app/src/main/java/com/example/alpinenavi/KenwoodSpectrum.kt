@@ -1,18 +1,20 @@
 package com.example.alpinenavi
 
+import android.media.audiofx.Visualizer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.log10
 import kotlin.math.pow
 import kotlin.math.sqrt
 
 /**
- * Real-time spectrum from ALPICar's internal playback PCM route.
- * It receives the already-captured system playback stream (Shizuku or Android playback capture),
- * not sound from the phone's physical microphone.
+ * Real-time spectrum of system playback, never the phone's physical microphone input.
+ * Preferred source: Android's output-mix Visualizer. Fallback: PCM already captured by ALPICar
+ * through Shizuku or Android playback capture.
  */
 object KenwoodSpectrum {
     private const val BAND_COUNT = 48
@@ -22,7 +24,11 @@ object KenwoodSpectrum {
 
     @Volatile
     private var active = false
-    val isActive: Boolean get() = active
+    @Volatile
+    private var visualizer: Visualizer? = null
+
+    /** True when CarAudio should provide PCM as the fallback source. */
+    val isActive: Boolean get() = active && visualizer == null
 
     private val ring = FloatArray(FFT_SIZE)
     private val smoothed = FloatArray(BAND_COUNT)
@@ -32,17 +38,62 @@ object KenwoodSpectrum {
     private var activeSampleRate = 0
 
     @Synchronized
-    fun start() {
-        if (active) return
-        active = true
-        reset()
+    fun start(allowOutputMixCapture: Boolean = true) {
+        if (!active) {
+            active = true
+            reset()
+        }
+        // RECORD_AUDIO is an Android privacy gate for Visualizer; the captured source is still
+        // the device's playback output, not the physical microphone.
+        if (allowOutputMixCapture && visualizer == null) startOutputMixVisualizer()
     }
 
     @Synchronized
     fun stop() {
         active = false
+        val current = visualizer
+        visualizer = null
+        runCatching { current?.enabled = false }
+        runCatching { current?.release() }
         reset()
         _levels.value = List(BAND_COUNT) { 0f }
+    }
+
+    private fun startOutputMixVisualizer() {
+        if (!active || visualizer != null) return
+        val capture = runCatching { Visualizer(0) }.getOrNull() ?: return
+        try {
+            val range = Visualizer.getCaptureSizeRange()
+            capture.captureSize = range[1].coerceIn(256, 1024)
+            capture.setDataCaptureListener(
+                object : Visualizer.OnDataCaptureListener {
+                    override fun onWaveFormDataCapture(
+                        visualizer: Visualizer?,
+                        waveform: ByteArray?,
+                        samplingRate: Int
+                    ) = Unit
+
+                    override fun onFftDataCapture(
+                        visualizer: Visualizer?,
+                        fft: ByteArray?,
+                        samplingRate: Int
+                    ) {
+                        if (!active || this@KenwoodSpectrum.visualizer == null || fft == null || fft.size < 8) return
+                        _levels.value = calculateVisualizerBands(fft)
+                    }
+                },
+                (Visualizer.getMaxCaptureRate() / 2).coerceAtLeast(1),
+                false,
+                true
+            )
+            if (capture.setEnabled(true) == Visualizer.SUCCESS) {
+                visualizer = capture
+            } else {
+                capture.release()
+            }
+        } catch (_: Exception) {
+            runCatching { capture.release() }
+        }
     }
 
     /** Called with little-endian signed PCM from the car-audio capture worker. */
@@ -54,7 +105,9 @@ object KenwoodSpectrum {
         bits: Int,
         silent: Boolean
     ) {
-        if (!active || sampleRate <= 0 || channels <= 0 || bits != 16 && bits != 24 && bits != 32) return
+        if (!active || visualizer != null || sampleRate <= 0 || channels <= 0 ||
+            (bits != 16 && bits != 24 && bits != 32)
+        ) return
         val bytesPerSample = bits / 8
         val frameBytes = bytesPerSample * channels
         if (frameBytes <= 0 || pcm.size < frameBytes) return
@@ -80,7 +133,7 @@ object KenwoodSpectrum {
             samplesSinceAnalysis >= (sampleRate / 50).coerceAtLeast(1)
         ) {
             samplesSinceAnalysis = 0
-            _levels.value = calculateBands()
+            _levels.value = calculatePcmBands()
         }
     }
 
@@ -94,7 +147,28 @@ object KenwoodSpectrum {
         return (value.toDouble() / signBit.toDouble()).toFloat()
     }
 
-    private fun calculateBands(): List<Float> {
+    private fun calculateVisualizerBands(fft: ByteArray): List<Float> {
+        val bins = fft.size / 2
+        val usable = (bins - 2).coerceAtLeast(1)
+        return List(BAND_COUNT) { band ->
+            val startFraction = band.toDouble() / BAND_COUNT
+            val endFraction = (band + 1).toDouble() / BAND_COUNT
+            val start = (1.0 + exp(startFraction * ln(usable.toDouble()))).toInt()
+                .coerceIn(1, bins - 1)
+            val end = (1.0 + exp(endFraction * ln(usable.toDouble()))).toInt()
+                .coerceIn(start, bins - 1)
+            var peak = 0.0
+            for (bin in start..end) {
+                val real = fft.getOrNull(bin * 2)?.toInt() ?: 0
+                val imaginary = fft.getOrNull(bin * 2 + 1)?.toInt() ?: 0
+                val magnitude = sqrt((real * real + imaginary * imaginary).toDouble())
+                if (magnitude > peak) peak = magnitude
+            }
+            smoothBand(band, ((peak / 96.0).toFloat()).coerceIn(0f, 1f).pow(0.72f))
+        }
+    }
+
+    private fun calculatePcmBands(): List<Float> {
         val real = DoubleArray(FFT_SIZE)
         val imaginary = DoubleArray(FFT_SIZE)
         var windowSum = 0.0
@@ -164,15 +238,18 @@ object KenwoodSpectrum {
                     windowSum.coerceAtLeast(1.0)
                 if (magnitude > peak) peak = magnitude
             }
-
             val decibels = 20.0 * log10(peak.coerceAtLeast(1.0e-7))
             val raw = (((decibels + 70.0) / 60.0).coerceIn(0.0, 1.0)).pow(0.78).toFloat()
-            val previous = smoothed[band]
-            val next = if (raw > previous) previous * 0.28f + raw * 0.72f
-                else previous * 0.78f + raw * 0.22f
-            smoothed[band] = next
-            next
+            smoothBand(band, raw)
         }
+    }
+
+    private fun smoothBand(band: Int, raw: Float): Float {
+        val previous = smoothed[band]
+        val next = if (raw > previous) previous * 0.28f + raw * 0.72f
+            else previous * 0.78f + raw * 0.22f
+        smoothed[band] = next
+        return next
     }
 
     private fun reset() {
