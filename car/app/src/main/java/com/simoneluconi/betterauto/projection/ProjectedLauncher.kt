@@ -300,8 +300,9 @@ private fun KenwoodIllustratedOpeningScreen(modifier: Modifier = Modifier) {
         )
         Canvas(
             Modifier.align(androidx.compose.ui.Alignment.TopStart)
-                .offset(x = w * 0.240f, y = h * 0.071f)
-                .size(w * 0.025f, h * 0.058f)
+                // Center the small red mark directly above the W in KENWOOD.
+                .offset(x = w * 0.055f + h * 0.33f - w * 0.0065f, y = h * 0.028f)
+                .size(w * 0.013f, h * 0.024f)
         ) {
             val mark = Path().apply {
                 moveTo(size.width * 0.06f, 0f)
