@@ -1220,11 +1220,11 @@ private fun KenwoodTurnPreviewRuler(
     modifier: Modifier = Modifier
 ) {
     BoxWithConstraints(
-        modifier.offset(x = 4.dp, y = 48.dp)
-            .width(28.dp).height((maxHeight - 92.dp).coerceAtLeast(120.dp))
+        modifier.offset(x = 4.dp, y = 48.dp).width(28.dp).fillMaxHeight()
     ) {
+        val rulerHeight = (maxHeight - 92.dp).coerceAtLeast(120.dp)
         val fraction = ((200f - distanceMeters.coerceIn(0, 200)) / 200f).coerceIn(0f, 1f)
-        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth().height(rulerHeight), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("0m", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Medium)
             Canvas(Modifier.weight(1f).fillMaxWidth()) {
                 val top = 2.dp.toPx()
@@ -1271,6 +1271,25 @@ private fun KenwoodTurnPreviewRuler(
             Text("200m", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Medium)
         }
     }
+}
+
+// KENWOOD専用。Directionsの道路行先名を交差点名として誤表示しない。
+fun kenwoodTurnPlaceLabel(step: Step): String {
+    if (step.type == "on ramp") return "高速入口"
+    if (step.type == "off ramp") return "高速出口"
+
+    val raw = step.label.trim().ifBlank { step.text.trim() }
+    val cleaned = raw
+        .replace(Regex("""を(?:大きく)?(?:斜め)?(?:左|右)方向です。?$"""), "")
+        .replace(Regex("""を(?:直進|Uターン)方向です。?$"""), "")
+        .replace(Regex("""(?:大きく)?(?:斜め)?(?:左|右|直進|Uターン)方向です。?$"""), "")
+        .trim().trimEnd('。')
+
+    // 明示的に交差点名として返されたものだけを名前として採用する。
+    if (cleaned.contains("交差点") && !cleaned.contains("東京湾岸アンダー出口")) return cleaned
+    // 道路の行先・出口名は交差点名ではないため表示しない。
+    if (cleaned.endsWith("出口") || cleaned.contains("方面")) return ""
+    return if (step.intersectionArmCount == 4) "交差点" else ""
 }
 
 @Composable
