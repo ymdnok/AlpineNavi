@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -182,6 +183,8 @@ fun KenwoodMapDashboard(
     turnPlace: String?,
     turnDistance: String?,
     turnDistanceMeters: Int = Int.MAX_VALUE,
+    turnPoint: Point? = null,
+    isNight: Boolean = false,
     turnModifier: String?,
     turnNextModifier: String?,
     weather: KenwoodWeatherForecast?,
@@ -251,7 +254,8 @@ fun KenwoodMapDashboard(
                     headingDegrees = headingDegrees,
                     cameraBearing = cameraBearing,
                     weather = weather,
-                    roadWarnings = roadWarnings
+                    roadWarnings = roadWarnings,
+                    isNight = isNight
                 )
             }
                 Box(
@@ -398,6 +402,9 @@ fun KenwoodMapDashboard(
                 currentPosition = currentPosition,
                 headingDegrees = headingDegrees,
                 locationProvider = turnMapLocationProvider,
+                turnPoint = turnPoint,
+                turnDistanceMeters = turnDistanceMeters,
+                isNight = isNight,
                 modifier = Modifier.align(Alignment.TopStart)
                     .offset(x = mapLeft, y = if (turnDistanceMeters >= 50) previewTop else expandedMapTop)
                     .width((maxWidth - mapLeft - mapRight).coerceAtLeast(120.dp))
@@ -439,7 +446,8 @@ private fun KenwoodTripWeatherWidget(
     headingDegrees: Double,
     cameraBearing: Double,
     weather: KenwoodWeatherForecast?,
-    roadWarnings: List<RoadWarningDisplay>
+    roadWarnings: List<RoadWarningDisplay>,
+    isNight: Boolean
 ) {
     val remainingVias = route?.vias?.drop(arrivedVia.coerceAtLeast(0)).orEmpty()
     val nextVia = remainingVias.firstOrNull()
@@ -500,7 +508,8 @@ private fun KenwoodTripWeatherWidget(
                 cameraBearing = cameraBearing,
                 destination = route?.pts?.lastOrNull(),
                 nextVia = nextVia?.first,
-                roadWarnings = roadWarnings
+                roadWarnings = roadWarnings,
+                isNight = isNight
             )
         }
 
@@ -639,7 +648,8 @@ private fun KenwoodVehicleRadar(
     cameraBearing: Double,
     destination: Point?,
     nextVia: Point?,
-    roadWarnings: List<RoadWarningDisplay>
+    roadWarnings: List<RoadWarningDisplay>,
+    isNight: Boolean
 ) {
     val safeHeading = headingDegrees.takeIf { it >= 0.0 } ?: cameraBearing
     val outerRotation by animateFloatAsState(
@@ -659,6 +669,8 @@ private fun KenwoodVehicleRadar(
         animationSpec = tween(520),
         label = "kenwoodViaRotation"
     )
+    val radarAccent = if (isNight) Color(0xFF42C8B8) else Color(0xFF159B91)
+    val radarTick = if (isNight) Color(0xFFB8F6E7) else Color(0xFFE0FFFA)
     val warning = roadWarnings.firstOrNull()
     val signAlpha by animateFloatAsState(
         targetValue = if (warning == null) 0f else 1f,
@@ -700,13 +712,13 @@ private fun KenwoodVehicleRadar(
                 val radius = size.minDimension * 0.475f
                 drawCircle(Color(0xFF0A2737).copy(alpha = 0.72f), radius, Offset(cx, cy))
                 drawCircle(
-                    Color(0xFF42B8B0).copy(alpha = 0.72f),
+                    radarAccent.copy(alpha = 0.82f),
                     radius * 0.92f,
                     Offset(cx, cy),
                     style = Stroke(size.minDimension * 0.028f)
                 )
                 drawCircle(
-                    Color(0xFF8DE8D2).copy(alpha = 0.26f),
+                    radarAccent.copy(alpha = if (isNight) 0.32f else 0.20f),
                     radius * 0.83f,
                     Offset(cx, cy),
                     style = Stroke(size.minDimension * 0.012f)
@@ -717,7 +729,7 @@ private fun KenwoodVehicleRadar(
                     val inner = radius * if (major) 0.78f else 0.84f
                     val outer = radius * 0.91f
                     drawLine(
-                        if (major) Color(0xFFB8F6E7).copy(alpha = 0.88f) else Color(0xFF79CDBE).copy(alpha = 0.52f),
+                        if (major) radarTick.copy(alpha = 0.92f) else radarAccent.copy(alpha = 0.66f),
                         Offset(cx + kotlin.math.cos(angle).toFloat() * inner, cy + kotlin.math.sin(angle).toFloat() * inner),
                         Offset(cx + kotlin.math.cos(angle).toFloat() * outer, cy + kotlin.math.sin(angle).toFloat() * outer),
                         if (major) size.minDimension * 0.018f else size.minDimension * 0.009f
@@ -1269,9 +1281,13 @@ private fun KenwoodTurnPreviewMap(
     currentPosition: Point?,
     headingDegrees: Double,
     locationProvider: LocationProvider,
+    turnPoint: Point?,
+    turnDistanceMeters: Int,
+    isNight: Boolean,
     modifier: Modifier = Modifier
 ) {
     var styleReady by remember { mutableStateOf(false) }
+    var styledNight by remember { mutableStateOf<Boolean?>(null) }
 
     AndroidView(
         modifier = modifier,
@@ -1282,15 +1298,17 @@ private fun KenwoodTurnPreviewMap(
                 view.compass.enabled = false
                 view.gestures.updateSettings { doubleTapToZoomInEnabled = false }
                 view.mapboxMap.loadStyle(Style.MAPBOX_STREETS) { style ->
+                    colorizeKenwoodDynamic(style, isNight)
+                    styledNight = isNight
                     style.addSource(geoJsonSource("kenwood-turn-preview-route") {})
                     style.addLayer(lineLayer("kenwood-turn-preview-route-casing", "kenwood-turn-preview-route") {
-                        lineColor("#006A58")
+                        lineColor(if (isNight) "#00624E" else "#009B78")
                         lineWidth(12.0)
                         lineCap(LineCap.ROUND)
                         lineJoin(LineJoin.ROUND)
                     })
                     style.addLayer(lineLayer("kenwood-turn-preview-route-line", "kenwood-turn-preview-route") {
-                        lineColor("#B8E83D")
+                        lineColor(if (isNight) "#A6CC3D" else "#C8F04A")
                         lineWidth(7.0)
                         lineCap(LineCap.ROUND)
                         lineJoin(LineJoin.ROUND)
@@ -1311,19 +1329,37 @@ private fun KenwoodTurnPreviewMap(
         update = { view ->
             if (styleReady) {
                 val style = view.mapboxMap.style
+                if (style != null && styledNight != isNight) {
+                    colorizeKenwoodDynamic(style, isNight)
+                    runCatching { style.setStyleLayerProperty(
+                        "kenwood-turn-preview-route-casing", "line-color",
+                        com.mapbox.bindgen.Value.valueOf(if (isNight) "#00624E" else "#009B78")
+                    ) }
+                    runCatching { style.setStyleLayerProperty(
+                        "kenwood-turn-preview-route-line", "line-color",
+                        com.mapbox.bindgen.Value.valueOf(if (isNight) "#A6CC3D" else "#C8F04A")
+                    ) }
+                    styledNight = isNight
+                }
                 val routeSource = style?.getSourceAs<GeoJsonSource>("kenwood-turn-preview-route")
                 if (route.pts.size > 1) {
                     routeSource?.geometry(LineString.fromLngLats(route.pts))
                 }
-                currentPosition?.let { position ->
+                val anchor = turnPoint ?: route.steps.firstOrNull { isTurn(it) }?.loc ?: route.pts.lastOrNull()
+                if (anchor != null && currentPosition != null) {
+                    val distance = turnDistanceMeters.coerceAtLeast(0).toDouble()
+                    // 曲がり地点を地図の中心に固定。離れている間は両地点を収め、
+                    // 接近するほど表示範囲を狭めて現在地マークが曲がり地点へ近づく様子を見せる。
+                    val groundSpan = (kotlin.math.sqrt(distance.coerceAtLeast(0.0) * 400.0) * 2.0)
+                        .coerceAtLeast(80.0)
+                        .let { if (distance > 400.0) distance * 2.0 else it }
                     val heightPx = view.height.toDouble().coerceAtLeast(1.0)
-                    val latitude = Math.toRadians(position.latitude())
+                    val latitude = Math.toRadians(anchor.latitude())
                     val world = 40075016.686 * kotlin.math.cos(latitude)
-                    val zoom = kotlin.math.ln((world * heightPx) / (512.0 * 200.0)) / kotlin.math.ln(2.0)
-                    // 動画の左側拡大地図は現在地マークを地図領域の中央に置く。
+                    val zoom = kotlin.math.ln((world * heightPx) / (512.0 * groundSpan)) / kotlin.math.ln(2.0)
                     view.mapboxMap.setCamera(
                         CameraOptions.Builder()
-                            .center(position)
+                            .center(anchor)
                             .zoom(zoom.coerceIn(1.0, 22.0))
                             .bearing(headingDegrees.takeIf { it >= 0.0 } ?: 0.0)
                             .pitch(0.0)
@@ -1436,7 +1472,7 @@ private fun KenwoodBigArrowPanel(
         // 参照カードの幅:高さ比を保ったまま左ウィジェット幅に合わせて縮小。
         val cardHeight = cardWidth * 0.61f
         val displayDistance = ((distanceMeters.coerceAtLeast(0) + 5) / 10) * 10
-        val orangeMode = displayDistance <= 90
+        val orangeMode = distanceMeters.coerceAtLeast(0) <= 90
         Box(
             Modifier.align(Alignment.TopStart)
                 .offset(x = 8.dp, y = topOffset)
@@ -1458,7 +1494,7 @@ private fun KenwoodBigArrowPanel(
                     modifier = Modifier.fillMaxWidth().weight(1f)
                 )
                 Row(
-                    Modifier.fillMaxWidth().height(27.dp),
+                    Modifier.fillMaxWidth().height(25.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -1467,14 +1503,14 @@ private fun KenwoodBigArrowPanel(
                         Text(
                             ((distanceMeters.coerceAtLeast(0) + 5) / 10 * 10).toString(),
                             color = Color.White,
-                            fontSize = 31.sp,
+                            fontSize = 28.sp,
                             fontWeight = FontWeight.Bold,
-                            lineHeight = 31.sp,
+                            lineHeight = 28.sp,
                             maxLines = 1,
                             softWrap = false
                         )
                         Text(
-                            "m", color = Color.White, fontSize = 15.sp,
+                            "m", color = Color.White, fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(start = 1.dp, bottom = 3.dp)
                         )
@@ -1505,7 +1541,7 @@ private fun KenwoodBigArrowIndicator(
 ) {
     Canvas(modifier) {
         val displayDistance = ((distanceMeters.coerceAtLeast(0) + 5) / 10) * 10
-        val orangeMode = displayDistance <= 90
+        val orangeMode = distanceMeters.coerceAtLeast(0) <= 90
         val ovalLeft = size.width * 0.045f
         val ovalTop = size.height * 0.07f
         val ovalSize = Size(size.width * 0.91f, size.height * 0.84f)
@@ -1528,29 +1564,32 @@ private fun KenwoodBigArrowIndicator(
             style = Stroke(width = 1.1.dp.toPx())
         )
 
+        // 動画の分割ゲージをカードの外周近くまで広げ、矢印と干渉しないようにする。
+        val gaugeTopLeft = Offset(size.width * 0.012f, size.height * 0.012f)
+        val gaugeSize = Size(size.width * 0.976f, size.height * 0.956f)
         val segmentCount = 14
         val sweepTotal = 280f
         val segmentStep = sweepTotal / segmentCount
         val litSegments = ceil(
             (distanceMeters.coerceIn(0, 200) / 200f * segmentCount).toDouble()
         ).toInt().coerceIn(0, segmentCount)
-        val segmentStroke = minOf(size.height * 0.135f, size.width * 0.038f).coerceAtLeast(3.dp.toPx())
+        val segmentStroke = minOf(size.height * 0.12f, size.width * 0.034f).coerceAtLeast(3.dp.toPx())
         for (index in 0 until segmentCount) {
             val active = index < litSegments
             val color = when {
-                !active && orangeMode -> Color(0xFF75502A).copy(alpha = 0.43f)
-                !active -> Color(0xFF1D426E).copy(alpha = 0.62f)
-                orangeMode -> if (index < 7) Color(0xFFFFD04A) else Color(0xFFFFA51F)
-                index < 7 -> Color(0xFF35E5D8)
-                else -> Color(0xFF178CF4)
+                !active && orangeMode -> Color(0xFF80502A).copy(alpha = 0.50f)
+                !active -> Color(0xFF17385F).copy(alpha = 0.68f)
+                orangeMode -> if (index < 7) Color(0xFFFFE064) else Color(0xFFFF982E)
+                index < 7 -> Color(0xFF38F0D7)
+                else -> Color(0xFF238FFF)
             }
             drawArc(
                 color = color,
                 startAngle = 130f + index * segmentStep,
                 sweepAngle = segmentStep - 4.5f,
                 useCenter = false,
-                topLeft = ovalOffset,
-                size = ovalSize,
+                topLeft = gaugeTopLeft,
+                size = gaugeSize,
                 style = Stroke(width = segmentStroke)
             )
         }
@@ -1612,12 +1651,17 @@ private fun KenwoodBigArrowIndicator(
                 headPath.close()
             }
         }
-        val arrowStroke = minOf(size.width, size.height) * 0.105f
+        // 矢印はゲージの内側に余白を残すサイズへ縮小。
+        val arrowStroke = minOf(size.width, size.height) * 0.082f
         val arrowStyle = Stroke(width = arrowStroke, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        drawPath(linePath, Color(0xFFB9D6F1).copy(alpha = 0.42f), style = Stroke(width = arrowStroke * 1.35f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        drawPath(linePath, Color.White, style = arrowStyle)
-        drawPath(headPath, Color.White)
-        drawPath(headPath, Color(0xFFB9D6F1).copy(alpha = 0.38f), style = Stroke(width = 1.dp.toPx()))
+        withTransform({
+            scale(scaleX = 0.82f, scaleY = 0.82f, pivot = Offset(size.width * 0.5f, size.height * 0.51f))
+        }) {
+            drawPath(linePath, Color(0xFFB9D6F1).copy(alpha = 0.42f), style = Stroke(width = arrowStroke * 1.35f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(linePath, Color.White, style = arrowStyle)
+            drawPath(headPath, Color.White)
+            drawPath(headPath, Color(0xFFB9D6F1).copy(alpha = 0.38f), style = Stroke(width = 1.dp.toPx()))
+        }
     }
 }
 
