@@ -2579,11 +2579,10 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                             .background(if (homePressed) Color(0xFFFFD700) else Color.Transparent)
                             .combinedClickable(interactionSource = homeSrc, indication = null,
                                 onClick = {
-                                    Sfx.play(Sfx.CLICK)
                                     val la = prefs.getString("home_lat", null)?.toDoubleOrNull()
                                     val lo = prefs.getString("home_lng", null)?.toDoubleOrNull()
                                     if (la == null || lo == null) Toast.makeText(ctx, "自宅を長押しで現在地を登録", Toast.LENGTH_SHORT).show()
-                                    else startRouteWithOptions(Point.fromLngLat(lo, la), "自宅")
+                                    else { Sfx.play(Sfx.CLICK); startRouteWithOptions(Point.fromLngLat(lo, la), "自宅") }
                                 },
                                 onLongClick = {
                                     Sfx.play(Sfx.LONGPRESS)
@@ -2635,10 +2634,9 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                     Box(Modifier.width(if (carHeadUnitDisplay) 92.dp else 80.dp).height(if (carHeadUnitDisplay) 82.dp else 72.dp).background(homeBg).combinedClickable(
                         interactionSource = homeSrc, indication = null,
                         onClick = {
-                            Sfx.play(Sfx.CLICK)
                             val la = prefs.getString("home_lat", null)?.toDoubleOrNull(); val lo = prefs.getString("home_lng", null)?.toDoubleOrNull()
                             if (la == null || lo == null) { Toast.makeText(ctx, "自宅を長押しで現在地を登録", Toast.LENGTH_SHORT).show() }
-                            else startRouteWithOptions(Point.fromLngLat(lo, la), "自宅")
+                            else { Sfx.play(Sfx.CLICK); startRouteWithOptions(Point.fromLngLat(lo, la), "自宅") }
                         },
                         onLongClick = {
                             Sfx.play(Sfx.CLICK)
