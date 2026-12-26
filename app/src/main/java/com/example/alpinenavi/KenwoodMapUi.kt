@@ -1313,7 +1313,8 @@ private fun KenwoodBigArrowPanel(
         val mapWidth = (maxWidth - leftInset - rightInset - 16.dp).coerceAtLeast(120.dp)
         val cardWidth = mapWidth * 0.55f
         val cardHeight = maxHeight * 0.335f
-        val orangeMode = distanceMeters < 100
+        val displayDistance = ((distanceMeters.coerceAtLeast(0) + 5) / 10) * 10
+        val orangeMode = displayDistance <= 90
         Box(
             Modifier.align(Alignment.TopStart)
                 .offset(x = leftInset + 8.dp, y = maxHeight * 0.105f)
@@ -1381,7 +1382,8 @@ private fun KenwoodBigArrowIndicator(
     modifier: Modifier = Modifier
 ) {
     Canvas(modifier) {
-        val orangeMode = distanceMeters < 100
+        val displayDistance = ((distanceMeters.coerceAtLeast(0) + 5) / 10) * 10
+        val orangeMode = displayDistance <= 90
         val ovalLeft = size.width * 0.045f
         val ovalTop = size.height * 0.07f
         val ovalSize = Size(size.width * 0.91f, size.height * 0.84f)
