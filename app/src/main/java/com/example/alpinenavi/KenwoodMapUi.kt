@@ -1284,7 +1284,7 @@ private fun KenwoodRightControls(
 ) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Top) {
         Row(
-            Modifier.fillMaxWidth().height(46.dp).clickable(onClick = onCompassClick)
+            Modifier.fillMaxWidth().height(46.dp).clickable { Sfx.play(Sfx.CLICK); onCompassClick() }
                 .background(Color(0xDB161D25), RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp))
                 .border(1.dp, Color(0xFF9BA7B1), RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp)),
             verticalAlignment = Alignment.CenterVertically,
@@ -1341,7 +1341,7 @@ private fun KenwoodRightControls(
 private fun KenwoodScaleButton(label: String, onClick: () -> Unit) {
     Box(
         Modifier.fillMaxWidth().height(44.dp).background(Color(0xD91A2029))
-            .border(1.dp, Color(0xFF8B9AA8)).clickable(onClick = onClick),
+            .border(1.dp, Color(0xFF8B9AA8)).clickable { Sfx.play(Sfx.CLICK); onClick() },
         contentAlignment = Alignment.Center
     ) {
         Text(label, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Medium)
