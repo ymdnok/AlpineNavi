@@ -175,7 +175,6 @@ fun KenwoodMapDashboard(
     currentAddress: String,
     currentPosition: Point?,
     headingDegrees: Double,
-    turnMapLocationProvider: LocationProvider,
     cameraBearing: Double,
     scaleMeters: Int,
     onCompassClick: () -> Unit,
@@ -401,7 +400,6 @@ fun KenwoodMapDashboard(
                 route = route,
                 currentPosition = currentPosition,
                 headingDegrees = headingDegrees,
-                locationProvider = turnMapLocationProvider,
                 turnPoint = turnPoint,
                 turnDistanceMeters = turnDistanceMeters,
                 isNight = isNight,
@@ -1280,7 +1278,6 @@ private fun KenwoodTurnPreviewMap(
     route: Route,
     currentPosition: Point?,
     headingDegrees: Double,
-    locationProvider: LocationProvider,
     turnPoint: Point?,
     turnDistanceMeters: Int,
     isNight: Boolean,
@@ -1288,6 +1285,11 @@ private fun KenwoodTurnPreviewMap(
 ) {
     var styleReady by remember { mutableStateOf(false) }
     var styledNight by remember { mutableStateOf<Boolean?>(null) }
+    // 左側プレビュー専用の位置プロバイダー。右側本体MapViewの位置/カメラ状態を共有しない。
+    val previewLocationProvider = remember { DemoLocationProvider() }
+    LaunchedEffect(currentPosition, headingDegrees) {
+        previewLocationProvider.update(currentPosition, headingDegrees.takeIf { it >= 0.0 })
+    }
 
     AndroidView(
         modifier = modifier,
@@ -1296,7 +1298,13 @@ private fun KenwoodTurnPreviewMap(
                 view.onStart()
                 view.scalebar.enabled = false
                 view.compass.enabled = false
-                view.gestures.updateSettings { doubleTapToZoomInEnabled = false }
+                view.gestures.updateSettings {
+                    doubleTapToZoomInEnabled = false
+                    scrollEnabled = false
+                    pinchToZoomEnabled = false
+                    rotateEnabled = false
+                    pitchEnabled = false
+                }
                 view.mapboxMap.loadStyle(Style.MAPBOX_STREETS) { style ->
                     colorizeKenwoodDynamic(style, isNight)
                     styledNight = isNight
@@ -1313,7 +1321,7 @@ private fun KenwoodTurnPreviewMap(
                         lineCap(LineCap.ROUND)
                         lineJoin(LineJoin.ROUND)
                     })
-                    view.location.setLocationProvider(locationProvider)
+                    view.location.setLocationProvider(previewLocationProvider)
                     view.location.updateSettings {
                         enabled = true
                         puckBearingEnabled = true
@@ -1349,22 +1357,44 @@ private fun KenwoodTurnPreviewMap(
                     it.type !in listOf("depart", "continue", "new name", "notification") &&
                         it.modifier != "straight"
                 }?.loc ?: route.pts.lastOrNull()
-                if (anchor != null && currentPosition != null) {
-                    val distance = turnDistanceMeters.coerceAtLeast(0).toDouble()
-                    // 曲がり地点を地図の中心に固定。離れている間は両地点を収め、
-                    // 接近するほど表示範囲を狭めて現在地マークが曲がり地点へ近づく様子を見せる。
-                    val groundSpan = (kotlin.math.sqrt(distance.coerceAtLeast(0.0) * 400.0) * 2.0)
-                        .coerceAtLeast(80.0)
-                        .let { if (distance > 400.0) distance * 2.0 else it }
-                    val heightPx = view.height.toDouble().coerceAtLeast(1.0)
+                if (anchor != null && currentPosition != null && view.width > 0 && view.height > 0) {
+                    // このMapView自身の表示寸法・現在地だけから縮尺を計算する。
+                    // 右側本体地図のcameraStateやズーム値には一切アクセスしない。
+                    val bearing = headingDegrees.takeIf { it >= 0.0 } ?: 0.0
                     val latitude = Math.toRadians(anchor.latitude())
-                    val world = 40075016.686 * kotlin.math.cos(latitude)
-                    val zoom = kotlin.math.ln((world * heightPx) / (512.0 * groundSpan)) / kotlin.math.ln(2.0)
+                    val earthRadius = 6378137.0
+                    val eastMeters = Math.toRadians(currentPosition.longitude() - anchor.longitude()) *
+                        earthRadius * kotlin.math.cos(latitude)
+                    val northMeters = Math.toRadians(currentPosition.latitude() - anchor.latitude()) * earthRadius
+                    val bearingRad = Math.toRadians(bearing)
+                    // 進行方向を画面上向きにしたときの、曲がり地点から現在地までの画面横/縦成分。
+                    val acrossMeters = eastMeters * kotlin.math.cos(bearingRad) -
+                        northMeters * kotlin.math.sin(bearingRad)
+                    val forwardMeters = eastMeters * kotlin.math.sin(bearingRad) +
+                        northMeters * kotlin.math.cos(bearingRad)
+
+                    val density = view.context.resources.displayMetrics.density.toDouble()
+                    val availableWidth = (view.width - 12.0 * density).coerceAtLeast(1.0)
+                    val availableHeight = (view.height - 12.0 * density).coerceAtLeast(1.0)
+                    val maxPixelsPerMeter = minOf(availableWidth, availableHeight) * 0.40 / 45.0
+                    val fitAcross = if (kotlin.math.abs(acrossMeters) > 0.5) {
+                        availableWidth * 0.40 / kotlin.math.abs(acrossMeters)
+                    } else Double.MAX_VALUE
+                    val fitForward = if (kotlin.math.abs(forwardMeters) > 0.5) {
+                        availableHeight * 0.40 / kotlin.math.abs(forwardMeters)
+                    } else Double.MAX_VALUE
+                    // 現在地マークが左右/上下どちらへ離れていても、端で切れない縮尺を採用する。
+                    // 接近するほどpixelsPerMeterが大きくなり、自然にズームインする。
+                    val pixelsPerMeter = minOf(fitAcross, fitForward, maxPixelsPerMeter)
+                        .coerceAtLeast(0.00001)
+                    val worldMeters = 40075016.686 * kotlin.math.cos(latitude)
+                    val zoom = kotlin.math.ln((pixelsPerMeter * worldMeters) / 512.0) / kotlin.math.ln(2.0)
+
                     view.mapboxMap.setCamera(
                         CameraOptions.Builder()
                             .center(anchor)
                             .zoom(zoom.coerceIn(1.0, 22.0))
-                            .bearing(headingDegrees.takeIf { it >= 0.0 } ?: 0.0)
+                            .bearing(bearing)
                             .pitch(0.0)
                             .padding(EdgeInsets(0.0, 0.0, 0.0, 0.0))
                             .build()
