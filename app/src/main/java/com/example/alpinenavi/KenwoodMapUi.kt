@@ -45,6 +45,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.CornerRadius
@@ -68,6 +70,7 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.atan2
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.roundToInt
@@ -153,6 +156,7 @@ fun KenwoodMapDashboard(
     onMenuClick: () -> Unit,
     turnPlace: String?,
     turnDistance: String?,
+    turnDistanceMeters: Int = Int.MAX_VALUE,
     turnModifier: String?,
     turnNextModifier: String?,
     weather: KenwoodWeatherForecast?,
@@ -308,8 +312,8 @@ fun KenwoodMapDashboard(
             )
         }
 
-        if (route != null && !turnDistance.isNullOrBlank()) {
-            // 住所帯と案内ポップアップは独立した面。2つを一体の枠にせず、画面上端に並べて右端へ固定。
+        if (route != null && !turnDistance.isNullOrBlank() && turnDistanceMeters > 350) {
+            // 350mを切るまでは既存の小型案内を残し、大型矢印の開始時に置き換える。
             Row(
                 Modifier.align(Alignment.TopEnd).fillMaxWidth(0.455f).height(88.dp),
                 verticalAlignment = Alignment.Top
@@ -354,6 +358,22 @@ fun KenwoodMapDashboard(
             now = now,
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(bottomBarHeight)
         )
+
+        // 200mを下回った時点で交差点を200mスケールで先行表示。50m未満では矢印カードを外す。
+        if (route != null && turnDistanceMeters in 0..199) {
+            KenwoodTurnPreviewRuler(
+                distanceMeters = turnDistanceMeters,
+                modifier = Modifier.align(Alignment.TopStart)
+            )
+        }
+        if (route != null && turnDistanceMeters in 50..350) {
+            KenwoodBigArrowPanel(
+                distanceMeters = turnDistanceMeters,
+                modifierCode = turnModifier,
+                placeLabel = turnPlace,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
     }
 }
 
@@ -1191,6 +1211,259 @@ private fun KenwoodTurnBanner(
                 modifier = Modifier.padding(start = 2.dp, top = 5.dp)
             )
         }
+    }
+}
+
+@Composable
+private fun KenwoodTurnPreviewRuler(
+    distanceMeters: Int,
+    modifier: Modifier = Modifier
+) {
+    BoxWithConstraints(
+        modifier.offset(x = 4.dp, y = 48.dp)
+            .width(28.dp).height((maxHeight - 92.dp).coerceAtLeast(120.dp))
+    ) {
+        val fraction = ((200f - distanceMeters.coerceIn(0, 200)) / 200f).coerceIn(0f, 1f)
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("0m", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+            Canvas(Modifier.weight(1f).fillMaxWidth()) {
+                val top = 2.dp.toPx()
+                val bottom = size.height - 2.dp.toPx()
+                val trackWidth = 10.dp.toPx()
+                val left = (size.width - trackWidth) / 2f
+                val trackHeight = bottom - top
+                drawRoundRect(
+                    color = Color(0xD916202A),
+                    topLeft = Offset(left, top),
+                    size = Size(trackWidth, trackHeight),
+                    cornerRadius = CornerRadius(2.dp.toPx())
+                )
+                val fillTop = bottom - trackHeight * fraction
+                if (fraction > 0f) {
+                    drawRoundRect(
+                        brush = Brush.verticalGradient(
+                            listOf(Color(0xFF20E3CF), Color(0xFF2488F3)),
+                            startY = fillTop,
+                            endY = bottom
+                        ),
+                        topLeft = Offset(left + 1.dp.toPx(), fillTop),
+                        size = Size(trackWidth - 2.dp.toPx(), (bottom - fillTop).coerceAtLeast(1f)),
+                        cornerRadius = CornerRadius(1.5.dp.toPx())
+                    )
+                }
+                drawRoundRect(
+                    color = Color(0xFFBBC9D5),
+                    topLeft = Offset(left, top),
+                    size = Size(trackWidth, trackHeight),
+                    cornerRadius = CornerRadius(2.dp.toPx()),
+                    style = Stroke(width = 1.dp.toPx())
+                )
+                val pointerY = (bottom - trackHeight * fraction).coerceIn(top, bottom)
+                val pointer = Path().apply {
+                    moveTo(left - 1.dp.toPx(), pointerY)
+                    lineTo(left - 8.dp.toPx(), pointerY - 5.dp.toPx())
+                    lineTo(left - 8.dp.toPx(), pointerY + 5.dp.toPx())
+                    close()
+                }
+                drawPath(pointer, Color(0xFFFF554D))
+                drawPath(pointer, Color.White.copy(alpha = 0.75f), style = Stroke(width = 0.8.dp.toPx()))
+            }
+            Text("200m", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+        }
+    }
+}
+
+@Composable
+private fun KenwoodBigArrowPanel(
+    distanceMeters: Int,
+    modifierCode: String?,
+    placeLabel: String?,
+    modifier: Modifier = Modifier
+) {
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val cardWidth = maxHeight * 0.55f
+        val cardHeight = maxHeight * 0.335f
+        val orangeMode = distanceMeters < 100
+        Box(
+            Modifier.align(Alignment.TopStart)
+                .offset(x = 8.dp, y = maxHeight * 0.105f)
+                .width(cardWidth).height(cardHeight)
+                .background(
+                    Brush.verticalGradient(
+                        if (orangeMode) listOf(Color(0xFF2B2B32), Color(0xFF101522))
+                        else listOf(Color(0xFF063A9A), Color(0xFF07184E))
+                    ),
+                    RoundedCornerShape(3.dp)
+                )
+                .border(1.2.dp, Color(0xFF8199C4), RoundedCornerShape(3.dp))
+                .padding(horizontal = 5.dp, vertical = 4.dp)
+        ) {
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                KenwoodBigArrowIndicator(
+                    modifierCode = modifierCode,
+                    distanceMeters = distanceMeters,
+                    modifier = Modifier.fillMaxWidth().weight(1f)
+                )
+                Row(
+                    Modifier.fillMaxWidth().height(27.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("0m", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(
+                            ((distanceMeters.coerceAtLeast(0) + 5) / 10 * 10).toString(),
+                            color = Color.White,
+                            fontSize = 31.sp,
+                            fontWeight = FontWeight.Bold,
+                            lineHeight = 31.sp,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        Text(
+                            "m", color = Color.White, fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(start = 1.dp, bottom = 3.dp)
+                        )
+                    }
+                    Text("200m", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                }
+                Text(
+                    placeLabel.orEmpty(),
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().height(20.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun KenwoodBigArrowIndicator(
+    modifierCode: String?,
+    distanceMeters: Int,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier) {
+        val orangeMode = distanceMeters < 100
+        val ovalLeft = size.width * 0.045f
+        val ovalTop = size.height * 0.07f
+        val ovalSize = Size(size.width * 0.91f, size.height * 0.84f)
+        val ovalOffset = Offset(ovalLeft, ovalTop)
+        val center = Offset(size.width * 0.50f, size.height * 0.49f)
+        drawOval(
+            brush = Brush.radialGradient(
+                if (orangeMode) listOf(Color(0xFFFFB52E), Color(0xFFB85D12), Color(0xFF49270F))
+                else listOf(Color(0xFF20BDEB), Color(0xFF0873C5), Color(0xFF062B76)),
+                center = center,
+                radius = size.width * 0.72f
+            ),
+            topLeft = ovalOffset,
+            size = ovalSize
+        )
+        drawOval(
+            color = if (orangeMode) Color(0xFFFFD47B).copy(alpha = 0.55f) else Color(0xFF61DFFF).copy(alpha = 0.52f),
+            topLeft = ovalOffset,
+            size = ovalSize,
+            style = Stroke(width = 1.1.dp.toPx())
+        )
+
+        val segmentCount = 14
+        val sweepTotal = 280f
+        val segmentStep = sweepTotal / segmentCount
+        val litSegments = ceil(
+            (distanceMeters.coerceIn(0, 200) / 200f * segmentCount).toDouble()
+        ).toInt().coerceIn(0, segmentCount)
+        val segmentStroke = minOf(size.height * 0.135f, size.width * 0.038f).coerceAtLeast(3.dp.toPx())
+        for (index in 0 until segmentCount) {
+            val active = index < litSegments
+            val color = when {
+                !active && orangeMode -> Color(0xFF75502A).copy(alpha = 0.43f)
+                !active -> Color(0xFF1D426E).copy(alpha = 0.62f)
+                orangeMode -> if (index < 7) Color(0xFFFFD04A) else Color(0xFFFFA51F)
+                index < 7 -> Color(0xFF35E5D8)
+                else -> Color(0xFF178CF4)
+            }
+            drawArc(
+                color = color,
+                startAngle = 130f + index * segmentStep,
+                sweepAngle = segmentStep - 4.5f,
+                useCenter = false,
+                topLeft = ovalOffset,
+                size = ovalSize,
+                style = Stroke(width = segmentStroke)
+            )
+        }
+
+        val code = modifierCode.orEmpty().lowercase()
+        val linePath = Path()
+        val headPath = Path()
+        when {
+            code.contains("uturn") -> {
+                linePath.moveTo(size.width * 0.66f, size.height * 0.88f)
+                linePath.lineTo(size.width * 0.66f, size.height * 0.48f)
+                linePath.cubicTo(size.width * 0.66f, size.height * 0.18f,
+                    size.width * 0.29f, size.height * 0.15f, size.width * 0.27f, size.height * 0.46f)
+                headPath.moveTo(size.width * 0.27f, size.height * 0.17f)
+                headPath.lineTo(size.width * 0.10f, size.height * 0.46f)
+                headPath.lineTo(size.width * 0.45f, size.height * 0.46f)
+                headPath.close()
+            }
+            code.contains("left") -> {
+                linePath.moveTo(size.width * 0.68f, size.height * 0.88f)
+                if (code.contains("slight")) {
+                    linePath.lineTo(size.width * 0.68f, size.height * 0.61f)
+                    linePath.lineTo(size.width * 0.40f, size.height * 0.34f)
+                    headPath.moveTo(size.width * 0.16f, size.height * 0.28f)
+                    headPath.lineTo(size.width * 0.45f, size.height * 0.19f)
+                    headPath.lineTo(size.width * 0.38f, size.height * 0.51f)
+                } else {
+                    linePath.lineTo(size.width * 0.68f, size.height * 0.47f)
+                    linePath.lineTo(size.width * 0.34f, size.height * 0.47f)
+                    headPath.moveTo(size.width * 0.12f, size.height * 0.47f)
+                    headPath.lineTo(size.width * 0.38f, size.height * 0.22f)
+                    headPath.lineTo(size.width * 0.38f, size.height * 0.72f)
+                }
+                headPath.close()
+            }
+            code.contains("right") -> {
+                linePath.moveTo(size.width * 0.32f, size.height * 0.88f)
+                if (code.contains("slight")) {
+                    linePath.lineTo(size.width * 0.32f, size.height * 0.61f)
+                    linePath.lineTo(size.width * 0.60f, size.height * 0.34f)
+                    headPath.moveTo(size.width * 0.84f, size.height * 0.28f)
+                    headPath.lineTo(size.width * 0.55f, size.height * 0.19f)
+                    headPath.lineTo(size.width * 0.62f, size.height * 0.51f)
+                } else {
+                    linePath.lineTo(size.width * 0.32f, size.height * 0.47f)
+                    linePath.lineTo(size.width * 0.66f, size.height * 0.47f)
+                    headPath.moveTo(size.width * 0.88f, size.height * 0.47f)
+                    headPath.lineTo(size.width * 0.62f, size.height * 0.22f)
+                    headPath.lineTo(size.width * 0.62f, size.height * 0.72f)
+                }
+                headPath.close()
+            }
+            else -> {
+                linePath.moveTo(size.width * 0.50f, size.height * 0.88f)
+                linePath.lineTo(size.width * 0.50f, size.height * 0.32f)
+                headPath.moveTo(size.width * 0.25f, size.height * 0.44f)
+                headPath.lineTo(size.width * 0.50f, size.height * 0.17f)
+                headPath.lineTo(size.width * 0.75f, size.height * 0.44f)
+                headPath.close()
+            }
+        }
+        val arrowStroke = minOf(size.width, size.height) * 0.105f
+        val arrowStyle = Stroke(width = arrowStroke, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        drawPath(linePath, Color(0xFFB9D6F1).copy(alpha = 0.42f), style = Stroke(width = arrowStroke * 1.35f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawPath(linePath, Color.White, style = arrowStyle)
+        drawPath(headPath, Color.White)
+        drawPath(headPath, Color(0xFFB9D6F1).copy(alpha = 0.38f), style = Stroke(width = 1.dp.toPx()))
     }
 }
 
