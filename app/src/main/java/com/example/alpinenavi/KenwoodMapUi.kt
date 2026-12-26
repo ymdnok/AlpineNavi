@@ -1567,9 +1567,7 @@ private fun KenwoodBigArrowIndicator(
             style = Stroke(width = 1.1.dp.toPx())
         )
 
-        // 動画の分割ゲージをカードの外周近くまで広げ、矢印と干渉しないようにする。
-        val gaugeTopLeft = Offset(size.width * 0.012f, size.height * 0.012f)
-        val gaugeSize = Size(size.width * 0.976f, size.height * 0.956f)
+        // 動画の分割ゲージをカードの外周近くまで広げ、線幅分の余白を残して欠けを防ぐ。
         val segmentCount = 14
         val sweepTotal = 280f
         val segmentStep = sweepTotal / segmentCount
@@ -1577,6 +1575,12 @@ private fun KenwoodBigArrowIndicator(
             (distanceMeters.coerceIn(0, 200) / 200f * segmentCount).toDouble()
         ).toInt().coerceIn(0, segmentCount)
         val segmentStroke = minOf(size.height * 0.12f, size.width * 0.034f).coerceAtLeast(3.dp.toPx())
+        val gaugeInset = segmentStroke * 0.55f + 0.5.dp.toPx()
+        val gaugeTopLeft = Offset(gaugeInset, gaugeInset)
+        val gaugeSize = Size(
+            (size.width - gaugeInset * 2f).coerceAtLeast(1f),
+            (size.height - gaugeInset * 2f).coerceAtLeast(1f)
+        )
         for (index in 0 until segmentCount) {
             val active = index < litSegments
             val color = when {
