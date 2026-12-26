@@ -37,9 +37,9 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -83,9 +83,8 @@ import com.mapbox.maps.extension.style.sources.generated.geoJsonSource
 import com.mapbox.maps.extension.style.sources.getSourceAs
 import com.mapbox.maps.plugin.LocationPuck2D
 import com.mapbox.maps.plugin.PuckBearing
-import com.mapbox.maps.plugin.animation.MapAnimationOptions
-import com.mapbox.maps.plugin.animation.easeTo
 import com.mapbox.maps.plugin.compass.compass
+import com.mapbox.maps.plugin.gestures.gestures
 import com.mapbox.maps.plugin.locationcomponent.LocationProvider
 import com.mapbox.maps.plugin.locationcomponent.location
 import com.mapbox.maps.plugin.scalebar.scalebar
@@ -1268,14 +1267,12 @@ private fun KenwoodTurnPreviewMap(
     locationProvider: LocationProvider,
     modifier: Modifier = Modifier
 ) {
-    var mapView by remember { mutableStateOf<MapView?>(null) }
     var styleReady by remember { mutableStateOf(false) }
 
     AndroidView(
         modifier = modifier,
         factory = { context ->
             MapView(context).also { view ->
-                mapView = view
                 view.onStart()
                 view.scalebar.enabled = false
                 view.compass.enabled = false
@@ -1320,31 +1317,19 @@ private fun KenwoodTurnPreviewMap(
                     val world = 40075016.686 * kotlin.math.cos(latitude)
                     val zoom = kotlin.math.ln((world * heightPx) / (512.0 * 200.0)) / kotlin.math.ln(2.0)
                     val topPadding = heightPx * 0.28
-                    view.mapboxMap.easeTo(
+                    view.mapboxMap.setCamera(
                         CameraOptions.Builder()
                             .center(position)
                             .zoom(zoom.coerceIn(1.0, 22.0))
                             .bearing(headingDegrees.takeIf { it >= 0.0 } ?: 0.0)
                             .pitch(0.0)
                             .padding(EdgeInsets(topPadding, 0.0, 0.0, 0.0))
-                            .build(),
-                        MapAnimationOptions.Builder().duration(240).build()
+                            .build()
                     )
                 }
             }
         }
     )
-    DisposableEffect(mapView) {
-        onDispose {
-            mapView?.let { view ->
-                runCatching { view.location.updateSettings { enabled = false } }
-                runCatching { view.onStop() }
-                runCatching { view.onDestroy() }
-            }
-            mapView = null
-            styleReady = false
-        }
-    }
 }
 
 @Composable
