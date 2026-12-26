@@ -361,8 +361,11 @@ fun KenwoodMapDashboard(
 
         // 200mを下回った時点で交差点を200mスケールで先行表示。50m未満では矢印カードを外す。
         if (route != null && turnDistanceMeters in 0..199) {
+            val rulerTop = if (turnDistanceMeters >= 50) maxHeight * 0.448f else 48.dp
             KenwoodTurnPreviewRuler(
                 distanceMeters = turnDistanceMeters,
+                leftInset = leftWidth,
+                topOffset = rulerTop,
                 modifier = Modifier.align(Alignment.TopStart)
             )
         }
@@ -371,6 +374,8 @@ fun KenwoodMapDashboard(
                 distanceMeters = turnDistanceMeters,
                 modifierCode = turnModifier,
                 placeLabel = turnPlace,
+                leftInset = leftWidth,
+                rightInset = 84.dp,
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -1217,12 +1222,15 @@ private fun KenwoodTurnBanner(
 @Composable
 private fun KenwoodTurnPreviewRuler(
     distanceMeters: Int,
+    leftInset: androidx.compose.ui.unit.Dp,
+    topOffset: androidx.compose.ui.unit.Dp,
     modifier: Modifier = Modifier
 ) {
     BoxWithConstraints(
-        modifier.offset(x = 4.dp, y = 48.dp).width(28.dp).fillMaxHeight()
+        modifier.offset(x = leftInset + 4.dp, y = topOffset)
+            .width(28.dp).fillMaxHeight()
     ) {
-        val rulerHeight = (maxHeight - 92.dp).coerceAtLeast(120.dp)
+        val rulerHeight = (maxHeight - topOffset - 44.dp).coerceAtLeast(90.dp)
         val fraction = ((200f - distanceMeters.coerceIn(0, 200)) / 200f).coerceIn(0f, 1f)
         Column(Modifier.fillMaxWidth().height(rulerHeight), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("0m", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Medium)
@@ -1297,15 +1305,18 @@ private fun KenwoodBigArrowPanel(
     distanceMeters: Int,
     modifierCode: String?,
     placeLabel: String?,
+    leftInset: androidx.compose.ui.unit.Dp,
+    rightInset: androidx.compose.ui.unit.Dp,
     modifier: Modifier = Modifier
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val cardWidth = maxHeight * 0.55f
+        val mapWidth = (maxWidth - leftInset - rightInset - 16.dp).coerceAtLeast(120.dp)
+        val cardWidth = mapWidth * 0.55f
         val cardHeight = maxHeight * 0.335f
         val orangeMode = distanceMeters < 100
         Box(
             Modifier.align(Alignment.TopStart)
-                .offset(x = 8.dp, y = maxHeight * 0.105f)
+                .offset(x = leftInset + 8.dp, y = maxHeight * 0.105f)
                 .width(cardWidth).height(cardHeight)
                 .background(
                     Brush.verticalGradient(
