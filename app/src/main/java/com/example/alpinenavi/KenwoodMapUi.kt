@@ -386,25 +386,26 @@ fun KenwoodMapDashboard(
         // 200m未満では既存の右側MapViewを拡大せず、左側に専用MapViewを新設する。
         // 50m以上は矢印の下側に地図を先行表示し、50m未満で左側地図を全面展開する。
         if (route != null && turnDistanceMeters in 0..199) {
-            val previewTop = if (turnDistanceMeters >= 50) maxHeight * 0.625f else 48.dp
+            val previewTop = maxHeight * 0.625f
+            val expandedMapTop = maxHeight * 0.145f
             val mapLeft = 28.dp
-            val mapRight = 84.dp
+            val mapRight = 90.dp
             KenwoodTurnPreviewMap(
                 route = route,
                 currentPosition = currentPosition,
                 headingDegrees = headingDegrees,
                 locationProvider = turnMapLocationProvider,
                 modifier = Modifier.align(Alignment.TopStart)
-                    .offset(x = mapLeft, y = previewTop)
+                    .offset(x = mapLeft, y = if (turnDistanceMeters >= 50) previewTop else expandedMapTop)
                     .width((maxWidth - mapLeft - mapRight).coerceAtLeast(120.dp))
-                    .height((maxHeight - previewTop - bottomBarHeight).coerceAtLeast(100.dp))
+                    .height((maxHeight - (if (turnDistanceMeters >= 50) previewTop else expandedMapTop) - bottomBarHeight).coerceAtLeast(100.dp))
                     .clip(RoundedCornerShape(2.dp))
                     .border(1.dp, Color(0xFF6D8298), RoundedCornerShape(2.dp))
             )
             KenwoodTurnPreviewRuler(
                 distanceMeters = turnDistanceMeters,
                 leftInset = 0.dp,
-                topOffset = previewTop,
+                topOffset = if (turnDistanceMeters >= 50) previewTop else expandedMapTop,
                 modifier = Modifier.align(Alignment.TopStart)
             )
         }
@@ -414,8 +415,8 @@ fun KenwoodMapDashboard(
                 distanceMeters = turnDistanceMeters,
                 modifierCode = turnModifier,
                 placeLabel = turnPlace,
-                rightInset = 84.dp,
-                topOffset = maxHeight * 0.105f,
+                rightInset = 90.dp,
+                topOffset = maxHeight * 0.145f,
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -1428,8 +1429,8 @@ private fun KenwoodBigArrowPanel(
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         // 動画どおり、上段の左ウィジェットを覆う幅広カードとして配置する。
-        val cardWidth = (maxWidth - rightInset - 16.dp).coerceAtLeast(160.dp)
-        val cardHeight = maxHeight * 0.50f
+        val cardWidth = (maxWidth - rightInset - 8.dp).coerceAtLeast(160.dp)
+        val cardHeight = maxHeight * 0.485f
         val displayDistance = ((distanceMeters.coerceAtLeast(0) + 5) / 10) * 10
         val orangeMode = displayDistance <= 90
         Box(
