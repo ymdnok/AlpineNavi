@@ -17,7 +17,9 @@ data class Step(
     val interAlongs: List<Double> = emptyList(),
     val signalAlongs: List<Double> = emptyList(),
     val cornerAlongs: List<Double> = emptyList(),
-    val laneGuidance: List<RouteLane> = emptyList()
+    val laneGuidance: List<RouteLane> = emptyList(),
+    // KENWOODの曲がり地点表示で、十字交差点とT字路を区別する。
+    val intersectionArmCount: Int = 0
 )
 
 data class RouteLane(
@@ -363,6 +365,7 @@ private class Ix(
     val lanes: Int = 0,
     val motorway: Boolean = false,
     val hasCrossRoad: Boolean = false,
+    val armCount: Int = 0,
     val laneGuidance: List<RouteLane> = emptyList()
 )
 
@@ -506,6 +509,7 @@ private suspend fun fetchRouteRaw(
             }
             // Mapbox Directions の intersection.lanes は道路上の左→右順。
             // valid はルートを進めるレーン、active は特に推奨されるレーンを示す。
+            val armCount = o.optJSONArray("bearings")?.length() ?: 0
             val laneArray = o.optJSONArray("lanes")
             val laneGuidance = if (laneArray == null) emptyList() else List(laneArray.length()) { laneIndex ->
                 val lane = laneArray.getJSONObject(laneIndex)
@@ -528,6 +532,7 @@ private suspend fun fetchRouteRaw(
                 laneArray?.length() ?: 0,
                 mot,
                 hasCrossRoad,
+                armCount,
                 laneGuidance
             )
         }
@@ -572,7 +577,8 @@ private suspend fun fetchRouteRaw(
             interAlongs = prevCorners.map { cum[pointIndex.nearest(it.loc)] },
             signalAlongs = prevAll.filter { it.signal }.map { cum[pointIndex.nearest(it.loc)] },
             cornerAlongs = prevCorners.map { cum[pointIndex.nearest(it.loc)] },
-            laneGuidance = turnLaneGuidance
+            laneGuidance = turnLaneGuidance,
+            intersectionArmCount = ixs[i].firstOrNull()?.armCount ?: 0
         )
     }
 
