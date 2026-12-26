@@ -1345,7 +1345,10 @@ private fun KenwoodTurnPreviewMap(
                 if (route.pts.size > 1) {
                     routeSource?.geometry(LineString.fromLngLats(route.pts))
                 }
-                val anchor = turnPoint ?: route.steps.firstOrNull { isTurn(it) }?.loc ?: route.pts.lastOrNull()
+                val anchor = turnPoint ?: route.steps.firstOrNull {
+                    it.type !in listOf("depart", "continue", "new name", "notification") &&
+                        it.modifier != "straight"
+                }?.loc ?: route.pts.lastOrNull()
                 if (anchor != null && currentPosition != null) {
                     val distance = turnDistanceMeters.coerceAtLeast(0).toDouble()
                     // 曲がり地点を地図の中心に固定。離れている間は両地点を収め、
