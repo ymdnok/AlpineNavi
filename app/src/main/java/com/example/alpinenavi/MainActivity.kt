@@ -2813,6 +2813,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 turnModifier = nextTurnForKenwood?.modifier,
                 turnNextModifier = nextNextTurnForKenwood?.modifier,
                 weather = kenwoodWeather,
+                isNight = isNight,
                 musicTitle = musicTitle,
                 musicAlbum = musicAlbum,
                 musicArtist = musicArtist,
