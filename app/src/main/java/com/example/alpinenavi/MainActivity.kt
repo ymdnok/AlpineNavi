@@ -1678,15 +1678,11 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             heading = hd.toDouble()
             demoLocationProvider.update(np, hd.toDouble())
             // デモ走行ループは開始時のfollow値を保持せず、地図操作で追従解除された状態を毎回参照する。
-            if (currentFollow) mv?.let { view ->
-                if (currentKenwoodNavigationActive.value) {
-                    setKenwoodNavigationCamera(view, np)
-                } else {
-                    view.mapboxMap.setCamera(CameraOptions.Builder().center(np)
-                        .bearing(if (mapOrientationMode == 2) 0.0 else hd.toDouble())
-                        .pitch(if (mapOrientationMode == 1) 55.0 else 0.0)
-                        .padding(navigationMapPadding(view)).build())
-                }
+            if (currentFollow && !currentKenwoodNavigationActive.value) mv?.let { view ->
+                view.mapboxMap.setCamera(CameraOptions.Builder().center(np)
+                    .bearing(if (mapOrientationMode == 2) 0.0 else hd.toDouble())
+                    .pitch(if (mapOrientationMode == 1) 55.0 else 0.0)
+                    .padding(navigationMapPadding(view)).build())
             }
             if (idx >= r.pts.lastIndex && dist(np, r.pts.last()) < 15f) {
                 demoMode = false
@@ -1893,16 +1889,12 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                             // デモ用位置情報を受け取っている間は推定モードを解除しない。
                             if (!demoModeState.value) estimating = false
                             me = p
-                            if (follow && !showRouteOptions) {
-                                if (currentKenwoodNavigationActive.value) {
-                                    // KENWOODはGPS更新ごとに現在地へ戻さず、次の曲がり地点を中心に維持する。
-                                    setKenwoodNavigationCamera(m, p)
-                                } else {
-                                    // 通常のALPINEナビ・検索プレビューの従来追従は変更しない。
-                                    val rightInset = if (!portraitDisplay && facilityListVisible.value) m.width.toDouble() * 0.5 else 0.0
-                                    m.mapboxMap.setCamera(CameraOptions.Builder().center(p)
-                                        .padding(navigationMapPadding(m, rightInset)).build())
-                                }
+                            if (follow && !showRouteOptions && !currentKenwoodNavigationActive.value) {
+                                // KENWOOD中はCompose側の進捗同期カメラだけを使い、GPS callbackとの二重更新を防ぐ。
+                                // 通常のALPINEナビ・検索プレビューの従来追従は変更しない。
+                                val rightInset = if (!portraitDisplay && facilityListVisible.value) m.width.toDouble() * 0.5 else 0.0
+                                m.mapboxMap.setCamera(CameraOptions.Builder().center(p)
+                                    .padding(navigationMapPadding(m, rightInset)).build())
                             }
                         }
                     }
