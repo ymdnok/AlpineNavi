@@ -315,7 +315,7 @@ fun KenwoodMapDashboard(
                 verticalAlignment = Alignment.Top
             ) {
                 Box(
-                    Modifier.weight(0.70f).fillMaxHeight()
+                    Modifier.weight(0.70f).height(76.dp)
                         .background(Color(0xB9000710))
                         .border(width = 0.6.dp, color = Color(0x554D6678)),
                     contentAlignment = Alignment.CenterStart
