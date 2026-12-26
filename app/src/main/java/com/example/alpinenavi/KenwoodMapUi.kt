@@ -389,8 +389,9 @@ fun KenwoodMapDashboard(
         if (route != null && turnDistanceMeters in 0..199) {
             val previewTop = maxHeight * 0.625f
             val expandedMapTop = maxHeight * 0.145f
+            val leftWidgetWidth = maxWidth * 0.445f
             val mapLeft = 28.dp
-            val mapRight = 90.dp
+            val mapRight = maxWidth - leftWidgetWidth + 8.dp
             KenwoodTurnPreviewMap(
                 route = route,
                 currentPosition = currentPosition,
@@ -416,7 +417,7 @@ fun KenwoodMapDashboard(
                 distanceMeters = turnDistanceMeters,
                 modifierCode = turnModifier,
                 placeLabel = turnPlace,
-                rightInset = 90.dp,
+                panelWidth = maxWidth * 0.445f,
                 topOffset = maxHeight * 0.145f,
                 modifier = Modifier.fillMaxSize()
             )
@@ -1424,13 +1425,13 @@ private fun KenwoodBigArrowPanel(
     distanceMeters: Int,
     modifierCode: String?,
     placeLabel: String?,
-    rightInset: androidx.compose.ui.unit.Dp,
+    panelWidth: androidx.compose.ui.unit.Dp,
     topOffset: androidx.compose.ui.unit.Dp,
     modifier: Modifier = Modifier
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
-        // 動画どおり、上段の左ウィジェットを覆う幅広カードとして配置する。
-        val cardWidth = (maxWidth - rightInset - 8.dp).coerceAtLeast(160.dp)
+        // 左側ウィジェットと同じ横幅に収め、右側の地図領域へはみ出させない。
+        val cardWidth = (panelWidth - 16.dp).coerceAtLeast(0.dp)
         val cardHeight = maxHeight * 0.485f
         val displayDistance = ((distanceMeters.coerceAtLeast(0) + 5) / 10) * 10
         val orangeMode = displayDistance <= 90
