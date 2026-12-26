@@ -5295,7 +5295,7 @@ private fun colorize(st: Style, night: Boolean) {
 // KENWOOD公式「ダイナミックカラー（地図色2）」を参考にした専用配色。
 // Mapbox Streetsのfeature classを使い、背景・土地利用・道路クラスを個別に着色する。
 // カラーコードは公式RGB値ではなく、公式掲載地図の見た目に合わせた実装用近似値。
-private fun colorizeKenwoodDynamic(st: Style, night: Boolean) {
+fun colorizeKenwoodDynamic(st: Style, night: Boolean) {
     val land = if (night) "#27343C" else "#E7E9E8"
     val water = if (night) "#183F55" else "#B5CEDD"
     val building = if (night) "#3D414B" else "#E8D8DE"
