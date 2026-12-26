@@ -740,56 +740,204 @@ private fun KenwoodVehicleRadar(
     }
 }
 
+
 @Composable
 private fun KenwoodTopViewCar(modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val vehicleImage = remember(context) {
-        runCatching {
-            BitmapFactory.decodeResource(context.resources, R.drawable.kenwood_vehicle_photo)?.asImageBitmap()
-        }.getOrNull()
-    }
-    if (vehicleImage != null) {
-        Image(
-            bitmap = vehicleImage,
-            contentDescription = null,
-            modifier = modifier,
-            contentScale = ContentScale.Fit
+    // Rear-facing, elevated three-quarter view of a white midsize sedan.
+    // Hood, windscreen, roof, rear glass, side panels and tail lamps are layered separately
+    // to preserve a convincing sense of volume at the small radar-widget scale.
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val cx = w * 0.5f
+        val center = Offset(cx, h * 0.5f)
+
+        // Soft contact shadow beneath the vehicle.
+        drawOval(
+            Brush.radialGradient(
+                colors = listOf(Color(0xB9000710), Color(0x65000710), Color.Transparent),
+                center = Offset(cx + w * 0.015f, h * 0.54f),
+                radius = h * 0.49f
+            ),
+            topLeft = Offset(w * 0.10f, h * 0.05f),
+            size = Size(w * 0.82f, h * 0.91f)
         )
-    } else {
-        Canvas(modifier) {
-            val w = size.width
-            val h = size.height
+
+        // Four tyres and their dark inner sidewalls, offset to show the car's height.
+        for (side in listOf(-1f, 1f)) {
+            val x = if (side < 0f) w * 0.115f else w * 0.755f
             drawRoundRect(
-                Color(0xFF101A23),
-                Offset(w * 0.14f, h * 0.04f),
-                Size(w * 0.72f, h * 0.92f),
-                CornerRadius(w * 0.20f, w * 0.20f)
+                Brush.linearGradient(listOf(Color(0xFF111A22), Color(0xFF02070C), Color(0xFF29323A))),
+                Offset(x, h * 0.29f),
+                Size(w * 0.13f, h * 0.23f),
+                CornerRadius(w * 0.045f)
             )
             drawRoundRect(
-                Color(0xFFD8E0E5),
-                Offset(w * 0.20f, h * 0.04f),
-                Size(w * 0.60f, h * 0.92f),
-                CornerRadius(w * 0.18f, w * 0.18f)
+                Brush.linearGradient(listOf(Color(0xFF202B34), Color(0xFF05090E))),
+                Offset(x, h * 0.63f),
+                Size(w * 0.13f, h * 0.23f),
+                CornerRadius(w * 0.045f)
             )
-            drawRoundRect(
-                Color(0xFF233C4B),
-                Offset(w * 0.27f, h * 0.20f),
-                Size(w * 0.46f, h * 0.34f),
-                CornerRadius(w * 0.12f, w * 0.12f)
-            )
-            drawRoundRect(
-                Color(0xFF8FA5B3),
-                Offset(w * 0.28f, h * 0.59f),
-                Size(w * 0.44f, h * 0.20f),
-                CornerRadius(w * 0.08f, w * 0.08f)
-            )
-            drawRoundRect(Color(0xFFB3C1C9), Offset(w * 0.31f, h * 0.09f), Size(w * 0.38f, h * 0.08f), CornerRadius(w * 0.04f, w * 0.04f))
-            drawRoundRect(Color(0xFFB3C1C9), Offset(w * 0.31f, h * 0.83f), Size(w * 0.38f, h * 0.08f), CornerRadius(w * 0.04f, w * 0.04f))
-            for (y in listOf(0.19f, 0.68f)) {
-                drawRoundRect(Color(0xFF17232C), Offset(w * 0.08f, h * y), Size(w * 0.12f, h * 0.17f), CornerRadius(w * 0.05f, w * 0.05f))
-                drawRoundRect(Color(0xFF17232C), Offset(w * 0.80f, h * y), Size(w * 0.12f, h * 0.17f), CornerRadius(w * 0.05f, w * 0.05f))
-            }
+            // Tread highlights.
+            drawLine(Color(0xFF66717A).copy(alpha = 0.42f), Offset(x + w * 0.025f, h * 0.34f),
+                Offset(x + w * 0.025f, h * 0.47f), w * 0.012f)
+            drawLine(Color(0xFF66717A).copy(alpha = 0.42f), Offset(x + w * 0.025f, h * 0.68f),
+                Offset(x + w * 0.025f, h * 0.81f), w * 0.012f)
         }
+
+        // Main sculpted body silhouette: narrower bonnet, broad rear shoulders and rounded bumper.
+        val body = Path().apply {
+            moveTo(cx - w * 0.075f, h * 0.075f)
+            cubicTo(cx - w * 0.17f, h * 0.075f, w * 0.235f, h * 0.15f, w * 0.205f, h * 0.285f)
+            lineTo(w * 0.155f, h * 0.705f)
+            cubicTo(w * 0.142f, h * 0.815f, w * 0.218f, h * 0.925f, w * 0.345f, h * 0.947f)
+            cubicTo(w * 0.435f, h * 0.962f, w * 0.565f, h * 0.962f, w * 0.655f, h * 0.947f)
+            cubicTo(w * 0.782f, h * 0.925f, w * 0.858f, h * 0.815f, w * 0.845f, h * 0.705f)
+            lineTo(w * 0.795f, h * 0.285f)
+            cubicTo(w * 0.765f, h * 0.15f, cx + w * 0.17f, h * 0.075f, cx + w * 0.075f, h * 0.075f)
+            close()
+        }
+        drawPath(
+            body,
+            Brush.linearGradient(
+                colors = listOf(Color(0xFFFCFEFF), Color(0xFFDCE5EC), Color(0xFFFFFFFF), Color(0xFFAEBBC6)),
+                start = Offset(w * 0.18f, h * 0.16f),
+                end = Offset(w * 0.86f, h * 0.90f)
+            )
+        )
+        drawPath(body, Color(0xFF53616C).copy(alpha = 0.78f),
+            style = Stroke(width = w * 0.018f, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+
+        // Hood / bonnet, with paired character lines and a chrome front edge.
+        val bonnet = Path().apply {
+            moveTo(cx - w * 0.075f, h * 0.105f)
+            cubicTo(cx - w * 0.14f, h * 0.105f, w * 0.285f, h * 0.16f, w * 0.265f, h * 0.285f)
+            lineTo(w * 0.735f, h * 0.285f)
+            cubicTo(w * 0.715f, h * 0.16f, cx + w * 0.14f, h * 0.105f, cx + w * 0.075f, h * 0.105f)
+            close()
+        }
+        drawPath(bonnet, Brush.verticalGradient(listOf(Color.White, Color(0xFFE3EBF1), Color(0xFFBECAD4))))
+        drawPath(bonnet, Color(0xFF8C9AA5).copy(alpha = 0.55f),
+            style = Stroke(width = w * 0.009f))
+        for (side in listOf(-1f, 1f)) {
+            val x = cx + side * w * 0.085f
+            drawLine(Color.White.copy(alpha = 0.95f), Offset(x, h * 0.145f),
+                Offset(cx + side * w * 0.18f, h * 0.28f), w * 0.012f)
+            drawLine(Color(0xFF9AA9B4).copy(alpha = 0.34f), Offset(x + side * w * 0.018f, h * 0.15f),
+                Offset(cx + side * w * 0.195f, h * 0.28f), w * 0.006f)
+        }
+
+        // Front windscreen, visibly angled toward the hood.
+        val windscreen = Path().apply {
+            moveTo(w * 0.285f, h * 0.30f)
+            quadraticTo(cx, h * 0.265f, w * 0.715f, h * 0.30f)
+            lineTo(w * 0.665f, h * 0.415f)
+            quadraticTo(cx, h * 0.455f, w * 0.335f, h * 0.415f)
+            close()
+        }
+        drawPath(windscreen, Brush.linearGradient(listOf(Color(0xFF1B3449), Color(0xFF52728A), Color(0xFF102638))))
+        drawPath(windscreen, Color(0xFFEAF6FF).copy(alpha = 0.78f),
+            style = Stroke(width = w * 0.012f))
+        drawLine(Color.White.copy(alpha = 0.55f), Offset(w * 0.37f, h * 0.32f),
+            Offset(w * 0.52f, h * 0.41f), w * 0.013f)
+
+        // Panoramic roof panel: a clear raised roof surface with a subtle glass section.
+        val roof = Path().apply {
+            moveTo(w * 0.335f, h * 0.435f)
+            quadraticTo(cx, h * 0.405f, w * 0.665f, h * 0.435f)
+            lineTo(w * 0.68f, h * 0.665f)
+            quadraticTo(cx, h * 0.705f, w * 0.32f, h * 0.665f)
+            close()
+        }
+        drawPath(roof, Brush.linearGradient(listOf(Color(0xFFFFFFFF), Color(0xFFEAF0F4), Color(0xFFCAD5DD))))
+        drawPath(roof, Color(0xFF7E8C97).copy(alpha = 0.76f),
+            style = Stroke(width = w * 0.012f))
+        drawRoundRect(
+            Brush.linearGradient(listOf(Color(0xFF263E50), Color(0xFF7891A3), Color(0xFF20394D))),
+            Offset(w * 0.405f, h * 0.475f),
+            Size(w * 0.19f, h * 0.145f),
+            CornerRadius(w * 0.025f)
+        )
+        drawRoundRect(Color.White.copy(alpha = 0.30f), Offset(w * 0.405f, h * 0.475f),
+            Size(w * 0.19f, h * 0.145f), CornerRadius(w * 0.025f),
+            style = Stroke(width = w * 0.008f))
+        drawLine(Color(0xFF8796A1).copy(alpha = 0.55f), Offset(w * 0.50f, h * 0.44f),
+            Offset(w * 0.50f, h * 0.66f), w * 0.008f)
+
+        // Rear glass below the roof, facing the viewer.
+        val rearGlass = Path().apply {
+            moveTo(w * 0.32f, h * 0.69f)
+            quadraticTo(cx, h * 0.66f, w * 0.68f, h * 0.69f)
+            lineTo(w * 0.735f, h * 0.82f)
+            quadraticTo(cx, h * 0.865f, w * 0.265f, h * 0.82f)
+            close()
+        }
+        drawPath(rearGlass, Brush.verticalGradient(listOf(Color(0xFF213B4F), Color(0xFF526E82), Color(0xFF172F42))))
+        drawPath(rearGlass, Color(0xFFE8F2F8).copy(alpha = 0.8f),
+            style = Stroke(width = w * 0.012f))
+        drawLine(Color.White.copy(alpha = 0.5f), Offset(w * 0.37f, h * 0.715f),
+            Offset(w * 0.61f, h * 0.805f), w * 0.014f)
+
+        // Side panels, door seams, handles and mirrors create the visible three-quarter volume.
+        for (side in listOf(-1f, 1f)) {
+            val seamX = if (side < 0f) w * 0.235f else w * 0.765f
+            drawLine(Color(0xFF83919C).copy(alpha = 0.55f), Offset(seamX, h * 0.36f),
+                Offset(if (side < 0f) w * 0.205f else w * 0.795f, h * 0.74f), w * 0.008f)
+            val handleX = if (side < 0f) w * 0.215f else w * 0.755f
+            drawRoundRect(Color(0xFF697985), Offset(handleX, h * 0.535f),
+                Size(w * 0.045f, h * 0.018f), CornerRadius(w * 0.01f))
+            drawRoundRect(Color.White.copy(alpha = 0.9f), Offset(handleX, h * 0.535f),
+                Size(w * 0.045f, h * 0.006f), CornerRadius(w * 0.01f))
+            val mirrorX = if (side < 0f) w * 0.12f else w * 0.82f
+            drawRoundRect(
+                Brush.linearGradient(listOf(Color.White, Color(0xFFB5C3CD), Color(0xFF647581))),
+                Offset(mirrorX, h * 0.25f), Size(w * 0.075f, h * 0.105f),
+                CornerRadius(w * 0.035f)
+            )
+            drawRoundRect(Color(0xFF5A6974).copy(alpha = 0.7f), Offset(mirrorX, h * 0.25f),
+                Size(w * 0.075f, h * 0.105f), CornerRadius(w * 0.035f),
+                style = Stroke(width = w * 0.008f))
+        }
+
+        // Rear bumper and chrome trim.
+        drawRoundRect(
+            Brush.verticalGradient(listOf(Color(0xFFF9FCFF), Color(0xFFB7C3CD), Color(0xFFE7EDF2))),
+            Offset(w * 0.265f, h * 0.835f), Size(w * 0.47f, h * 0.105f),
+            CornerRadius(w * 0.07f)
+        )
+        drawLine(Color.White, Offset(w * 0.33f, h * 0.875f), Offset(w * 0.67f, h * 0.875f), w * 0.012f)
+
+        // Distinct red rear lamp housings with brighter brake-light cores.
+        for (side in listOf(-1f, 1f)) {
+            val lampX = if (side < 0f) w * 0.245f else w * 0.635f
+            drawRoundRect(
+                Brush.linearGradient(listOf(Color(0xFF7C0C18), Color(0xFFEA2639), Color(0xFF8A0A19))),
+                Offset(lampX, h * 0.835f), Size(w * 0.12f, h * 0.055f),
+                CornerRadius(w * 0.025f)
+            )
+            drawRoundRect(Color(0xFFFF6571), Offset(lampX + w * 0.012f, h * 0.848f),
+                Size(w * 0.092f, h * 0.018f), CornerRadius(w * 0.012f))
+            drawLine(Color(0xFFFFB2B8), Offset(lampX + w * 0.025f, h * 0.84f),
+                Offset(lampX + w * 0.09f, h * 0.84f), w * 0.006f)
+        }
+
+        // License plate, rear badge, and exhaust details.
+        drawRoundRect(Color(0xFF536573), Offset(w * 0.435f, h * 0.89f),
+            Size(w * 0.13f, h * 0.034f), CornerRadius(w * 0.008f))
+        drawRoundRect(Color(0xFFEAF0F4), Offset(w * 0.447f, h * 0.896f),
+            Size(w * 0.106f, h * 0.019f), CornerRadius(w * 0.004f))
+        drawCircle(Color(0xFFDDE7ED), w * 0.012f, Offset(cx, h * 0.868f))
+        for (side in listOf(-1f, 1f)) {
+            val x = cx + side * w * 0.135f
+            drawRoundRect(Color(0xFF64717A), Offset(x - w * 0.018f, h * 0.925f),
+                Size(w * 0.036f, h * 0.012f), CornerRadius(w * 0.008f))
+        }
+
+        // Narrow highlights along the fenders reinforce the 3D white paint.
+        drawLine(Color.White.copy(alpha = 0.95f), Offset(w * 0.205f, h * 0.33f),
+            Offset(w * 0.17f, h * 0.72f), w * 0.012f)
+        drawLine(Color.White.copy(alpha = 0.95f), Offset(w * 0.795f, h * 0.33f),
+            Offset(w * 0.83f, h * 0.72f), w * 0.012f)
     }
 }
 
