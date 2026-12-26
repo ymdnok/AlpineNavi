@@ -387,9 +387,10 @@ fun KenwoodMapDashboard(
         // 200m未満では既存の右側MapViewを拡大せず、左側に専用MapViewを新設する。
         // 50m以上は矢印の下側に地図を先行表示し、50m未満で左側地図を全面展開する。
         if (route != null && turnDistanceMeters in 0..199) {
-            val previewTop = maxHeight * 0.625f
             val expandedMapTop = maxHeight * 0.145f
             val leftWidgetWidth = maxWidth * 0.445f
+            val arrowCardHeight = (leftWidgetWidth - 16.dp).coerceAtLeast(0.dp) * 0.61f
+            val previewTop = expandedMapTop + arrowCardHeight
             val mapLeft = 28.dp
             val mapRight = maxWidth - leftWidgetWidth + 8.dp
             KenwoodTurnPreviewMap(
@@ -1432,7 +1433,8 @@ private fun KenwoodBigArrowPanel(
     BoxWithConstraints(modifier.fillMaxSize()) {
         // 左側ウィジェットと同じ横幅に収め、右側の地図領域へはみ出させない。
         val cardWidth = (panelWidth - 16.dp).coerceAtLeast(0.dp)
-        val cardHeight = maxHeight * 0.485f
+        // 参照カードの幅:高さ比を保ったまま左ウィジェット幅に合わせて縮小。
+        val cardHeight = cardWidth * 0.61f
         val displayDistance = ((distanceMeters.coerceAtLeast(0) + 5) / 10) * 10
         val orangeMode = displayDistance <= 90
         Box(
