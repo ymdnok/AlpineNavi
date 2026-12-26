@@ -2753,37 +2753,6 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 if (roundedTurnMetersForKenwood >= 1000) "%.1f km".format(roundedTurnMetersForKenwood / 1000.0)
                 else roundedTurnMetersForKenwood.toString() + " m"
             }
-            val kenwoodTurnMapPreviewActive = nextTurnForKenwood != null && turnMetersForKenwood < 200
-            val hasKenwoodPosition = me != null
-            // 200m未満で交差点を画面高いっぱいの約200mスケールへ拡大し、次の曲がり地点を通過したら通常縮尺へ戻す。
-            // このカメラ制御はKENWOOD表示時だけ実行し、ALPINE側の地図挙動には触れない。
-            LaunchedEffect(
-                useKenwoodMapUi, nextTurnStepIndexForKenwood,
-                kenwoodTurnMapPreviewActive, hasKenwoodPosition, mv
-            ) {
-                if (useKenwoodMapUi && hasKenwoodPosition) {
-                    val view = mv ?: return@LaunchedEffect
-                    val position = me ?: return@LaunchedEffect
-                    if (view.height > 0) {
-                        val latitude = Math.toRadians(position.latitude())
-                        val world = 40075016.686 * kotlin.math.cos(latitude)
-                        val density = view.context.resources.displayMetrics.density.toDouble()
-                        val targetZoom = if (kenwoodTurnMapPreviewActive) {
-                            kotlin.math.ln((world * view.height.toDouble()) / (512.0 * 200.0)) / kotlin.math.ln(2.0)
-                        } else {
-                            kotlin.math.ln((world * 100.0 * density) / (512.0 * 200.0)) / kotlin.math.ln(2.0)
-                        }
-                        view.mapboxMap.easeTo(
-                            CameraOptions.Builder().center(position)
-                                .zoom(targetZoom.coerceIn(1.0, 22.0))
-                                .padding(navigationMapPadding(view)).build(),
-                            MapAnimationOptions.Builder()
-                                .duration(if (kenwoodTurnMapPreviewActive) 580 else 460).build()
-                        )
-                        camTick++
-                    }
-                }
-            }
             var kenwoodWeather by remember { mutableStateOf<KenwoodWeatherForecast?>(null) }
             val destinationPointForKenwood = route?.pts?.lastOrNull()
             // 目的地未設定時は現在地を予報地点にする。0.01度単位に丸め、GPS更新ごとの再取得を防ぐ。
@@ -2809,6 +2778,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 currentAddress = listOf(currentAddress, currentRoadName).filter { it.isNotBlank() }.joinToString(" "),
                 currentPosition = me,
                 headingDegrees = heading,
+                turnMapLocationProvider = if (demoMode) demoLocationProvider else filteredLocationProvider,
                 cameraBearing = cameraStateForKenwood?.bearing ?: heading.coerceAtLeast(0.0),
                 scaleMeters = scaleMetersForKenwood,
                 roadWarnings = roadWarningDisplays,
