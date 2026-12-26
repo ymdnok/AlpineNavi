@@ -1318,14 +1318,14 @@ private fun KenwoodTurnPreviewMap(
                     val latitude = Math.toRadians(position.latitude())
                     val world = 40075016.686 * kotlin.math.cos(latitude)
                     val zoom = kotlin.math.ln((world * heightPx) / (512.0 * 200.0)) / kotlin.math.ln(2.0)
-                    val topPadding = heightPx * 0.28
+                    // 動画の左側拡大地図は現在地マークを地図領域の中央に置く。
                     view.mapboxMap.setCamera(
                         CameraOptions.Builder()
                             .center(position)
                             .zoom(zoom.coerceIn(1.0, 22.0))
                             .bearing(headingDegrees.takeIf { it >= 0.0 } ?: 0.0)
                             .pitch(0.0)
-                            .padding(EdgeInsets(topPadding, 0.0, 0.0, 0.0))
+                            .padding(EdgeInsets(0.0, 0.0, 0.0, 0.0))
                             .build()
                     )
                 }
