@@ -1293,8 +1293,12 @@ fun kenwoodTurnPlaceLabel(step: Step): String {
         .replace(Regex("""(?:大きく)?(?:斜め)?(?:左|右|直進|Uターン)方向です。?$"""), "")
         .trim().trimEnd('。')
 
+    // 指定された旧出口名は周辺文字列を含めて一切表示しない。
+    if (cleaned.contains("東京湾岸アンダー出口")) {
+        return if (step.intersectionArmCount == 4) "交差点" else ""
+    }
     // 明示的に交差点名として返されたものだけを名前として採用する。
-    if (cleaned.contains("交差点") && !cleaned.contains("東京湾岸アンダー出口")) return cleaned
+    if (cleaned.contains("交差点")) return cleaned
     // 道路の行先・出口名は交差点名ではないため表示しない。
     if (cleaned.endsWith("出口") || cleaned.contains("方面")) return ""
     return if (step.intersectionArmCount == 4) "交差点" else ""
