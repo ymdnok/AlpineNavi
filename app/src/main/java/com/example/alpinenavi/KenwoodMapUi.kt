@@ -39,6 +39,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,7 +65,30 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import com.mapbox.geojson.Point
+import com.mapbox.geojson.LineString
+import com.mapbox.maps.CameraOptions
+import com.mapbox.maps.EdgeInsets
+import com.mapbox.maps.ImageHolder
+import com.mapbox.maps.MapView
+import com.mapbox.maps.Style
+import com.mapbox.maps.extension.style.layers.addLayer
+import com.mapbox.maps.extension.style.layers.generated.lineLayer
+import com.mapbox.maps.extension.style.layers.properties.generated.LineCap
+import com.mapbox.maps.extension.style.layers.properties.generated.LineJoin
+import com.mapbox.maps.extension.style.sources.addSource
+import com.mapbox.maps.extension.style.sources.generated.GeoJsonSource
+import com.mapbox.maps.extension.style.sources.generated.geoJsonSource
+import com.mapbox.maps.extension.style.sources.getSourceAs
+import com.mapbox.maps.plugin.LocationPuck2D
+import com.mapbox.maps.plugin.PuckBearing
+import com.mapbox.maps.plugin.animation.MapAnimationOptions
+import com.mapbox.maps.plugin.animation.easeTo
+import com.mapbox.maps.plugin.compass.compass
+import com.mapbox.maps.plugin.locationcomponent.LocationProvider
+import com.mapbox.maps.plugin.locationcomponent.location
+import com.mapbox.maps.plugin.scalebar.scalebar
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -150,6 +174,7 @@ fun KenwoodMapDashboard(
     currentAddress: String,
     currentPosition: Point?,
     headingDegrees: Double,
+    turnMapLocationProvider: LocationProvider,
     cameraBearing: Double,
     scaleMeters: Int,
     onCompassClick: () -> Unit,
@@ -359,23 +384,39 @@ fun KenwoodMapDashboard(
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(bottomBarHeight)
         )
 
-        // 200mを下回った時点で交差点を200mスケールで先行表示。50m未満では矢印カードを外す。
+        // 200m未満では既存の右側MapViewを拡大せず、左側に専用MapViewを新設する。
+        // 50m以上は矢印の下側に地図を先行表示し、50m未満で左側地図を全面展開する。
         if (route != null && turnDistanceMeters in 0..199) {
-            val rulerTop = if (turnDistanceMeters >= 50) maxHeight * 0.448f else 48.dp
+            val previewTop = if (turnDistanceMeters >= 50) maxHeight * 0.625f else 48.dp
+            val mapLeft = 28.dp
+            val mapRight = 84.dp
+            KenwoodTurnPreviewMap(
+                route = route,
+                currentPosition = currentPosition,
+                headingDegrees = headingDegrees,
+                locationProvider = turnMapLocationProvider,
+                modifier = Modifier.align(Alignment.TopStart)
+                    .offset(x = mapLeft, y = previewTop)
+                    .width((maxWidth - mapLeft - mapRight).coerceAtLeast(120.dp))
+                    .height((maxHeight - previewTop - bottomBarHeight).coerceAtLeast(100.dp))
+                    .clip(RoundedCornerShape(2.dp))
+                    .border(1.dp, Color(0xFF6D8298), RoundedCornerShape(2.dp))
+            )
             KenwoodTurnPreviewRuler(
                 distanceMeters = turnDistanceMeters,
-                leftInset = leftWidth,
-                topOffset = rulerTop,
+                leftInset = 0.dp,
+                topOffset = previewTop,
                 modifier = Modifier.align(Alignment.TopStart)
             )
         }
+        // 大型矢印は左ウィジェットの上に重ねる。右側地図の中央へ移動させない。
         if (route != null && turnDistanceMeters in 50..350) {
             KenwoodBigArrowPanel(
                 distanceMeters = turnDistanceMeters,
                 modifierCode = turnModifier,
                 placeLabel = turnPlace,
-                leftInset = leftWidth,
                 rightInset = 84.dp,
+                topOffset = maxHeight * 0.105f,
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -1220,6 +1261,93 @@ private fun KenwoodTurnBanner(
 }
 
 @Composable
+private fun KenwoodTurnPreviewMap(
+    route: Route,
+    currentPosition: Point?,
+    headingDegrees: Double,
+    locationProvider: LocationProvider,
+    modifier: Modifier = Modifier
+) {
+    var mapView by remember { mutableStateOf<MapView?>(null) }
+    var styleReady by remember { mutableStateOf(false) }
+
+    AndroidView(
+        modifier = modifier,
+        factory = { context ->
+            MapView(context).also { view ->
+                mapView = view
+                view.onStart()
+                view.scalebar.enabled = false
+                view.compass.enabled = false
+                view.gestures.updateSettings { doubleTapToZoomInEnabled = false }
+                view.mapboxMap.loadStyle(Style.MAPBOX_STREETS) { style ->
+                    style.addSource(geoJsonSource("kenwood-turn-preview-route") {})
+                    style.addLayer(lineLayer("kenwood-turn-preview-route-casing", "kenwood-turn-preview-route") {
+                        lineColor("#006A58")
+                        lineWidth(12.0)
+                        lineCap(LineCap.ROUND)
+                        lineJoin(LineJoin.ROUND)
+                    })
+                    style.addLayer(lineLayer("kenwood-turn-preview-route-line", "kenwood-turn-preview-route") {
+                        lineColor("#B8E83D")
+                        lineWidth(7.0)
+                        lineCap(LineCap.ROUND)
+                        lineJoin(LineJoin.ROUND)
+                    })
+                    view.location.setLocationProvider(locationProvider)
+                    view.location.updateSettings {
+                        enabled = true
+                        puckBearingEnabled = true
+                        puckBearing = PuckBearing.COURSE
+                        locationPuck = LocationPuck2D(
+                            bearingImage = ImageHolder.from(R.drawable.alpine_puck_no_ring)
+                        )
+                    }
+                    styleReady = true
+                }
+            }
+        },
+        update = { view ->
+            if (styleReady) {
+                val style = view.mapboxMap.style
+                val routeSource = style?.getSourceAs<GeoJsonSource>("kenwood-turn-preview-route")
+                if (route.pts.size > 1) {
+                    routeSource?.geometry(LineString.fromLngLats(route.pts))
+                }
+                currentPosition?.let { position ->
+                    val heightPx = view.height.toDouble().coerceAtLeast(1.0)
+                    val latitude = Math.toRadians(position.latitude())
+                    val world = 40075016.686 * kotlin.math.cos(latitude)
+                    val zoom = kotlin.math.ln((world * heightPx) / (512.0 * 200.0)) / kotlin.math.ln(2.0)
+                    val topPadding = heightPx * 0.28
+                    view.mapboxMap.easeTo(
+                        CameraOptions.Builder()
+                            .center(position)
+                            .zoom(zoom.coerceIn(1.0, 22.0))
+                            .bearing(headingDegrees.takeIf { it >= 0.0 } ?: 0.0)
+                            .pitch(0.0)
+                            .padding(EdgeInsets(topPadding, 0.0, 0.0, 0.0))
+                            .build(),
+                        MapAnimationOptions.Builder().duration(240).build()
+                    )
+                }
+            }
+        }
+    )
+    DisposableEffect(mapView) {
+        onDispose {
+            mapView?.let { view ->
+                runCatching { view.location.updateSettings { enabled = false } }
+                runCatching { view.onStop() }
+                runCatching { view.onDestroy() }
+            }
+            mapView = null
+            styleReady = false
+        }
+    }
+}
+
+@Composable
 private fun KenwoodTurnPreviewRuler(
     distanceMeters: Int,
     leftInset: androidx.compose.ui.unit.Dp,
@@ -1309,19 +1437,19 @@ private fun KenwoodBigArrowPanel(
     distanceMeters: Int,
     modifierCode: String?,
     placeLabel: String?,
-    leftInset: androidx.compose.ui.unit.Dp,
     rightInset: androidx.compose.ui.unit.Dp,
+    topOffset: androidx.compose.ui.unit.Dp,
     modifier: Modifier = Modifier
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val mapWidth = (maxWidth - leftInset - rightInset - 16.dp).coerceAtLeast(120.dp)
-        val cardWidth = mapWidth * 0.55f
-        val cardHeight = maxHeight * 0.335f
+        // 動画どおり、上段の左ウィジェットを覆う幅広カードとして配置する。
+        val cardWidth = (maxWidth - rightInset - 16.dp).coerceAtLeast(160.dp)
+        val cardHeight = maxHeight * 0.50f
         val displayDistance = ((distanceMeters.coerceAtLeast(0) + 5) / 10) * 10
         val orangeMode = displayDistance <= 90
         Box(
             Modifier.align(Alignment.TopStart)
-                .offset(x = leftInset + 8.dp, y = maxHeight * 0.105f)
+                .offset(x = 8.dp, y = topOffset)
                 .width(cardWidth).height(cardHeight)
                 .background(
                     Brush.verticalGradient(
