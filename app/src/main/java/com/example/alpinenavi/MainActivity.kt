@@ -667,6 +667,13 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     val currentKenwoodWidgetProgress = rememberUpdatedState(kenwoodWidgetProgress)
     // MapView listeners and the demo coroutine outlive recompositions; always read the latest KENWOOD map layout.
     val currentKenwoodMapLayout = rememberUpdatedState(useKenwoodMapUi && !portraitDisplay)
+    // 長寿命のGPS/デモコールバックからも、最新のルート進捗・方位を参照する。
+    val currentKenwoodNavigationActive = rememberUpdatedState(useKenwoodMapUi)
+    val latestKenwoodRouteForCamera = rememberUpdatedState(route)
+    val latestKenwoodStepIndexForCamera = rememberUpdatedState(stepIdx)
+    val latestKenwoodProgressForCamera = rememberUpdatedState(myAlong)
+    val latestKenwoodHeadingForCamera = rememberUpdatedState(heading)
+    val latestKenwoodOrientationForCamera = rememberUpdatedState(mapOrientationMode)
     var musicTitle by remember { mutableStateOf("") }
     var musicArtist by remember { mutableStateOf("") }
     var musicAlbum by remember { mutableStateOf("") }
@@ -943,15 +950,78 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             maxOf(rightInset, kenwoodRightInset)
         )
     }
-    // KENWOODの左ウィジェットのスライドと、Mapboxの現在地表示位置を同じ進捗値で同期させる。
-    // 16msごとのComposeアニメーション進捗に合わせて左右余白を更新することで、地図だけ遅れて動くのを防ぐ。
-    LaunchedEffect(useKenwoodMapUi, kenwoodWidgetProgress, mv, me) {
+
+    // KENWOODナビ中は現在地ではなく次の曲がり地点をカメラ中心に固定する。
+    // 現在地と曲がり地点の両方が見える縮尺を距離に応じて連続的に変更する。
+    fun setKenwoodNavigationCamera(view: MapView, currentPosition: Point) {
+        val activeRoute = latestKenwoodRouteForCamera.value
+        val activeStepIndex = latestKenwoodStepIndexForCamera.value
+        val progressMeters = latestKenwoodProgressForCamera.value
+        val turnStep = activeRoute?.steps?.let { steps ->
+            steps.indices.firstOrNull { index ->
+                index >= activeStepIndex && isTurn(steps[index])
+            }?.let { steps[it] }
+        }
+        val map = view.mapboxMap
+        val padding = navigationMapPadding(view)
+        val bearing = if (latestKenwoodOrientationForCamera.value == 2) {
+            0.0
+        } else {
+            latestKenwoodHeadingForCamera.value.takeIf { it >= 0.0 } ?: map.cameraState.bearing
+        }
+        val pitch = if (latestKenwoodOrientationForCamera.value == 1) 55.0 else 0.0
+
+        if (turnStep == null) {
+            map.setCamera(
+                CameraOptions.Builder()
+                    .center(currentPosition)
+                    .bearing(bearing)
+                    .pitch(pitch)
+                    .padding(padding)
+                    .build()
+            )
+            return
+        }
+
+        val alongDistance = (turnStep.along - progressMeters).coerceAtLeast(0.0)
+        val directDistance = dm(currentPosition, turnStep.loc).toDouble()
+        val distanceToTurn = maxOf(alongDistance, directDistance)
+        // 画面の短辺に距離の約2.6倍を収め、曲がり地点を中心に現在地も常に残す。
+        // 距離が縮むほど表示範囲を狭めるため、曲がり地点に近づくにつれて自然に拡大する。
+        val targetGroundSpan = (distanceToTurn * 2.6).coerceAtLeast(140.0)
+        val density = view.context.resources.displayMetrics.density.toDouble()
+        val leftInset = if (currentKenwoodMapLayout.value) {
+            view.width.toDouble() * 0.445 * currentKenwoodWidgetProgress.value.coerceIn(0f, 1f)
+        } else 0.0
+        val rightInset = if (currentKenwoodMapLayout.value) 84.0 * density else 0.0
+        val topInset = view.height.toDouble() * NAVIGATION_MAP_TOP_PADDING_FRACTION
+        val visibleWidth = (view.width.toDouble() - leftInset - rightInset).coerceAtLeast(1.0)
+        val visibleHeight = (view.height.toDouble() - topInset).coerceAtLeast(1.0)
+        val fitSidePx = minOf(visibleWidth, visibleHeight)
+        val latitude = Math.toRadians(turnStep.loc.latitude())
+        val worldMeters = 40075016.686 * kotlin.math.cos(latitude)
+        val zoom = kotlin.math.ln((worldMeters * fitSidePx) / (512.0 * targetGroundSpan)) /
+            kotlin.math.ln(2.0)
+
+        map.setCamera(
+            CameraOptions.Builder()
+                .center(turnStep.loc)
+                .zoom(zoom.coerceIn(1.0, 22.0))
+                .bearing(bearing)
+                .pitch(pitch)
+                .padding(padding)
+                .build()
+        )
+    }
+
+    // 16msごとのComposeアニメーション進捗と同期し、ウィジェット裏に地図だけ遅れて移動するのを防ぐ。
+    LaunchedEffect(
+        useKenwoodMapUi, kenwoodWidgetProgress, mv, me, route, stepIdx, myAlong, heading, mapOrientationMode, follow
+    ) {
         val view = mv
         val position = me
-        if (useKenwoodMapUi && view != null && position != null && view.width > 0 && view.height > 0) {
-            view.mapboxMap.setCamera(
-                CameraOptions.Builder().center(position).padding(navigationMapPadding(view)).build()
-            )
+        if (useKenwoodMapUi && follow && view != null && position != null && view.width > 0 && view.height > 0) {
+            setKenwoodNavigationCamera(view, position)
             camTick++
         }
     }
@@ -979,16 +1049,6 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             view.mapboxMap.setCamera(CameraOptions.Builder().center(position)
                 .zoom(zoom.coerceIn(1.0, 22.0))
                 .padding(navigationMapPadding(view)).build())
-            camTick++
-        }
-    }
-    LaunchedEffect(useKenwoodMapUi, me, mv) {
-        val view = mv
-        val position = me
-        if (useKenwoodMapUi && view != null && position != null) {
-            view.mapboxMap.setCamera(
-                CameraOptions.Builder().center(position).padding(navigationMapPadding(view)).build()
-            )
             camTick++
         }
     }
@@ -1619,10 +1679,14 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             demoLocationProvider.update(np, hd.toDouble())
             // デモ走行ループは開始時のfollow値を保持せず、地図操作で追従解除された状態を毎回参照する。
             if (currentFollow) mv?.let { view ->
-                view.mapboxMap.setCamera(CameraOptions.Builder().center(np)
-                    .bearing(if (mapOrientationMode == 2) 0.0 else hd.toDouble())
-                    .pitch(if (mapOrientationMode == 1) 55.0 else 0.0)
-                    .padding(navigationMapPadding(view)).build())
+                if (currentKenwoodNavigationActive.value) {
+                    setKenwoodNavigationCamera(view, np)
+                } else {
+                    view.mapboxMap.setCamera(CameraOptions.Builder().center(np)
+                        .bearing(if (mapOrientationMode == 2) 0.0 else hd.toDouble())
+                        .pitch(if (mapOrientationMode == 1) 55.0 else 0.0)
+                        .padding(navigationMapPadding(view)).build())
+                }
             }
             if (idx >= r.pts.lastIndex && dist(np, r.pts.last()) < 15f) {
                 demoMode = false
@@ -1728,10 +1792,14 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             val view = mv
             val position = me
             if (view != null && position != null && view.height > 0) {
-                view.mapboxMap.setCamera(
-                    CameraOptions.Builder().center(position)
-                        .padding(navigationMapPadding(view)).build()
-                )
+                if (useKenwoodMapUi) {
+                    setKenwoodNavigationCamera(view, position)
+                } else {
+                    view.mapboxMap.setCamera(
+                        CameraOptions.Builder().center(position)
+                            .padding(navigationMapPadding(view)).build()
+                    )
+                }
                 camTick++
             }
         } else if (portraitDisplay && !portraitSplitLayout && !showSearch && !mapBrowseMode &&
@@ -1741,10 +1809,14 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             val view = mv
             val position = me
             if (view != null && position != null && view.height > 0) {
-                view.mapboxMap.setCamera(
-                    CameraOptions.Builder().center(position)
-                        .padding(navigationMapPadding(view)).build()
-                )
+                if (useKenwoodMapUi) {
+                    setKenwoodNavigationCamera(view, position)
+                } else {
+                    view.mapboxMap.setCamera(
+                        CameraOptions.Builder().center(position)
+                            .padding(navigationMapPadding(view)).build()
+                    )
+                }
                 camTick++
             }
         }
@@ -1822,12 +1894,15 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                             if (!demoModeState.value) estimating = false
                             me = p
                             if (follow && !showRouteOptions) {
-                                // ルート選択・IC変更プレビュー中は現在地追従で全体表示を上書きしない。
-                                // EdgeInsetsは(top, left, bottom, right)。
-                                // 施設リストが右半分を覆うため、右側に余白を確保する。
-                                val rightInset = if (!portraitDisplay && facilityListVisible.value) m.width.toDouble() * 0.5 else 0.0
-                                m.mapboxMap.setCamera(CameraOptions.Builder().center(p)
-                                    .padding(navigationMapPadding(m, rightInset)).build())
+                                if (currentKenwoodNavigationActive.value) {
+                                    // KENWOODはGPS更新ごとに現在地へ戻さず、次の曲がり地点を中心に維持する。
+                                    setKenwoodNavigationCamera(m, p)
+                                } else {
+                                    // 通常のALPINEナビ・検索プレビューの従来追従は変更しない。
+                                    val rightInset = if (!portraitDisplay && facilityListVisible.value) m.width.toDouble() * 0.5 else 0.0
+                                    m.mapboxMap.setCamera(CameraOptions.Builder().center(p)
+                                        .padding(navigationMapPadding(m, rightInset)).build())
+                                }
                             }
                         }
                     }
@@ -1837,7 +1912,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                         // 止まっている・ごく低速のときは、向きがぐるぐる回って見えるのを防ぐため更新しない
                         if (speedMps > 1.2f) {
                             heading = b
-                            if (follow && mapOrientationMode != 2) {
+                            if (follow && mapOrientationMode != 2 && !currentKenwoodNavigationActive.value) {
                                 m.mapboxMap.easeTo(
                                     CameraOptions.Builder().bearing(b)
                                         .pitch(if (mapOrientationMode == 1) 55.0 else 0.0).build(),
@@ -2811,6 +2886,8 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 turnPlace = nextTurnForKenwood?.let(::kenwoodTurnPlaceLabel),
                 turnDistance = turnDistanceForKenwood,
                 turnDistanceMeters = turnMetersForKenwood,
+                turnPoint = nextTurnForKenwood?.loc,
+                isNight = isNight,
                 turnModifier = nextTurnForKenwood?.modifier,
                 turnNextModifier = nextNextTurnForKenwood?.modifier,
                 weather = kenwoodWeather,
