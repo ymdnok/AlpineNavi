@@ -1575,7 +1575,7 @@ private fun KenwoodBigArrowIndicator(
     modifier: Modifier = Modifier
 ) {
     Canvas(modifier) {
-        val displayDistance = ((distanceMeters.coerceAtLeast(0) + 5) / 10) * 10
+        val displayDistance = ((distanceMeters.coerceIn(0, 200) + 5) / 10) * 10
         val orangeMode = distanceMeters.coerceAtLeast(0) <= 90
         val ovalLeft = size.width * 0.045f
         val ovalTop = size.height * 0.07f
