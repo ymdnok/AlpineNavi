@@ -2809,6 +2809,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 },
                 turnPlace = nextTurnForKenwood?.let(::kenwoodTurnPlaceLabel),
                 turnDistance = turnDistanceForKenwood,
+                turnPoint = nextTurnForKenwood?.loc,
                 turnDistanceMeters = turnMetersForKenwood,
                 turnModifier = nextTurnForKenwood?.modifier,
                 turnNextModifier = nextNextTurnForKenwood?.modifier,
