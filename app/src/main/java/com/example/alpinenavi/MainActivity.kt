@@ -513,6 +513,8 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     var mapBrowseMoving by remember { mutableStateOf(false) }
     var mapBrowseCenter by remember { mutableStateOf<Point?>(null) }
     var searchStartsNearby by remember { mutableStateOf(false) }
+    var searchInitialPage by remember { mutableStateOf("menu") }
+    var kenwoodMenuStartPage by remember { mutableIntStateOf(0) }
     var mapBrowseTick by remember { mutableIntStateOf(0) }
     var showBrowseSaveDialog by remember { mutableStateOf(false) }
     var browseSavePoint by remember { mutableStateOf<Point?>(null) }
@@ -2965,7 +2967,8 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     if (showMenu && kenwoodSystemActive) {
         KenwoodSystemMenu(
             navigating = route != null,
-            onClose = { showMenu = false },
+            startPage = kenwoodMenuStartPage,
+            onClose = { showMenu = false; kenwoodMenuStartPage = 0 },
             onSettings = {
                 showMenu = false
                 showSettings = true
@@ -2985,6 +2988,10 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 }
             },
             onDestinationSearch = {
+                // KENWOOD「目的地検索 > 名称」から、かな入力画面を直接開く。
+                kenwoodMenuStartPage = 2
+                searchInitialPage = "name"
+                searchStartsNearby = false
                 showMenu = false
                 showSearch = true
             },
@@ -3301,10 +3308,16 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 routeOptionsFromBrowse = false
             },
             {
-                // ヘッダーの「閉じる」でも施設用十字を含む閲覧状態を解除する。
+                // KENWOOD名称入力から戻る場合は、KENWOODの目的地検索ページへ戻す。
+                val returnToKenwoodDestination = searchInitialPage == "name" && kenwoodSystemActive
                 clearFacilityMapBrowseState()
                 showSearch = false
                 searchStartsNearby = false
+                searchInitialPage = "menu"
+                if (returnToKenwoodDestination) {
+                    kenwoodMenuStartPage = 2
+                    showMenu = true
+                }
             },
             { c -> startRouteWithOptions(c.point, c.name, keepSearchUntilRouteOptions = true) },
             { c -> clearFacilityMapBrowseState(); addVia(c.point, c.name); showSearch = false },
@@ -3319,7 +3332,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 }
             },
             { found -> nearbyPins = found },
-            if (searchStartsNearby) "nearby" else "menu",
+            if (searchStartsNearby) "nearby" else searchInitialPage,
             if (mapBrowseMode) "地図中央" else "現在地",
             { clearFacilityMapBrowseState(); showSearch = false; showSettings = true },
             onGuidanceSettings = { clearFacilityMapBrowseState(); showSearch = false; showGuidanceSettings = true },
@@ -7212,7 +7225,10 @@ private fun AlpineSearchPanel(
                             freeWordMode = freeWordMode,
                             searchReady = nameSearchReady,
                             matchCount = nameSearchMatchCount,
-                            onBack = { Sfx.play(Sfx.CLICK); goBack() },
+                            onBack = {
+                                Sfx.play(Sfx.CLICK)
+                                if (rootSearchPage == "name") onClose() else goBack()
+                            },
                             onToggleFreeWord = { freeWordMode = !freeWordMode; Sfx.play(Sfx.CLICK) },
                             onToggleInput = {
                                 val nextMode = if (inputMode == "ひらがな") "カタカナ" else "ひらがな"
