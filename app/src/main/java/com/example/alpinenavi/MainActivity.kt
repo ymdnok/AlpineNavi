@@ -1888,14 +1888,15 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 }
             })
             // 目的地候補のピンは候補画面だけに表示し、ルート選択画面では全て消す。
-            if (!useKenwoodMapUi && !showRouteOptions) {
+            if ((!useKenwoodMapUi || showFacilityList) && !showRouteOptions) {
                 // 検索リストの全件は維持し、地図上のピン描画だけ最大40件に制限する。
                 // 大量の施設検索結果を一度にMapboxへ渡してUIが詰まるのを防ぐ。
                 nearbyPins.take(40).forEach { candidate ->
                     val candidateKey = "${candidate.point.longitude()},${candidate.point.latitude()}"
                     MapPinFlag(mv, candidate.point, camTick, me,
                         selected = candidateKey == focusedNearbyPinKey,
-                        parking = candidate.featureType == "osm_parking")
+                        parking = candidate.featureType == "osm_parking",
+                        kenwoodStyle = useKenwoodMapUi)
                 }
             } else if (showRouteOptions && !mapBrowseMode && !mapBrowseMoving) {
                 // ルート選択・乗り降りIC変更後プレビューでは、表示対象ルートの終点に目的地の旗を表示する。
@@ -5857,13 +5858,18 @@ fun FlagIcon(color: Color, dp: Dp = 22.dp, number: String? = null) {
 @Composable
 fun MapPinFlag(
     mv: MapView?, p: Point, tick1: Int, tick2: Point?,
-    selected: Boolean = false, parking: Boolean = false
+    selected: Boolean = false, parking: Boolean = false, kenwoodStyle: Boolean = false
 ) {
     val m = mv ?: return
     // カメラ移動(camTick)とGPS更新(tick2)の両方で座標を再計算する。
     val sc = remember(m, p, tick1, tick2) { runCatching { m.mapboxMap.pixelForCoordinate(p) }.getOrNull() } ?: return
     val w = with(LocalDensity.current) { 30.dp.roundToPx() }
-    val pinColor = if (selected) Color(0xFFE53935) else Color(0xFF424A54)
+    val pinColor = when {
+        kenwoodStyle && selected -> Color(0xFF16D58A)
+        kenwoodStyle -> Color(0xFF657B94)
+        selected -> Color(0xFFE53935)
+        else -> Color(0xFF424A54)
+    }
     if (parking) {
         Box(
             Modifier.offset { IntOffset(sc.x.toInt() - w / 2, sc.y.toInt() - w / 2) }
