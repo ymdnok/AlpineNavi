@@ -686,10 +686,9 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     val kenwoodSystemActive = (carProjection || carHeadUnitDisplay) && effectSoundProfile == "KENWOOD"
     val useKenwoodMapUi = kenwoodSystemActive &&
         !showRouteOptions && !showSearch && !showMenu && !mapBrowseMode && !mapBrowseMoving
-    // KENWOOD名称検索の地図・ピン操作中は、端末プレビューでもALPINE側の地図ボタンを重ねない。
-    val kenwoodNameMapScreen = showKenwoodNameSearch &&
-        (kenwoodNamePage == "map" || kenwoodNamePage == "pin_actions")
-    val showAlpineMapControls = !useKenwoodMapUi && !kenwoodNameMapScreen
+    // KENWOODモード中は、名称検索・候補地図・ルート確認など全ての画面でALPINE地図コントロールを表示しない。
+    // kenwoodSystemActiveは車載/投影時だけtrueのため、スマホ通常版には影響しない。
+    val showAlpineMapControls = !kenwoodSystemActive
     var kenwoodWidgetsVisible by remember { mutableStateOf(true) }
     val kenwoodWidgetProgress by animateFloatAsState(
         targetValue = if (kenwoodWidgetsVisible) 1f else 0f,
