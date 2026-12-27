@@ -3437,9 +3437,10 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             }
         )
         }
+    }
 
-        // KENWOOD名称検索専用UI。ALPINE検索パネルとは別レイヤー・別状態で表示する。
-        if (showKenwoodNameSearch) {
+    // KENWOOD名称検索専用UI。ALPINE検索パネルとは別レイヤー・別状態で表示する。
+    if (showKenwoodNameSearch) {
             Box(Modifier.fillMaxSize().zIndex(1200f)) {
                 when (kenwoodNamePage) {
                     "input" -> KenwoodNameSearchScreen(
@@ -3696,7 +3697,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 )
             }
         }
-    }}
+    }
 
 @Composable
 private fun AlpineMainMenu(
