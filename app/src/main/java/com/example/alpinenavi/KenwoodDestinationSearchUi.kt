@@ -118,6 +118,8 @@ internal fun KenwoodNameSearchScreen(
         )
     }
     val latestKanaInput by rememberUpdatedState(onKanaInput)
+    val modifierOrder = remember { listOf("゜", "゛", "小") }
+    var modifierIndex by remember { mutableIntStateOf(0) }
     val submitKana: (String) -> Unit = { kana ->
         if (kana.isNotBlank()) {
             latestKanaInput(kana)
@@ -214,17 +216,18 @@ internal fun KenwoodNameSearchScreen(
                     Box(
                         Modifier.weight(1f).fillMaxWidth().padding(bottom = 2.dp)
                             .background(Color(0xFF263A91)).border(1.dp, Color(0xFF8096D0))
-                            .clickable { onModifier("小") }, contentAlignment = Alignment.Center
+                            .clickable {
+                                onModifier(modifierOrder[modifierIndex])
+                                modifierIndex = (modifierIndex + 1) % modifierOrder.size
+                            },
+                        contentAlignment = Alignment.Center
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("゛", color = Color(0xFFE7EDFF), fontSize = 14.sp,
-                                    modifier = Modifier.clickable { onModifier("゛") })
-                                Text("゜", color = Color(0xFFE7EDFF), fontSize = 14.sp,
-                                    modifier = Modifier.clickable { onModifier("゜") })
-                            }
-                            Text("小", color = Color.White, fontSize = 27.sp)
-                        }
+                        Text(
+                            modifierOrder[modifierIndex],
+                            color = Color.White,
+                            fontSize = 30.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                     Box(
                         Modifier.weight(1f).fillMaxWidth().padding(top = 2.dp)
