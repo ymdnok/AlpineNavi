@@ -6605,7 +6605,7 @@ private fun AlpineSearchPanel(
         }
     }
     @Composable
-    fun tile(label: String, icon: String, square: Boolean = false, tileSize: Dp? = null, action: () -> Unit) {
+    fun tile(label: String, icon: String, square: Boolean = false, tileSize: Dp? = null, clickableTile: Boolean = true, action: () -> Unit) {
         val tileEdge = when (label) {
             "住所" -> Color(0xFF42E6D2)
             "名称" -> Color(0xFFD77BFF)
@@ -6623,7 +6623,7 @@ private fun AlpineSearchPanel(
         Column(tileModifier.padding(if (carHeadUnitDisplay) 4.dp else 3.dp)
             .background(Color(0xA0182433), RoundedCornerShape(7.dp))
             .border(2.dp, tileEdge, RoundedCornerShape(7.dp))
-            .clickable(onClick = { Sfx.play(Sfx.CLICK); action() })
+            .then(if (clickableTile) Modifier.clickable(onClick = { Sfx.play(Sfx.CLICK); action() }) else Modifier)
             .padding(if (carHeadUnitDisplay) 8.dp else 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             SearchMenuIcon(label, icon)
@@ -6849,26 +6849,32 @@ private fun AlpineSearchPanel(
                                         val icon = when(label) {
                                             "住所" -> "●"; "名称" -> "あ"; "自宅" -> "⌂"; "電話番号" -> "☎"; "周辺" -> "➤"; else -> "▦"
                                         }
-                                        Box(Modifier.fillMaxWidth().height(tileSize), contentAlignment = Alignment.Center) {
-                                            tile(label, icon, square = true, tileSize = tileSize) {
-                                                when(label) {
-                                                    "住所" -> { navigateTo("address_pref"); query = ""; message = "" }
-                                                    "名称" -> {
-                                                        navigateTo("name")
-                                                        query = ""
-                                                        nameSearchReady = false
-                                                        nameSearchPreparedQuery = ""
-                                                        nameSearchMatchCount = 0
-                                                        inputMode = "ひらがな"
-                                                        freeWordMode = false
-                                                        message = ""
+                                        Box(
+                                            Modifier.fillMaxWidth().height(tileSize)
+                                                .clickable {
+                                                    Sfx.play(Sfx.CLICK)
+                                                    when (label) {
+                                                        "住所" -> { navigateTo("address_pref"); query = ""; message = "" }
+                                                        "名称" -> {
+                                                            // タイルの表示部分だけでなく、セル全体をタップ対象にする。
+                                                            navigateTo("name")
+                                                            query = ""
+                                                            nameSearchReady = false
+                                                            nameSearchPreparedQuery = ""
+                                                            nameSearchMatchCount = 0
+                                                            inputMode = "ひらがな"
+                                                            freeWordMode = false
+                                                            message = ""
+                                                        }
+                                                        "自宅" -> onHome()
+                                                        "電話番号" -> { navigateTo("phone"); query = ""; message = "" }
+                                                        "周辺" -> { navigateTo("nearby"); message = "" }
+                                                        else -> message = "開発中です"
                                                     }
-                                                    "自宅" -> onHome()
-                                                    "電話番号" -> { navigateTo("phone"); query = ""; message = "" }
-                                                    "周辺" -> { navigateTo("nearby"); message = "" }
-                                                    else -> message = "開発中です"
-                                                }
-                                            }
+                                                },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            tile(label, icon, square = true, tileSize = tileSize, clickableTile = false) {}
                                         }
                                     }
                                 }
