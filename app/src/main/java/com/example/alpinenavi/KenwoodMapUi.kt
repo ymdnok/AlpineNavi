@@ -1506,7 +1506,7 @@ private fun KenwoodBigArrowPanel(
         val cardWidth = (panelWidth - 16.dp).coerceAtLeast(0.dp)
         // 参照カードの幅:高さ比を保ったまま左ウィジェット幅に合わせて縮小。
         val cardHeight = cardWidth * 0.61f
-        val displayDistance = ((distanceMeters.coerceIn(0, 200) + 5) / 10) * 10
+        val displayDistance = ((distanceMeters.coerceAtLeast(0) + 5) / 10) * 10
         val orangeMode = distanceMeters.coerceAtLeast(0) <= 90
         Box(
             Modifier.align(Alignment.TopStart)
