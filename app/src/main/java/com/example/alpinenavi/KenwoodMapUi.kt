@@ -200,7 +200,8 @@ fun KenwoodMapDashboard(
     musicRatio: Float,
     onMusicRatioChange: (Float) -> Unit,
     onZoomOut: () -> Unit,
-    onZoomIn: () -> Unit
+    onZoomIn: () -> Unit,
+    searchMapMode: Boolean = false
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val leftWidth = maxWidth * 0.445f
@@ -215,92 +216,94 @@ fun KenwoodMapDashboard(
             bottomBarHeight.toPx() + handleHeight.toPx()
         }).coerceAtLeast(1f)
 
-        // 左ウィジェット表示中は、左側タッチをCompose側で受け止めMapViewへ通さない。
-        // Final passで未処理イベントだけを消費するため、子のボタンや上下ドラッグはそのまま動作する。
-        Box(
-            Modifier.align(Alignment.TopStart).width(leftWidth).fillMaxHeight()
-                .pointerInput(widgetVisibility) {
-                    if (widgetVisibility > 0.04f) {
-                        awaitEachGesture {
-                            awaitFirstDown(requireUnconsumed = false)
-                            do {
-                                val event = awaitPointerEvent(PointerEventPass.Final)
-                                event.changes.forEach { change ->
-                                    if (!change.isConsumed) change.consume()
-                                }
-                            } while (event.changes.any { it.pressed })
+        if (!searchMapMode) {
+            // 左ウィジェット表示中は、左側タッチをCompose側で受け止めMapViewへ通さない。
+            // Final passで未処理イベントだけを消費するため、子のボタンや上下ドラッグはそのまま動作する。
+            Box(
+                Modifier.align(Alignment.TopStart).width(leftWidth).fillMaxHeight()
+                    .pointerInput(widgetVisibility) {
+                        if (widgetVisibility > 0.04f) {
+                            awaitEachGesture {
+                                awaitFirstDown(requireUnconsumed = false)
+                                do {
+                                    val event = awaitPointerEvent(PointerEventPass.Final)
+                                    event.changes.forEach { change ->
+                                        if (!change.isConsumed) change.consume()
+                                    }
+                                } while (event.changes.any { it.pressed })
+                            }
                         }
                     }
-                }
-        ) {
-            Column(
-                Modifier.fillMaxSize()
-                    .graphicsLayer {
-                        translationX = -size.width * (1f - widgetVisibility.coerceIn(0f, 1f))
-                    }
-                    .padding(bottom = bottomBarHeight)
             ) {
-                Box(Modifier.weight(1f - ratio).fillMaxWidth()) {
-                // 上段ウィジェットは目的地未設定でも常時表示。ETA/天気のみ案内中に表示する。
-                KenwoodTripWeatherWidget(
-                    route = route,
-                    arrivedVia = arrivedVia,
-                    progressMeters = progressMeters,
-                    now = now,
-                    currentSpeedKmh = currentSpeedKmh,
-                    speedLimitText = speedLimitText,
-                    currentPosition = currentPosition,
-                    headingDegrees = headingDegrees,
-                    cameraBearing = cameraBearing,
-                    weather = weather,
-                    roadWarnings = roadWarnings,
-                    isNight = isNight
-                )
-            }
-                Box(
-                    Modifier.fillMaxWidth().height(handleHeight)
-                        .background(Color(0xA90B1822))
-                        .pointerInput(contentHeightPx) {
-                            var startRatio = latestRatio.value
-                            var totalDragPx = 0f
-                            detectVerticalDragGestures(
-                                onDragStart = {
-                                    startRatio = latestRatio.value
-                                    totalDragPx = 0f
-                                },
-                                onVerticalDrag = { change, dragAmount ->
-                                    change.consume()
-                                    totalDragPx += dragAmount
-                                    val nextRatio = (startRatio - totalDragPx / contentHeightPx)
-                                        .coerceIn(0.25f, 0.72f)
-                                    latestRatioChange.value(nextRatio)
-                                },
-                                onDragEnd = { totalDragPx = 0f },
-                                onDragCancel = { totalDragPx = 0f }
-                            )
-                        },
-                    contentAlignment = Alignment.Center
+                Column(
+                    Modifier.fillMaxSize()
+                        .graphicsLayer {
+                            translationX = -size.width * (1f - widgetVisibility.coerceIn(0f, 1f))
+                        }
+                        .padding(bottom = bottomBarHeight)
                 ) {
-                    Box(
-                        Modifier.width(56.dp).height(4.dp)
-                            .background(Color(0xFFB5CAD8), RoundedCornerShape(50))
+                    Box(Modifier.weight(1f - ratio).fillMaxWidth()) {
+                    // 上段ウィジェットは目的地未設定でも常時表示。ETA/天気のみ案内中に表示する。
+                    KenwoodTripWeatherWidget(
+                        route = route,
+                        arrivedVia = arrivedVia,
+                        progressMeters = progressMeters,
+                        now = now,
+                        currentSpeedKmh = currentSpeedKmh,
+                        speedLimitText = speedLimitText,
+                        currentPosition = currentPosition,
+                        headingDegrees = headingDegrees,
+                        cameraBearing = cameraBearing,
+                        weather = weather,
+                        roadWarnings = roadWarnings,
+                        isNight = isNight
                     )
                 }
-                Box(Modifier.weight(ratio).fillMaxWidth()) {
-                    KenwoodMusicWidget(
-                        title = musicTitle,
-                        album = musicAlbum,
-                        artist = musicArtist,
-                        artwork = musicArtwork,
-                        playing = musicPlaying,
-                        spectrum = spectrum
-                    )
+                    Box(
+                        Modifier.fillMaxWidth().height(handleHeight)
+                            .background(Color(0xA90B1822))
+                            .pointerInput(contentHeightPx) {
+                                var startRatio = latestRatio.value
+                                var totalDragPx = 0f
+                                detectVerticalDragGestures(
+                                    onDragStart = {
+                                        startRatio = latestRatio.value
+                                        totalDragPx = 0f
+                                    },
+                                    onVerticalDrag = { change, dragAmount ->
+                                        change.consume()
+                                        totalDragPx += dragAmount
+                                        val nextRatio = (startRatio - totalDragPx / contentHeightPx)
+                                            .coerceIn(0.25f, 0.72f)
+                                        latestRatioChange.value(nextRatio)
+                                    },
+                                    onDragEnd = { totalDragPx = 0f },
+                                    onDragCancel = { totalDragPx = 0f }
+                                )
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            Modifier.width(56.dp).height(4.dp)
+                                .background(Color(0xFFB5CAD8), RoundedCornerShape(50))
+                        )
+                    }
+                    Box(Modifier.weight(ratio).fillMaxWidth()) {
+                        KenwoodMusicWidget(
+                            title = musicTitle,
+                            album = musicAlbum,
+                            artist = musicArtist,
+                            artwork = musicArtwork,
+                            playing = musicPlaying,
+                            spectrum = spectrum
+                        )
+                    }
                 }
             }
-        }
-
+    
+            }
         // 表示中はウィジェット右端から左スワイプで閉じ、閉じている時は左端から右スワイプで戻す。
-        if (widgetVisibility > 0.96f) {
+        if (!searchMapMode && widgetVisibility > 0.96f) {
             Box(
                 Modifier.align(Alignment.TopStart).offset(x = leftWidth - 20.dp)
                     .width(28.dp).fillMaxHeight().background(Color.Transparent)
@@ -319,7 +322,7 @@ fun KenwoodMapDashboard(
                         )
                     }
             )
-        } else if (widgetVisibility < 0.04f) {
+        } else if (!searchMapMode && widgetVisibility < 0.04f) {
             Box(
                 Modifier.align(Alignment.TopStart).width(32.dp).fillMaxHeight()
                     .background(Color.Transparent)
@@ -340,7 +343,7 @@ fun KenwoodMapDashboard(
             )
         }
 
-        if (route != null && !turnDistance.isNullOrBlank() && turnDistanceMeters > 350) {
+        if (!searchMapMode && route != null && !turnDistance.isNullOrBlank()) {
             // 350mを切るまでは既存の小型案内を残し、大型矢印の開始時に置き換える。
             Row(
                 Modifier.align(Alignment.TopEnd).fillMaxWidth(0.455f).height(88.dp),
@@ -371,7 +374,7 @@ fun KenwoodMapDashboard(
             }
         }
 
-        KenwoodRightControls(
+        if (!searchMapMode) KenwoodRightControls(
             bearing = cameraBearing,
             scaleMeters = scaleMeters,
             onCompassClick = onCompassClick,
@@ -389,7 +392,7 @@ fun KenwoodMapDashboard(
 
         // 200m未満では既存の右側MapViewを拡大せず、左側に専用MapViewを新設する。
         // 50m以上は矢印の下側に地図を先行表示し、50m未満で左側地図を全面展開する。
-        if (route != null && turnDistanceMeters in 0..199) {
+        if (!searchMapMode && route != null && turnDistanceMeters in 0..199) {
             val expandedMapTop = maxHeight * 0.145f
             val leftWidgetWidth = maxWidth * 0.445f
             val arrowCardHeight = (leftWidgetWidth - 16.dp).coerceAtLeast(0.dp) * 0.61f
@@ -418,7 +421,7 @@ fun KenwoodMapDashboard(
             )
         }
         // 大型矢印は左ウィジェットの上に重ねる。右側地図の中央へ移動させない。
-        if (route != null && turnDistanceMeters in 50..350) {
+        if (!searchMapMode && route != null && turnDistanceMeters in 50..350) {
             KenwoodBigArrowPanel(
                 distanceMeters = turnDistanceMeters,
                 modifierCode = turnModifier,
