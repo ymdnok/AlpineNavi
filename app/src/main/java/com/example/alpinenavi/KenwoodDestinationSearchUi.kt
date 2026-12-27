@@ -405,7 +405,8 @@ internal fun KenwoodCandidateMapOverlay(
     Box(Modifier.fillMaxSize()) {
         KenwoodSearchActionButton("↶ 戻る",
             Modifier.align(Alignment.TopEnd).padding(12.dp).width(150.dp), active = true, onClick = onBack)
-        Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+        Row(Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 48.dp),
             verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             KenwoodSearchActionButton("リスト", Modifier.width(92.dp), onClick = onList)
             Spacer(Modifier.weight(1f))
@@ -413,7 +414,7 @@ internal fun KenwoodCandidateMapOverlay(
             KenwoodSearchActionButton("次へ ▶", Modifier.width(100.dp), onClick = onNext)
             KenwoodSearchActionButton("📍 このピンを選択", Modifier.width(190.dp), active = true, onClick = onSelectPin)
         }
-        Row(Modifier.align(Alignment.BottomStart).padding(start = 15.dp, bottom = 66.dp)
+        Row(Modifier.align(Alignment.BottomStart).padding(start = 15.dp, bottom = 96.dp)
             .background(Color(0xBB0D1A38), RoundedCornerShape(3.dp)).padding(horizontal = 9.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Text("↖", color = Color(0xFF48F5D3), fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -438,10 +439,10 @@ internal fun KenwoodPinActionsOverlay(
         KenwoodSearchActionButton("🏁 目的地",
             Modifier.align(Alignment.TopEnd).padding(12.dp).width(170.dp), active = true, onClick = onDestination)
         KenwoodSearchActionButton("切替",
-            Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 10.dp).width(100.dp),
+            Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 48.dp).width(100.dp),
             onClick = onNearby)
         Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-            .padding(start = 125.dp, end = 12.dp, bottom = 10.dp),
+            .padding(start = 125.dp, end = 12.dp, bottom = 48.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
             KenwoodSearchActionButton("詳細", Modifier.weight(1f), onClick = onDetails)
             KenwoodSearchActionButton("登録", Modifier.weight(1f), onClick = onRegister)
@@ -449,7 +450,7 @@ internal fun KenwoodPinActionsOverlay(
             KenwoodSearchActionButton("渋滞", Modifier.weight(1f), onClick = onTraffic)
             KenwoodSearchActionButton("閉じる", Modifier.weight(1f), onClick = onClose)
         }
-        Row(Modifier.align(Alignment.BottomStart).padding(start = 136.dp, bottom = 62.dp)
+        Row(Modifier.align(Alignment.BottomStart).padding(start = 136.dp, bottom = 96.dp)
             .background(Color(0xBB0D1A38), RoundedCornerShape(3.dp)).padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Text(if (distance >= 1000) "↖  %.1fkm".format(distance / 1000.0)
