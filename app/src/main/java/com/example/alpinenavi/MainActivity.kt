@@ -689,6 +689,9 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     // KENWOODモード中は、名称検索・候補地図・ルート確認など全ての画面でALPINE地図コントロールを表示しない。
     // kenwoodSystemActiveは車載/投影時だけtrueのため、スマホ通常版には影響しない。
     val showAlpineMapControls = !kenwoodSystemActive
+    // 名称検索から候補地図/ピン操作へ進んだ間は、通常のKENWOOD画面UIを隠す。
+    val kenwoodDestinationMapMode = kenwoodSystemActive && showKenwoodNameSearch &&
+        (kenwoodNamePage == "map" || kenwoodNamePage == "pin_actions")
     var kenwoodWidgetsVisible by remember { mutableStateOf(true) }
     val kenwoodWidgetProgress by animateFloatAsState(
         targetValue = if (kenwoodWidgetsVisible) 1f else 0f,
@@ -2804,6 +2807,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 kenwoodWeather = weatherPointForKenwood?.let { loadKenwoodWeatherForecast(it) }
             }
             KenwoodMapDashboard(
+                searchMapMode = kenwoodDestinationMapMode,
                 route = route,
                 arrivedVia = arrivedVia,
                 progressMeters = myAlong,
