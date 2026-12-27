@@ -74,9 +74,10 @@ fun KenwoodSystemMenu(
     onRoute: () -> Unit,
     onDestinationSearch: () -> Unit,
     onGuidanceSettings: () -> Unit,
-    onAudioSection: (String) -> Unit
+    onAudioSection: (String) -> Unit,
+    startPage: Int = 0
 ) {
-    var page by remember { mutableIntStateOf(0) }
+    var page by remember(startPage) { mutableIntStateOf(startPage.coerceIn(0, 2)) }
     var fadeTarget by remember { mutableFloatStateOf(0f) }
     val context = LocalContext.current
     val fade by animateFloatAsState(fadeTarget, animationSpec = tween(420), label = "kenwoodMenuFade")
@@ -297,8 +298,12 @@ fun KenwoodSystemMenu(
                                 onWireless = { onAudioSection("MIRROR") }
                             )
                             else -> KenwoodDestinationMenuPage(
-                                onSearch = {
-                                    Toast.makeText(context, "目的地検索の内容は後ほど実装します", Toast.LENGTH_SHORT).show()
+                                onSearch = { destination ->
+                                    if (destination == "name") {
+                                        onDestinationSearch()
+                                    } else {
+                                        Toast.makeText(context, "この検索項目は順次対応します", Toast.LENGTH_SHORT).show()
+                                    }
                                 }
                             )
                         }
@@ -646,26 +651,26 @@ private fun KenwoodSourceIcon(type: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun KenwoodDestinationMenuPage(onSearch: () -> Unit) {
+private fun KenwoodDestinationMenuPage(onSearch: (String) -> Unit) {
     Column(Modifier.fillMaxSize().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("目的地検索", color = KenwoodMenuText, fontSize = 24.sp, fontWeight = FontWeight.Medium)
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Column(Modifier.weight(0.62f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    KenwoodDestinationTile("名称", "name", Modifier.weight(1f).fillMaxHeight(), onSearch)
-                    KenwoodDestinationTile("ジャンル", "genre", Modifier.weight(1f).fillMaxHeight(), onSearch)
-                    KenwoodDestinationTile("住所", "address", Modifier.weight(1f).fillMaxHeight(), onSearch)
+                    KenwoodDestinationTile("名称", "name", Modifier.weight(1f).fillMaxHeight()) { onSearch("name") }
+                    KenwoodDestinationTile("ジャンル", "genre", Modifier.weight(1f).fillMaxHeight()) { onSearch("genre") }
+                    KenwoodDestinationTile("住所", "address", Modifier.weight(1f).fillMaxHeight()) { onSearch("address") }
                 }
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    KenwoodDestinationTile("電話番号", "phone", Modifier.weight(1f).fillMaxHeight(), onSearch)
-                    KenwoodDestinationTile("履歴", "history", Modifier.weight(1f).fillMaxHeight(), onSearch)
-                    KenwoodDestinationTile("登録地点", "saved", Modifier.weight(1f).fillMaxHeight(), onSearch)
+                    KenwoodDestinationTile("電話番号", "phone", Modifier.weight(1f).fillMaxHeight()) { onSearch("phone") }
+                    KenwoodDestinationTile("履歴", "history", Modifier.weight(1f).fillMaxHeight()) { onSearch("history") }
+                    KenwoodDestinationTile("登録地点", "saved", Modifier.weight(1f).fillMaxHeight()) { onSearch("saved") }
                 }
             }
             Column(Modifier.weight(0.38f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                KenwoodDestinationSideTile("スポットブラウザ", "pin", Modifier.weight(1f).fillMaxWidth(), onSearch)
-                KenwoodDestinationSideTile("おでかけプラン", "bag", Modifier.weight(1f).fillMaxWidth(), onSearch)
-                KenwoodDestinationSideTile("目的地履歴", "history", Modifier.weight(1f).fillMaxWidth(), onSearch)
+                KenwoodDestinationSideTile("スポットブラウザ", "pin", Modifier.weight(1f).fillMaxWidth()) { onSearch("spot") }
+                KenwoodDestinationSideTile("おでかけプラン", "bag", Modifier.weight(1f).fillMaxWidth()) { onSearch("plan") }
+                KenwoodDestinationSideTile("目的地履歴", "history", Modifier.weight(1f).fillMaxWidth()) { onSearch("destination_history") }
             }
         }
     }
