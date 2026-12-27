@@ -39,28 +39,63 @@ private data class KenwoodFlickKanaKey(
 
 @Composable
 private fun KenwoodFlickKanaCell(
-    key: KenwoodFlickKanaKey, active: Boolean, activeKana: String, modifier: Modifier = Modifier
+    key: KenwoodFlickKanaKey,
+    modifier: Modifier = Modifier,
+    onInput: (String) -> Unit
 ) {
-    val scale by animateFloatAsState(if (active) 0.975f else 1f, tween(75), label = "kenwood-flick-scale")
+    var pressed by remember { mutableStateOf(false) }
+    var activeKana by remember { mutableStateOf(key.center) }
+    val latestInput by rememberUpdatedState(onInput)
+    val scale by animateFloatAsState(if (pressed) 0.975f else 1f, tween(75), label = "kenwood-flick-scale")
     Box(
         modifier.graphicsLayer { scaleX = scale; scaleY = scale }
-            .background(if (active) Color(0xFF00D68B) else Color(0xB82B4A9B))
-            .border(1.dp, if (active) Color(0xFF9BFFE0) else Color(0xFF829DD4), RoundedCornerShape(1.dp))
+            .pointerInput(key) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    pressed = true
+                    activeKana = key.center
+                    var dragged = false
+                    var selected = key.center
+                    do {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull() ?: break
+                        val delta = change.position - down.position
+                        if (delta.getDistance() > viewConfiguration.touchSlop) dragged = true
+                        if (dragged) {
+                            selected = when {
+                                abs(delta.x) > abs(delta.y) && delta.x < -size.width * 0.20f -> key.left
+                                abs(delta.x) > abs(delta.y) && delta.x > size.width * 0.20f -> key.right
+                                delta.y < -size.height * 0.20f -> key.top
+                                delta.y > size.height * 0.20f -> key.bottom
+                                else -> key.center
+                            }.ifBlank { key.center }
+                            activeKana = selected
+                            if (change.pressed) change.consume()
+                        }
+                    } while (event.changes.any { it.pressed })
+                    pressed = false
+                    if (dragged && selected.isNotBlank()) latestInput(selected)
+                }
+            }
+            .clickable {
+                if (key.center.isNotBlank()) latestInput(key.center)
+            }
+            .background(if (pressed) Color(0xFF00D68B) else Color(0xB82B4A9B))
+            .border(1.dp, if (pressed) Color(0xFF9BFFE0) else Color(0xFF829DD4), RoundedCornerShape(1.dp)),
     ) {
         if (key.top.isNotBlank()) Text(key.top, Modifier.align(Alignment.TopCenter).padding(top = 2.dp),
-            color = if (active && activeKana == key.top) Color.White else Color(0xFFF0F4FF), fontSize = 13.sp)
+            color = if (pressed && activeKana == key.top) Color.White else Color(0xFFF0F4FF), fontSize = 13.sp)
         if (key.left.isNotBlank()) Text(key.left, Modifier.align(Alignment.CenterStart).padding(start = 3.dp),
-            color = if (active && activeKana == key.left) Color.White else Color(0xFFF0F4FF), fontSize = 13.sp)
+            color = if (pressed && activeKana == key.left) Color.White else Color(0xFFF0F4FF), fontSize = 13.sp)
         if (key.right.isNotBlank()) Text(key.right, Modifier.align(Alignment.CenterEnd).padding(end = 3.dp),
-            color = if (active && activeKana == key.right) Color.White else Color(0xFFF0F4FF), fontSize = 13.sp)
+            color = if (pressed && activeKana == key.right) Color.White else Color(0xFFF0F4FF), fontSize = 13.sp)
         if (key.bottom.isNotBlank()) Text(key.bottom, Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp),
-            color = if (active && activeKana == key.bottom) Color.White else Color(0xFFF0F4FF), fontSize = 13.sp)
+            color = if (pressed && activeKana == key.bottom) Color.White else Color(0xFFF0F4FF), fontSize = 13.sp)
         Text(key.center, Modifier.align(Alignment.Center),
-            color = if (active && activeKana == key.center) Color.White else Color(0xFF40E7E6),
+            color = if (pressed && activeKana == key.center) Color.White else Color(0xFF40E7E6),
             fontSize = 27.sp, fontWeight = FontWeight.Bold)
     }
 }
-
 @Composable
 internal fun KenwoodNameSearchScreen(
     query: String, inputMode: String, freeWordMode: Boolean, searchReady: Boolean, matchCount: Int,
@@ -82,9 +117,13 @@ internal fun KenwoodNameSearchScreen(
             KenwoodFlickKanaKey("わ", "ん", "を", "ー", "")
         )
     }
-    var activeIndex by remember { mutableIntStateOf(-1) }
-    var activeKana by remember { mutableStateOf("") }
     val latestKanaInput by rememberUpdatedState(onKanaInput)
+    val submitKana: (String) -> Unit = { kana ->
+        if (kana.isNotBlank()) {
+            latestKanaInput(kana)
+            Sfx.play(Sfx.CLICK)
+        }
+    }
     BoxWithConstraints(
         Modifier.fillMaxSize().background(Brush.horizontalGradient(
             listOf(Color(0xFF272B91), Color(0xFF263AA5), Color(0xFF1851C4))))
@@ -147,66 +186,26 @@ internal fun KenwoodNameSearchScreen(
             }
             Row(Modifier.fillMaxWidth().weight(1f).padding(top = 3.dp)) {
                 BoxWithConstraints(Modifier.weight(0.69f).fillMaxHeight().padding(end = 2.dp)) {
-                    val gridModifier = Modifier.fillMaxSize().pointerInput(inputMode, keys) {
-                        fun resolve(position: Offset): Pair<Int, String>? {
-                            val cellWidth = size.width / 3f
-                            val cellHeight = size.height / 4f
-                            if (cellWidth <= 0f || cellHeight <= 0f || position.x < 0f ||
-                                position.y < 0f || position.x >= size.width || position.y >= size.height) return null
-                            val column = (position.x / cellWidth).toInt().coerceIn(0, 2)
-                            val row = (position.y / cellHeight).toInt().coerceIn(0, 3)
-                            val index = when {
-                                row < 3 -> row * 3 + column
-                                row == 3 && column == 1 -> 9
-                                else -> -1
-                            }
-                            val key = keys.getOrNull(index) ?: return null
-                            val centerX = (column + 0.5f) * cellWidth
-                            val centerY = (row + 0.5f) * cellHeight
-                            val dx = (position.x - centerX) / cellWidth
-                            val dy = (position.y - centerY) / cellHeight
-                            val kana = when {
-                                abs(dx) > abs(dy) && dx < -0.20f -> key.left
-                                abs(dx) > abs(dy) && dx > 0.20f -> key.right
-                                dy < -0.20f -> key.top
-                                dy > 0.20f -> key.bottom
-                                else -> key.center
-                            }
-                            return if (kana.isBlank()) null else index to kana
-                        }
-                        awaitEachGesture {
-                            val down = awaitFirstDown(requireUnconsumed = false)
-                            var selection = resolve(down.position)
-                            activeIndex = selection?.first ?: -1
-                            activeKana = selection?.second.orEmpty()
-                            down.consume()
-                            do {
-                                val event = awaitPointerEvent()
-                                val change = event.changes.firstOrNull() ?: break
-                                selection = resolve(change.position)
-                                activeIndex = selection?.first ?: -1
-                                activeKana = selection?.second.orEmpty()
-                                if (change.pressed) change.consume()
-                            } while (event.changes.any { it.pressed })
-                            selection?.second?.let { latestKanaInput(it); Sfx.play(Sfx.CLICK) }
-                            activeIndex = -1
-                            activeKana = ""
-                        }
-                    }
-                    Column(gridModifier) {
+                    Column(Modifier.fillMaxSize()) {
                         for (row in 0..2) {
                             Row(Modifier.weight(1f).fillMaxWidth()) {
                                 for (column in 0..2) {
                                     val index = row * 3 + column
-                                    KenwoodFlickKanaCell(keys[index], activeIndex == index, activeKana,
-                                        Modifier.weight(1f).fillMaxHeight().padding(1.dp))
+                                    KenwoodFlickKanaCell(
+                                        key = keys[index],
+                                        modifier = Modifier.weight(1f).fillMaxHeight().padding(1.dp),
+                                        onInput = submitKana
+                                    )
                                 }
                             }
                         }
                         Row(Modifier.weight(1f).fillMaxWidth()) {
                             Spacer(Modifier.weight(1f))
-                            KenwoodFlickKanaCell(keys[9], activeIndex == 9, activeKana,
-                                Modifier.weight(1f).fillMaxHeight().padding(1.dp))
+                            KenwoodFlickKanaCell(
+                                key = keys[9],
+                                modifier = Modifier.weight(1f).fillMaxHeight().padding(1.dp),
+                                onInput = submitKana
+                            )
                             Spacer(Modifier.weight(1f))
                         }
                     }
