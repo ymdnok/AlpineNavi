@@ -95,7 +95,6 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.atan2
-import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.roundToInt
@@ -1601,12 +1600,12 @@ private fun KenwoodBigArrowIndicator(
         )
 
         // 動画の分割ゲージをカードの外周近くまで広げ、線幅分の余白を残して欠けを防ぐ。
-        val segmentCount = 14
+        // 200mを10m刻みの20区画に分け、表示距離とゲージの変化量を一致させる。
+        val displayDistance = ((distanceMeters.coerceIn(0, 200) + 5) / 10) * 10
+        val segmentCount = 20
         val sweepTotal = 280f
         val segmentStep = sweepTotal / segmentCount
-        val litSegments = ceil(
-            (distanceMeters.coerceIn(0, 200) / 200f * segmentCount).toDouble()
-        ).toInt().coerceIn(0, segmentCount)
+        val litSegments = (displayDistance / 10).coerceIn(0, segmentCount)
         val segmentStroke = minOf(size.height * 0.12f, size.width * 0.034f).coerceAtLeast(3.dp.toPx())
         val gaugeInset = segmentStroke * 0.55f + 0.5.dp.toPx()
         val gaugeTopLeft = Offset(gaugeInset, gaugeInset)
