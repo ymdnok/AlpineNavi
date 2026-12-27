@@ -40,6 +40,7 @@ import android.webkit.PermissionRequest
 import android.view.ViewGroup
 import android.util.Log
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -513,8 +514,22 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     var mapBrowseMoving by remember { mutableStateOf(false) }
     var mapBrowseCenter by remember { mutableStateOf<Point?>(null) }
     var searchStartsNearby by remember { mutableStateOf(false) }
-    var searchInitialPage by remember { mutableStateOf("menu") }
     var kenwoodMenuStartPage by remember { mutableIntStateOf(0) }
+    // KENWOOD名称検索はALPINE検索パネルと独立した画面状態で管理する。
+    var showKenwoodNameSearch by remember { mutableStateOf(false) }
+    var kenwoodNamePage by remember { mutableStateOf("input") }
+    var kenwoodNameQuery by remember { mutableStateOf("") }
+    var kenwoodNameInputMode by remember { mutableStateOf("ひらがな") }
+    var kenwoodNameFreeWordMode by remember { mutableStateOf(false) }
+    var kenwoodNameSearchReady by remember { mutableStateOf(false) }
+    var kenwoodNameBusy by remember { mutableStateOf(false) }
+    var kenwoodNameMatchCount by remember { mutableIntStateOf(0) }
+    var kenwoodNameResults by remember { mutableStateOf<List<DestinationCandidate>>(emptyList()) }
+    var kenwoodNameSelected by remember { mutableStateOf<DestinationCandidate?>(null) }
+    var kenwoodNameSelectedIndex by remember { mutableIntStateOf(0) }
+    var kenwoodNameOrigin by remember { mutableStateOf<Point?>(null) }
+    var kenwoodNameShowDetails by remember { mutableStateOf(false) }
+    var kenwoodNameShowNearbyChooser by remember { mutableStateOf(false) }
     var mapBrowseTick by remember { mutableIntStateOf(0) }
     var showBrowseSaveDialog by remember { mutableStateOf(false) }
     var browseSavePoint by remember { mutableStateOf<Point?>(null) }
@@ -580,6 +595,18 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     var selectedEntryIc by remember { mutableStateOf<HighwayFacility?>(null) }
     var selectedExitIc by remember { mutableStateOf<HighwayFacility?>(null) }
     var showMenu by remember { mutableStateOf(false) }
+    BackHandler(enabled = showKenwoodNameSearch) {
+        when (kenwoodNamePage) {
+            "pin_actions" -> kenwoodNamePage = "map"
+            "map" -> kenwoodNamePage = "results"
+            "results" -> kenwoodNamePage = "input"
+            else -> {
+                showKenwoodNameSearch = false
+                kenwoodMenuStartPage = 2
+                showMenu = true
+            }
+        }
+    }
     var showRouteOptions by remember { mutableStateOf(false) }
     var icRoutePreview by remember { mutableStateOf(false) }
     var routeOptionsLoading by remember { mutableStateOf(false) }
@@ -1890,7 +1917,9 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 }
             })
             // 目的地候補のピンは候補画面だけに表示し、ルート選択画面では全て消す。
-            if ((!useKenwoodMapUi || showFacilityList) && !showRouteOptions) {
+            if ((!useKenwoodMapUi || showFacilityList ||
+                    (showKenwoodNameSearch && (kenwoodNamePage == "map" || kenwoodNamePage == "pin_actions"))) &&
+                !showRouteOptions) {
                 // 検索リストの全件は維持し、地図上のピン描画だけ最大40件に制限する。
                 // 大量の施設検索結果を一度にMapboxへ渡してUIが詰まるのを防ぐ。
                 nearbyPins.take(40).forEach { candidate ->
@@ -2988,12 +3017,24 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 }
             },
             onDestinationSearch = {
-                // KENWOOD「目的地検索 > 名称」から、かな入力画面を直接開く。
-                kenwoodMenuStartPage = 2
-                searchInitialPage = "name"
-                searchStartsNearby = false
+                // KENWOOD専用名称検索画面へ直接遷移。ALPINE検索パネルは開かない。
                 showMenu = false
-                showSearch = true
+                showSearch = false
+                showKenwoodNameSearch = true
+                kenwoodNamePage = "input"
+                kenwoodNameQuery = ""
+                kenwoodNameInputMode = "ひらがな"
+                kenwoodNameFreeWordMode = false
+                kenwoodNameSearchReady = false
+                kenwoodNameBusy = false
+                kenwoodNameMatchCount = 0
+                kenwoodNameResults = emptyList()
+                kenwoodNameSelected = null
+                kenwoodNameSelectedIndex = 0
+                kenwoodNameOrigin = me
+                nearbyPins = emptyList()
+                focusedNearbyPinKey = null
+                kenwoodMenuStartPage = 2
             },
             onGuidanceSettings = {
                 showMenu = false
@@ -3308,16 +3349,10 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 routeOptionsFromBrowse = false
             },
             {
-                // KENWOOD名称入力から戻る場合は、KENWOODの目的地検索ページへ戻す。
-                val returnToKenwoodDestination = searchInitialPage == "name" && kenwoodSystemActive
+                // ALPINE検索パネルを閉じる処理。KENWOOD名称検索は別画面で扱う。
                 clearFacilityMapBrowseState()
                 showSearch = false
                 searchStartsNearby = false
-                searchInitialPage = "menu"
-                if (returnToKenwoodDestination) {
-                    kenwoodMenuStartPage = 2
-                    showMenu = true
-                }
             },
             { c -> startRouteWithOptions(c.point, c.name, keepSearchUntilRouteOptions = true) },
             { c -> clearFacilityMapBrowseState(); addVia(c.point, c.name); showSearch = false },
@@ -3332,7 +3367,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 }
             },
             { found -> nearbyPins = found },
-            if (searchStartsNearby) "nearby" else searchInitialPage,
+            if (searchStartsNearby) "nearby" else "menu",
             if (mapBrowseMode) "地図中央" else "現在地",
             { clearFacilityMapBrowseState(); showSearch = false; showSettings = true },
             onGuidanceSettings = { clearFacilityMapBrowseState(); showSearch = false; showGuidanceSettings = true },
@@ -3401,6 +3436,265 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 camTick++
             }
         )
+        }
+
+        // KENWOOD名称検索専用UI。ALPINE検索パネルとは別レイヤー・別状態で表示する。
+        if (showKenwoodNameSearch) {
+            Box(Modifier.fillMaxSize().zIndex(1200f)) {
+                when (kenwoodNamePage) {
+                    "input" -> KenwoodNameSearchScreen(
+                        query = kenwoodNameQuery,
+                        inputMode = kenwoodNameInputMode,
+                        freeWordMode = kenwoodNameFreeWordMode,
+                        searchReady = kenwoodNameSearchReady && !kenwoodNameBusy,
+                        matchCount = kenwoodNameMatchCount,
+                        onBack = {
+                            Sfx.play(Sfx.CLICK)
+                            showKenwoodNameSearch = false
+                            kenwoodMenuStartPage = 2
+                            showMenu = true
+                        },
+                        onToggleFreeWord = {
+                            kenwoodNameFreeWordMode = !kenwoodNameFreeWordMode
+                            Sfx.play(Sfx.CLICK)
+                        },
+                        onToggleInput = {
+                            val nextMode = if (kenwoodNameInputMode == "ひらがな") "カタカナ" else "ひらがな"
+                            val converter = android.icu.text.Transliterator.getInstance(
+                                if (nextMode == "カタカナ") "Hiragana-Katakana" else "Katakana-Hiragana"
+                            )
+                            kenwoodNameQuery = converter.transliterate(kenwoodNameQuery)
+                            kenwoodNameInputMode = nextMode
+                            kenwoodNameSearchReady = false
+                            Sfx.play(Sfx.CLICK)
+                        },
+                        onKanaInput = { kana ->
+                            val value = if (kenwoodNameInputMode == "カタカナ") {
+                                android.icu.text.Transliterator.getInstance("Hiragana-Katakana").transliterate(kana)
+                            } else kana
+                            kenwoodNameQuery += value
+                            kenwoodNameSearchReady = false
+                        },
+                        onBackspace = {
+                            kenwoodNameQuery = kenwoodNameQuery.dropLast(1)
+                            kenwoodNameSearchReady = false
+                            Sfx.play(Sfx.CLICK)
+                        },
+                        onModifier = { modifier ->
+                            val asHiragana = if (kenwoodNameInputMode == "カタカナ") {
+                                android.icu.text.Transliterator.getInstance("Katakana-Hiragana").transliterate(kenwoodNameQuery)
+                            } else kenwoodNameQuery
+                            val adjusted = applyKanaModifier(asHiragana, modifier)
+                            kenwoodNameQuery = if (kenwoodNameInputMode == "カタカナ") {
+                                android.icu.text.Transliterator.getInstance("Hiragana-Katakana").transliterate(adjusted)
+                            } else adjusted
+                            kenwoodNameSearchReady = false
+                            Sfx.play(Sfx.CLICK)
+                        },
+                        onSend = {
+                            val term = kenwoodNameQuery.trim()
+                            if (term.isBlank()) {
+                                floatingNotice = "名称を入力してください"
+                            } else if (!kenwoodNameBusy && !(kenwoodNameSearchReady && kenwoodNameQuery.trim() == term)) {
+                                scope.launch {
+                                    kenwoodNameBusy = true
+                                    kenwoodNameSearchReady = false
+                                    val found = runCatching { searchDestinations(term, me, token) }
+                                        .onFailure { Log.e("KenwoodNameSearch", "Search failed", it) }
+                                        .getOrDefault(emptyList())
+                                        .sortedBy { candidate -> me?.let { dm(it, candidate.point) } ?: 0.0 }
+                                    kenwoodNameResults = found
+                                    kenwoodNameOrigin = me
+                                    kenwoodNameMatchCount = found.size
+                                    kenwoodNameSearchReady = true
+                                    nearbyPins = found
+                                    kenwoodNameBusy = false
+                                    if (Sfx.isKenwood && found.isNotEmpty()) {
+                                        repeat(minOf(found.size, 6)) {
+                                            delay(112)
+                                            Sfx.play(Sfx.PIN_SET)
+                                        }
+                                    }
+                                    if (found.isEmpty()) floatingNotice = "候補が見つかりませんでした"
+                                }
+                            }
+                        },
+                        onSearch = {
+                            if (kenwoodNameSearchReady && !kenwoodNameBusy) {
+                                kenwoodNamePage = "results"
+                                kenwoodNameOrigin = me
+                                nearbyPins = kenwoodNameResults
+                                Sfx.play(Sfx.CLICK)
+                            }
+                        }
+                    )
+                    "results" -> KenwoodNameResultsScreen(
+                        results = kenwoodNameResults,
+                        currentPosition = kenwoodNameOrigin ?: me,
+                        onBack = { kenwoodNamePage = "input"; Sfx.play(Sfx.CLICK) },
+                        onSelect = { candidate ->
+                            val index = kenwoodNameResults.indexOfFirst {
+                                it.point.longitude() == candidate.point.longitude() &&
+                                    it.point.latitude() == candidate.point.latitude()
+                            }.coerceAtLeast(0)
+                            kenwoodNameSelectedIndex = index
+                            kenwoodNameSelected = candidate
+                            focusedNearbyPinKey = "${candidate.point.longitude()},${candidate.point.latitude()}"
+                            nearbyPins = kenwoodNameResults
+                            follow = false
+                            mv?.mapboxMap?.setCamera(
+                                CameraOptions.Builder().center(candidate.point).zoom(16.0).build()
+                            )
+                            camTick++
+                            kenwoodNamePage = "map"
+                            Sfx.play(Sfx.CLICK)
+                        },
+                        onAreaSelect = {
+                            kenwoodNameResults.firstOrNull()?.let { candidate ->
+                                val index = kenwoodNameResults.indexOf(candidate).coerceAtLeast(0)
+                                kenwoodNameSelectedIndex = index
+                                kenwoodNameSelected = candidate
+                                focusedNearbyPinKey = "${candidate.point.longitude()},${candidate.point.latitude()}"
+                                mv?.mapboxMap?.setCamera(
+                                    CameraOptions.Builder().center(candidate.point).zoom(15.0).build()
+                                )
+                                camTick++
+                                kenwoodNamePage = "map"
+                            }
+                        }
+                    )
+                    "map" -> kenwoodNameSelected?.let { candidate ->
+                        KenwoodCandidateMapOverlay(
+                            candidate = candidate,
+                            currentPosition = kenwoodNameOrigin ?: me,
+                            index = kenwoodNameSelectedIndex,
+                            count = kenwoodNameResults.size,
+                            onBack = { kenwoodNamePage = "results"; Sfx.play(Sfx.CLICK) },
+                            onList = { kenwoodNamePage = "results"; Sfx.play(Sfx.CLICK) },
+                            onPrevious = {
+                                if (kenwoodNameResults.isNotEmpty()) {
+                                    val index = (kenwoodNameSelectedIndex - 1 + kenwoodNameResults.size) % kenwoodNameResults.size
+                                    kenwoodNameSelectedIndex = index
+                                    kenwoodNameSelected = kenwoodNameResults[index]
+                                    focusedNearbyPinKey = "${kenwoodNameResults[index].point.longitude()},${kenwoodNameResults[index].point.latitude()}"
+                                    mv?.mapboxMap?.setCamera(CameraOptions.Builder()
+                                        .center(kenwoodNameResults[index].point).zoom(16.0).build())
+                                    camTick++
+                                    Sfx.play(Sfx.CLICK)
+                                }
+                            },
+                            onNext = {
+                                if (kenwoodNameResults.isNotEmpty()) {
+                                    val index = (kenwoodNameSelectedIndex + 1) % kenwoodNameResults.size
+                                    kenwoodNameSelectedIndex = index
+                                    kenwoodNameSelected = kenwoodNameResults[index]
+                                    focusedNearbyPinKey = "${kenwoodNameResults[index].point.longitude()},${kenwoodNameResults[index].point.latitude()}"
+                                    mv?.mapboxMap?.setCamera(CameraOptions.Builder()
+                                        .center(kenwoodNameResults[index].point).zoom(16.0).build())
+                                    camTick++
+                                    Sfx.play(Sfx.CLICK)
+                                }
+                            },
+                            onSelectPin = { kenwoodNamePage = "pin_actions"; Sfx.play(Sfx.CLICK) }
+                        )
+                    }
+                    "pin_actions" -> kenwoodNameSelected?.let { candidate ->
+                        KenwoodPinActionsOverlay(
+                            candidate = candidate,
+                            currentPosition = kenwoodNameOrigin ?: me,
+                            onDestination = {
+                                showKenwoodNameSearch = false
+                                nearbyPins = emptyList()
+                                focusedNearbyPinKey = null
+                                startRouteWithOptions(candidate.point, candidate.name)
+                            },
+                            onDetails = { kenwoodNameShowDetails = true; Sfx.play(Sfx.CLICK) },
+                            onRegister = {
+                                val count = prefs.getInt("map_saved_place_count", 0)
+                                prefs.edit()
+                                    .putString("map_saved_place_${count}_lat", candidate.point.latitude().toString())
+                                    .putString("map_saved_place_${count}_lon", candidate.point.longitude().toString())
+                                    .putString("map_saved_place_${count}_name", candidate.name)
+                                    .putString("map_saved_place_${count}_address", candidate.address)
+                                    .putString("map_saved_place_${count}_reading", "")
+                                    .putString("map_saved_place_${count}_phone", "")
+                                    .putString("map_saved_place_${count}_memo", "")
+                                    .putString("map_saved_place_${count}_marker", "📍")
+                                    .putString("map_saved_place_${count}_category", "特別")
+                                    .putInt("map_saved_place_count", count + 1).apply()
+                                floatingNotice = "登録地点に保存しました"
+                                Sfx.play(Sfx.CLICK)
+                            },
+                            onNearby = { kenwoodNameShowNearbyChooser = true },
+                            onTraffic = { floatingNotice = "渋滞情報は現在利用できません"; Sfx.play(Sfx.CLICK) },
+                            onClose = { kenwoodNamePage = "map"; Sfx.play(Sfx.CLICK) }
+                        )
+                    }
+                }
+            }
+            if (kenwoodNameShowDetails) {
+                val candidate = kenwoodNameSelected
+                AlertDialog(
+                    onDismissRequest = { kenwoodNameShowDetails = false },
+                    containerColor = Color(0xFF1B2D82),
+                    title = { Text(candidate?.name ?: "施設詳細", color = Color.White) },
+                    text = {
+                        Column {
+                            Text(candidate?.address.orEmpty(), color = Color.White)
+                            Text(candidate?.featureType.orEmpty(), color = Color(0xFF9DE8E8))
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { kenwoodNameShowDetails = false }) {
+                            Text("閉じる", color = Color.White)
+                        }
+                    }
+                )
+            }
+            if (kenwoodNameShowNearbyChooser) {
+                AlertDialog(
+                    onDismissRequest = { kenwoodNameShowNearbyChooser = false },
+                    containerColor = Color(0xFF1B2D82),
+                    title = { Text("周辺施設", color = Color.White) },
+                    text = {
+                        Column {
+                            listOf(
+                                "コンビニ" to "convenience_store",
+                                "ガソリンスタンド" to "gas_station",
+                                "スーパー" to "supermarket",
+                                "レストラン" to "restaurant",
+                                "駐車場" to "parking"
+                            ).forEach { (label, category) ->
+                                TextButton(onClick = {
+                                    val origin = kenwoodNameSelected?.point
+                                    kenwoodNameShowNearbyChooser = false
+                                    if (origin != null) {
+                                        kenwoodNameOrigin = origin
+                                        scope.launch {
+                                            kenwoodNameBusy = true
+                                            val found = runCatching {
+                                                searchNearbyDestinations(category, origin, token)
+                                            }.getOrDefault(emptyList())
+                                            kenwoodNameResults = found.sortedBy {
+                                                dm(origin, it.point)
+                                            }
+                                            nearbyPins = kenwoodNameResults
+                                            kenwoodNameSelected = null
+                                            kenwoodNamePage = "results"
+                                            kenwoodNameBusy = false
+                                        }
+                                    }
+                                }) { Text(label, color = Color.White) }
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { kenwoodNameShowNearbyChooser = false }) {
+                            Text("閉じる", color = Color.White)
+                        }
+                    }
+                )
+            }
         }
     }}
 
