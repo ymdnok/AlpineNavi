@@ -6077,10 +6077,11 @@ object Sfx {
     const val CLICK = 3
     const val LONGPRESS = 4
     const val TURN_WARNING = 5
+    const val PIN_SET = 6
 
     private var pool: SoundPool? = null
-    private val alpineIds = IntArray(6)
-    private val kenwoodIds = IntArray(6)
+    private val alpineIds = IntArray(7)
+    private val kenwoodIds = IntArray(7)
     @Volatile private var volume = 0.75f
     @Volatile private var activeProfile = "ALPINE"
 
@@ -6118,11 +6119,13 @@ object Sfx {
         kenwoodIds[MENU] = p.load(ctx, R.raw.snd_menu_kenwood, 1)
         kenwoodIds[CLICK] = p.load(ctx, R.raw.snd_click_kenwood, 1)
         kenwoodIds[TURN_WARNING] = p.load(ctx, R.raw.snd_turn_warning_kenwood, 1)
+        // The short pin sound is taken from the user-provided KENWOOD reference video.
+        kenwoodIds[PIN_SET] = p.load(ctx, R.raw.snd_destination_pin, 1)
         pool = p
     }
 
     fun play(i: Int) {
-        if (i !in 0 until 6) return
+        if (i !in 0 until 7) return
         val id = if (isKenwood) kenwoodIds[i] else alpineIds[i]
         // KENWOOD source clips were noticeably quieter; use a stronger playback gain while retaining mute.
         val v = if (isKenwood) {
@@ -6228,8 +6231,20 @@ private fun AlpineSearchPanel(
             page = rootSearchPage
         }
     }
-    LaunchedEffect(page) { onResultsVisibility(page in setOf("results", "nearby_results")) }
+    LaunchedEffect(page) {
+        onResultsVisibility(page in setOf("results", "nearby_results", "candidate_map", "pin_actions"))
+    }
     var query by remember { mutableStateOf("") }
+    var nameSearchPreparedQuery by remember { mutableStateOf("") }
+    var nameSearchReady by remember { mutableStateOf(false) }
+    var nameSearchMatchCount by remember { mutableIntStateOf(0) }
+    var freeWordMode by remember { mutableStateOf(false) }
+    var inputMode by remember { mutableStateOf("ひらがな") }
+    var selectedCandidate by remember { mutableStateOf<DestinationCandidate?>(null) }
+    var selectedResultIndex by remember { mutableIntStateOf(0) }
+    var arrivalCandidates by remember { mutableStateOf<List<DestinationCandidate>>(emptyList()) }
+    var showArrivalChoice by remember { mutableStateOf(false) }
+    var showCandidateDetails by remember { mutableStateOf(false) }
     var searchHistory by remember { mutableStateOf(runCatching {
         val raw = savedPrefs.getString("destination_search_history", "[]") ?: "[]"
         val arr = org.json.JSONArray(raw)
@@ -6308,6 +6323,15 @@ private fun AlpineSearchPanel(
         parkingByFacility = emptyMap()
         parkingLookupBusy = false
         addSearchHistory(text)
+        // 「送り」で名称候補を先に取得済みなら、検索ボタンでは通信を繰り返さず候補一覧を開く。
+        if (page == "name" && nameSearchReady && nameSearchPreparedQuery == text.trim()) {
+            nameSearchReady = false
+            message = if (results.isEmpty()) "候補が見つかりませんでした" else ""
+            navigateTo("results")
+            return
+        }
+        nameSearchReady = false
+        nameSearchPreparedQuery = ""
         scope.launch {
             busy = true
             message = "検索中…"
@@ -6320,6 +6344,83 @@ private fun AlpineSearchPanel(
             message = if (results.isEmpty()) "候補が見つかりませんでした" else ""
             navigateTo("results")
         }
+    }
+    fun prepareNameSearch() {
+        val text = query.trim()
+        if (text.isBlank()) {
+            message = "入力してください"
+            return
+        }
+        if (busy || (nameSearchReady && nameSearchPreparedQuery == text)) return
+        scope.launch {
+            busy = true
+            message = "検索中…"
+            val found = runCatching { searchDestinations(text, me, token) }
+                .onFailure { android.util.Log.e("DestinationSearch", "Name preview search failed", it) }
+                .getOrDefault(emptyList())
+                .sortedBy { candidate -> me?.let { dm(it, candidate.point) } ?: 0.0 }
+            results = found
+            searchOriginPage = "name"
+            nameSearchPreparedQuery = text
+            nameSearchMatchCount = found.size
+            nameSearchReady = true
+            onNearby(found)
+            busy = false
+            message = if (found.isEmpty()) "候補が見つかりませんでした" else ""
+            // ピンが地図に現れるタイミングに合わせ、動画から抽出した短い音を連続再生。
+            if (carHeadUnitDisplay && Sfx.isKenwood && found.isNotEmpty()) {
+                repeat(minOf(found.size, 6)) {
+                    kotlinx.coroutines.delay(112)
+                    Sfx.play(Sfx.PIN_SET)
+                }
+            }
+        }
+    }
+    fun focusMapCandidate(index: Int, list: List<DestinationCandidate> = results) {
+        if (list.isEmpty()) return
+        val safeIndex = index.coerceIn(0, list.lastIndex)
+        selectedResultIndex = safeIndex
+        selectedCandidate = list[safeIndex]
+        focusedResultKey = resultKey(list[safeIndex])
+        onFocusCandidate(list[safeIndex])
+        message = ""
+    }
+    fun openCandidateMap(candidate: DestinationCandidate) {
+        arrivalCandidates = emptyList()
+        val index = results.indexOfFirst { resultKey(it) == resultKey(candidate) }.coerceAtLeast(0)
+        focusMapCandidate(index)
+        navigateTo("candidate_map")
+    }
+    fun requestCandidateDestination() {
+        val candidate = selectedCandidate ?: return
+        val sameName = results.filter {
+            it.name.trim().equals(candidate.name.trim(), ignoreCase = true)
+        }.distinctBy { resultKey(it) }
+        if (sameName.size > 1) {
+            arrivalCandidates = sameName
+            selectedResultIndex = sameName.indexOfFirst { resultKey(it) == resultKey(candidate) }.coerceAtLeast(0)
+            showArrivalChoice = true
+        } else {
+            onPick(candidate)
+        }
+    }
+    fun saveCandidatePlace() {
+        val candidate = selectedCandidate ?: return
+        val count = savedPrefs.getInt("map_saved_place_count", 0)
+        savedPrefs.edit()
+            .putString("map_saved_place_${count}_lat", candidate.point.latitude().toString())
+            .putString("map_saved_place_${count}_lon", candidate.point.longitude().toString())
+            .putString("map_saved_place_${count}_name", candidate.name)
+            .putString("map_saved_place_${count}_address", candidate.address)
+            .putString("map_saved_place_${count}_reading", "")
+            .putString("map_saved_place_${count}_phone", "")
+            .putString("map_saved_place_${count}_memo", "")
+            .putString("map_saved_place_${count}_marker", "📍")
+            .putString("map_saved_place_${count}_category", "特別")
+            .putInt("map_saved_place_count", count + 1)
+            .apply()
+        Sfx.play(Sfx.CLICK)
+        message = "登録地点に保存しました"
     }
     var nearbyCategoryId by remember { mutableStateOf("") }
     var nearbyActive by remember { mutableStateOf(false) }
@@ -6733,7 +6834,16 @@ private fun AlpineSearchPanel(
                                             tile(label, icon, square = true, tileSize = tileSize) {
                                                 when(label) {
                                                     "住所" -> { navigateTo("address_pref"); query = ""; message = "" }
-                                                    "名称" -> { navigateTo("name"); query = ""; message = "" }
+                                                    "名称" -> {
+                                                        navigateTo("name")
+                                                        query = ""
+                                                        nameSearchReady = false
+                                                        nameSearchPreparedQuery = ""
+                                                        nameSearchMatchCount = 0
+                                                        inputMode = "ひらがな"
+                                                        freeWordMode = false
+                                                        message = ""
+                                                    }
                                                     "自宅" -> onHome()
                                                     "電話番号" -> { navigateTo("phone"); query = ""; message = "" }
                                                     "周辺" -> { navigateTo("nearby"); message = "" }
