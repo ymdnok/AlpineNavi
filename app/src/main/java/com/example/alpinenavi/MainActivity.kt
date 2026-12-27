@@ -1723,12 +1723,13 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
         var idx = 0
         var pos = r.pts.first()
         var lastPublishedMeter = myAlong.toInt()
+        var lastCameraUpdateMs = 0L
         demoLocationProvider.update(pos, heading.takeIf { it >= 0.0 })
         me = pos
         while (demoMode) {
             val demoHighway = r.steps.getOrNull(stepIdx)?.highway == true
             // 100km/hでも1フレームで1mを超えない刻み。進捗は整数mに同期する。
-            val frameMillis = if (demoHighway) 20L else 50L
+            val frameMillis = if (demoHighway) 30L else 80L
             delay(frameMillis)
             val demoSpeedKmh = if (demoHighway) 100.0 else 30.0
             val stepMeters = ((demoSpeedKmh / 3.6) * (frameMillis / 1000.0)).toFloat()
@@ -1737,11 +1738,15 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             pos = np
             speedMps = (demoSpeedKmh / 3.6).toFloat()
             demoLocationProvider.update(np, hd.toDouble())
-            if (currentFollow) mv?.let { view ->
-                view.mapboxMap.setCamera(CameraOptions.Builder().center(np)
-                    .bearing(if (mapOrientationMode == 2) 0.0 else hd.toDouble())
-                    .pitch(if (mapOrientationMode == 1) 55.0 else 0.0)
-                    .padding(navigationMapPadding(view)).build())
+            val cameraNowMs = System.currentTimeMillis()
+            if (currentFollow && cameraNowMs - lastCameraUpdateMs >= 50L) {
+                lastCameraUpdateMs = cameraNowMs
+                mv?.let { view ->
+                    view.mapboxMap.setCamera(CameraOptions.Builder().center(np)
+                        .bearing(if (mapOrientationMode == 2) 0.0 else hd.toDouble())
+                        .pitch(if (mapOrientationMode == 1) 55.0 else 0.0)
+                        .padding(navigationMapPadding(view)).build())
+                }
             }
 
             val segmentStart = r.cum.getOrElse(idx) { 0.0 }
@@ -1964,17 +1969,20 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                         }
                     }
                     m.location.addOnIndicatorBearingChangedListener { b ->
-                        val prevH = heading
-                        if (prevH >= 0 && angDiff(b, prevH) > 28.0) turningUntil = System.currentTimeMillis() + 500
-                        // 止まっている・ごく低速のときは、向きがぐるぐる回って見えるのを防ぐため更新しない
-                        if (speedMps > 1.2f) {
-                            heading = b
-                            if (follow && mapOrientationMode != 2) {
-                                m.mapboxMap.easeTo(
-                                    CameraOptions.Builder().bearing(b)
-                                        .pitch(if (mapOrientationMode == 1) 55.0 else 0.0).build(),
-                                    MapAnimationOptions.Builder().duration(280).build()
-                                )
+                        // デモ中の方位もデモループ側で1m更新に同期させる。
+                        if (!demoModeState.value) {
+                            val prevH = heading
+                            if (prevH >= 0 && angDiff(b, prevH) > 28.0) turningUntil = System.currentTimeMillis() + 500
+                            // 止まっている・ごく低速のときは、向きがぐるぐる回って見えるのを防ぐため更新しない
+                            if (speedMps > 1.2f) {
+                                heading = b
+                                if (follow && mapOrientationMode != 2) {
+                                    m.mapboxMap.easeTo(
+                                        CameraOptions.Builder().bearing(b)
+                                            .pitch(if (mapOrientationMode == 1) 55.0 else 0.0).build(),
+                                        MapAnimationOptions.Builder().duration(280).build()
+                                    )
+                                }
                             }
                         }
                     }
