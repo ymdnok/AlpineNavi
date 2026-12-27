@@ -1506,7 +1506,7 @@ private fun KenwoodBigArrowPanel(
         val cardWidth = (panelWidth - 16.dp).coerceAtLeast(0.dp)
         // 参照カードの幅:高さ比を保ったまま左ウィジェット幅に合わせて縮小。
         val cardHeight = cardWidth * 0.61f
-        val displayDistance = ((distanceMeters.coerceAtLeast(0) + 5) / 10) * 10
+        val displayDistance = ((distanceMeters.coerceIn(0, 200) + 5) / 10) * 10
         val orangeMode = distanceMeters.coerceAtLeast(0) <= 90
         Box(
             Modifier.align(Alignment.TopStart)
@@ -1601,7 +1601,6 @@ private fun KenwoodBigArrowIndicator(
 
         // 動画の分割ゲージをカードの外周近くまで広げ、線幅分の余白を残して欠けを防ぐ。
         // 200mを10m刻みの20区画に分け、表示距離とゲージの変化量を一致させる。
-        val displayDistance = ((distanceMeters.coerceIn(0, 200) + 5) / 10) * 10
         val segmentCount = 20
         val sweepTotal = 280f
         val segmentStep = sweepTotal / segmentCount
