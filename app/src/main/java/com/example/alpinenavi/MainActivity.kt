@@ -607,6 +607,9 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     var speedMps by remember { mutableFloatStateOf(0f) }
     var estimating by remember { mutableStateOf(false) }
     var myAlong by remember { mutableDoubleStateOf(0.0) }
+    // GPS測位間隔のあいだを、最後のルート位置と速度で1m刻みに補間する。
+    var gpsProgressAnchorMeters by remember { mutableDoubleStateOf(0.0) }
+    var gpsProgressAnchorMs by remember { mutableLongStateOf(0L) }
     var routeIdx by remember { mutableIntStateOf(0) }
     var offSince by remember { mutableLongStateOf(0L) }
     var heading by remember { mutableDoubleStateOf(-1.0) }
@@ -1215,7 +1218,8 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     }
     fun resetRouteState(resetFollow: Boolean = true) {
         stepIdx = 0; if (resetFollow) follow = true; dismissedIdx = -1; countdownPanelStartedStep = -1; arrivedVia = 0; showDest = false
-        hwPage = 0; minD = Float.MAX_VALUE; spoken.clear(); routeIdx = 0; myAlong = 0.0; offSince = 0L
+        hwPage = 0; minD = Float.MAX_VALUE; spoken.clear(); routeIdx = 0; myAlong = 0.0
+        gpsProgressAnchorMeters = 0.0; gpsProgressAnchorMs = 0L; offSince = 0L
         landmarks.clear(); lmAsked.clear()
     }
     fun startRoute(dest: Point, name: String) {
@@ -1456,11 +1460,17 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 best = projection.distanceMeters.toFloat()
                 if (best <= 120f) {
                     routeIdx = projection.segmentIndex
-                    // GPS noise cannot pull progress backwards. Publish one whole metre at a time.
-                    if (speedMps >= 0.35f) {
-                        val wholeMeters = kotlin.math.floor(projection.alongMeters.coerceAtLeast(0.0))
+                    if (best <= 60f && speedMps >= 0.35f) {
+                        // 新しい測位を補間の基準点にする。GPSの揺れで進捗を後退させない。
+                        gpsProgressAnchorMeters = maxOf(myAlong, projection.alongMeters)
+                        gpsProgressAnchorMs = System.currentTimeMillis()
+                        val wholeMeters = kotlin.math.floor(gpsProgressAnchorMeters)
                         if (wholeMeters > myAlong) myAlong = wholeMeters
+                    } else {
+                        gpsProgressAnchorMs = 0L
                     }
+                } else {
+                    gpsProgressAnchorMs = 0L
                 }
             }
         }
@@ -1650,6 +1660,26 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                     if (n != null) { route = n; resetRouteState(resetFollow = false); drawRoute(n) }
                 }
             }
+        }
+    }
+
+    // GPSが1秒間隔でも、最新測位が有効な間は速度で補間して表示進捗を1mずつ進める。
+    // 測位が2秒以上途絶えたら推測で進めず、次の実測位を待つ。
+    LaunchedEffect(route, demoMode) {
+        val activeRoute = route ?: return@LaunchedEffect
+        if (demoMode) return@LaunchedEffect
+        while (true) {
+            delay(20L)
+            if (demoModeState.value) return@LaunchedEffect
+            val nowMs = System.currentTimeMillis()
+            val fixAgeMs = nowMs - lastFixMs
+            val anchorTimeMs = gpsProgressAnchorMs
+            if (anchorTimeMs <= 0L || fixAgeMs !in 0L..2000L || speedMps < 0.35f) continue
+            val elapsedSeconds = (nowMs - anchorTimeMs).coerceAtLeast(0L) / 1000.0
+            val estimatedAlong = (gpsProgressAnchorMeters + speedMps * elapsedSeconds)
+                .coerceIn(0.0, activeRoute.meters)
+            val wholeMeters = kotlin.math.floor(estimatedAlong)
+            if (wholeMeters > myAlong) myAlong = wholeMeters
         }
     }
 
