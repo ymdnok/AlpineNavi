@@ -304,7 +304,7 @@ internal fun KenwoodNameResultsScreen(
     ))) {
         Column(Modifier.fillMaxSize().padding(5.dp)) {
             Row(
-                Modifier.fillMaxWidth().height(maxHeight * 0.13f)
+                Modifier.fillMaxWidth().height(this@BoxWithConstraints.maxHeight * 0.13f)
                     .background(Brush.verticalGradient(listOf(Color(0xFF3A4AB6), Color(0xFF172B86))))
                     .border(1.dp, Color(0xFF879EE2)), verticalAlignment = Alignment.CenterVertically
             ) {
