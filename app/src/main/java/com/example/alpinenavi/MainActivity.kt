@@ -686,6 +686,10 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     val kenwoodSystemActive = (carProjection || carHeadUnitDisplay) && effectSoundProfile == "KENWOOD"
     val useKenwoodMapUi = kenwoodSystemActive &&
         !showRouteOptions && !showSearch && !showMenu && !mapBrowseMode && !mapBrowseMoving
+    // KENWOOD名称検索の地図・ピン操作中は、端末プレビューでもALPINE側の地図ボタンを重ねない。
+    val kenwoodNameMapScreen = showKenwoodNameSearch &&
+        (kenwoodNamePage == "map" || kenwoodNamePage == "pin_actions")
+    val showAlpineMapControls = !useKenwoodMapUi && !kenwoodNameMapScreen
     var kenwoodWidgetsVisible by remember { mutableStateOf(true) }
     val kenwoodWidgetProgress by animateFloatAsState(
         targetValue = if (kenwoodWidgetsVisible) 1f else 0f,
@@ -1938,7 +1942,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             }
             // 目的地ピンは地図操作中も地理座標に追従させる。
             // camTickをキーにカメラ移動のたびに画面座標を再計算する。
-            if (!useKenwoodMapUi) route?.let { rt ->
+            if (showAlpineMapControls) route?.let { rt ->
                 MapFlag(mv, rt.pts.last(), Color(0xFFE53935), null, camTick, me)
                 rt.steps.drop(stepIdx).firstOrNull { isTurn(it) }?.let { nextTurn ->
                     MapTurnPointMarker(mv, nextTurn.loc, camTick, me)
@@ -1986,7 +1990,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 Modifier.size(64.dp).align(Alignment.Center)
                     .offset { IntOffset(0, (mv?.height ?: 0) * 15 / 100) }
             )
-            if (!useKenwoodMapUi) route?.let { rt ->
+            if (showAlpineMapControls) route?.let { rt ->
                 val t1 = camTick
                 val t2 = me
                 for ((i, v) in rt.vias.withIndex()) {
@@ -2026,7 +2030,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                     }
                 }
             }
-            if (!useKenwoodMapUi) Column(Modifier.align(Alignment.TopStart)
+            if (showAlpineMapControls) Column(Modifier.align(Alignment.TopStart)
                 .padding(start = 8.dp, top = if (showEntranceIcPanel) 112.dp else 8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 // 時計を隠しても同じ42dpの領域を確保し、案内中の到着時刻・距離を動かさない。
@@ -2071,7 +2075,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             }
             }
             // 地図を閲覧・移動している間は、右上の案内ポップアップも時計と同期して隠す。
-            if (!useKenwoodMapUi && route != null && !showRouteOptions && !showSearch && !mapBrowseMode && !mapBrowseMoving) {
+            if (showAlpineMapControls && route != null && !showRouteOptions && !showSearch && !mapBrowseMode && !mapBrowseMoving) {
                 val upcomingTurns = route!!.steps.drop(stepIdx).filter { isTurn(it) }.take(2)
                 Column(
                     Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 12.dp),
@@ -2130,7 +2134,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             }
 
             // 地図エリア内に重ねるため、右パネル表示中も時計や案内ポップアップの位置は変えない。
-            val roadWarningCanShow = !useKenwoodMapUi && !showRouteOptions && !showSearch && !mapBrowseMode && !mapBrowseMoving
+            val roadWarningCanShow = showAlpineMapControls && !showRouteOptions && !showSearch && !mapBrowseMode && !mapBrowseMoving
             val roadWarningTurnCount = if (route != null && roadWarningCanShow) {
                 route!!.steps.drop(stepIdx).filter { isTurn(it) }.take(2).size
             } else 0
@@ -2233,7 +2237,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                     contentAlignment = Alignment.Center
                 ) { Text("↩", modifier = Modifier.offset(y = (-5).dp), color = Color.White, fontSize = 44.sp, fontWeight = FontWeight.Bold) }
             }
-            if ((mapBrowseMode || !mapBrowseMoving) && !useKenwoodMapUi) {
+            if ((mapBrowseMode || !mapBrowseMoving) && showAlpineMapControls) {
                 val density = LocalDensity.current.density
                 val map = mv?.mapboxMap
                 val camera = map?.cameraState
@@ -2421,7 +2425,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 val lastHighwayAlong = highwaySteps.last().along
                 myAlong >= firstHighwayAlong && myAlong <= lastHighwayAlong + 80.0
             } else false
-            val landscapePanelVisible = !useKenwoodMapUi && !mapBrowseMode && !mapBrowseMoving && (navPanelShow || highwayModeActive)
+            val landscapePanelVisible = showAlpineMapControls && !mapBrowseMode && !mapBrowseMoving && (navPanelShow || highwayModeActive)
             // 車版のルート選択も右パネル幅を含めて同じ比率で分割し、地図とパネルの間に空白を作らない。
             val landscapeMapFraction = if (useKenwoodMapUi) 1f else when {
                 carPackageCountdownUi && (landscapePanelVisible || showRouteOptions) -> 1f - responsiveCarPanelFraction
@@ -2442,7 +2446,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 carCountdownTargetStepIndex ?: stepIdx
             } else stepIdx
             val panelStepForDisplay = r?.steps?.getOrNull(panelStepIndexForDisplay) ?: nextStep
-            if (!useKenwoodMapUi && !mapBrowseMoving && !mapBrowseMode && r != null &&
+            if (showAlpineMapControls && !mapBrowseMoving && !mapBrowseMode && r != null &&
                 (nextStep != null || panelStepForDisplay != null)
             ) {
                 // キャンセル中もTurnMapをComposition内に保持し、再表示時にMapView/地図タイルを再生成しない。
@@ -2593,7 +2597,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 }
             }
         }
-        if (!useKenwoodMapUi && !mapBrowseMoving && !showRouteOptions && !mapBrowseMode && !showSearch) Row(
+        if (showAlpineMapControls && !mapBrowseMoving && !showRouteOptions && !mapBrowseMode && !showSearch) Row(
             Modifier.align(Alignment.BottomStart)
                 .fillMaxWidth(if (portraitDisplay) 1f else if (navPanelShow) { if (carHeadUnitDisplay) 0.61f else 0.18f } else 1f)
                 .height(if (carHeadUnitDisplay) 82.dp else 72.dp).background(Brush.verticalGradient(listOf(Color(0xFF858585), Color(0xFF353535)))),
@@ -2883,7 +2887,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 }
             )
         }
-        if (portraitDisplay && !useKenwoodMapUi) {
+        if (portraitDisplay && showAlpineMapControls) {
             Row(
                 Modifier.align(Alignment.TopStart).zIndex(100f).fillMaxWidth().height(52.dp)
                     .background(Color.Transparent).padding(horizontal = 6.dp, vertical = 5.dp),
