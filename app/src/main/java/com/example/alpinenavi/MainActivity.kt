@@ -6771,7 +6771,8 @@ private fun AlpineSearchPanel(
     }
     BoxWithConstraints(
         Modifier.fillMaxSize().clipToBounds().background(
-            if (page in setOf("results", "nearby_results")) Color.Transparent else Color.Black.copy(
+            if (page in setOf("results", "nearby_results", "candidate_map", "pin_actions") ||
+                (carHeadUnitDisplay && page == "name")) Color.Transparent else Color.Black.copy(
                 alpha = if (animateEntrance) animateFloatAsState(
                     if (overlayVisible) 0xB8 / 255f else 0f,
                     tween(750),
@@ -6787,12 +6788,18 @@ private fun AlpineSearchPanel(
         val panelX = if (animateEntrance) animateFloatAsState(if (entranceStage >= 2) 0f else startX, tween(375), label = "searchPanelX").value else 0f
         val panelY = if (animateEntrance) animateFloatAsState(if (entranceStage >= 1) 0f else startY, tween(375), label = "searchPanelY").value else 0f
         val panelScale = if (animateEntrance) animateFloatAsState(if (entranceStage >= 2) 1f else 0.10f, tween(375), label = "searchPanelScale").value else 1f
-        val isRightEdgePanel = page in setOf("results", "nearby_results", "menu", "search_history", "saved_places")
+        val mapPickerPage = page in setOf("candidate_map", "pin_actions")
+        val fullKenwoodNamePage = carHeadUnitDisplay && page == "name"
+        val fullKenwoodResultsPage = carHeadUnitDisplay && page == "results" && searchOriginPage == "name"
+        val isRightEdgePanel = page in setOf("results", "nearby_results", "menu", "search_history", "saved_places") &&
+            !fullKenwoodResultsPage
         val searchPanelShape = if (isRightEdgePanel) {
             RoundedCornerShape(topStart = 0.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 0.dp)
         } else RoundedCornerShape(10.dp)
         Column(
-            (if (page in setOf("results", "nearby_results")) {
+            (if (mapPickerPage || fullKenwoodNamePage || fullKenwoodResultsPage) {
+                Modifier.fillMaxSize()
+            } else if (page in setOf("results", "nearby_results")) {
                 if (maxHeight > maxWidth) Modifier.fillMaxWidth().fillMaxHeight(0.50f).align(Alignment.TopCenter).clipToBounds()
                 else Modifier.fillMaxWidth(if (carHeadUnitDisplay) 0.44f else 0.50f).fillMaxHeight().align(Alignment.CenterEnd).clipToBounds()
             } else if (page == "saved_keyboard") {
@@ -6810,8 +6817,14 @@ private fun AlpineSearchPanel(
                 transformOrigin = TransformOrigin(1f, 1f)
             }
             .clip(searchPanelShape)
-            .background(Color(0xB81D2735), searchPanelShape)
-            .border(2.dp, Color(0xFF667D91), searchPanelShape)) {
+            .background(
+                when {
+                    mapPickerPage || fullKenwoodResultsPage || fullKenwoodNamePage -> Color.Transparent
+                    else -> Color(0xB81D2735)
+                }, searchPanelShape
+            )
+            .then(if (mapPickerPage || fullKenwoodResultsPage || fullKenwoodNamePage) Modifier
+                else Modifier.border(2.dp, Color(0xFF667D91), searchPanelShape))) {
             when (page) {
                 "menu" -> {
                     header("")
@@ -7179,8 +7192,61 @@ private fun AlpineSearchPanel(
                         }
                     }
                 }
-                "address_input", "name", "phone" -> {
-                    header(if (page == "address_input") prefecture + "：住所入力" else if (page == "phone") "電話番号で探す" else "名称で探す")
+                "name" -> {
+                    if (carHeadUnitDisplay) {
+                        KenwoodNameSearchScreen(
+                            query = query,
+                            inputMode = inputMode,
+                            freeWordMode = freeWordMode,
+                            searchReady = nameSearchReady,
+                            matchCount = nameSearchMatchCount,
+                            onBack = { Sfx.play(Sfx.CLICK); goBack() },
+                            onToggleFreeWord = { freeWordMode = !freeWordMode; Sfx.play(Sfx.CLICK) },
+                            onToggleInput = {
+                                val nextMode = if (inputMode == "ひらがな") "カタカナ" else "ひらがな"
+                                val converter = android.icu.text.Transliterator.getInstance(
+                                    if (nextMode == "カタカナ") "Hiragana-Katakana" else "Katakana-Hiragana"
+                                )
+                                query = converter.transliterate(query)
+                                inputMode = nextMode
+                                nameSearchReady = false
+                                nameSearchPreparedQuery = ""
+                                Sfx.play(Sfx.CLICK)
+                            },
+                            onKanaInput = { kana ->
+                                val value = if (inputMode == "カタカナ") {
+                                    android.icu.text.Transliterator.getInstance("Hiragana-Katakana").transliterate(kana)
+                                } else kana
+                                query += value
+                                nameSearchReady = false
+                                nameSearchPreparedQuery = ""
+                            },
+                            onBackspace = {
+                                query = query.dropLast(1)
+                                nameSearchReady = false
+                                nameSearchPreparedQuery = ""
+                                Sfx.play(Sfx.CLICK)
+                            },
+                            onModifier = { modifier ->
+                                query = applyKanaModifier(query, modifier)
+                                nameSearchReady = false
+                                nameSearchPreparedQuery = ""
+                                Sfx.play(Sfx.CLICK)
+                            },
+                            onSend = { prepareNameSearch() },
+                            onSearch = { search(query) }
+                        )
+                    } else {
+                        header("名称で探す")
+                        Box(Modifier.fillMaxWidth().padding(10.dp).background(Color(0xB8111A25), RoundedCornerShape(4.dp)).padding(12.dp)) {
+                            Text(if (query.isBlank()) "入力してください" else query,
+                                color = if (query.isBlank()) Color.LightGray else Color.White, fontSize = 20.sp)
+                        }
+                        keyboard(modifier = Modifier.weight(1f).fillMaxWidth())
+                    }
+                }
+                "address_input", "phone" -> {
+                    header(if (page == "address_input") prefecture + "：住所入力" else "電話番号で探す")
                     Box(Modifier.fillMaxWidth().padding(10.dp).background(Color(0xB8111A25), RoundedCornerShape(4.dp)).padding(12.dp)) {
                         Text(if (query.isBlank()) "入力してください" else query,
                             color = if (query.isBlank()) Color.LightGray else Color.White, fontSize = 20.sp)
@@ -7206,6 +7272,18 @@ private fun AlpineSearchPanel(
                     }
                 }
                 "results", "nearby_results" -> {
+                    if (carHeadUnitDisplay && page == "results" && searchOriginPage == "name") {
+                        KenwoodNameResultsScreen(
+                            results = results,
+                            currentPosition = me,
+                            onBack = { page = "name"; Sfx.play(Sfx.CLICK) },
+                            onSelect = { candidate -> Sfx.play(Sfx.CLICK); openCandidateMap(candidate) },
+                            onAreaSelect = {
+                                if (results.isNotEmpty()) openCandidateMap(results.first())
+                                else message = "地図に表示できる候補がありません"
+                            }
+                        )
+                    } else {
                     header(if (page == "results") "施設リスト" else nearbyCategory + "：施設リスト")
                     Row(Modifier.fillMaxWidth().padding(12.dp)) {
                         Column(Modifier.weight(1f)) {
@@ -7280,8 +7358,98 @@ private fun AlpineSearchPanel(
                             }
                         }
                     }
+                    }
+                }
+                "candidate_map" -> {
+                    val candidateList = if (arrivalCandidates.isNotEmpty()) arrivalCandidates else results
+                    val candidate = selectedCandidate
+                    if (candidate != null && candidateList.isNotEmpty()) {
+                        KenwoodCandidateMapOverlay(
+                            candidate = candidate,
+                            currentPosition = me,
+                            index = selectedResultIndex,
+                            count = candidateList.size,
+                            onBack = { page = "results"; arrivalCandidates = emptyList(); Sfx.play(Sfx.CLICK) },
+                            onList = { page = "results"; arrivalCandidates = emptyList(); Sfx.play(Sfx.CLICK) },
+                            onPrevious = {
+                                val next = (selectedResultIndex - 1 + candidateList.size) % candidateList.size
+                                focusMapCandidate(next, candidateList)
+                                Sfx.play(Sfx.CLICK)
+                            },
+                            onNext = {
+                                val next = (selectedResultIndex + 1) % candidateList.size
+                                focusMapCandidate(next, candidateList)
+                                Sfx.play(Sfx.CLICK)
+                            },
+                            onSelectPin = { Sfx.play(Sfx.CLICK); navigateTo("pin_actions") }
+                        )
+                    }
+                }
+                "pin_actions" -> {
+                    selectedCandidate?.let { candidate ->
+                        KenwoodPinActionsOverlay(
+                            candidate = candidate,
+                            currentPosition = me,
+                            onDestination = { requestCandidateDestination() },
+                            onDetails = { showCandidateDetails = true; Sfx.play(Sfx.CLICK) },
+                            onRegister = { saveCandidatePlace() },
+                            onNearby = { nearbyCategory = ""; navigateTo("nearby"); Sfx.play(Sfx.CLICK) },
+                            onTraffic = { message = "渋滞情報は現在利用できません"; Sfx.play(Sfx.CLICK) },
+                            onClose = { navigateTo("candidate_map"); Sfx.play(Sfx.CLICK) }
+                        )
+                    }
                 }
             }
+        }
+        if (showArrivalChoice && arrivalCandidates.isNotEmpty()) {
+            AlertDialog(
+                onDismissRequest = { showArrivalChoice = false; arrivalCandidates = emptyList() },
+                containerColor = Color(0xFF1D2C75),
+                title = { Text("到着地点の選択", color = Color.White, fontWeight = FontWeight.Bold) },
+                text = {
+                    Text("この施設には複数の到着地点情報があります。到着地点を選択しますか？",
+                        color = Color.White)
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showArrivalChoice = false
+                        selectedResultIndex = arrivalCandidates.indexOfFirst {
+                            resultKey(it) == selectedCandidate?.let(::resultKey)
+                        }.coerceAtLeast(0)
+                        focusMapCandidate(selectedResultIndex, arrivalCandidates)
+                        navigateTo("candidate_map")
+                        Sfx.play(Sfx.CLICK)
+                    }) { Text("はい", color = Color(0xFF54F5D0)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = {
+                        showArrivalChoice = false
+                        val candidate = selectedCandidate
+                        arrivalCandidates = emptyList()
+                        if (candidate != null) onPick(candidate)
+                    }) { Text("いいえ", color = Color.White) }
+                }
+            )
+        }
+        if (showCandidateDetails) {
+            val candidate = selectedCandidate
+            AlertDialog(
+                onDismissRequest = { showCandidateDetails = false },
+                containerColor = Color(0xFF1D2C75),
+                title = { Text(candidate?.name ?: "地点詳細", color = Color.White, fontWeight = FontWeight.Bold) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(candidate?.address.orEmpty(), color = Color.White)
+                        candidate?.let {
+                            Text("緯度  %.6f".format(it.point.latitude()), color = Color(0xFFB7E7F2))
+                            Text("経度  %.6f".format(it.point.longitude()), color = Color(0xFFB7E7F2))
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showCandidateDetails = false }) { Text("閉じる", color = Color.White) }
+                }
+            )
         }
         if (page in setOf("menu", "search_history", "saved_places")) {
             Column((if (portraitDisplay) Modifier.fillMaxWidth().fillMaxHeight(0.22f).align(Alignment.BottomStart)
