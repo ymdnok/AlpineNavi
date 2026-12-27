@@ -1506,7 +1506,7 @@ private fun KenwoodBigArrowPanel(
         val cardWidth = (panelWidth - 16.dp).coerceAtLeast(0.dp)
         // 参照カードの幅:高さ比を保ったまま左ウィジェット幅に合わせて縮小。
         val cardHeight = cardWidth * 0.61f
-        val displayDistance = ((distanceMeters.coerceAtLeast(0) + 5) / 10) * 10
+        val displayDistance = distanceMeters.coerceAtLeast(0)
         val orangeMode = distanceMeters.coerceAtLeast(0) <= 90
         Box(
             Modifier.align(Alignment.TopStart)
@@ -1536,7 +1536,7 @@ private fun KenwoodBigArrowPanel(
                     Text("0m", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Medium)
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(
-                            ((distanceMeters.coerceAtLeast(0) + 5) / 10 * 10).toString(),
+                            displayDistance.toString(),
                             color = Color.White,
                             fontSize = 28.sp,
                             fontWeight = FontWeight.Bold,
@@ -1575,7 +1575,7 @@ private fun KenwoodBigArrowIndicator(
     modifier: Modifier = Modifier
 ) {
     Canvas(modifier) {
-        val displayDistance = ((distanceMeters.coerceIn(0, 200) + 5) / 10) * 10
+        val displayDistance = distanceMeters.coerceIn(0, 200)
         val orangeMode = distanceMeters.coerceAtLeast(0) <= 90
         val ovalLeft = size.width * 0.045f
         val ovalTop = size.height * 0.07f
@@ -1601,10 +1601,10 @@ private fun KenwoodBigArrowIndicator(
 
         // 動画の分割ゲージをカードの外周近くまで広げ、線幅分の余白を残して欠けを防ぐ。
         // 200mを10m刻みの20区画に分け、表示距離とゲージの変化量を一致させる。
-        val segmentCount = 20
+        val segmentCount = 200
         val sweepTotal = 280f
         val segmentStep = sweepTotal / segmentCount
-        val litSegments = (displayDistance / 10).coerceIn(0, segmentCount)
+        val litSegments = displayDistance.coerceIn(0, segmentCount)
         val segmentStroke = minOf(size.height * 0.12f, size.width * 0.034f).coerceAtLeast(3.dp.toPx())
         val gaugeInset = segmentStroke * 0.55f + 0.5.dp.toPx()
         val gaugeTopLeft = Offset(gaugeInset, gaugeInset)
@@ -1617,14 +1617,14 @@ private fun KenwoodBigArrowIndicator(
             val color = when {
                 !active && orangeMode -> Color(0xFF80502A).copy(alpha = 0.50f)
                 !active -> Color(0xFF17385F).copy(alpha = 0.68f)
-                orangeMode -> if (index < 7) Color(0xFFFFE064) else Color(0xFFFF982E)
-                index < 7 -> Color(0xFF38F0D7)
+                orangeMode -> if (index < segmentCount / 2) Color(0xFFFFE064) else Color(0xFFFF982E)
+                index < segmentCount / 2 -> Color(0xFF38F0D7)
                 else -> Color(0xFF238FFF)
             }
             drawArc(
                 color = color,
                 startAngle = 130f + index * segmentStep,
-                sweepAngle = segmentStep - 4.5f,
+                sweepAngle = segmentStep - 0.35f,
                 useCenter = false,
                 topLeft = gaugeTopLeft,
                 size = gaugeSize,

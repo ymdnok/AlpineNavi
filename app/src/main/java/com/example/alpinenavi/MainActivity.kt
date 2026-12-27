@@ -318,6 +318,62 @@ private fun dist(a: Point, b: Point): Float {
     return r[0]
 }
 
+private data class RouteProgressProjection(
+    val segmentIndex: Int,
+    val alongMeters: Double,
+    val distanceMeters: Double
+)
+
+// Project the GPS point onto the actual route segment, rather than snapping it to a route vertex.
+private fun projectRouteProgress(
+    point: Point,
+    route: Route,
+    startSegment: Int,
+    endSegment: Int,
+    headingDegrees: Double
+): RouteProgressProjection? {
+    if (route.pts.size < 2) return null
+    val lastSegment = route.pts.lastIndex - 1
+    val first = startSegment.coerceIn(0, lastSegment)
+    val last = endSegment.coerceIn(first, lastSegment)
+    val pointLat = Math.toRadians(point.latitude())
+    val metresPerLon = 111320.0 * kotlin.math.cos(pointLat)
+    val metresPerLat = 111320.0
+    var nearest: RouteProgressProjection? = null
+    var nearestAligned: RouteProgressProjection? = null
+
+    for (index in first..last) {
+        val a = route.pts[index]
+        val b = route.pts[index + 1]
+        val ax = (a.longitude() - point.longitude()) * metresPerLon
+        val ay = (a.latitude() - point.latitude()) * metresPerLat
+        val bx = (b.longitude() - point.longitude()) * metresPerLon
+        val by = (b.latitude() - point.latitude()) * metresPerLat
+        val dx = bx - ax
+        val dy = by - ay
+        val lengthSquared = dx * dx + dy * dy
+        if (lengthSquared < 0.0001) continue
+        val fraction = ((-(ax * dx + ay * dy)) / lengthSquared).coerceIn(0.0, 1.0)
+        val nearestX = ax + dx * fraction
+        val nearestY = ay + dy * fraction
+        val distance = kotlin.math.sqrt(nearestX * nearestX + nearestY * nearestY)
+        val alongStart = route.cum.getOrElse(index) { 0.0 }
+        val alongEnd = route.cum.getOrElse(index + 1) { alongStart + dist(a, b).toDouble() }
+        val candidate = RouteProgressProjection(
+            segmentIndex = index,
+            alongMeters = alongStart + (alongEnd - alongStart).coerceAtLeast(0.0) * fraction,
+            distanceMeters = distance
+        )
+        if (nearest == null || distance < nearest.distanceMeters) nearest = candidate
+        if (headingDegrees >= 0.0 && angDiff(bearingDeg(a, b), headingDegrees) <= 100.0 &&
+            (nearestAligned == null || distance < nearestAligned.distanceMeters)
+        ) {
+            nearestAligned = candidate
+        }
+    }
+    return nearestAligned?.takeIf { it.distanceMeters <= 150.0 } ?: nearest
+}
+
 // 2点を結ぶ向き(度)。ルート区間の向きと、今の進行方向を見比べるのに使う
 private fun bearingDeg(a: Point, b: Point): Double {
     val r = FloatArray(2)
@@ -1159,7 +1215,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     }
     fun resetRouteState(resetFollow: Boolean = true) {
         stepIdx = 0; if (resetFollow) follow = true; dismissedIdx = -1; countdownPanelStartedStep = -1; arrivedVia = 0; showDest = false
-        hwPage = 0; minD = Float.MAX_VALUE; spoken.clear(); routeIdx = 0; offSince = 0L
+        hwPage = 0; minD = Float.MAX_VALUE; spoken.clear(); routeIdx = 0; myAlong = 0.0; offSince = 0L
         landmarks.clear(); lmAsked.clear()
     }
     fun startRoute(dest: Point, name: String) {
@@ -1387,26 +1443,26 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
 
         // 今走っている道を保つ: ルート上の「少し前後」だけを、進行方向が近い区間を優先して探す
         // (高架の下の道や、Uターン・合流で対向側の区間に飛ばないようにする)
-        val lo = maxOf(0, routeIdx - 3)
-        var hi = minOf(r.pts.lastIndex, routeIdx + 3)
-        val limit = r.cum.getOrElse(routeIdx) { 0.0 } + 600.0
-        while (hi < r.pts.lastIndex && r.cum.getOrElse(hi) { 0.0 } < limit) hi++
-        var nearI = lo
         var best = Float.MAX_VALUE
-        var nearIAligned = -1
-        var bestAligned = Float.MAX_VALUE
-        for (k in lo..hi) {
-            val dd = dist(p, r.pts[k])
-            if (dd < best) { best = dd; nearI = k }
-            if (heading >= 0 && k < r.pts.lastIndex) {
-                val segB = bearingDeg(r.pts[k], r.pts[k + 1])
-                if (angDiff(segB, heading) < 100.0 && dd < bestAligned) { bestAligned = dd; nearIAligned = k }
+        if (!demoMode) {
+            val lastSegment = (r.pts.lastIndex - 1).coerceAtLeast(0)
+            val progressIndex = routeIdx.coerceIn(0, r.cum.lastIndex.coerceAtLeast(0))
+            val lo = (routeIdx - 3).coerceIn(0, lastSegment)
+            var hi = minOf(lastSegment, routeIdx + 3)
+            val limit = r.cum.getOrElse(progressIndex) { 0.0 } + 600.0
+            while (hi < lastSegment && r.cum.getOrElse(hi + 1) { Double.MAX_VALUE } < limit) hi++
+            val projection = projectRouteProgress(p, r, lo, hi, heading)
+            if (projection != null) {
+                best = projection.distanceMeters.toFloat()
+                if (best <= 120f) {
+                    routeIdx = projection.segmentIndex
+                    // GPS noise cannot pull progress backwards. Publish one whole metre at a time.
+                    if (speedMps >= 0.35f) {
+                        val wholeMeters = kotlin.math.floor(projection.alongMeters.coerceAtLeast(0.0))
+                        if (wholeMeters > myAlong) myAlong = wholeMeters
+                    }
+                }
             }
-        }
-        if (nearIAligned >= 0 && bestAligned <= 150f) { nearI = nearIAligned; best = bestAligned }
-        if (best <= 120f) {
-            routeIdx = nearI
-            myAlong = r.cum.getOrElse(nearI) { 0.0 }
         }
         if (r.tunnels.isNotEmpty()) {
             val ix = r.pts.indices.minByOrNull { dist(p, r.pts[it]) } ?: 0
@@ -1636,9 +1692,53 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
         val r = route ?: return@LaunchedEffect
         var idx = 0
         var pos = r.pts.first()
+        var lastPublishedMeter = myAlong.toInt()
         demoLocationProvider.update(pos, heading.takeIf { it >= 0.0 })
         me = pos
         while (demoMode) {
+            val demoHighway = r.steps.getOrNull(stepIdx)?.highway == true
+            // 100km/hでも1フレームで1mを超えない刻み。進捗は整数mに同期する。
+            val frameMillis = if (demoHighway) 20L else 50L
+            delay(frameMillis)
+            val demoSpeedKmh = if (demoHighway) 100.0 else 30.0
+            val stepMeters = ((demoSpeedKmh / 3.6) * (frameMillis / 1000.0)).toFloat()
+            val (np, hd, nIdx) = advanceAlong(r.pts, idx, pos, stepMeters)
+            idx = nIdx
+            pos = np
+            speedMps = (demoSpeedKmh / 3.6).toFloat()
+            demoLocationProvider.update(np, hd.toDouble())
+            if (currentFollow) mv?.let { view ->
+                view.mapboxMap.setCamera(CameraOptions.Builder().center(np)
+                    .bearing(if (mapOrientationMode == 2) 0.0 else hd.toDouble())
+                    .pitch(if (mapOrientationMode == 1) 55.0 else 0.0)
+                    .padding(navigationMapPadding(view)).build())
+            }
+
+            val segmentStart = r.cum.getOrElse(idx) { 0.0 }
+            val alongNow = if (idx < r.pts.lastIndex) {
+                val segmentLength = dist(r.pts[idx], r.pts[idx + 1]).toDouble()
+                val alongLength = (r.cum.getOrElse(idx + 1) { segmentStart + segmentLength } - segmentStart)
+                    .coerceAtLeast(0.0)
+                val fraction = if (segmentLength > 0.01) {
+                    (dist(r.pts[idx], np).toDouble() / segmentLength).coerceIn(0.0, 1.0)
+                } else 0.0
+                segmentStart + alongLength * fraction
+            } else r.cum.lastOrNull() ?: segmentStart
+            val wholeMeters = kotlin.math.floor(alongNow.coerceAtLeast(0.0)).toInt()
+            if (wholeMeters > lastPublishedMeter) {
+                lastPublishedMeter = wholeMeters
+                routeIdx = idx
+                myAlong = wholeMeters.toDouble()
+                me = np
+                heading = hd.toDouble()
+            }
+            if (idx >= r.pts.lastIndex && dist(np, r.pts.last()) < 15f) {
+                demoMode = false
+                estimating = false
+                speedMps = 0f
+            }
+        }
+    }
             // KENWOODは左ウィジェットを重ねた状態でも、パックと地図を滑らかに動かす。
             val frameMillis = if (currentKenwoodUiMode.value) 50L else 300L
             delay(frameMillis)
@@ -1825,44 +1925,38 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                         mapStyleTick++
                     }
                     m.location.addOnIndicatorPositionChangedListener { p ->
-                        val t = System.currentTimeMillis()
-                        val prev = me
-                        val movedM = if (prev != null) dist(prev, p) else Float.MAX_VALUE
-                        val elapsedSec = if (anchorMs > 0L) ((t - anchorMs) / 1000f).coerceAtLeast(0.1f) else 0f
-                        val measuredSpeed = if (anchor != null && elapsedSec > 0f) dist(anchor!!, p) / elapsedSec else 0f
+                        // デモ位置は専用ループが1m単位で案内状態を更新する。
+                        // Mapboxから来る高頻度の位置通知で案内処理を毎フレーム再起動しない。
+                        if (!demoModeState.value) {
+                            val t = System.currentTimeMillis()
+                            val prev = me
+                            val movedM = if (prev != null) dist(prev, p) else Float.MAX_VALUE
+                            val elapsedSec = if (anchorMs > 0L) ((t - anchorMs) / 1000f).coerceAtLeast(0.1f) else 0f
+                            val measuredSpeed = if (anchor != null && elapsedSec > 0f) dist(anchor!!, p) / elapsedSec else 0f
+                            val implausibleJump = prev != null && elapsedSec in 0.1f..5f && measuredSpeed > 45f
 
-                        // GPSジッター対策: 停車中は大きめの移動閾値を設け、
-                        // 短時間の飛び値・異常な速度は採用しない。
-                        val likelyStationary = speedMps < 1.5f && measuredSpeed < 2.5f
-                        val minimumMoveMeters = if (likelyStationary) 5f else 4f
-                        val implausibleJump = prev != null && elapsedSec in 0.1f..5f && measuredSpeed > 45f
-
-                        if (prev != null && (movedM < minimumMoveMeters || implausibleJump)) {
-                            lastFixMs = t
-                            if (anchor == null || t - anchorMs >= 2500L) {
-                                anchor = p
-                                anchorMs = t
-                            }
-                        } else {
-                            val a = anchor
-                            if (a == null || t - anchorMs >= 2500L) {
-                                anchor = p
-                                anchorMs = t
-                            }
-                            if (prev != null && elapsedSec >= 1.5f && measuredSpeed < 45f) {
-                                speedMps = speedMps * 0.75f + measuredSpeed * 0.25f
-                            }
-                            lastFixMs = t
-                            // デモ用位置情報を受け取っている間は推定モードを解除しない。
-                            if (!demoModeState.value) estimating = false
-                            me = p
-                            if (follow && !showRouteOptions) {
-                                // ルート選択・IC変更プレビュー中は現在地追従で全体表示を上書きしない。
-                                // EdgeInsetsは(top, left, bottom, right)。
-                                // 施設リストが右半分を覆うため、右側に余白を確保する。
-                                val rightInset = if (!portraitDisplay && facilityListVisible.value) m.width.toDouble() * 0.5 else 0.0
-                                m.mapboxMap.setCamera(CameraOptions.Builder().center(p)
-                                    .padding(navigationMapPadding(m, rightInset)).build())
+                            if (!implausibleJump && (prev == null || movedM >= 0.15f || t - lastFixMs >= 1500L)) {
+                                if (anchor == null) {
+                                    anchor = p
+                                    anchorMs = t
+                                } else if (elapsedSec >= 0.8f) {
+                                    if (measuredSpeed < 0.35f) {
+                                        speedMps *= 0.55f
+                                    } else if (measuredSpeed <= 45f) {
+                                        speedMps = if (speedMps < 0.35f) measuredSpeed
+                                            else speedMps * 0.65f + measuredSpeed * 0.35f
+                                    }
+                                    anchor = p
+                                    anchorMs = t
+                                }
+                                lastFixMs = t
+                                estimating = false
+                                me = p
+                                if (follow && !showRouteOptions) {
+                                    val rightInset = if (!portraitDisplay && facilityListVisible.value) m.width.toDouble() * 0.5 else 0.0
+                                    m.mapboxMap.setCamera(CameraOptions.Builder().center(p)
+                                        .padding(navigationMapPadding(m, rightInset)).build())
+                                }
                             }
                         }
                     }
@@ -2782,13 +2876,10 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             val turnMetersForKenwood = if (nextTurnForKenwood != null) {
                 (nextTurnForKenwood.along - myAlong).coerceAtLeast(0.0).roundToInt()
             } else Int.MAX_VALUE
-            val roundedTurnMetersForKenwood = if (turnMetersForKenwood == Int.MAX_VALUE) {
-                Int.MAX_VALUE
-            } else {
-                ((turnMetersForKenwood + 5) / 10) * 10
-            }
+            // 案内距離は整数メートル単位で表示する。10m単位には丸めない。
+            val roundedTurnMetersForKenwood = turnMetersForKenwood
             val turnDistanceForKenwood = if (roundedTurnMetersForKenwood == Int.MAX_VALUE) null else {
-                if (roundedTurnMetersForKenwood >= 1000) "%.1f km".format(roundedTurnMetersForKenwood / 1000.0)
+                if (roundedTurnMetersForKenwood >= 1000) "%.3f km".format(roundedTurnMetersForKenwood / 1000.0)
                 else roundedTurnMetersForKenwood.toString() + " m"
             }
             var kenwoodWeather by remember { mutableStateOf<KenwoodWeatherForecast?>(null) }

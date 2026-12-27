@@ -118,8 +118,6 @@ internal fun KenwoodNameSearchScreen(
         )
     }
     val latestKanaInput by rememberUpdatedState(onKanaInput)
-    val modifierOrder = remember { listOf("゜", "゛", "小") }
-    var modifierIndex by remember { mutableIntStateOf(0) }
     val submitKana: (String) -> Unit = { kana ->
         if (kana.isNotBlank()) {
             latestKanaInput(kana)
@@ -215,19 +213,29 @@ internal fun KenwoodNameSearchScreen(
                 Column(Modifier.weight(0.18f).fillMaxHeight().padding(horizontal = 2.dp)) {
                     Box(
                         Modifier.weight(1f).fillMaxWidth().padding(bottom = 2.dp)
-                            .background(Color(0xFF263A91)).border(1.dp, Color(0xFF8096D0))
-                            .clickable {
-                                onModifier(modifierOrder[modifierIndex])
-                                modifierIndex = (modifierIndex + 1) % modifierOrder.size
-                            },
+                            .background(Color(0xFF263A91)).border(1.dp, Color(0xFF8096D0)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            modifierOrder[modifierIndex],
-                            color = Color.White,
-                            fontSize = 30.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Row(
+                            Modifier.fillMaxSize(),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            listOf("゜", "゛", "小").forEach { modifier ->
+                                Box(
+                                    Modifier.weight(1f).fillMaxHeight()
+                                        .clickable { onModifier(modifier) },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        modifier,
+                                        color = Color.White,
+                                        fontSize = if (modifier == "小") 25.sp else 30.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
                     }
                     Box(
                         Modifier.weight(1f).fillMaxWidth().padding(top = 2.dp)
