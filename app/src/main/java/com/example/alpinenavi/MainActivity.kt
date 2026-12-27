@@ -1739,33 +1739,6 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             }
         }
     }
-            // KENWOODは左ウィジェットを重ねた状態でも、パックと地図を滑らかに動かす。
-            val frameMillis = if (currentKenwoodUiMode.value) 50L else 300L
-            delay(frameMillis)
-            val demoHighway = r.steps.getOrNull(stepIdx)?.highway == true
-            val demoSpeedKmh = if (demoHighway) 100.0 else 30.0
-            val stepMeters = ((demoSpeedKmh / 3.6) * (frameMillis / 1000.0)).toFloat()
-            val (np, hd, nIdx) = advanceAlong(r.pts, idx, pos, stepMeters)
-            idx = nIdx
-            pos = np
-            speedMps = (demoSpeedKmh / 3.6).toFloat()
-            me = np
-            heading = hd.toDouble()
-            demoLocationProvider.update(np, hd.toDouble())
-            // デモ走行ループは開始時のfollow値を保持せず、地図操作で追従解除された状態を毎回参照する。
-            if (currentFollow) mv?.let { view ->
-                view.mapboxMap.setCamera(CameraOptions.Builder().center(np)
-                    .bearing(if (mapOrientationMode == 2) 0.0 else hd.toDouble())
-                    .pitch(if (mapOrientationMode == 1) 55.0 else 0.0)
-                    .padding(navigationMapPadding(view)).build())
-            }
-            if (idx >= r.pts.lastIndex && dist(np, r.pts.last()) < 15f) {
-                demoMode = false
-                estimating = false
-                speedMps = 0f
-            }
-        }
-    }
     // 通常のナビ画面ではGPSが途絶えても現在地を推測で進めない。
     // 推測移動は明示的なデモ走行モードだけに限定する。
     LaunchedEffect(stepIdx, route, startAnnouncementPending) {
