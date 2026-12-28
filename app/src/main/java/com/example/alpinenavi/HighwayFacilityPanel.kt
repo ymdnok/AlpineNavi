@@ -21,6 +21,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -79,6 +80,29 @@ fun HighwayFacilityPanel(
     } ?: -1
     val pageStart = if (selectedPosition < 0) 0 else (selectedPosition / 3) * 3
     val page = ordered.drop(pageStart).take(3)
+
+    // Keep the current manual selection while it remains ahead. Once it is passed,
+    // automatically select the next confirmed facility so the map and panel advance together.
+    LaunchedEffect(facilities, currentProgressMeters?.toInt(), selectedIndex) {
+        val progress = currentProgressMeters ?: return@LaunchedEffect
+        val selected = facilities.getOrNull(selectedIndex)
+        val selectedIsUpcoming = selected != null &&
+            isSelectableHighwayPanelFacility(selected) &&
+            selected.routeProgressMeters?.let { it.isFinite() && it >= progress - 30.0 } == true
+        if (!selectedIsUpcoming) {
+            val nextIndex = facilities.withIndex()
+                .filter { (_, facility) ->
+                    isSelectableHighwayPanelFacility(facility) &&
+                        facility.routeProgressMeters?.let { it.isFinite() && it >= progress - 30.0 } == true
+                }
+                .minByOrNull { it.value.routeProgressMeters ?: Double.MAX_VALUE }
+                ?.index
+            if (nextIndex != null && nextIndex != selectedIndex) {
+                onSelectedIndexChange(nextIndex)
+            }
+        }
+    }
+
     var infoFacility by remember { mutableStateOf<HighwayFacility?>(null) }
 
     Column(
@@ -283,6 +307,16 @@ fun HighwayFacilityPanel(
         )
     }
 }
+
+private fun isSelectableHighwayPanelFacility(facility: HighwayFacility): Boolean =
+    facility.type in setOf(
+        HighwayFacilityType.IC,
+        HighwayFacilityType.SMART_IC,
+        HighwayFacilityType.JCT,
+        HighwayFacilityType.SA,
+        HighwayFacilityType.PA,
+        HighwayFacilityType.REST_AREA
+    ) && (facility.type != HighwayFacilityType.REST_AREA || restAreaTypeLabel(facility.name) != null)
 
 private fun restAreaTypeLabel(name: String): String? = when {
     Regex("(?i)(?:\\bSA\\b|サービスエリア|ＳＡ)\\s*$").containsMatchIn(name.trim()) -> "SA"
