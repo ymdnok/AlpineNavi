@@ -69,10 +69,13 @@ class HighwayOrderedSapaProvider(
             )
         }
 
+        // SA/PA補助点は、選択ルートの高速道路区間に沿う場合だけ採用する。
+        // 一般道を挟むルートや近接する別道路への誤スナップを防ぐ。
         val matched = matchFacilitiesToRoute(
             facilities,
             route,
-            MAX_ROUTE_DISTANCE_METERS
+            MAX_ROUTE_DISTANCE_METERS,
+            route.highwayProgressRanges()
         )
         return HighwayFacilityLookup(
             status = FacilityLookupStatus.AVAILABLE,

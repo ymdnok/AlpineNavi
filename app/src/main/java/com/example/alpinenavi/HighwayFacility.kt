@@ -139,7 +139,8 @@ fun orderFacilitiesAlongRoute(facilities: List<HighwayFacility>): List<HighwayFa
 fun matchFacilitiesToRoute(
     facilities: List<HighwayFacility>,
     route: Route,
-    maxDistanceMeters: Double = 250.0
+    maxDistanceMeters: Double = 250.0,
+    allowedProgressRanges: List<ClosedFloatingPointRange<Double>>? = null
 ): List<HighwayFacility> {
     require(maxDistanceMeters.isFinite() && maxDistanceMeters >= 0.0) {
         "maxDistanceMeters must be finite and not negative"
@@ -171,9 +172,27 @@ fun matchFacilitiesToRoute(
         val lon = facility.longitude ?: return@mapNotNull null
         var bestDistance = Double.POSITIVE_INFINITY
         var bestProgress: Double? = null
-        var bestSignedSideMeters = 0.0
 
         for (i in 0 until route.pts.lastIndex) {
+            val segmentProgressStart = cumulative[i]
+            val segmentProgressEnd = cumulative[i + 1]
+            val progressSpan = segmentProgressEnd - segmentProgressStart
+            if (!progressSpan.isFinite() || progressSpan <= 0.0) continue
+
+            // When ranges are supplied, project only onto their overlap with
+            // this segment. This prevents a nearby parallel ordinary road from
+            // winning the match for an expressway facility.
+            val progressClips = if (allowedProgressRanges == null) {
+                listOf(segmentProgressStart..segmentProgressEnd)
+            } else {
+                allowedProgressRanges.mapNotNull { range ->
+                    val clipStart = maxOf(segmentProgressStart, range.start)
+                    val clipEnd = minOf(segmentProgressEnd, range.endInclusive)
+                    if (clipEnd > clipStart) clipStart..clipEnd else null
+                }
+            }
+            if (progressClips.isEmpty()) continue
+
             val a = route.pts[i]
             val b = route.pts[i + 1]
             // Local equirectangular projection in meters; adequate for short
@@ -188,22 +207,26 @@ fun matchFacilitiesToRoute(
             val lengthSquared = bx * bx + by * by
             val segmentLength = kotlin.math.sqrt(lengthSquared)
             if (segmentLength < 0.01) continue
-            val t = ((px * bx + py * by) / lengthSquared).coerceIn(0.0, 1.0)
-            val dx = px - t * bx
-            val dy = py - t * by
-            val distance = kotlin.math.sqrt(dx * dx + dy * dy)
+            val projectedT = (px * bx + py * by) / lengthSquared
 
-            if (distance < bestDistance) {
-                bestDistance = distance
-                bestProgress = cumulative[i] + (cumulative[i + 1] - cumulative[i]) * t
-                // Positive is left of the route direction; negative is right.
-                bestSignedSideMeters = (bx * py - by * px) / segmentLength
+            for (clip in progressClips) {
+                val minT = ((clip.start - segmentProgressStart) / progressSpan).coerceIn(0.0, 1.0)
+                val maxT = ((clip.endInclusive - segmentProgressStart) / progressSpan).coerceIn(0.0, 1.0)
+                if (maxT < minT) continue
+                val t = projectedT.coerceIn(minT, maxT)
+                val dx = px - t * bx
+                val dy = py - t * by
+                val distance = kotlin.math.sqrt(dx * dx + dy * dy)
+
+                if (distance < bestDistance) {
+                    bestDistance = distance
+                    bestProgress = segmentProgressStart + progressSpan * t
+                }
             }
         }
 
         // 日本のSA/PAは上下線で敷地ポリゴンを共有する場合がある。
-        // ポリゴン中心が走行車線の右側に出ても、反対車線専用とは限らないため
-        // 左右位置だけで除外せず、ルートからの距離で判定する。
+        // 左右位置だけで除外せず、まず選択ルートの高速道路区間内で照合する。
         if (!bestDistance.isFinite() ||
             bestDistance > maxDistanceMeters || bestProgress == null || !bestProgress.isFinite()
         ) null else facility.copy(routeProgressMeters = bestProgress)

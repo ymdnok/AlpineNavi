@@ -105,6 +105,47 @@ fun Route.isHighwayAtProgress(progressMeters: Double): Boolean {
     return activeStep?.highway == true
 }
 
+/**
+ * Progress intervals occupied by motorway steps. Facility lookup must be snapped
+ * to these intervals, not to a nearby parallel ordinary road in the same route.
+ * A small expansion is available for interchange points located on their ramps.
+ */
+fun Route.highwayProgressRanges(expandMeters: Double = 0.0): List<ClosedFloatingPointRange<Double>> {
+    if (!expandMeters.isFinite() || expandMeters < 0.0) return emptyList()
+    val routeEnd = maxOf(
+        meters.takeIf { it.isFinite() && it > 0.0 } ?: 0.0,
+        cum.lastOrNull()?.takeIf { it.isFinite() && it > 0.0 } ?: 0.0
+    )
+    if (routeEnd <= 0.0) return emptyList()
+
+    val ordered = steps
+        .filter { it.along.isFinite() && it.along >= 0.0 }
+        .sortedBy { it.along }
+        .groupBy { it.along }
+        .values
+        .map { it.last() }
+
+    val raw = ordered.mapIndexedNotNull { index, step ->
+        if (!step.highway) return@mapIndexedNotNull null
+        val start = step.along.coerceIn(0.0, routeEnd)
+        val next = ordered.drop(index + 1).firstOrNull { it.along > step.along }?.along ?: routeEnd
+        val end = next.coerceIn(0.0, routeEnd)
+        if (end <= start) null else (start - expandMeters).coerceAtLeast(0.0)..(end + expandMeters).coerceAtMost(routeEnd)
+    }.sortedBy { it.start }
+
+    if (raw.isEmpty()) return emptyList()
+    val merged = mutableListOf<Pair<Double, Double>>()
+    for (range in raw) {
+        val last = merged.lastOrNull()
+        if (last != null && range.start <= last.second + 1.0) {
+            merged[merged.lastIndex] = last.first to maxOf(last.second, range.endInclusive)
+        } else {
+            merged += range.start to range.endInclusive
+        }
+    }
+    return merged.map { it.first..it.second }
+}
+
 fun dm(a: Point, b: Point): Double {
     val r = FloatArray(1)
     Location.distanceBetween(a.latitude(), a.longitude(), b.latitude(), b.longitude(), r)

@@ -64,9 +64,15 @@ class MlItHighwayJointProvider(
             )
         }
 
+        val highwayRanges = route.highwayProgressRanges(expandMeters = INTERCHANGE_RAMP_EXTENSION_METERS)
         return HighwayFacilityLookup(
             status = FacilityLookupStatus.AVAILABLE,
-            facilities = matchFacilitiesToRoute(facilities, route, MAX_ROUTE_DISTANCE_METERS),
+            facilities = matchFacilitiesToRoute(
+                facilities,
+                route,
+                MAX_ROUTE_DISTANCE_METERS,
+                highwayRanges
+            ),
             message = "国土交通省 国土数値情報 N06"
         )
     }
@@ -74,5 +80,6 @@ class MlItHighwayJointProvider(
     private companion object {
         // N06 joint points may be offset from the actual ramp geometry.
         const val MAX_ROUTE_DISTANCE_METERS = 800.0
+        const val INTERCHANGE_RAMP_EXTENSION_METERS = 500.0
     }
 }

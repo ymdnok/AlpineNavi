@@ -195,12 +195,17 @@ class OpenStreetMapHighwayProvider(
                 // farther from the carriageway than an IC/JCT point. Give only
                 // these facilities a modestly wider tolerance; the shared matcher
                 // still rejects clearly opposite-side facilities on Japanese roads.
+                val highwayRanges = route.highwayProgressRanges()
+                val interchangeRanges = route.highwayProgressRanges(
+                    expandMeters = INTERCHANGE_RAMP_EXTENSION_METERS
+                )
                 val routeJoints = matchFacilitiesToRoute(
                     facilitiesWithNearbyAmenities.filter {
                         it.type == HighwayFacilityType.IC || it.type == HighwayFacilityType.JCT
                     },
                     route,
-                    MAX_JOINT_DISTANCE_METERS
+                    MAX_JOINT_DISTANCE_METERS,
+                    interchangeRanges
                 )
                 val routeRestAreas = matchFacilitiesToRoute(
                     facilitiesWithNearbyAmenities.filter {
@@ -209,7 +214,8 @@ class OpenStreetMapHighwayProvider(
                             it.type == HighwayFacilityType.REST_AREA
                     },
                     route,
-                    MAX_REST_AREA_DISTANCE_METERS
+                    MAX_REST_AREA_DISTANCE_METERS,
+                    highwayRanges
                 )
                 val matched = (routeJoints + routeRestAreas)
                     .distinctBy { it.sourceName to it.facilityId }
@@ -408,7 +414,11 @@ class OpenStreetMapHighwayProvider(
         const val SEARCH_RADIUS_METERS = 3500
         const val MAX_SAMPLES_PER_REQUEST = 16
         const val MAX_JOINT_DISTANCE_METERS = 250.0
-        const val MAX_REST_AREA_DISTANCE_METERS = 5000.0
+        // A 5 km snap could attach a rest area on a different expressway or road.
+        // Polygon centres are allowed a wider offset than IC/JCT points, but only
+        // within a 2 km corridor around the selected route's motorway segments.
+        const val MAX_REST_AREA_DISTANCE_METERS = 2000.0
+        const val INTERCHANGE_RAMP_EXTENSION_METERS = 500.0
     }
 }
 
