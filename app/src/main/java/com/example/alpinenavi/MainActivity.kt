@@ -1833,10 +1833,8 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             pNext != null && (pNext.highway || (isTurn(pNext) && pD <= 300f))
         }
     ) && dismissedIdx != navPanelDismissIndex
-    // 高速道路区間を走行中かどうかも、縦画面の上下分割判定に含める。
-    val portraitHighwayModeActive = route?.steps?.filter { it.highway }?.let { highway ->
-        highway.isNotEmpty() && myAlong >= highway.first().along && myAlong <= highway.last().along + 80.0
-    } == true
+    // 高速道路区間を走行中かどうかも、現在のStep単位で縦画面の上下分割判定に含める。
+    val portraitHighwayModeActive = route?.isHighwayAtProgress(myAlong) == true
     // 縦画面は通常時に地図を全画面化し、案内・施設一覧・全ルートプレビュー時だけ上下分割する。
     val portraitSplitLayout = portraitDisplay && !showFacilityList && !mapBrowseMode && !mapBrowseMoving && !showSearch &&
         (showRouteOptions || icRoutePreview || portraitHighwayModeActive || navPanelShow)
@@ -2524,14 +2522,8 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             val r = route
             val nextStep = r?.steps?.getOrNull(stepIdx)
             val dNext = if (nextStep != null && me != null) dist(me!!, nextStep.loc).toInt() else Int.MAX_VALUE
-            // ルートに高速区間が含まれるだけでは高速モードにしない。
-            // 現在の走行進捗が高速道路区間の開始～終了の範囲に入った時だけ表示する。
-            val highwaySteps = r?.steps.orEmpty().filter { it.highway }
-            val highwayModeActive = if (highwaySteps.isNotEmpty()) {
-                val firstHighwayAlong = highwaySteps.first().along
-                val lastHighwayAlong = highwaySteps.last().along
-                myAlong >= firstHighwayAlong && myAlong <= lastHighwayAlong + 80.0
-            } else false
+            // 現在の進捗位置に対応するStepだけで判定し、途中に挟まる一般道では解除する。
+            val highwayModeActive = r?.isHighwayAtProgress(myAlong) == true
             val landscapePanelVisible = showAlpineMapControls && !mapBrowseMode && !mapBrowseMoving && (navPanelShow || highwayModeActive)
             // 車版のルート選択も右パネル幅を含めて同じ比率で分割し、地図とパネルの間に空白を作らない。
             val landscapeMapFraction = if (useKenwoodMapUi) 1f else when {
@@ -6411,11 +6403,12 @@ private fun MapHighwayFacilityMarker(
     // 施設名末尾に付くPA・SA・SIC表記は名称から除去し、種別は下段に統一表示する。
     // スマートICも画面上は通常の「IC」として扱い、SIC表記は一切出さない。
     val rawName = facility.name.trim()
-    val suffixType = Regex("(?i)\\s*(?:(?:PA|SA)(?:\\s*/\\s*SIC)?|SIC)\\s*$")
+    val suffixType = Regex("(?i)\\s*(?:(?:PA|SA|ＰＡ|ＳＡ)(?:\\s*/\\s*SIC)?|SIC)\\s*$")
         .find(rawName)?.value?.trim()?.substringBefore("/")?.uppercase()
+        ?.replace("ＰＡ", "PA")?.replace("ＳＡ", "SA")
     val isSmartIc = facility.type == HighwayFacilityType.SMART_IC
     val displayName = rawName
-        .replace(Regex("(?i)\\s*(?:(?:PA|SA)(?:\\s*/\\s*SIC)?|SIC|スマートIC)\\s*$"), "")
+        .replace(Regex("(?i)\\s*(?:(?:PA|SA|ＰＡ|ＳＡ)(?:\\s*/\\s*SIC)?|SIC|スマートIC)\\s*$"), "")
         .trim()
         .ifBlank { rawName }
     val label = when (facility.type) {
@@ -6424,7 +6417,8 @@ private fun MapHighwayFacilityMarker(
         HighwayFacilityType.JCT -> "JCT"
         HighwayFacilityType.SA -> "SA"
         HighwayFacilityType.PA -> "PA"
-        HighwayFacilityType.REST_AREA -> suffixType ?: "SA/PA"
+        // SA/PAの種別が確定できない施設は、誤った複合ラベルを出さず地図にも表示しない。
+        HighwayFacilityType.REST_AREA -> suffixType ?: return
     }
     val color = when (facility.type) {
         HighwayFacilityType.IC, HighwayFacilityType.SMART_IC, HighwayFacilityType.JCT -> Color(0xFF245B9B)

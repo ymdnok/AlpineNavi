@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - main
+      - highway-mode-finish-20261229
   workflow_dispatch:
 jobs:
   build:

@@ -72,7 +72,12 @@ fun HighwayFacilityPanel(
         // 元データでSAかPAか確認できないREST_AREAは、種別を誤表示しないようリストに出さない。
         .filter { it.type != HighwayFacilityType.REST_AREA || restAreaTypeLabel(it.name) != null }
         .filter { currentProgressMeters == null || (it.routeProgressMeters ?: Double.MAX_VALUE) >= currentProgressMeters - 30.0 }
-    val pageStart = if (ordered.isEmpty()) 0 else selectedIndex.coerceIn(0, ((ordered.lastIndex) / 3) * 3)
+    // selectedIndexは元のlookup配列に対するindex。表示時の除外・並べ替え後のindexへ変換する。
+    val selectedFacility = facilities.getOrNull(selectedIndex)
+    val selectedPosition = selectedFacility?.let { selected ->
+        ordered.indexOfFirst { it.sourceName == selected.sourceName && it.facilityId == selected.facilityId }
+    } ?: -1
+    val pageStart = if (selectedPosition < 0) 0 else (selectedPosition / 3) * 3
     val page = ordered.drop(pageStart).take(3)
     var infoFacility by remember { mutableStateOf<HighwayFacility?>(null) }
 
@@ -115,7 +120,13 @@ fun HighwayFacilityPanel(
                 .border(1.2.dp, HighwayWhite, RoundedCornerShape(5.dp))
                 .clickable(enabled = ordered.size > 3) {
                     val next = pageStart + 3
-                    onSelectedIndexChange(if (next >= ordered.size) 0 else next)
+                    val target = ordered.getOrNull(if (next >= ordered.size) 0 else next)
+                    target?.let { facility ->
+                        val rawIndex = facilities.indexOfFirst {
+                            it.sourceName == facility.sourceName && it.facilityId == facility.facilityId
+                        }
+                        if (rawIndex >= 0) onSelectedIndexChange(rawIndex)
+                    }
                 },
             contentAlignment = Alignment.Center
         ) {
@@ -226,7 +237,13 @@ fun HighwayFacilityPanel(
                     .background(Color(0xFF1B2233), RoundedCornerShape(5.dp))
                     .border(1.2.dp, HighwayWhite, RoundedCornerShape(5.dp))
                     .clickable {
-                        onSelectedIndexChange((pageStart - 3).coerceAtLeast(0))
+                        val previous = (pageStart - 3).coerceAtLeast(0)
+                        ordered.getOrNull(previous)?.let { facility ->
+                            val rawIndex = facilities.indexOfFirst {
+                                it.sourceName == facility.sourceName && it.facilityId == facility.facilityId
+                            }
+                            if (rawIndex >= 0) onSelectedIndexChange(rawIndex)
+                        }
                     },
                 contentAlignment = Alignment.Center
             ) {
@@ -268,8 +285,8 @@ fun HighwayFacilityPanel(
 }
 
 private fun restAreaTypeLabel(name: String): String? = when {
-    Regex("(?i)(?:\\bSA\\b|サービスエリア)\\s*$").containsMatchIn(name.trim()) -> "SA"
-    Regex("(?i)(?:\\bPA\\b|パーキングエリア)\\s*$").containsMatchIn(name.trim()) -> "PA"
+    Regex("(?i)(?:\\bSA\\b|サービスエリア|ＳＡ)\\s*$").containsMatchIn(name.trim()) -> "SA"
+    Regex("(?i)(?:\\bPA\\b|パーキングエリア|ＰＡ)\\s*$").containsMatchIn(name.trim()) -> "PA"
     else -> null
 }
 
@@ -283,7 +300,7 @@ private fun HighwayFacilityRow(
     val isRest = facility.type in setOf(HighwayFacilityType.SA, HighwayFacilityType.PA, HighwayFacilityType.REST_AREA)
     val displayName = facility.name
         .replace(Regex("(?i)\\bJC\\b"), "JCT")
-        .replace(Regex("(?i)\\s*(?:パーキングエリア|サービスエリア|PA|SA|SIC)\\s*$"), "")
+        .replace(Regex("(?i)\\s*(?:パーキングエリア|サービスエリア|PA|SA|ＰＡ|ＳＡ|SIC)\\s*$"), "")
         .trim()
         .ifBlank { facility.name }
     val typeLabel = when (facility.type) {

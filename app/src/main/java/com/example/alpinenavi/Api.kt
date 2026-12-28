@@ -94,6 +94,17 @@ data class Route(
     val kind: String = "推奨"
 )
 
+/**
+ * Return the road class of the route step currently occupied by route progress.
+ * The first-to-last-highway range incorrectly kept highway mode active across
+ * ordinary-road gaps between separate motorway sections.
+ */
+fun Route.isHighwayAtProgress(progressMeters: Double): Boolean {
+    if (!progressMeters.isFinite()) return false
+    val activeStep = steps.lastOrNull { it.along.isFinite() && it.along <= progressMeters }
+    return activeStep?.highway == true
+}
+
 fun dm(a: Point, b: Point): Double {
     val r = FloatArray(1)
     Location.distanceBetween(a.latitude(), a.longitude(), b.latitude(), b.longitude(), r)
