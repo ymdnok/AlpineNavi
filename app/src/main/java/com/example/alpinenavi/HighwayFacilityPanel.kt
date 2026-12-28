@@ -66,6 +66,8 @@ fun HighwayFacilityPanel(
     loading: Boolean = false,
     lookupStatus: FacilityLookupStatus? = null,
     currentProgressMeters: Double? = null,
+    currentSpeedMetersPerSecond: Double? = null,
+    plannedSecondsPerMeter: Double? = null,
     lookupMessage: String? = null
 ) {
     val ordered = orderFacilitiesAlongRoute(facilities)
@@ -246,7 +248,12 @@ fun HighwayFacilityPanel(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     page.asReversed().forEach { facility ->
-                        HighwayFacilityMetrics(facility, currentProgressMeters)
+                        HighwayFacilityMetrics(
+                            facility,
+                            currentProgressMeters,
+                            currentSpeedMetersPerSecond,
+                            plannedSecondsPerMeter
+                        )
                         Spacer(Modifier.height(22.dp))
                     }
                 }
@@ -408,14 +415,31 @@ private fun HighwayFacilityRow(
 }
 
 @Composable
-private fun HighwayFacilityMetrics(facility: HighwayFacility, currentProgressMeters: Double?) {
+private fun HighwayFacilityMetrics(
+    facility: HighwayFacility,
+    currentProgressMeters: Double?,
+    currentSpeedMetersPerSecond: Double?,
+    plannedSecondsPerMeter: Double?
+) {
     val remaining = if (currentProgressMeters != null && facility.routeProgressMeters != null) {
         (facility.routeProgressMeters!! - currentProgressMeters).coerceAtLeast(0.0)
     } else null
     val distanceText = remaining?.let {
         if (it >= 1000.0) "%.1f".format(it / 1000.0) + "km" else "${(it / 50.0).roundToInt() * 50}m"
     } ?: "—"
-    val etaText = remaining?.let { "${(it / 1000.0 / 80.0 * 60.0).roundToInt()}分" } ?: "—"
+
+    // Blend the smoothed live GPS/demo speed with Mapbox's route-average pace.
+    // When the vehicle is stationary, show that state instead of a misleading ETA.
+    val routePace = plannedSecondsPerMeter
+        ?.takeIf { it.isFinite() && it in 0.001..10.0 }
+        ?: (1.0 / (80.0 / 3.6))
+    val liveSpeed = currentSpeedMetersPerSecond
+        ?.takeIf { it.isFinite() && it >= 0.8 }
+    val secondsPerMeter = liveSpeed?.let { (0.8 / it) + (0.2 * routePace) } ?: routePace
+    val stopped = currentSpeedMetersPerSecond?.let { it.isFinite() && it < 0.8 } == true
+    val etaText = remaining?.let {
+        if (stopped) "停車中" else "${(it * secondsPerMeter / 60.0).roundToInt()}分"
+    } ?: "—"
     Column(
         modifier = Modifier.fillMaxWidth().height(70.dp)
             .background(HighwayCharcoal, RoundedCornerShape(5.dp))

@@ -2569,6 +2569,9 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                                 loading = highwayFacilityLoading,
                                 lookupStatus = highwayFacilityLookup?.status,
                                 currentProgressMeters = myAlong,
+                                currentSpeedMetersPerSecond = speedMps.toDouble(),
+                                plannedSecondsPerMeter = r.meters.takeIf { it.isFinite() && it > 0.0 }
+                                    ?.let { r.sec / it },
                                 lookupMessage = highwayFacilityLookup?.message
                             )
                         } else {
