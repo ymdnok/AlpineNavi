@@ -54,7 +54,7 @@ private val HighwayTimeBlue = Color(0xFF164BFF)
 
 /**
  * 進行方向を画面下から上へ見せ、3施設ずつページ送りするハイウェイ表示。
- * selectedIndex はページ先頭のインデックスとして扱う。
+ * selectedIndex は元の施設一覧に対する選択施設のindex。
  */
 @Composable
 fun HighwayFacilityPanel(
