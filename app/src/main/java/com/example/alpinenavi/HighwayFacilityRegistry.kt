@@ -58,8 +58,6 @@ class HighwayFacilityRegistry(
 
         // Prefer route-native Mapbox rest-stop positions, merge matching OSM amenities,
         // and remove only independently verified duplicate supplemental records.
-        val normalizedRestName = ::normalizeHighwayRestAreaNameForMatch
-
         val osmRestAreas = collected.filter {
             it.sourceName == "OpenStreetMap" &&
                 it.type in setOf(HighwayFacilityType.SA, HighwayFacilityType.PA, HighwayFacilityType.REST_AREA) &&
@@ -68,7 +66,7 @@ class HighwayFacilityRegistry(
         val routeNativeRestStops = collected.filter {
             it.sourceName == "Mapbox Directions" &&
                 it.type in setOf(HighwayFacilityType.SA, HighwayFacilityType.PA) &&
-                normalizedRestName(it.name).isNotBlank() &&
+                normalizeHighwayRestAreaNameForMatch(it.name).isNotBlank() &&
                 it.latitude != null && it.longitude != null &&
                 it.routeProgressMeters?.isFinite() == true
         }
@@ -115,11 +113,11 @@ class HighwayFacilityRegistry(
                 }
                 if (duplicateOfRouteStop) return@filter false
                 if (facility.sourceName != "HighwayOrderedDS") return@filter true
-                val name = normalizedRestName(facility.name)
+                val name = normalizeHighwayRestAreaNameForMatch(facility.name)
                 val lat = facility.latitude ?: return@filter true
                 val lon = facility.longitude ?: return@filter true
                 osmRestAreas.none { osm ->
-                    val osmName = normalizedRestName(osm.name)
+                    val osmName = normalizeHighwayRestAreaNameForMatch(osm.name)
                     val osmLat = osm.latitude ?: return@none false
                     val osmLon = osm.longitude ?: return@none false
                     val sourceDirection = normalizeHighwayFacilityDirection(facility.direction)
