@@ -360,14 +360,25 @@ class AapService : Service() {
             if (session == null) stopSelf()
             return
         }
-        EventLog.log("Phone TLS identity: ${AapTls.describePhoneIdentity(this)}")
-        session?.let {
-            EventLog.log("Replacing the previous session")
-            endSession(it)
+        try {
+            EventLog.log("Phone TLS identity: ${AapTls.describePhoneIdentity(this)}")
+            session?.let {
+                EventLog.log("Replacing the previous session")
+                endSession(it)
+            }
+            EventLog.status = label
+            link = newLink
+        } catch (e: Exception) {
+            EventLog.log("Connection startup failed before session creation: ${e.javaClass.simpleName}: ${e.message}")
+            showProblem(this, ConnectionProblem.DROPPED_DURING_SETUP, null, tls.peerOrganization)
+            runCatching { transport.close() }
+            EventLog.status = null
+            link = null
+            if (session == null) stopSelf()
+            return
         }
-        EventLog.status = label
-        link = newLink
-        val newSession = AapSession(
+        val newSession = try {
+            AapSession(
             transport, tls, Projection(this),
             onEstablished = {
                 main.post {
@@ -381,13 +392,27 @@ class AapService : Service() {
                 main.post { showProblem(this, problem, code, carMaker) }
             },
             phoneId = if (newLink == Link.NETWORK) WirelessConnector.deviceId(this) else null,
-        ) {
-            AppIcon.Sizes.mapNotNull { AppIcon.png(this, it) }.takeIf { it.size == AppIcon.Sizes.size }.orEmpty()
+            ) {
+                AppIcon.Sizes.mapNotNull { AppIcon.png(this, it) }.takeIf { it.size == AppIcon.Sizes.size }.orEmpty()
+            }
+        } catch (e: Exception) {
+            EventLog.log("Connection session creation failed: ${e.javaClass.simpleName}: ${e.message}")
+            showProblem(this, ConnectionProblem.DROPPED_DURING_SETUP, null, tls.peerOrganization)
+            runCatching { transport.close() }
+            EventLog.status = null
+            link = null
+            if (session == null) stopSelf()
+            return
         }
         session = newSession
         val wireless = if (newLink == Link.NETWORK) wirelessLink else null
-        vitals?.stop()
-        vitals = SessionVitals(this) { wireless?.wifiSignal }.also { it.start() }
+        try {
+            vitals?.stop()
+            vitals = SessionVitals(this) { wireless?.wifiSignal }.also { it.start() }
+        } catch (e: Exception) {
+            EventLog.log("Connection monitoring could not start: ${e.javaClass.simpleName}: ${e.message}")
+            vitals = null
+        }
         // A dongle can take the session and never bring up its side to the car: give up and try again
         if (newLink == Link.NETWORK) {
             main.postDelayed({
