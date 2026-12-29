@@ -73,9 +73,7 @@ fun HighwayFacilityPanel(
     lookupMessage: String? = null
 ) {
     val ordered = orderFacilitiesAlongRoute(facilities)
-        .filter { it.type in setOf(HighwayFacilityType.IC, HighwayFacilityType.SMART_IC, HighwayFacilityType.JCT, HighwayFacilityType.SA, HighwayFacilityType.PA, HighwayFacilityType.REST_AREA) }
-        // 元データでSAかPAか確認できないREST_AREAは、種別を誤表示しないようリストに出さない。
-        .filter { it.type != HighwayFacilityType.REST_AREA || restAreaTypeLabel(it.name) != null }
+        .filter(::isSelectableHighwayPanelFacility)
         .filter { currentProgressMeters == null || (it.routeProgressMeters ?: Double.MAX_VALUE) >= currentProgressMeters - 30.0 }
     // selectedIndexは元のlookup配列に対するindex。表示時の除外・並べ替え後のindexへ変換する。
     val selectedFacility = facilities.getOrNull(selectedIndex)
@@ -342,14 +340,15 @@ fun HighwayFacilityPanel(
 }
 
 private fun isSelectableHighwayPanelFacility(facility: HighwayFacility): Boolean =
-    facility.type in setOf(
+    when (facility.type) {
         HighwayFacilityType.IC,
         HighwayFacilityType.SMART_IC,
         HighwayFacilityType.JCT,
         HighwayFacilityType.SA,
-        HighwayFacilityType.PA,
-        HighwayFacilityType.REST_AREA
-    ) && (facility.type != HighwayFacilityType.REST_AREA || restAreaTypeLabel(facility.name) != null)
+        HighwayFacilityType.PA -> true
+        // SA/PAの種別が確認できないREST_AREAはリスト・自動選択ともに対象外。
+        HighwayFacilityType.REST_AREA -> restAreaTypeLabel(facility.name) != null
+    }
 
 private fun restAreaTypeLabel(name: String): String? =
     when (highwayRestAreaTypeFromName(name)) {
