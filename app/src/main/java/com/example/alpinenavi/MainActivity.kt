@@ -6426,14 +6426,26 @@ private fun MapHighwayFacilityMarker(
     // 施設名末尾に付くPA・SA・SIC表記は名称から除去し、種別は下段に統一表示する。
     // スマートICも画面上は通常の「IC」として扱い、SIC表記は一切出さない。
     val rawName = facility.name.trim()
-    val suffixType = Regex("(?i)\\s*(?:(?:PA|SA|ＰＡ|ＳＡ)(?:\\s*/\\s*SIC)?|SIC)\\s*$")
-        .find(rawName)?.value?.trim()?.substringBefore("/")?.uppercase()
-        ?.replace("ＰＡ", "PA")?.replace("ＳＡ", "SA")
+    val suffixType = when (highwayRestAreaTypeFromName(rawName)) {
+        HighwayFacilityType.SA -> "SA"
+        HighwayFacilityType.PA -> "PA"
+        else -> null
+    }
+    val isRestArea = facility.type in setOf(
+        HighwayFacilityType.SA,
+        HighwayFacilityType.PA,
+        HighwayFacilityType.REST_AREA
+    )
     val isSmartIc = facility.type == HighwayFacilityType.SMART_IC
-    val displayName = rawName
-        .replace(Regex("(?i)\\s*(?:(?:PA|SA|ＰＡ|ＳＡ)(?:\\s*/\\s*SIC)?|SIC|スマートIC)\\s*$"), "")
-        .trim()
-        .ifBlank { rawName }
+    val displayName = if (isRestArea) {
+        // 名称に「SA（上り）」のように方向が後置されていても、種別を重複表示しない。
+        displayHighwayFacilityName(rawName, facility.direction)
+    } else {
+        rawName
+            .replace(Regex("(?i)\\s*(?:(?:PA|SA|ＰＡ|ＳＡ)(?:\\s*/\\s*SIC)?|SIC|スマートIC)\\s*$"), "")
+            .trim()
+            .ifBlank { rawName }
+    }
     val label = when (facility.type) {
         HighwayFacilityType.IC -> "IC"
         HighwayFacilityType.SMART_IC -> ""
