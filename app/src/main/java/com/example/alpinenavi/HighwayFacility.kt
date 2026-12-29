@@ -239,20 +239,6 @@ fun matchFacilitiesToRoute(
             val progressSpan = segmentProgressEnd - segmentProgressStart
             if (!progressSpan.isFinite() || progressSpan <= 0.0) continue
 
-            // When ranges are supplied, project only onto their overlap with
-            // this segment. This prevents a nearby parallel ordinary road from
-            // winning the match for an expressway facility.
-            val progressClips = if (allowedProgressRanges == null) {
-                listOf(segmentProgressStart..segmentProgressEnd)
-            } else {
-                allowedProgressRanges.mapNotNull { range ->
-                    val clipStart = maxOf(segmentProgressStart, range.start)
-                    val clipEnd = minOf(segmentProgressEnd, range.endInclusive)
-                    if (clipEnd > clipStart) clipStart..clipEnd else null
-                }
-            }
-            if (progressClips.isEmpty()) continue
-
             val a = route.pts[i]
             val b = route.pts[i + 1]
             // Local equirectangular projection in meters; adequate for short
@@ -269,18 +255,33 @@ fun matchFacilitiesToRoute(
             if (segmentLength < 0.01) continue
             val projectedT = (px * bx + py * by) / lengthSquared
 
-            for (clip in progressClips) {
-                val minT = ((clip.start - segmentProgressStart) / progressSpan).coerceIn(0.0, 1.0)
-                val maxT = ((clip.endInclusive - segmentProgressStart) / progressSpan).coerceIn(0.0, 1.0)
-                if (maxT < minT) continue
-                val t = projectedT.coerceIn(minT, maxT)
+            // Evaluate clipped intervals directly instead of allocating a
+            // temporary list for every route segment and every facility.
+            if (allowedProgressRanges == null) {
+                val t = projectedT.coerceIn(0.0, 1.0)
                 val dx = px - t * bx
                 val dy = py - t * by
                 val distance = kotlin.math.sqrt(dx * dx + dy * dy)
-
                 if (distance < bestDistance) {
                     bestDistance = distance
                     bestProgress = segmentProgressStart + progressSpan * t
+                }
+            } else {
+                for (range in allowedProgressRanges) {
+                    val clipStart = maxOf(segmentProgressStart, range.start)
+                    val clipEnd = minOf(segmentProgressEnd, range.endInclusive)
+                    if (clipEnd <= clipStart) continue
+                    val minT = ((clipStart - segmentProgressStart) / progressSpan).coerceIn(0.0, 1.0)
+                    val maxT = ((clipEnd - segmentProgressStart) / progressSpan).coerceIn(0.0, 1.0)
+                    if (maxT < minT) continue
+                    val t = projectedT.coerceIn(minT, maxT)
+                    val dx = px - t * bx
+                    val dy = py - t * by
+                    val distance = kotlin.math.sqrt(dx * dx + dy * dy)
+                    if (distance < bestDistance) {
+                        bestDistance = distance
+                        bestProgress = segmentProgressStart + progressSpan * t
+                    }
                 }
             }
         }
