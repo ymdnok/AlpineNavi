@@ -183,6 +183,7 @@ class PlaybackAudioCaptureService : Service() {
             }
             val manager = getSystemService(MediaProjectionManager::class.java)
             val created = manager.getMediaProjection(resultCode, data)
+                ?: throw IllegalStateException("Android did not provide a MediaProjection token")
             projection = created
             created.registerCallback(object : MediaProjection.Callback() {
                 override fun onStop() {
