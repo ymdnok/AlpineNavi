@@ -116,6 +116,7 @@ class HighwayFacilityRegistry(
         val message = buildList {
             add("取得元: ${successes.joinToString(", ")}")
             if (failures.isNotEmpty()) add("一部取得失敗: ${failures.joinToString(" / ")}")
+            if (successes.any { it == "MapboxRouteRestStopProvider" }) add("Mapbox Directions")
             if (successes.any { it == "OpenStreetMapHighwayProvider" }) add("© OpenStreetMap contributors")
             if (successes.any { it == "MlItHighwayJointProvider" }) add("国土交通省 国土数値情報 N06")
             if (successes.any { it == "HighwayOrderedSapaProvider" }) add("© HighwayOrderedDS (CC BY-SA 3.0・一部位置推定)")
@@ -140,6 +141,7 @@ class HighwayFacilityRegistry(
 fun createHighwayFacilityProvider(context: android.content.Context): HighwayFacilityProvider =
     HighwayFacilityRegistry(
         providers = listOf(
+            MapboxRouteRestStopProvider(),
             MlItHighwayJointProvider(context),
             HighwayOrderedSapaProvider(context),
             OpenStreetMapHighwayProvider()

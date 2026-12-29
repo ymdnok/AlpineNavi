@@ -1399,6 +1399,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 val localLookup = withContext(Dispatchers.IO) {
                     HighwayFacilityRegistry(
                         providers = listOf(
+                            MapboxRouteRestStopProvider(),
                             MlItHighwayJointProvider(ctx),
                             HighwayOrderedSapaProvider(ctx)
                         )

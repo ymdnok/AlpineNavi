@@ -109,6 +109,7 @@ fun HighwayFacilityPanel(
     val uriHandler = LocalUriHandler.current
     val hasOsmAttribution = lookupMessage?.contains("© OpenStreetMap contributors") == true
     val sourceAttribution = buildList {
+        if (lookupMessage?.contains("Mapbox Directions") == true) add("Mapbox Directions")
         if (hasOsmAttribution) add("© OpenStreetMap contributors")
         if (lookupMessage?.contains("© HighwayOrderedDS") == true) {
             add("© HighwayOrderedDS (CC BY-SA 3.0)")
