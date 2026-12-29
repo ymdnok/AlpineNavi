@@ -74,12 +74,14 @@ class HighwayFacilityRegistry(
                 it.routeProgressMeters?.isFinite() == true
         }
 
-        fun matchesRouteNativeStop(candidate: HighwayFacility, routeStop: HighwayFacility): Boolean =
-            areSameHighwayRestAreas(candidate, routeStop, maxCoordinateDelta = 0.001) &&
-                kotlin.math.abs(
-                    (candidate.routeProgressMeters ?: return false) -
-                        (routeStop.routeProgressMeters ?: return false)
-                ) <= 120.0
+        fun matchesRouteNativeStop(candidate: HighwayFacility, routeStop: HighwayFacility): Boolean {
+            if (!areSameHighwayRestAreas(candidate, routeStop, maxCoordinateDelta = 0.001)) {
+                return false
+            }
+            val candidateProgress = candidate.routeProgressMeters ?: return false
+            val routeStopProgress = routeStop.routeProgressMeters ?: return false
+            return kotlin.math.abs(candidateProgress - routeStopProgress) <= 120.0
+        }
 
         // Keep Mapbox's exact route location/name, but retain the OSM-verified amenities
         // when both sources describe the same SA/PA.
