@@ -125,22 +125,25 @@ fun Route.highwayProgressRanges(expandMeters: Double = 0.0): List<ClosedFloating
         .values
         .map { it.last() }
 
-    val raw = ordered.mapIndexedNotNull { index, step ->
-        if (!step.highway) return@mapIndexedNotNull null
-        val start = step.along.coerceIn(0.0, routeEnd)
-        val next = ordered.drop(index + 1).firstOrNull { it.along > step.along }?.along ?: routeEnd
-        val end = next.coerceIn(0.0, routeEnd)
-        if (end <= start) null else (start - expandMeters).coerceAtLeast(0.0)..(end + expandMeters).coerceAtMost(routeEnd)
-    }.sortedBy { it.start }
-
-    if (raw.isEmpty()) return emptyList()
+    // The ordered steps already contain each unique along position. Read the next
+    // boundary by index instead of repeatedly dropping/scanning the remaining list;
+    // route matching can call this during multiple provider lookups.
     val merged = mutableListOf<Pair<Double, Double>>()
-    for (range in raw) {
+    for (index in ordered.indices) {
+        val step = ordered[index]
+        if (!step.highway) continue
+        val start = step.along.coerceIn(0.0, routeEnd)
+        val next = ordered.getOrNull(index + 1)?.along ?: routeEnd
+        val end = next.coerceIn(0.0, routeEnd)
+        if (end <= start) continue
+
+        val expandedStart = (start - expandMeters).coerceAtLeast(0.0)
+        val expandedEnd = (end + expandMeters).coerceAtMost(routeEnd)
         val last = merged.lastOrNull()
-        if (last != null && range.start <= last.second + 1.0) {
-            merged[merged.lastIndex] = last.first to maxOf(last.second, range.endInclusive)
+        if (last != null && expandedStart <= last.second + 1.0) {
+            merged[merged.lastIndex] = last.first to maxOf(last.second, expandedEnd)
         } else {
-            merged += range.start to range.endInclusive
+            merged += expandedStart to expandedEnd
         }
     }
     return merged.map { it.first..it.second }
