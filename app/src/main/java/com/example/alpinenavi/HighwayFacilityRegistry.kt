@@ -78,14 +78,43 @@ class HighwayFacilityRegistry(
                 it.type in setOf(HighwayFacilityType.SA, HighwayFacilityType.PA, HighwayFacilityType.REST_AREA) &&
                 it.latitude != null && it.longitude != null
         }
+        val routeNativeRestStops = collected.filter {
+            it.sourceName == "Mapbox Directions" &&
+                it.type in setOf(HighwayFacilityType.SA, HighwayFacilityType.PA) &&
+                normalizedRestName(it.name).isNotBlank() &&
+                it.latitude != null && it.longitude != null &&
+                it.routeProgressMeters?.isFinite() == true
+        }
         val unique = collected
             .distinctBy { it.sourceName to it.facilityId }
             .filter { it.routeProgressMeters?.isFinite() == true }
             .filter { facility ->
-                if (facility.sourceName != "HighwayOrderedDS") return@filter true
+                if (facility.sourceName == "Mapbox Directions") return@filter true
                 val name = normalizedRestName(facility.name)
                 val lat = facility.latitude ?: return@filter true
                 val lon = facility.longitude ?: return@filter true
+                val direction = normalizeHighwayFacilityDirection(facility.direction)
+                    ?: inferHighwayFacilityDirection(facility.name)
+                val duplicateOfRouteStop = routeNativeRestStops.any { routeStop ->
+                    val routeStopLat = routeStop.latitude ?: return@any false
+                    val routeStopLon = routeStop.longitude ?: return@any false
+                    val routeStopDirection = normalizeHighwayFacilityDirection(routeStop.direction)
+                        ?: inferHighwayFacilityDirection(routeStop.name)
+                    val sameDirectionOrBothUnknown = direction == routeStopDirection
+                    val routeProgressClose = kotlin.math.abs(
+                        (facility.routeProgressMeters ?: return@any false) -
+                            (routeStop.routeProgressMeters ?: return@any false)
+                    ) <= 120.0
+                    val sameKnownRestType =
+                        facility.type in setOf(HighwayFacilityType.SA, HighwayFacilityType.PA) &&
+                            facility.type == routeStop.type
+                    name.isNotBlank() && name == normalizedRestName(routeStop.name) &&
+                        sameDirectionOrBothUnknown && sameKnownRestType && routeProgressClose &&
+                        kotlin.math.abs(lat - routeStopLat) <= 0.001 &&
+                        kotlin.math.abs(lon - routeStopLon) <= 0.001
+                }
+                if (duplicateOfRouteStop) return@filter false
+                if (facility.sourceName != "HighwayOrderedDS") return@filter true
                 osmRestAreas.none { osm ->
                     val osmName = normalizedRestName(osm.name)
                     val osmLat = osm.latitude ?: return@none false
@@ -99,7 +128,6 @@ class HighwayFacilityRegistry(
                     val sameDirectionOrBothUnknown = sourceDirection == osmDirection
                     // Do not merge an explicitly classified SA with an explicitly
                     // classified PA, even when their names and coordinates are close.
-                    // An unclassified OSM REST_AREA may still match either supplement.
                     val bothRestTypesKnown =
                         facility.type in setOf(HighwayFacilityType.SA, HighwayFacilityType.PA) &&
                             osm.type in setOf(HighwayFacilityType.SA, HighwayFacilityType.PA)
@@ -134,9 +162,10 @@ class HighwayFacilityRegistry(
 /**
  * Provider composition for AlpineNavi.
  *
- * OSM is the only currently enabled source. Official expressway-company sources
- * must be added as separate HighwayFacilityProvider implementations after their
- * API availability and reuse permissions have been verified.
+ * Uses route-native Mapbox rest stops, MLIT N06 interchange points, the
+ * HighwayOrderedDS nationwide supplement, and OSM facilities/amenities.
+ * Expressway-company feeds remain disabled until public API availability and
+ * reuse permissions are verified.
  */
 fun createHighwayFacilityProvider(context: android.content.Context): HighwayFacilityProvider =
     HighwayFacilityRegistry(
