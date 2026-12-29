@@ -15,7 +15,8 @@ class MapboxRouteRestStopProvider : HighwayFacilityProvider {
             }
             val inferredType = highwayRestAreaTypeFromName(stop.name)
             val type = when (inferredType) {
-                HighwayFacilityType.SA, HighwayFacilityType.PA -> inferredType
+                HighwayFacilityType.SA -> HighwayFacilityType.SA
+                HighwayFacilityType.PA -> HighwayFacilityType.PA
                 else -> if (sourceType == "service_area") {
                     HighwayFacilityType.SA
                 } else {
