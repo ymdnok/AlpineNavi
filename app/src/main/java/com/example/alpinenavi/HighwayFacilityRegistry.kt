@@ -131,7 +131,9 @@ class HighwayFacilityRegistry(
                     val bothRestTypesKnown =
                         facility.type in setOf(HighwayFacilityType.SA, HighwayFacilityType.PA) &&
                             osm.type in setOf(HighwayFacilityType.SA, HighwayFacilityType.PA)
-                    val sameKnownRestType = !bothRestTypesKnown || facility.type == osm.type
+                    // Never let an unclassified OSM REST_AREA hide a verified SA/PA type.
+                    // Merge only when both providers independently agree on SA vs PA.
+                    val sameKnownRestType = bothRestTypesKnown && facility.type == osm.type
                     name.isNotBlank() && name == osmName &&
                         sameDirectionOrBothUnknown &&
                         sameKnownRestType &&
