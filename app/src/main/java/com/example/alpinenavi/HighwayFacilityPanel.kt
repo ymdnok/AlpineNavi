@@ -452,12 +452,17 @@ private fun HighwayFacilityMetrics(
     currentSpeedMetersPerSecond: Double?,
     plannedSecondsPerMeter: Double?
 ) {
-    val remaining = if (currentProgressMeters != null && facility.routeProgressMeters != null) {
-        (facility.routeProgressMeters!! - currentProgressMeters).coerceAtLeast(0.0)
+    val rawRemaining = if (currentProgressMeters != null && facility.routeProgressMeters != null) {
+        facility.routeProgressMeters!! - currentProgressMeters
     } else null
-    val distanceText = remaining?.let {
-        if (it >= 1000.0) "%.1f".format(it / 1000.0) + "km" else "${(it / 50.0).roundToInt() * 50}m"
-    } ?: "—"
+    val hasPassed = rawRemaining?.let { it < 0.0 } == true
+    val remaining = rawRemaining?.coerceAtLeast(0.0)
+    val distanceText = when {
+        hasPassed -> "通過"
+        remaining == null -> "—"
+        remaining >= 1000.0 -> "%.1f".format(remaining / 1000.0) + "km"
+        else -> "${(remaining / 50.0).roundToInt() * 50}m"
+    }
 
     // Blend the smoothed live GPS/demo speed with Mapbox's route-average pace.
     // When the vehicle is stationary, show that state instead of a misleading ETA.
@@ -468,9 +473,12 @@ private fun HighwayFacilityMetrics(
         ?.takeIf { it.isFinite() && it >= 0.8 }
     val secondsPerMeter = liveSpeed?.let { (0.8 / it) + (0.2 * routePace) } ?: routePace
     val stopped = currentSpeedMetersPerSecond?.let { it.isFinite() && it < 0.8 } == true
-    val etaText = remaining?.let {
-        if (stopped) "停車中" else "${(it * secondsPerMeter / 60.0).roundToInt()}分"
-    } ?: "—"
+    val etaText = when {
+        hasPassed -> "通過"
+        remaining == null -> "—"
+        stopped -> "停車中"
+        else -> "${(remaining * secondsPerMeter / 60.0).roundToInt()}分"
+    }
     Column(
         modifier = Modifier.fillMaxWidth().height(70.dp)
             .background(HighwayCharcoal, RoundedCornerShape(5.dp))
