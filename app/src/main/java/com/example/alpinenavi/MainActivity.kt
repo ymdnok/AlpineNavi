@@ -2082,18 +2082,23 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                     heightPixels = view.height
                 )
             }
-            val selectedMapFacilityId = highwayFacilityLookup?.facilities
-                ?.getOrNull(selectedHighwayFacilityIndex)?.facilityId
+            val selectedMapFacility = highwayFacilityLookup?.facilities
+                ?.getOrNull(selectedHighwayFacilityIndex)
             visibleMapFacilities.forEach { facility ->
                 MapHighwayFacilityMarker(
                     mv = mv,
                     facility = facility,
-                    selected = facility.facilityId == selectedMapFacilityId,
+                    selected = selectedMapFacility?.let {
+                        it.sourceName == facility.sourceName && it.facilityId == facility.facilityId
+                    } == true,
                     tick = camTick,
                     gpsPoint = me,
                     onClick = {
                         val index = highwayFacilityLookup?.facilities
-                            ?.indexOfFirst { it.facilityId == facility.facilityId } ?: -1
+                            ?.indexOfFirst {
+                                it.sourceName == facility.sourceName &&
+                                    it.facilityId == facility.facilityId
+                            } ?: -1
                         if (index >= 0) {
                             Sfx.play(Sfx.CLICK)
                             selectedHighwayFacilityIndex = index
