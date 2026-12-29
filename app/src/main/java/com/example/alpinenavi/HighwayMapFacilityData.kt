@@ -71,7 +71,7 @@ fun loadNationwideMapHighwayFacilities(context: Context): List<HighwayFacility> 
             lon !in -180.0..180.0 || lat !in -90.0..90.0
         ) return@readAsset null
         HighwayFacility(
-            facilityId = "HODS:$name:$lon:$lat",
+            facilityId = "HODS:$name:${direction ?: "unknown"}:$lon:$lat",
             sourceName = "HighwayOrderedDS",
             name = name,
             roadName = roadName.takeIf { it.isNotBlank() },

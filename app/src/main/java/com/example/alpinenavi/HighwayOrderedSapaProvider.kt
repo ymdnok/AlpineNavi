@@ -52,7 +52,7 @@ class HighwayOrderedSapaProvider(
 
                     add(
                         HighwayFacility(
-                            facilityId = "HODS:$name:$lon:$lat",
+                            facilityId = "HODS:$name:${direction ?: "unknown"}:$lon:$lat",
                             sourceName = "HighwayOrderedDS",
                             name = name,
                             roadName = roadName.takeIf { it.isNotBlank() },

@@ -63,7 +63,7 @@ def main():
             continue
         facility_type = classify(name)
         direction = normalize_direction(props.get("direction") or props.get("direction_ja")) or infer_direction(name)
-        key = (name, round(lon, 7), round(lat, 7))
+        key = (name, direction, round(lon, 7), round(lat, 7))
         entries[key] = {
             "name": name,
             "road_name": str(props.get("road_name") or "").strip(),
