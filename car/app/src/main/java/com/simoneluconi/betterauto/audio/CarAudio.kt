@@ -52,9 +52,9 @@ interface AudioSink {
 }
 
 /**
- * Routes audio into the head unit's AAP media and guidance channels.
- * Android does not expose other apps' PCM to ordinary apps; the optional Shizuku
- * audio router supplies that source when authorized. Without it, media stays on the phone.
+ * Routes eligible phone playback audio into the head unit's AAP media channel.
+ * Audio is copied with Android AudioPlaybackCapture after the user's MediaProjection consent;
+ * this path records no display frames and never opens the phone microphone.
  */
 object CarAudio {
     private lateinit var appContext: Context
@@ -114,7 +114,11 @@ object CarAudio {
     val movesAudio: Boolean
         @Synchronized get() = shizuku != null || playbackCapture != null
 
-    /** Told each time the way is chosen: true when a car is connected and the music stays on the phone (any thread). */
+    /** Told when a connected car needs the user to grant playback-capture access. */
+    @Volatile
+    var onAudioCapturePermissionRequired: (() -> Unit)? = null
+
+    /** True when audio capture could not be started and playback remains on the phone (any thread). */
     @Volatile
     var onAudioOnPhone: ((onPhone: Boolean) -> Unit)? = null
 
@@ -316,22 +320,9 @@ object CarAudio {
             return
         }
 
-        val state = ShizukuAudio.state(appContext)
-        EventLog.log("Car audio: optional Shizuku router ${if (shizukuFailed) "disabled after failure" else state}")
-        if (shizukuFailed || state != ShizukuAudio.State.READY) {
-            startPlaybackCapture(mediaSink)
-            return
-        }
-
-        PhoneSpeakerMute.release(appContext)
-        lateinit var started: ShizukuCapture
-        started = ShizukuCapture(
-            appContext, mediaSink, ::musicApps, carUsages(),
-            onStarted = { autoPlayOnce() }, onFailed = { onShizukuFailed(started) },
-        )
-        shizuku = started.also { it.start() }
-        startGuidance()
-        onAudioOnPhone?.invoke(false)
+        // Use the user's explicit Android playback-capture consent for every car session.
+        // No Shizuku shell route, display capture, or microphone input is used here.
+        startPlaybackCapture(mediaSink)
     }
 
     /** With Shizuku: the prompts to the car's guidance stream, or, without one, left on the phone with the music lowered. */
@@ -417,8 +408,8 @@ object CarAudio {
         val projection = playbackProjection
         if (projection == null) {
             PhoneSpeakerMute.release(appContext)
-            EventLog.log("Car audio: Mirror Link capture permission is not active; media remains on the phone")
-            onAudioOnPhone?.invoke(true)
+            EventLog.log("Car audio: playback-capture permission is not active; asking the phone to approve it")
+            onAudioCapturePermissionRequired?.invoke()
             return
         }
         lateinit var capture: PlaybackCapture

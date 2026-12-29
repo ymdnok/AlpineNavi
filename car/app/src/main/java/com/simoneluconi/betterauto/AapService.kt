@@ -23,6 +23,8 @@ import com.simoneluconi.betterauto.aap.AapSession
 import com.simoneluconi.betterauto.aap.AapTls
 import com.simoneluconi.betterauto.aap.ConnectionProblem
 import com.simoneluconi.betterauto.audio.CarAudio
+import com.simoneluconi.betterauto.audio.PlaybackAudioCaptureService
+import com.simoneluconi.betterauto.audio.PlaybackCapturePermission
 import com.simoneluconi.betterauto.audio.ShizukuAudio
 import com.simoneluconi.betterauto.media.NowPlaying
 import com.simoneluconi.betterauto.car.CarState
@@ -106,6 +108,11 @@ class AapService : Service() {
         }
         ShizukuAudio.init(this)
         CarAudio.onAudioOnPhone = { onPhone -> main.post { if (onPhone) showAudioOnPhone(this) else cancelAudioProblem(this) } }
+        CarAudio.onAudioCapturePermissionRequired = {
+            main.post {
+                if (session != null) PlaybackCapturePermission.showRequest(this)
+            }
+        }
         val filter = IntentFilter(UsbManager.ACTION_USB_ACCESSORY_DETACHED)
         ContextCompat.registerReceiver(this, detached, filter, ContextCompat.RECEIVER_EXPORTED)
     }
@@ -441,6 +448,8 @@ class AapService : Service() {
         // A newer session may already have replaced this one
         if (session !== ended) return
         session = null
+        PlaybackCapturePermission.dismiss(this)
+        stopService(Intent(this, PlaybackAudioCaptureService::class.java))
         vitals?.stop()
         vitals = null
         WirelessResume.ended(this)
@@ -482,6 +491,9 @@ class AapService : Service() {
         if (WirelessConnector.status.value == WirelessState.Connected) WirelessConnector.report(WirelessState.Idle)
         unregisterReceiver(detached)
         CarAudio.onAudioOnPhone = null
+        CarAudio.onAudioCapturePermissionRequired = null
+        PlaybackCapturePermission.dismiss(this)
+        stopService(Intent(this, PlaybackAudioCaptureService::class.java))
         NowPlaying.release()
         session?.let { endSession(it) }
         session = null
