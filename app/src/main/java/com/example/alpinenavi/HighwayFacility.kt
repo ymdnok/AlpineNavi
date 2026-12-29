@@ -82,23 +82,27 @@ fun displayHighwayFacilityLabelName(
     name: String,
     type: HighwayFacilityType,
     direction: String? = null
-): String = when (type) {
-    HighwayFacilityType.IC -> stripFacilitySuffix(
-        name,
-        Regex("(?i)\\s*(?:I\\s*C|インターチェンジ)\\s*$")
-    )
-    HighwayFacilityType.SMART_IC -> stripFacilitySuffix(
-        name,
-        Regex("(?i)\\s*(?:S\\s*I\\s*C|SMART\\s*I\\s*C|スマートIC|スマートインターチェンジ)\\s*$")
-    )
-    HighwayFacilityType.JCT -> stripFacilitySuffix(
-        name,
-        Regex("(?i)\\s*(?:J\\s*C\\s*T|J\\s*C|ジャンクション)\\s*$")
-    )
-    HighwayFacilityType.SA,
-    HighwayFacilityType.PA,
-    HighwayFacilityType.REST_AREA -> displayHighwayFacilityName(name, direction)
-}.ifBlank { name.trim() }
+): String {
+    if (type in setOf(HighwayFacilityType.SA, HighwayFacilityType.PA, HighwayFacilityType.REST_AREA)) {
+        return displayHighwayFacilityName(name, direction)
+    }
+    // Direction markers may follow the IC/JCT suffix (e.g. "川越IC（上り）").
+    // Strip and restore them around the normalized facility name.
+    val resolvedDirection = normalizeHighwayFacilityDirection(direction)
+        ?: inferHighwayFacilityDirection(name)
+    val withoutDirection = stripHighwayFacilityDirection(name)
+    val suffix = when (type) {
+        HighwayFacilityType.IC ->
+            Regex("(?i)\\s*(?:I\\s*C|ＩＣ|インターチェンジ)\\s*$")
+        HighwayFacilityType.SMART_IC ->
+            Regex("(?i)\\s*(?:S\\s*I\\s*C|ＳＩＣ|SMART\\s*I\\s*C|スマート[ＩI]Ｃ|スマートインターチェンジ)\\s*$")
+        HighwayFacilityType.JCT ->
+            Regex("(?i)\\s*(?:J\\s*C\\s*T|ＪＣＴ|J\\s*C|ＪＣ|ジャンクション)\\s*$")
+        else -> Regex("$^")
+    }
+    val base = stripFacilitySuffix(withoutDirection, suffix)
+    return if (resolvedDirection != null) "$base（$resolvedDirection）" else base
+}
 
 private fun stripFacilitySuffix(name: String, suffix: Regex): String =
     name.replace(suffix, "").trim().ifBlank { name.trim() }
