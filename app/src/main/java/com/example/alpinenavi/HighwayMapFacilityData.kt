@@ -63,8 +63,10 @@ fun loadNationwideMapHighwayFacilities(context: Context): List<HighwayFacility> 
         val type = when (sourceType) {
             "SA" -> HighwayFacilityType.SA
             "PA" -> HighwayFacilityType.PA
-            else -> HighwayFacilityType.REST_AREA
+            else -> highwayRestAreaTypeFromName(name) ?: HighwayFacilityType.REST_AREA
         }
+        val direction = normalizeHighwayFacilityDirection(item.optString("direction"))
+            ?: inferHighwayFacilityDirection(name)
         if (name.isBlank() || !lon.isFinite() || !lat.isFinite() ||
             lon !in -180.0..180.0 || lat !in -90.0..90.0
         ) return@readAsset null
@@ -73,6 +75,7 @@ fun loadNationwideMapHighwayFacilities(context: Context): List<HighwayFacility> 
             sourceName = "HighwayOrderedDS",
             name = name,
             roadName = roadName.takeIf { it.isNotBlank() },
+            direction = direction,
             type = type,
             latitude = lat,
             longitude = lon,

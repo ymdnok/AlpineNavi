@@ -17,6 +17,66 @@ enum class HighwayFacilityType {
     REST_AREA
 }
 
+/**
+ * Normalize explicit Japanese expressway direction markers. Compass directions and
+ * generic inbound/outbound values are intentionally not guessed as 上り/下り.
+ */
+fun normalizeHighwayFacilityDirection(value: String?): String? {
+    val normalized = value?.trim()?.replace(Regex("\\s+"), "") ?: return null
+    return when (normalized.lowercase(java.util.Locale.ROOT)) {
+        "上り", "上り線", "上り方向", "up", "upward", "ascending" -> "上り"
+        "下り", "下り線", "下り方向", "down", "downward", "descending" -> "下り"
+        else -> null
+    }
+}
+
+/** Extract 上り/下り only when it is an explicit suffix or parenthesized marker. */
+fun inferHighwayFacilityDirection(name: String): String? {
+    val value = name.trim()
+    return when {
+        Regex("[（(［【]\\s*上り(?:線)?\\s*[）)］】]\\s*$").containsMatchIn(value) ||
+            Regex("(?:上り線?|上り方向)$").containsMatchIn(value) -> "上り"
+        Regex("[（(［【]\\s*下り(?:線)?\\s*[）)］】]\\s*$").containsMatchIn(value) ||
+            Regex("(?:下り線?|下り方向)$").containsMatchIn(value) -> "下り"
+        else -> null
+    }
+}
+
+/** Remove only a trailing explicit direction token, preserving it separately for display. */
+fun stripHighwayFacilityDirection(name: String): String =
+    name.replace(
+        Regex("[（(［【]\\s*(?:上り|下り)(?:線)?\\s*[）)］】]\\s*$|[\\s　・／/]+(?:上り|下り)(?:線)?\\s*$|(?:上り|下り)線?$"),
+        ""
+    ).trim()
+
+/** Resolve SA/PA even when a source appends its direction after the type suffix. */
+fun highwayRestAreaTypeFromName(name: String): HighwayFacilityType? {
+    val normalized = java.text.Normalizer.normalize(
+        stripHighwayFacilityDirection(name),
+        java.text.Normalizer.Form.NFKC
+    ).replace(Regex("[\\s　]+"), "")
+    return when {
+        normalized.endsWith("PA", ignoreCase = true) || normalized.endsWith("パーキングエリア") ->
+            HighwayFacilityType.PA
+        normalized.endsWith("SA", ignoreCase = true) || normalized.endsWith("サービスエリア") ->
+            HighwayFacilityType.SA
+        else -> null
+    }
+}
+
+/** Remove the SA/PA suffix but keep the direction visible in the facility list. */
+fun displayHighwayFacilityName(name: String, direction: String? = null): String {
+    val resolvedDirection = normalizeHighwayFacilityDirection(direction)
+        ?: inferHighwayFacilityDirection(name)
+    val withoutDirection = stripHighwayFacilityDirection(name)
+    val base = withoutDirection.replace(
+        Regex("(?i)\\s*(?:パーキングエリア|サービスエリア|PA|SA|ＰＡ|ＳＡ)\\s*$"),
+        ""
+    ).trim()
+    val displayBase = base.ifBlank { withoutDirection.ifBlank { name.trim() } }
+    return if (resolvedDirection != null) "$displayBase（$resolvedDirection）" else displayBase
+}
+
 enum class HighwayAmenity {
     GAS_STATION,
     RESTAURANT,

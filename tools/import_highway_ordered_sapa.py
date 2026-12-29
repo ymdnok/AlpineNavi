@@ -13,8 +13,31 @@ SOURCE_URL = "https://raw.githubusercontent.com/yH3PO4/HighwayOrderedDS/main/dat
 REPOSITORY_URL = "https://github.com/yH3PO4/HighwayOrderedDS"
 OUT = Path("app/src/main/assets/highway_sapa.json")
 
+def strip_direction(name):
+    return re.sub(
+        r"[（(［【]\s*(?:上り|下り)(?:線)?\s*[）)］】]\s*$|[\s　・／/]+(?:上り|下り)(?:線)?\s*$|(?:上り|下り)線?$",
+        "",
+        name,
+    ).strip()
+
+def infer_direction(name):
+    normalized = name.strip()
+    if re.search(r"[（(［【]\s*上り(?:線)?\s*[）)］】]\s*$|(?:上り線?|上り方向)$", normalized):
+        return "上り"
+    if re.search(r"[（(［【]\s*下り(?:線)?\s*[）)］】]\s*$|(?:下り線?|下り方向)$", normalized):
+        return "下り"
+    return None
+
+def normalize_direction(value):
+    normalized = str(value or "").strip().lower()
+    if normalized in ("上り", "上り線", "up", "upward", "ascending"):
+        return "上り"
+    if normalized in ("下り", "下り線", "down", "downward", "descending"):
+        return "下り"
+    return None
+
 def classify(name):
-    normalized = name.replace(" ", "").replace("　", "")
+    normalized = strip_direction(name).replace(" ", "").replace("　", "")
     if re.search(r"(?:PA|パーキングエリア)$|ＰＡ$", normalized, re.IGNORECASE):
         return "PA"
     if re.search(r"(?:SA|サービスエリア)$|ＳＡ$", normalized, re.IGNORECASE):
@@ -39,10 +62,12 @@ def main():
         if not (-180 <= lon <= 180 and -90 <= lat <= 90):
             continue
         facility_type = classify(name)
+        direction = normalize_direction(props.get("direction") or props.get("direction_ja")) or infer_direction(name)
         key = (name, round(lon, 7), round(lat, 7))
         entries[key] = {
             "name": name,
             "road_name": str(props.get("road_name") or "").strip(),
+            "direction": direction,
             "type": facility_type,
             "lon": lon,
             "lat": lat,

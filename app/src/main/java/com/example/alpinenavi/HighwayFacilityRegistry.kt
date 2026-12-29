@@ -59,12 +59,19 @@ class HighwayFacilityRegistry(
         // Prefer OSM's directly mapped SA/PA geometry when the supplemental
         // nationwide list contains the same named facility nearby. This avoids
         // showing duplicate labels while retaining the supplement for OSM gaps.
-        fun normalizedRestName(value: String): String = value
-            .replace("サービスエリア", "")
-            .replace("パーキングエリア", "")
-            .replace(Regex("(?i)(SA|PA)$"), "")
-            .replace(Regex("[\\s　・（）()【】\\[\\]]+"), "")
-            .replace(Regex("[（(](上り|下り)(線)?[）)]"), "")
+        fun normalizedRestName(value: String): String {
+            val withoutDirection = stripHighwayFacilityDirection(value)
+            val normalized = java.text.Normalizer.normalize(
+                withoutDirection,
+                java.text.Normalizer.Form.NFKC
+            )
+            return normalized
+                .replace("サービスエリア", "")
+                .replace("パーキングエリア", "")
+                .replace(Regex("(?i)(SA|PA)$"), "")
+                .replace(Regex("[\\s　・（）()【】\\[\\]]+"), "")
+                .lowercase(java.util.Locale.ROOT)
+        }
 
         val osmRestAreas = collected.filter {
             it.sourceName == "OpenStreetMap" &&
@@ -83,7 +90,12 @@ class HighwayFacilityRegistry(
                     val osmName = normalizedRestName(osm.name)
                     val osmLat = osm.latitude ?: return@none false
                     val osmLon = osm.longitude ?: return@none false
+                    val sourceDirection = normalizeHighwayFacilityDirection(facility.direction)
+                    val osmDirection = normalizeHighwayFacilityDirection(osm.direction)
+                    val oppositeExplicitDirections = sourceDirection != null &&
+                        osmDirection != null && sourceDirection != osmDirection
                     name.isNotBlank() && name == osmName &&
+                        !oppositeExplicitDirections &&
                         kotlin.math.abs(lat - osmLat) <= 0.006 &&
                         kotlin.math.abs(lon - osmLon) <= 0.006
                 }

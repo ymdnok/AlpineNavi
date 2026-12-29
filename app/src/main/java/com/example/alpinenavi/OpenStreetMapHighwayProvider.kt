@@ -173,9 +173,9 @@ class OpenStreetMapHighwayProvider(
                         sourceName = "OpenStreetMap",
                         name = name,
                         roadName = tags.optString("ref").takeIf { it.isNotBlank() },
-                        direction = tags.optString("direction:ja").takeIf { it.isNotBlank() }
-                            ?: tags.optString("direction").takeIf { it.isNotBlank() }
-                            ?: directionFromName(name),
+                        direction = normalizeHighwayFacilityDirection(tags.optString("direction:ja"))
+                            ?: normalizeHighwayFacilityDirection(tags.optString("direction"))
+                            ?: inferHighwayFacilityDirection(name),
                         type = facilityType,
                         latitude = lat,
                         longitude = lon,
@@ -433,20 +433,5 @@ private fun isJapaneseRestAreaName(name: String): Boolean {
         RegexOption.IGNORE_CASE).containsMatchIn(normalized)
 }
 
-private fun classifyRestAreaType(name: String): HighwayFacilityType {
-    val normalized = name.replace(" ", "").replace("　", "")
-    return when {
-        Regex("(?:^|[^A-Za-z])PA(?:$|[^A-Za-z])|パーキングエリア|ＰＡ", RegexOption.IGNORE_CASE)
-            .containsMatchIn(normalized) -> HighwayFacilityType.PA
-        Regex("(?:^|[^A-Za-z])SA(?:$|[^A-Za-z])|サービスエリア|ＳＡ", RegexOption.IGNORE_CASE)
-            .containsMatchIn(normalized) -> HighwayFacilityType.SA
-        else -> HighwayFacilityType.REST_AREA
-    }
-}
-
-/** Use only an explicit up/down marker present in the OSM feature name. */
-private fun directionFromName(name: String): String? = when {
-    Regex("[（(]下り(?:線)?[）)]|下り線?$").containsMatchIn(name) -> "下り"
-    Regex("[（(]上り(?:線)?[）)]|上り線?$").containsMatchIn(name) -> "上り"
-    else -> null
-}
+private fun classifyRestAreaType(name: String): HighwayFacilityType =
+    highwayRestAreaTypeFromName(name) ?: HighwayFacilityType.REST_AREA

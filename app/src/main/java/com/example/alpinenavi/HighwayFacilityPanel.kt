@@ -325,11 +325,12 @@ private fun isSelectableHighwayPanelFacility(facility: HighwayFacility): Boolean
         HighwayFacilityType.REST_AREA
     ) && (facility.type != HighwayFacilityType.REST_AREA || restAreaTypeLabel(facility.name) != null)
 
-private fun restAreaTypeLabel(name: String): String? = when {
-    Regex("(?i)(?:\\bSA\\b|サービスエリア|ＳＡ)\\s*$").containsMatchIn(name.trim()) -> "SA"
-    Regex("(?i)(?:\\bPA\\b|パーキングエリア|ＰＡ)\\s*$").containsMatchIn(name.trim()) -> "PA"
-    else -> null
-}
+private fun restAreaTypeLabel(name: String): String? =
+    when (highwayRestAreaTypeFromName(name)) {
+        HighwayFacilityType.SA -> "SA"
+        HighwayFacilityType.PA -> "PA"
+        else -> null
+    }
 
 @Composable
 private fun HighwayFacilityRow(
@@ -339,11 +340,15 @@ private fun HighwayFacilityRow(
 ) {
     val isJct = facility.type == HighwayFacilityType.JCT
     val isRest = facility.type in setOf(HighwayFacilityType.SA, HighwayFacilityType.PA, HighwayFacilityType.REST_AREA)
-    val displayName = facility.name
-        .replace(Regex("(?i)\\bJC\\b"), "JCT")
-        .replace(Regex("(?i)\\s*(?:パーキングエリア|サービスエリア|PA|SA|ＰＡ|ＳＡ|SIC)\\s*$"), "")
-        .trim()
-        .ifBlank { facility.name }
+    val displayName = if (isRest) {
+        displayHighwayFacilityName(facility.name, facility.direction)
+    } else {
+        facility.name
+            .replace(Regex("(?i)\\bJC\\b"), "JCT")
+            .replace(Regex("(?i)\\s*(?:パーキングエリア|サービスエリア|PA|SA|ＰＡ|ＳＡ|SIC)\\s*$"), "")
+            .trim()
+            .ifBlank { facility.name }
+    }
     val typeLabel = when (facility.type) {
         HighwayFacilityType.IC -> "IC"
         HighwayFacilityType.SMART_IC -> "SIC"
