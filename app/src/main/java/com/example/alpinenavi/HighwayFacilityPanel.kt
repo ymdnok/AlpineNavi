@@ -36,6 +36,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
@@ -106,6 +108,17 @@ fun HighwayFacilityPanel(
     }
 
     var infoFacility by remember { mutableStateOf<HighwayFacility?>(null) }
+    val uriHandler = LocalUriHandler.current
+    val hasOsmAttribution = lookupMessage?.contains("© OpenStreetMap contributors") == true
+    val sourceAttribution = buildList {
+        if (hasOsmAttribution) add("© OpenStreetMap contributors")
+        if (lookupMessage?.contains("© HighwayOrderedDS") == true) {
+            add("© HighwayOrderedDS (CC BY-SA 3.0)")
+        }
+        if (lookupMessage?.contains("国土交通省 国土数値情報 N06") == true) {
+            add("国土交通省 国土数値情報 N06")
+        }
+    }.joinToString(" · ")
 
     Column(
         modifier = modifier
@@ -282,6 +295,19 @@ fun HighwayFacilityPanel(
             }
         } else {
             Spacer(Modifier.size(width = 84.dp, height = 42.dp))
+        }
+        if (sourceAttribution.isNotBlank()) {
+            Text(
+                sourceAttribution,
+                modifier = Modifier.fillMaxWidth().height(12.dp).clickable(enabled = hasOsmAttribution) {
+                    runCatching { uriHandler.openUri("https://www.openstreetmap.org/copyright") }
+                },
+                color = Color(0xFFB7C4D0),
+                fontSize = 8.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
+            )
         }
     }
 
