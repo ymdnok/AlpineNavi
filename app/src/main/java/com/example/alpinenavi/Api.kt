@@ -421,7 +421,8 @@ private class Ix(
     val motorway: Boolean = false,
     val hasCrossRoad: Boolean = false,
     val armCount: Int = 0,
-    val laneGuidance: List<RouteLane> = emptyList()
+    val laneGuidance: List<RouteLane> = emptyList(),
+    val roadClass: String? = null
 )
 
 private class RoutePointIndex(private val pts: List<Point>) {
@@ -548,6 +549,10 @@ private suspend fun fetchRouteRaw(
             val o = arr.getJSONObject(k)
             val l = o.getJSONArray("location")
             val cl = o.optJSONArray("classes")
+            val roadClass = o.optJSONObject("mapbox_streets_v8")
+                ?.optString("class")
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() && it != "null" }
             var tun = false
             var mot = false
             if (cl != null) for (c in 0 until cl.length()) {
@@ -588,7 +593,8 @@ private suspend fun fetchRouteRaw(
                 mot,
                 hasCrossRoad,
                 armCount,
-                laneGuidance
+                laneGuidance,
+                roadClass
             )
         }
     }
@@ -623,8 +629,19 @@ private suspend fun fetchRouteRaw(
             m.optString("type"), m.optString("modifier"),
             prevAll.count { it.signal } + (if (turnSig) 1 else 0), prevCorners.size + 1, turnSig,
             ixs[i].firstOrNull()?.lanes ?: 0,
-            // 高速道路クラスは当該ステップの交差点属性を優先し、境界で前後ステップも確認する。
-            ixs[i].any { it.motorway } || (i > 0 && ixs[i - 1].any { it.motorway }),
+            // Mapbox Streets v8 は交差点からルートが進む道路のクラスを返す。
+            // これを優先し、出口後の一般道へ前ステップの motorway 判定が漏れるのを防ぐ。
+            // 旧形式の classes しかない応答では、当該Step内の情報に限って補完する。
+            run {
+                val stepType = m.optString("type")
+                val roadClass = ixs[i].firstOrNull()?.roadClass
+                    ?.lowercase(java.util.Locale.ROOT)
+                when {
+                    stepType == "on ramp" || stepType == "off ramp" -> true
+                    roadClass != null -> roadClass == "motorway" || roadClass == "motorway_link"
+                    else -> ixs[i].any { it.motorway }
+                }
+            },
             leg = leg,
             label = so.optString("destinations").ifEmpty { so.optString("name") },
             exits = so.optString("exits"),
