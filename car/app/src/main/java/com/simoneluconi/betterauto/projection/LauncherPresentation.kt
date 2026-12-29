@@ -8,6 +8,9 @@ import android.view.Display
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.ViewTreeObserver
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.OnBackPressedDispatcherOwner
+import androidx.activity.setViewTreeOnBackPressedDispatcherOwner
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -23,10 +26,13 @@ import com.simoneluconi.betterauto.ui.launcher.LauncherFocus
 class LauncherPresentation(context: Context, display: Display) :
     Presentation(context, display, android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen),
     LifecycleOwner,
-    SavedStateRegistryOwner {
+    SavedStateRegistryOwner,
+    OnBackPressedDispatcherOwner {
 
     private val lifecycleRegistry = LifecycleRegistry(this)
     private val savedState = SavedStateRegistryController.create(this)
+    private val backDispatcher = OnBackPressedDispatcher { }
+    override val onBackPressedDispatcher: OnBackPressedDispatcher get() = backDispatcher
     private lateinit var composeView: ComposeView
     private val focus = LauncherFocus()
 
@@ -41,6 +47,7 @@ class LauncherPresentation(context: Context, display: Display) :
         window?.decorView?.let {
             it.setViewTreeLifecycleOwner(this)
             it.setViewTreeSavedStateRegistryOwner(this)
+            it.setViewTreeOnBackPressedDispatcherOwner(this)
         }
         composeView = ComposeView(context).apply {
             isFocusable = true
@@ -108,6 +115,11 @@ class LauncherPresentation(context: Context, display: Display) :
     }
 
     fun dispatchKey(event: KeyEvent) {
+        // BackHandler inside the projected NaviScreen uses this Presentation-owned dispatcher.
+        if (event.keyCode == KeyEvent.KEYCODE_BACK) {
+            if (event.action == KeyEvent.ACTION_DOWN) onBackPressedDispatcher.onBackPressed()
+            return
+        }
         // Keys are injected straight into the view tree, so leave touch mode ourselves or nothing can show focus
         if (composeView.isInTouchMode) composeView.requestFocusFromTouch()
         // The first knob/d-pad move only reveals the focus, like on any car UI

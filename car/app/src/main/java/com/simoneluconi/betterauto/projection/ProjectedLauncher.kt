@@ -140,7 +140,8 @@ fun ProjectedLauncher(focus: LauncherFocus, phonePreview: Boolean = false, initi
                 NaviScreen(
                     carProjection = true,
                     onMapReady = { mapReady = true },
-                    onCarAudioSection = if (phonePreview) ({ section: String -> previewAudioSection = section }) else null
+                    onCarAudioSection = if (phonePreview) ({ section: String -> previewAudioSection = section }) else null,
+                    allowActivityResults = phonePreview
                 )
 
                 // Keep NaviScreen mounted while an AUDIO feature is open so its own

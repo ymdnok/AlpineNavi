@@ -518,7 +518,7 @@ private fun SearchMenuIcon(label: String, carHeadUnitDisplay: Boolean = false) {
 }
 
 @Composable
-fun NaviScreen(carProjection: Boolean = false, onMapReady: (() -> Unit)? = null, onCarAudioSection: ((String) -> Unit)? = null) {
+fun NaviScreen(carProjection: Boolean = false, onMapReady: (() -> Unit)? = null, onCarAudioSection: ((String) -> Unit)? = null, allowActivityResults: Boolean = true) {
     val cfg = LocalConfiguration.current
     val base = LocalDensity.current
     // ATOTO等の9〜11インチ横長カーナビは、スマホより低いdp幅で報告される機種がある。
@@ -539,13 +539,13 @@ fun NaviScreen(carProjection: Boolean = false, onMapReady: (() -> Unit)? = null,
         else -> 1f
     }
     CompositionLocalProvider(LocalDensity provides Density(base.density * k, base.fontScale)) {
-        NaviScreenInner(carProjection = carProjection, onMapReady = onMapReady, onCarAudioSection = onCarAudioSection)
+        NaviScreenInner(carProjection = carProjection, onMapReady = onMapReady, onCarAudioSection = onCarAudioSection, allowActivityResults = allowActivityResults)
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = null, onCarAudioSection: ((String) -> Unit)? = null) {
+fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = null, onCarAudioSection: ((String) -> Unit)? = null, allowActivityResults: Boolean = true) {
     val displayConfig = LocalConfiguration.current
     val displayAspect = displayConfig.screenWidthDp.toFloat() / displayConfig.screenHeightDp.coerceAtLeast(1)
     val carHeadUnitDisplay = displayConfig.screenWidthDp >= 640 &&
@@ -772,9 +772,13 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     var kenwoodAudioPermissionAsked by remember {
         mutableStateOf(prefs.getBoolean("kenwood_fft_permission_asked", false))
     }
-    val kenwoodAudioPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted -> kenwoodAudioPermission = granted }
+    // Presentation has no ActivityResultRegistryOwner. Only register this launcher
+    // on real Activity-backed surfaces (phone app / phone preview).
+    val kenwoodAudioPermissionLauncher = if (allowActivityResults) {
+        rememberLauncherForActivityResult(
+            ActivityResultContracts.RequestPermission()
+        ) { granted -> kenwoodAudioPermission = granted }
+    } else null
     val kenwoodSpectrum by KenwoodSpectrum.levels.collectAsState()
     // Only the projected-display NaviScreen observes this signal. The phone-side
     // NaviScreen is composed in the same process and must not overwrite the
@@ -931,7 +935,9 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
         }
     }
     LaunchedEffect(useKenwoodMapUi, musicIsPlaying, kenwoodAudioPermission) {
-        if (useKenwoodMapUi && musicIsPlaying && !kenwoodAudioPermission && !kenwoodAudioPermissionAsked) {
+        if (useKenwoodMapUi && musicIsPlaying && !kenwoodAudioPermission &&
+            !kenwoodAudioPermissionAsked && kenwoodAudioPermissionLauncher != null
+        ) {
             kenwoodAudioPermissionAsked = true
             prefs.edit().putBoolean("kenwood_fft_permission_asked", true).apply()
             kenwoodAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
