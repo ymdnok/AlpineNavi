@@ -113,30 +113,14 @@ class HighwayFacilityRegistry(
                 }
                 if (duplicateOfRouteStop) return@filter false
                 if (facility.sourceName != "HighwayOrderedDS") return@filter true
-                val name = normalizeHighwayRestAreaNameForMatch(facility.name)
-                val lat = facility.latitude ?: return@filter true
-                val lon = facility.longitude ?: return@filter true
+                val facilityProgress = facility.routeProgressMeters ?: return@filter true
                 osmRestAreas.none { osm ->
-                    val osmName = normalizeHighwayRestAreaNameForMatch(osm.name)
-                    val osmLat = osm.latitude ?: return@none false
-                    val osmLon = osm.longitude ?: return@none false
-                    val sourceDirection = normalizeHighwayFacilityDirection(facility.direction)
-                        ?: inferHighwayFacilityDirection(facility.name)
-                    val osmDirection = normalizeHighwayFacilityDirection(osm.direction)
-                        ?: inferHighwayFacilityDirection(osm.name)
-                    // If only one source knows the direction, identity is ambiguous:
-                    // keep both records rather than accidentally hiding one carriageway.
-                    val sameDirectionOrBothUnknown = sourceDirection == osmDirection
-                    // Merge only when both sources independently agree on SA vs PA.
-                    val bothRestTypesKnown =
-                        facility.type in setOf(HighwayFacilityType.SA, HighwayFacilityType.PA) &&
-                            osm.type in setOf(HighwayFacilityType.SA, HighwayFacilityType.PA)
-                    val sameKnownRestType = bothRestTypesKnown && facility.type == osm.type
-                    name.isNotBlank() && name == osmName &&
-                        sameDirectionOrBothUnknown &&
-                        sameKnownRestType &&
-                        kotlin.math.abs(lat - osmLat) <= 0.006 &&
-                        kotlin.math.abs(lon - osmLon) <= 0.006
+                    val osmProgress = osm.routeProgressMeters ?: return@none true
+                    // Require close coordinates and close route progress as well as
+                    // matching name/type/direction. A broad 600m radius could merge
+                    // opposite carriageways or a nearby same-name facility.
+                    !areSameHighwayRestAreas(facility, osm, maxCoordinateDelta = 0.001) ||
+                        kotlin.math.abs(facilityProgress - osmProgress) > 120.0
                 }
             }
             .sortedBy { it.routeProgressMeters }
