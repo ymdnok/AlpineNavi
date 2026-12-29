@@ -91,11 +91,14 @@ class HighwayFacilityRegistry(
                     val osmLat = osm.latitude ?: return@none false
                     val osmLon = osm.longitude ?: return@none false
                     val sourceDirection = normalizeHighwayFacilityDirection(facility.direction)
+                        ?: inferHighwayFacilityDirection(facility.name)
                     val osmDirection = normalizeHighwayFacilityDirection(osm.direction)
-                    val oppositeExplicitDirections = sourceDirection != null &&
-                        osmDirection != null && sourceDirection != osmDirection
+                        ?: inferHighwayFacilityDirection(osm.name)
+                    // If only one source knows the direction, identity is ambiguous:
+                    // keep both records rather than accidentally hiding one carriageway.
+                    val sameDirectionOrBothUnknown = sourceDirection == osmDirection
                     name.isNotBlank() && name == osmName &&
-                        !oppositeExplicitDirections &&
+                        sameDirectionOrBothUnknown &&
                         kotlin.math.abs(lat - osmLat) <= 0.006 &&
                         kotlin.math.abs(lon - osmLon) <= 0.006
                 }
