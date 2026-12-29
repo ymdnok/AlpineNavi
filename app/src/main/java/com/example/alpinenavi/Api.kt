@@ -703,8 +703,9 @@ private suspend fun fetchRouteRaw(
         .flatten()
         .mapNotNull { intersection ->
             val sourceType = intersection.restStopType ?: return@mapNotNull null
-            val alongMeters = cum.getOrNull(pointIndex.nearest(intersection.loc))
-                ?.takeIf { it.isFinite() && it >= 0.0 }
+            // Project onto the route segment, not just the nearest geometry vertex.
+            // This keeps rest-stop progress accurate on long/curved geometry segments.
+            val alongMeters = routeProgressForPoint(pts, cum, intersection.loc)
                 ?: return@mapNotNull null
             RouteRestStop(
                 name = intersection.restStopName,
@@ -767,15 +768,32 @@ private fun routePointAtProgress(route: Route, progressMeters: Double): Pair<Poi
 
 private fun routeProgressForPoint(route: Route, point: Point): Double? {
     if (route.pts.size < 2) return null
-    val cumulative = if (route.cum.size == route.pts.size) route.cum else buildList {
+    val cumulative = if (route.cum.size == route.pts.size &&
+        route.cum.firstOrNull()?.let { it.isFinite() && it >= 0.0 } == true &&
+        route.cum.zipWithNext().all { (previous, current) ->
+            current.isFinite() && current >= previous
+        }
+    ) route.cum else buildList {
         add(0.0)
         for (i in 1 until route.pts.size) add(last() + dm(route.pts[i - 1], route.pts[i]))
     }
+    return routeProgressForPoint(route.pts, cumulative, point)
+}
+
+/** Project a coordinate onto the nearest route segment and return exact along-route progress. */
+private fun routeProgressForPoint(
+    points: List<Point>,
+    cumulative: List<Double>,
+    point: Point
+): Double? {
+    if (points.size < 2 || cumulative.size != points.size) return null
     var bestDistance = Double.POSITIVE_INFINITY
     var bestProgress: Double? = null
-    for (i in 0 until route.pts.lastIndex) {
-        val a = route.pts[i]
-        val b = route.pts[i + 1]
+    for (i in 0 until points.lastIndex) {
+        val a = points[i]
+        val b = points[i + 1]
+        val progressSpan = cumulative[i + 1] - cumulative[i]
+        if (!progressSpan.isFinite() || progressSpan < 0.0) continue
         val meanLat = Math.toRadians((a.latitude() + b.latitude() + point.latitude()) / 3.0)
         val mx = 111320.0 * kotlin.math.cos(meanLat)
         val my = 110540.0
@@ -791,7 +809,7 @@ private fun routeProgressForPoint(route: Route, point: Point): Double? {
         val distance = kotlin.math.sqrt(dx * dx + dy * dy)
         if (distance < bestDistance) {
             bestDistance = distance
-            bestProgress = cumulative[i] + (cumulative[i + 1] - cumulative[i]) * t
+            bestProgress = cumulative[i] + progressSpan * t
         }
     }
     return bestProgress?.takeIf { bestDistance <= 300.0 }
