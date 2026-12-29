@@ -100,8 +100,10 @@ fun HighwayFacilityPanel(
                 }
                 .minByOrNull { it.value.routeProgressMeters ?: Double.MAX_VALUE }
                 ?.index
-            if (nextIndex != null && nextIndex != selectedIndex) {
-                onSelectedIndexChange(nextIndex)
+            // -1 clears the map highlight after the final facility has been passed.
+            val nextSelection = nextIndex ?: -1
+            if (nextSelection != selectedIndex) {
+                onSelectedIndexChange(nextSelection)
             }
         }
     }
