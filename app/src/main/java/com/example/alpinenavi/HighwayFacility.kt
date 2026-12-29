@@ -98,9 +98,12 @@ fun displayHighwayFacilityLabelName(
             Regex("(?i)\\s*(?:S\\s*I\\s*C|ＳＩＣ|SMART\\s*I\\s*C|スマート[ＩI]Ｃ|スマートインターチェンジ)\\s*$")
         HighwayFacilityType.JCT ->
             Regex("(?i)\\s*(?:J\\s*C\\s*T|ＪＣＴ|J\\s*C|ＪＣ|ジャンクション)\\s*$")
-        else -> Regex("$^")
+        HighwayFacilityType.SA,
+        HighwayFacilityType.PA,
+        HighwayFacilityType.REST_AREA -> null
     }
-    val base = stripFacilitySuffix(withoutDirection, suffix)
+    val base = suffix?.let { stripFacilitySuffix(withoutDirection, it) }
+        ?: withoutDirection.trim().ifBlank { name.trim() }
     return if (resolvedDirection != null) "$base（$resolvedDirection）" else base
 }
 

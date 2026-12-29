@@ -714,9 +714,12 @@ private suspend fun fetchRouteRaw(
             )
         }
         // A stop can be repeated in adjacent steps at the same intersection.
-        .distinctBy {
-            "${it.sourceType}:${it.name}:${(it.location.longitude() * 100_000.0).toLong()}:${(it.location.latitude() * 100_000.0).toLong()}"
+        .groupBy {
+            "${it.sourceType}:${(it.location.longitude() * 100_000.0).toLong()}:${(it.location.latitude() * 100_000.0).toLong()}"
         }
+        // The same stop may appear in adjacent steps; keep the most informative name.
+        .values
+        .mapNotNull { records -> records.maxByOrNull { it.name.length } }
         .sortedBy { it.alongMeters }
         .toList()
 
