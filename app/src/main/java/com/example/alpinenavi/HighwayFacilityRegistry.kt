@@ -59,19 +59,7 @@ class HighwayFacilityRegistry(
         // Prefer OSM's directly mapped SA/PA geometry when the supplemental
         // nationwide list contains the same named facility nearby. This avoids
         // showing duplicate labels while retaining the supplement for OSM gaps.
-        fun normalizedRestName(value: String): String {
-            val withoutDirection = stripHighwayFacilityDirection(value)
-            val normalized = java.text.Normalizer.normalize(
-                withoutDirection,
-                java.text.Normalizer.Form.NFKC
-            )
-            return normalized
-                .replace("サービスエリア", "")
-                .replace("パーキングエリア", "")
-                .replace(Regex("(?i)(SA|PA)$"), "")
-                .replace(Regex("[\\s　・（）()【】\\[\\]]+"), "")
-                .lowercase(java.util.Locale.ROOT)
-        }
+        val normalizedRestName = ::normalizeHighwayRestAreaNameForMatch
 
         val osmRestAreas = collected.filter {
             it.sourceName == "OpenStreetMap" &&
@@ -86,33 +74,12 @@ class HighwayFacilityRegistry(
                 it.routeProgressMeters?.isFinite() == true
         }
 
-        fun matchesRouteNativeStop(candidate: HighwayFacility, routeStop: HighwayFacility): Boolean {
-            val candidateName = normalizedRestName(candidate.name)
-            val routeStopName = normalizedRestName(routeStop.name)
-            val candidateLat = candidate.latitude ?: return false
-            val candidateLon = candidate.longitude ?: return false
-            val routeStopLat = routeStop.latitude ?: return false
-            val routeStopLon = routeStop.longitude ?: return false
-            val candidateDirection = normalizeHighwayFacilityDirection(candidate.direction)
-                ?: inferHighwayFacilityDirection(candidate.name)
-            val routeStopDirection = normalizeHighwayFacilityDirection(routeStop.direction)
-                ?: inferHighwayFacilityDirection(routeStop.name)
-            val sameDirectionOrBothUnknown = candidateDirection == routeStopDirection
-            val sameKnownRestType =
-                candidate.type in setOf(HighwayFacilityType.SA, HighwayFacilityType.PA) &&
-                    candidate.type == routeStop.type
-            val routeProgressClose = kotlin.math.abs(
-                (candidate.routeProgressMeters ?: return false) -
-                    (routeStop.routeProgressMeters ?: return false)
-            ) <= 120.0
-            return candidateName.isNotBlank() &&
-                candidateName == routeStopName &&
-                sameDirectionOrBothUnknown &&
-                sameKnownRestType &&
-                routeProgressClose &&
-                kotlin.math.abs(candidateLat - routeStopLat) <= 0.001 &&
-                kotlin.math.abs(candidateLon - routeStopLon) <= 0.001
-        }
+        fun matchesRouteNativeStop(candidate: HighwayFacility, routeStop: HighwayFacility): Boolean =
+            areSameHighwayRestAreas(candidate, routeStop, maxCoordinateDelta = 0.001) &&
+                kotlin.math.abs(
+                    (candidate.routeProgressMeters ?: return false) -
+                        (routeStop.routeProgressMeters ?: return false)
+                ) <= 120.0
 
         // Keep Mapbox's exact route location/name, but retain the OSM-verified amenities
         // when both sources describe the same SA/PA.

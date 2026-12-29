@@ -110,6 +110,46 @@ fun displayHighwayFacilityLabelName(
 private fun stripFacilitySuffix(name: String, suffix: Regex): String =
     name.replace(suffix, "").trim().ifBlank { name.trim() }
 
+/** Normalize SA/PA names for conservative cross-source identity matching. */
+fun normalizeHighwayRestAreaNameForMatch(value: String): String {
+    val withoutDirection = stripHighwayFacilityDirection(value)
+    return java.text.Normalizer.normalize(withoutDirection, java.text.Normalizer.Form.NFKC)
+        .replace("サービスエリア", "")
+        .replace("パーキングエリア", "")
+        .replace(Regex("(?i)(SA|PA)$"), "")
+        .replace(Regex("[\\s　・（）()【】\\[\\]]+"), "")
+        .lowercase(java.util.Locale.ROOT)
+}
+
+/** Same SA/PA only when name, verified direction, type and physical location agree. */
+fun areSameHighwayRestAreas(
+    first: HighwayFacility,
+    second: HighwayFacility,
+    maxCoordinateDelta: Double = 0.001
+): Boolean {
+    if (!maxCoordinateDelta.isFinite() || maxCoordinateDelta < 0.0) return false
+    if (first.type !in setOf(HighwayFacilityType.SA, HighwayFacilityType.PA) ||
+        second.type != first.type
+    ) return false
+
+    val firstName = normalizeHighwayRestAreaNameForMatch(first.name)
+    if (firstName.isBlank() || firstName != normalizeHighwayRestAreaNameForMatch(second.name)) {
+        return false
+    }
+    val firstDirection = normalizeHighwayFacilityDirection(first.direction)
+        ?: inferHighwayFacilityDirection(first.name)
+    val secondDirection = normalizeHighwayFacilityDirection(second.direction)
+        ?: inferHighwayFacilityDirection(second.name)
+    if (firstDirection != secondDirection) return false
+
+    val firstLat = first.latitude ?: return false
+    val firstLon = first.longitude ?: return false
+    val secondLat = second.latitude ?: return false
+    val secondLon = second.longitude ?: return false
+    return kotlin.math.abs(firstLat - secondLat) <= maxCoordinateDelta &&
+        kotlin.math.abs(firstLon - secondLon) <= maxCoordinateDelta
+}
+
 enum class HighwayAmenity {
     GAS_STATION,
     RESTAURANT,
