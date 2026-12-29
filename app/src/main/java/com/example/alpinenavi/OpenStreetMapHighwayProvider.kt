@@ -192,7 +192,7 @@ class OpenStreetMapHighwayProvider(
                 // "out center" returns their centroid, which can sit farther from the
                 // carriageway than an IC/JCT point. Give only these facilities a wider
                 // tolerance while still restricting them to motorway route intervals.
-                val highwayRanges = route.highwayProgressRanges()
+                val highwayRanges = route.highwayProgressRanges(includeRamps = false)
                 val interchangeRanges = route.highwayProgressRanges(
                     expandMeters = INTERCHANGE_RAMP_EXTENSION_METERS
                 )

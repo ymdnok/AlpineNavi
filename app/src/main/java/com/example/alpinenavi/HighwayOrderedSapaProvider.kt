@@ -78,7 +78,7 @@ class HighwayOrderedSapaProvider(
             facilities,
             route,
             MAX_ROUTE_DISTANCE_METERS,
-            route.highwayProgressRanges()
+            route.highwayProgressRanges(includeRamps = false)
         )
         return HighwayFacilityLookup(
             status = FacilityLookupStatus.AVAILABLE,

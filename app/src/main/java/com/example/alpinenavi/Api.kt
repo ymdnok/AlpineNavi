@@ -19,7 +19,9 @@ data class Step(
     val cornerAlongs: List<Double> = emptyList(),
     val laneGuidance: List<RouteLane> = emptyList(),
     // KENWOODの曲がり地点表示で、十字交差点とT字路を区別する。
-    val intersectionArmCount: Int = 0
+    val intersectionArmCount: Int = 0,
+    // 高速道路の本線と接続ランプを分け、SA/PAの誤スナップを防ぐ。
+    val motorwayLink: Boolean = false
 )
 
 data class RouteLane(
@@ -110,7 +112,10 @@ fun Route.isHighwayAtProgress(progressMeters: Double): Boolean {
  * to these intervals, not to a nearby parallel ordinary road in the same route.
  * A small expansion is available for interchange points located on their ramps.
  */
-fun Route.highwayProgressRanges(expandMeters: Double = 0.0): List<ClosedFloatingPointRange<Double>> {
+fun Route.highwayProgressRanges(
+    expandMeters: Double = 0.0,
+    includeRamps: Boolean = true
+): List<ClosedFloatingPointRange<Double>> {
     if (!expandMeters.isFinite() || expandMeters < 0.0) return emptyList()
     val routeEnd = maxOf(
         meters.takeIf { it.isFinite() && it > 0.0 } ?: 0.0,
@@ -131,7 +136,7 @@ fun Route.highwayProgressRanges(expandMeters: Double = 0.0): List<ClosedFloating
     val merged = mutableListOf<Pair<Double, Double>>()
     for (index in ordered.indices) {
         val step = ordered[index]
-        if (!step.highway) continue
+        if (!step.highway || (!includeRamps && step.motorwayLink)) continue
         val start = step.along.coerceIn(0.0, routeEnd)
         val next = ordered.getOrNull(index + 1)?.along ?: routeEnd
         val end = next.coerceIn(0.0, routeEnd)
@@ -636,11 +641,14 @@ private suspend fun fetchRouteRaw(
                 val stepType = m.optString("type")
                 val roadClass = ixs[i].firstOrNull()?.roadClass
                     ?.lowercase(java.util.Locale.ROOT)
-                when {
-                    stepType == "on ramp" || stepType == "off ramp" -> true
-                    roadClass != null -> roadClass == "motorway" || roadClass == "motorway_link"
+                val isRamp = stepType == "on ramp" || stepType == "off ramp" ||
+                    roadClass == "motorway_link"
+                val isHighway = when {
+                    isRamp -> true
+                    roadClass != null -> roadClass == "motorway"
                     else -> ixs[i].any { it.motorway }
                 }
+                isHighway
             },
             leg = leg,
             label = so.optString("destinations").ifEmpty { so.optString("name") },
@@ -650,7 +658,10 @@ private suspend fun fetchRouteRaw(
             signalAlongs = prevAll.filter { it.signal }.map { cum[pointIndex.nearest(it.loc)] },
             cornerAlongs = prevCorners.map { cum[pointIndex.nearest(it.loc)] },
             laneGuidance = turnLaneGuidance,
-            intersectionArmCount = ixs[i].firstOrNull()?.armCount ?: 0
+            intersectionArmCount = ixs[i].firstOrNull()?.armCount ?: 0,
+            motorwayLink = m.optString("type") == "on ramp" ||
+                m.optString("type") == "off ramp" ||
+                ixs[i].firstOrNull()?.roadClass?.equals("motorway_link", ignoreCase = true) == true
         )
     }
 
