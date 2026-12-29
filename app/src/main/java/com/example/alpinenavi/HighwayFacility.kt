@@ -77,6 +77,32 @@ fun displayHighwayFacilityName(name: String, direction: String? = null): String 
     return if (resolvedDirection != null) "$displayBase（$resolvedDirection）" else displayBase
 }
 
+/** Remove a facility-type suffix from the visible name so the separate type label is not duplicated. */
+fun displayHighwayFacilityLabelName(
+    name: String,
+    type: HighwayFacilityType,
+    direction: String? = null
+): String = when (type) {
+    HighwayFacilityType.IC -> stripFacilitySuffix(
+        name,
+        Regex("(?i)\\s*(?:I\\s*C|インターチェンジ)\\s*$")
+    )
+    HighwayFacilityType.SMART_IC -> stripFacilitySuffix(
+        name,
+        Regex("(?i)\\s*(?:S\\s*I\\s*C|SMART\\s*I\\s*C|スマートIC|スマートインターチェンジ)\\s*$")
+    )
+    HighwayFacilityType.JCT -> stripFacilitySuffix(
+        name,
+        Regex("(?i)\\s*(?:J\\s*C\\s*T|J\\s*C|ジャンクション)\\s*$")
+    )
+    HighwayFacilityType.SA,
+    HighwayFacilityType.PA,
+    HighwayFacilityType.REST_AREA -> displayHighwayFacilityName(name, direction)
+}.ifBlank { name.trim() }
+
+private fun stripFacilitySuffix(name: String, suffix: Regex): String =
+    name.replace(suffix, "").trim().ifBlank { name.trim() }
+
 enum class HighwayAmenity {
     GAS_STATION,
     RESTAURANT,

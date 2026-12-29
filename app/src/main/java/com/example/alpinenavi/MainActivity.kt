@@ -6431,21 +6431,9 @@ private fun MapHighwayFacilityMarker(
         HighwayFacilityType.PA -> "PA"
         else -> null
     }
-    val isRestArea = facility.type in setOf(
-        HighwayFacilityType.SA,
-        HighwayFacilityType.PA,
-        HighwayFacilityType.REST_AREA
-    )
     val isSmartIc = facility.type == HighwayFacilityType.SMART_IC
-    val displayName = if (isRestArea) {
-        // 名称に「SA（上り）」のように方向が後置されていても、種別を重複表示しない。
-        displayHighwayFacilityName(rawName, facility.direction)
-    } else {
-        rawName
-            .replace(Regex("(?i)\\s*(?:(?:PA|SA|ＰＡ|ＳＡ)(?:\\s*/\\s*SIC)?|SIC|スマートIC)\\s*$"), "")
-            .trim()
-            .ifBlank { rawName }
-    }
+    // SA/PAの方向表記を保ちつつ、IC/JCTなどの種別接尾辞は下段ラベルに統一する。
+    val displayName = displayHighwayFacilityLabelName(rawName, facility.type, facility.direction)
     val label = when (facility.type) {
         HighwayFacilityType.IC -> "IC"
         HighwayFacilityType.SMART_IC -> ""
