@@ -110,6 +110,7 @@
         android:label="ALPICar"
         android:supportsRtl="true"
         android:usesCleartextTraffic="true"
+        android:allowAudioPlaybackCapture="true"
         android:theme="@style/Theme.BetterAuto">
 
         <activity

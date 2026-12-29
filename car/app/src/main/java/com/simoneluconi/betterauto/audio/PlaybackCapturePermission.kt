@@ -194,6 +194,7 @@ class PlaybackAudioCaptureService : Service() {
             EventLog.log("Car audio: audio-only MediaProjection is active; no VirtualDisplay is created")
         } catch (error: Exception) {
             EventLog.log("Car audio: playback-capture projection failed: $error")
+            PlaybackCapturePermission.showRequest(this)
             stopSelf()
         }
         return START_NOT_STICKY
