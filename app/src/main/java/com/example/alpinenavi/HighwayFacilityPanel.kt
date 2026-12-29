@@ -3,6 +3,8 @@ package com.example.alpinenavi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,7 +38,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -107,17 +108,20 @@ fun HighwayFacilityPanel(
 
     var infoFacility by remember { mutableStateOf<HighwayFacility?>(null) }
     val uriHandler = LocalUriHandler.current
-    val hasOsmAttribution = lookupMessage?.contains("© OpenStreetMap contributors") == true
-    val sourceAttribution = buildList {
-        if (lookupMessage?.contains("Mapbox Directions") == true) add("Mapbox Directions")
-        if (hasOsmAttribution) add("© OpenStreetMap contributors")
+    val sourceAttributions = buildList {
+        if (lookupMessage?.contains("Mapbox Directions") == true) {
+            add("Mapbox Directions" to "https://docs.mapbox.com/api/navigation/directions/")
+        }
+        if (lookupMessage?.contains("© OpenStreetMap contributors") == true) {
+            add("© OpenStreetMap contributors" to "https://www.openstreetmap.org/copyright")
+        }
         if (lookupMessage?.contains("© HighwayOrderedDS") == true) {
-            add("© HighwayOrderedDS (CC BY-SA 3.0)")
+            add("© HighwayOrderedDS (CC BY-SA 3.0)" to "https://github.com/yH3PO4/HighwayOrderedDS")
         }
         if (lookupMessage?.contains("国土交通省 国土数値情報 N06") == true) {
-            add("国土交通省 国土数値情報 N06")
+            add("国土交通省 国土数値情報 N06" to "https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N06-2025.html")
         }
-    }.joinToString(" · ")
+    }
 
     Column(
         modifier = modifier
@@ -295,18 +299,28 @@ fun HighwayFacilityPanel(
         } else {
             Spacer(Modifier.size(width = 84.dp, height = 42.dp))
         }
-        if (sourceAttribution.isNotBlank()) {
-            Text(
-                sourceAttribution,
-                modifier = Modifier.fillMaxWidth().height(12.dp).clickable(enabled = hasOsmAttribution) {
-                    runCatching { uriHandler.openUri("https://www.openstreetmap.org/copyright") }
-                },
-                color = Color(0xFFB7C4D0),
-                fontSize = 8.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center
-            )
+        if (sourceAttributions.isNotEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().height(14.dp)
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                sourceAttributions.forEachIndexed { index, (label, url) ->
+                    if (index > 0) {
+                        Text(" · ", color = Color(0xFFB7C4D0), fontSize = 8.sp)
+                    }
+                    Text(
+                        label,
+                        modifier = Modifier.clickable {
+                            runCatching { uriHandler.openUri(url) }
+                        },
+                        color = Color(0xFFB7C4D0),
+                        fontSize = 8.sp,
+                        maxLines = 1
+                    )
+                }
+            }
         }
     }
 
