@@ -84,19 +84,28 @@ class OpenStreetMapHighwayProvider(
                     val highwayTag = tags.optString("highway")
                     val amenityTag = tags.optString("amenity")
                     val parkingTag = tags.optString("parking")
-                    val taggedName = sequenceOf("name:ja", "name", "official_name", "short_name", "alt_name", "ref")
+                    val nameCandidates = sequenceOf("name:ja", "name", "official_name", "short_name", "alt_name", "ref")
                         .map { tags.optString(it).trim() }
-                        .firstOrNull { it.isNotBlank() }
+                        .filter { it.isNotBlank() }
+                        .distinct()
+                        .toList()
+                    val taggedName = nameCandidates.firstOrNull()
+                    val knownRestAreaTypes = nameCandidates
+                        .mapNotNull(::highwayRestAreaTypeFromName)
+                        .distinct()
+                    val resolvedRestAreaType = knownRestAreaTypes.singleOrNull()
+                        ?: HighwayFacilityType.REST_AREA
                     val facilityType = when {
                         highwayTag == "motorway_junction" -> if (
-                            Regex("(JCT|ジャンクション)", RegexOption.IGNORE_CASE)
-                                .containsMatchIn(taggedName.orEmpty())
+                            nameCandidates.any {
+                                Regex("(JCT|ジャンクション)", RegexOption.IGNORE_CASE).containsMatchIn(it)
+                            }
                         ) HighwayFacilityType.JCT else HighwayFacilityType.IC
                         highwayTag == "services" || highwayTag == "rest_area" ||
                             amenityTag == "rest_area" ||
                             (amenityTag == "parking" && parkingTag == "services") ||
-                            isJapaneseRestAreaName(taggedName.orEmpty()) ->
-                            classifyRestAreaType(taggedName.orEmpty())
+                            nameCandidates.any(::isJapaneseRestAreaName) ->
+                            resolvedRestAreaType
                         else -> return@mapNotNull null
                     }
                     // OSMの休憩施設ポリゴンには名称が付いていない場合がある。
