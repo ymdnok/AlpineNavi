@@ -468,8 +468,10 @@ private fun HighwayFacilityMetrics(
     val distanceText = when {
         hasPassed -> "通過"
         remaining == null -> "—"
+        remaining <= 0.0 -> "0m"
+        remaining < 25.0 -> "<50m"
         remaining >= 1000.0 -> "%.1f".format(remaining / 1000.0) + "km"
-        else -> "${(remaining / 50.0).roundToInt() * 50}m"
+        else -> "${(remaining / 50.0).roundToInt().coerceAtLeast(1) * 50}m"
     }
 
     // Blend the smoothed live GPS/demo speed with Mapbox's route-average pace.
@@ -484,7 +486,9 @@ private fun HighwayFacilityMetrics(
     val etaText = when {
         hasPassed -> "通過"
         remaining == null -> "—"
+        remaining <= 0.0 -> "到着"
         stopped -> "停車中"
+        remaining * secondsPerMeter < 60.0 -> "1分未満"
         else -> "${(remaining * secondsPerMeter / 60.0).roundToInt()}分"
     }
     Column(
