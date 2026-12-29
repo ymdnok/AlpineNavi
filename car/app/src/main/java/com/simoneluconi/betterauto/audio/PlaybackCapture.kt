@@ -12,7 +12,8 @@ import com.simoneluconi.betterauto.EventLog
 import kotlin.concurrent.thread
 
 /**
- * Copies eligible media playback using the MediaProjection already granted for Mirror Link.
+ * Copies eligible media playback using the MediaProjection granted by ALPICar's audio-only consent flow.
+ * No VirtualDisplay or screen surface is created; only AudioRecord receives playback PCM.
  * Android playback-capture policy still applies: apps may opt out, and calls/voice-communication
  * audio are not capturable through this API.
  */

@@ -74,14 +74,7 @@ object MirrorLinkCapture {
 class MirrorLinkPermissionActivity : Activity() {
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         super.onCreate(savedInstanceState)
-        if (android.os.Build.VERSION.SDK_INT >= 23 && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), REQUEST_AUDIO_PERMISSION)
-        } else launchProjectionConsent()
-    }
-
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQUEST_AUDIO_PERMISSION) launchProjectionConsent()
+        launchProjectionConsent()
     }
 
     private fun launchProjectionConsent() {
@@ -104,7 +97,7 @@ class MirrorLinkPermissionActivity : Activity() {
         finish()
     }
 
-    companion object { private const val REQUEST_CAPTURE = 4812; private const val REQUEST_AUDIO_PERMISSION = 4811 }
+    companion object { private const val REQUEST_CAPTURE = 4812 }
 }
 
 class MirrorLinkCaptureService : Service() {
@@ -149,7 +142,6 @@ class MirrorLinkCaptureService : Service() {
         try {
             val manager = getSystemService(MediaProjectionManager::class.java)
             projection = manager.getMediaProjection(resultCode, data)
-            com.simoneluconi.betterauto.audio.CarAudio.setPlaybackProjection(projection)
             thread = HandlerThread("MirrorLinkFrames").also { it.start() }
             val handler = Handler(thread!!.looper)
             captureHandler = handler
@@ -181,7 +173,7 @@ class MirrorLinkCaptureService : Service() {
         display = null
         reader?.close()
         reader = null
-        projection?.let { com.simoneluconi.betterauto.audio.CarAudio.setPlaybackProjection(null); it.stop() }
+        projection?.let { it.stop() }
         projection = null
         captureHandler = null
         captureWidth = 0

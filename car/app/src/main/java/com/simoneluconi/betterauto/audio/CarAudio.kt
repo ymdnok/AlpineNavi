@@ -229,7 +229,7 @@ object CarAudio {
     private const val SHIZUKU_RETRIES = 2
     private const val SHIZUKU_RETRY_MS = 1_500L
 
-    /** The Mirror Link projection is also the consented source for Android playback capture. */
+    /** The dedicated audio-only MediaProjection token used by Android playback capture. */
     @Synchronized
     fun setPlaybackProjection(value: MediaProjection?) {
         if (playbackProjection === value) return
