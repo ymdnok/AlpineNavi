@@ -56,9 +56,8 @@ class HighwayFacilityRegistry(
             )
         }
 
-        // Prefer OSM's directly mapped SA/PA geometry when the supplemental
-        // nationwide list contains the same named facility nearby. This avoids
-        // showing duplicate labels while retaining the supplement for OSM gaps.
+        // Prefer route-native Mapbox rest-stop positions, merge matching OSM amenities,
+        // and remove only independently verified duplicate supplemental records.
         val normalizedRestName = ::normalizeHighwayRestAreaNameForMatch
 
         val osmRestAreas = collected.filter {

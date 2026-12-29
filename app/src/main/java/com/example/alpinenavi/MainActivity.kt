@@ -2069,13 +2069,26 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                     MapTurnPointMarker(mv, nextTurn.loc, camTick, me)
                 }
             }
-            // 全国のIC/JCT/SA/PA名称を、ルートの有無や案内状態に関係なく地図の表示範囲から描画する。
-            val visibleMapFacilities = remember(mapHighwayFacilities, camTick, mapStyleTick, mv, me) {
+            // 全国の名称に加え、選択ルート上でMapbox/OSMが返したSA/PAも地図に描画する。
+            // 静的データと同じ施設なら静的側を残し、重複ラベルを出さない。
+            val routeMapRestAreas = highwayFacilityLookup?.facilities.orEmpty().filter {
+                it.sourceName in setOf("Mapbox Directions", "OpenStreetMap") &&
+                    it.type in setOf(HighwayFacilityType.SA, HighwayFacilityType.PA)
+            }
+            val mapFacilitiesForDisplay = remember(mapHighwayFacilities, routeMapRestAreas) {
+                val additionalRouteAreas = routeMapRestAreas.filter { routeFacility ->
+                    mapHighwayFacilities.none { areSameHighwayRestAreas(it, routeFacility) }
+                }
+                (mapHighwayFacilities + additionalRouteAreas).distinctBy {
+                    it.sourceName to it.facilityId
+                }
+            }
+            val visibleMapFacilities = remember(mapFacilitiesForDisplay, camTick, mapStyleTick, mv, me) {
                 val view = mv
                 val cameraState = runCatching { view?.mapboxMap?.cameraState }.getOrNull()
                 if (view == null || cameraState == null) emptyList()
                 else filterMapHighwayFacilitiesToViewport(
-                    facilities = mapHighwayFacilities,
+                    facilities = mapFacilitiesForDisplay,
                     centerLongitude = cameraState.center.longitude(),
                     centerLatitude = cameraState.center.latitude(),
                     zoom = cameraState.zoom,
@@ -2089,16 +2102,19 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 MapHighwayFacilityMarker(
                     mv = mv,
                     facility = facility,
-                    selected = selectedMapFacility?.let {
-                        it.sourceName == facility.sourceName && it.facilityId == facility.facilityId
+                    selected = selectedMapFacility?.let { selected ->
+                        (selected.sourceName == facility.sourceName &&
+                            selected.facilityId == facility.facilityId) ||
+                            areSameHighwayRestAreas(selected, facility)
                     } == true,
                     tick = camTick,
                     gpsPoint = me,
                     onClick = {
                         val index = highwayFacilityLookup?.facilities
-                            ?.indexOfFirst {
-                                it.sourceName == facility.sourceName &&
-                                    it.facilityId == facility.facilityId
+                            ?.indexOfFirst { candidate ->
+                                (candidate.sourceName == facility.sourceName &&
+                                    candidate.facilityId == facility.facilityId) ||
+                                    areSameHighwayRestAreas(candidate, facility)
                             } ?: -1
                         if (index >= 0) {
                             Sfx.play(Sfx.CLICK)
