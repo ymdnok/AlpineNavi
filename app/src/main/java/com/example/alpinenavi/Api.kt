@@ -93,7 +93,17 @@ data class Route(
     // 経由地(最大10件)。legMeters/legSecは区間ごとの長さで、要素数は vias.size + 1 (最後が目的地まで)
     val vias: List<Pair<Point, String>> = emptyList(),
     val legMeters: List<Double> = emptyList(), val legSec: List<Double> = emptyList(),
-    val kind: String = "推奨"
+    val kind: String = "推奨",
+    /** Rest stops returned directly by the driving Directions response. */
+    val restStops: List<RouteRestStop> = emptyList()
+)
+
+data class RouteRestStop(
+    val name: String,
+    /** Mapbox Directions values: rest_area or service_area. */
+    val sourceType: String,
+    val location: Point,
+    val alongMeters: Double
 )
 
 /**
@@ -427,7 +437,9 @@ private class Ix(
     val hasCrossRoad: Boolean = false,
     val armCount: Int = 0,
     val laneGuidance: List<RouteLane> = emptyList(),
-    val roadClass: String? = null
+    val roadClass: String? = null,
+    val restStopType: String? = null,
+    val restStopName: String? = null
 )
 
 private class RoutePointIndex(private val pts: List<Point>) {
@@ -558,6 +570,14 @@ private suspend fun fetchRouteRaw(
                 ?.optString("class")
                 ?.trim()
                 ?.takeIf { it.isNotEmpty() && it != "null" }
+            val restStop = o.optJSONObject("rest_stop")
+            val restStopType = restStop?.optString("type")
+                ?.trim()
+                ?.takeIf { it == "rest_area" || it == "service_area" }
+            val restStopName = restStop?.optString("name")
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() && it != "null" }
+                .orEmpty()
             var tun = false
             var mot = false
             if (cl != null) for (c in 0 until cl.length()) {
@@ -599,7 +619,9 @@ private suspend fun fetchRouteRaw(
                 hasCrossRoad,
                 armCount,
                 laneGuidance,
-                roadClass
+                roadClass,
+                restStopType,
+                restStopName
             )
         }
     }
@@ -677,9 +699,29 @@ private suspend fun fetchRouteRaw(
 
     val legMeters = (0 until legs.length()).map { legs.getJSONObject(it).getDouble("distance") }
     val legSec = (0 until legs.length()).map { legs.getJSONObject(it).getDouble("duration") }
+    val routeRestStops = ixs.asSequence()
+        .flatten()
+        .mapNotNull { intersection ->
+            val sourceType = intersection.restStopType ?: return@mapNotNull null
+            val alongMeters = cum.getOrNull(pointIndex.nearest(intersection.loc))
+                ?.takeIf { it.isFinite() && it >= 0.0 }
+                ?: return@mapNotNull null
+            RouteRestStop(
+                name = intersection.restStopName,
+                sourceType = sourceType,
+                location = intersection.loc,
+                alongMeters = alongMeters
+            )
+        }
+        // A stop can be repeated in adjacent steps at the same intersection.
+        .distinctBy {
+            "${it.sourceType}:${it.name}:${(it.location.longitude() * 100_000.0).toLong()}:${(it.location.latitude() * 100_000.0).toLong()}"
+        }
+        .sortedBy { it.alongMeters }
+        .toList()
 
     Route(pts, r.getDouble("duration"), r.getDouble("distance"), steps, name, tunnels, cum,
-        vias, legMeters, legSec)
+        vias, legMeters, legSec, restStops = routeRestStops)
     }
 }
 
