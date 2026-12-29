@@ -184,23 +184,20 @@ class OpenStreetMapHighwayProvider(
                     )
                 }.distinctBy { it.facilityId }
 
-                // Facility discovery is authoritative for the list. Amenity enrichment is
-                // supplemental and must never turn valid IC/SA/PA results into a total failure.
-                val facilitiesWithNearbyAmenities = runCatching {
-                    attachNearbyAmenities(facilities)
-                }.getOrDefault(facilities)
-
-                // OSM service/rest areas are often mapped as building/site
-                // polygons. "out center" returns their centroid, which can sit
-                // farther from the carriageway than an IC/JCT point. Give only
-                // these facilities a modestly wider tolerance; the shared matcher
-                // still rejects clearly opposite-side facilities on Japanese roads.
+                // Match facilities to the selected route before enriching amenities.
+                // Otherwise a nearby service area on a parallel, unselected highway can
+                // claim a POI and then be filtered out, leaving the on-route facility empty.
+                //
+                // OSM service/rest areas are often mapped as building/site polygons.
+                // "out center" returns their centroid, which can sit farther from the
+                // carriageway than an IC/JCT point. Give only these facilities a wider
+                // tolerance while still restricting them to motorway route intervals.
                 val highwayRanges = route.highwayProgressRanges()
                 val interchangeRanges = route.highwayProgressRanges(
                     expandMeters = INTERCHANGE_RAMP_EXTENSION_METERS
                 )
                 val routeJoints = matchFacilitiesToRoute(
-                    facilitiesWithNearbyAmenities.filter {
+                    facilities.filter {
                         it.type == HighwayFacilityType.IC || it.type == HighwayFacilityType.JCT
                     },
                     route,
@@ -208,7 +205,7 @@ class OpenStreetMapHighwayProvider(
                     interchangeRanges
                 )
                 val routeRestAreas = matchFacilitiesToRoute(
-                    facilitiesWithNearbyAmenities.filter {
+                    facilities.filter {
                         it.type == HighwayFacilityType.SA ||
                             it.type == HighwayFacilityType.PA ||
                             it.type == HighwayFacilityType.REST_AREA
@@ -217,9 +214,17 @@ class OpenStreetMapHighwayProvider(
                     MAX_REST_AREA_DISTANCE_METERS,
                     highwayRanges
                 )
-                val matched = (routeJoints + routeRestAreas)
+                val matchedFacilities = (routeJoints + routeRestAreas)
                     .distinctBy { it.sourceName to it.facilityId }
                     .sortedBy { it.routeProgressMeters }
+
+                // Facility discovery is authoritative for the list. Amenity enrichment
+                // is supplemental and must never turn valid results into a total failure.
+                // Query only confirmed on-route facilities so off-route sites cannot
+                // absorb POIs belonging to a service area on the selected route.
+                val matched = runCatching {
+                    attachNearbyAmenities(matchedFacilities)
+                }.getOrDefault(matchedFacilities)
 
                 HighwayFacilityLookup(
                     status = FacilityLookupStatus.AVAILABLE,
