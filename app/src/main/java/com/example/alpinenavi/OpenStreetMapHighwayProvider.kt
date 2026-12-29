@@ -231,15 +231,21 @@ class OpenStreetMapHighwayProvider(
                 // is supplemental and must never turn valid results into a total failure.
                 // Query only confirmed on-route facilities so off-route sites cannot
                 // absorb POIs belonging to a service area on the selected route.
-                val matched = runCatching {
+                val matched = try {
                     attachNearbyAmenities(matchedFacilities)
-                }.getOrDefault(matchedFacilities)
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    matchedFacilities
+                }
 
                 HighwayFacilityLookup(
                     status = FacilityLookupStatus.AVAILABLE,
                     facilities = matched,
                     message = "OSM候補 ${candidateElementCount}件 / 施設判定 ${facilities.size}件 / ルート照合 ${matched.size}件 / © OpenStreetMap contributors"
                 )
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 HighwayFacilityLookup(
                     status = FacilityLookupStatus.FAILED,

@@ -30,10 +30,14 @@ class HighwayFacilityRegistry(
         // Keep providers isolated: a failure in one source must not discard
         // valid results already returned by another source.
         for (provider in providers) {
-            val result = runCatching { provider.findAlongRoute(route) }.getOrElse {
+            val result = try {
+                provider.findAlongRoute(route)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
                 HighwayFacilityLookup(
                     status = FacilityLookupStatus.FAILED,
-                    message = it.message ?: it.javaClass.simpleName
+                    message = error.message ?: error.javaClass.simpleName
                 )
             }
             when (result.status) {

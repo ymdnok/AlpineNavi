@@ -111,62 +111,6 @@ private fun stripFacilitySuffix(name: String, suffix: Regex): String =
     name.replace(suffix, "").trim().ifBlank { name.trim() }
 
 /** Normalize SA/PA names for conservative cross-source identity matching. */
-
-/**
- * Keep a selected facility stable when an asynchronous provider refresh replaces
- * its source record (for example, a local SA/PA record becomes a Mapbox/OSM record).
- * This is intentionally stricter than visual proximity: type, direction, name,
- * coordinates, and route progress must all agree.
- */
-fun areSameHighwayFacilityForSelection(
-    first: HighwayFacility,
-    second: HighwayFacility,
-    maxCoordinateDelta: Double = 0.001,
-    maxRouteProgressDeltaMeters: Double = 150.0
-): Boolean {
-    if (first.sourceName == second.sourceName && first.facilityId == second.facilityId) {
-        return true
-    }
-    if (!maxCoordinateDelta.isFinite() || maxCoordinateDelta < 0.0 ||
-        !maxRouteProgressDeltaMeters.isFinite() || maxRouteProgressDeltaMeters < 0.0 ||
-        first.type != second.type || first.type == HighwayFacilityType.REST_AREA
-    ) return false
-
-    val firstLatitude = first.latitude ?: return false
-    val firstLongitude = first.longitude ?: return false
-    val secondLatitude = second.latitude ?: return false
-    val secondLongitude = second.longitude ?: return false
-    if (kotlin.math.abs(firstLatitude - secondLatitude) > maxCoordinateDelta ||
-        kotlin.math.abs(firstLongitude - secondLongitude) > maxCoordinateDelta
-    ) return false
-
-    val firstProgress = first.routeProgressMeters ?: return false
-    val secondProgress = second.routeProgressMeters ?: return false
-    if (!firstProgress.isFinite() || !secondProgress.isFinite() ||
-        kotlin.math.abs(firstProgress - secondProgress) > maxRouteProgressDeltaMeters
-    ) return false
-
-    val firstDirection = normalizeHighwayFacilityDirection(first.direction)
-        ?: inferHighwayFacilityDirection(first.name)
-    val secondDirection = normalizeHighwayFacilityDirection(second.direction)
-        ?: inferHighwayFacilityDirection(second.name)
-    if (firstDirection != secondDirection) return false
-
-    if (first.type == HighwayFacilityType.SA || first.type == HighwayFacilityType.PA) {
-        return areSameHighwayRestAreas(first, second, maxCoordinateDelta)
-    }
-
-    fun normalizedLabel(facility: HighwayFacility): String =
-        java.text.Normalizer.normalize(
-            displayHighwayFacilityLabelName(facility.name, facility.type, facility.direction),
-            java.text.Normalizer.Form.NFKC
-        ).filterNot { it.isWhitespace() || it in "・（）()【】[]「」『』" }
-            .lowercase(java.util.Locale.ROOT)
-
-    val firstName = normalizedLabel(first)
-    return firstName.isNotBlank() && firstName == normalizedLabel(second)
-}
-
 fun normalizeHighwayRestAreaNameForMatch(value: String): String {
     val withoutDirection = stripHighwayFacilityDirection(value)
     return java.text.Normalizer.normalize(withoutDirection, java.text.Normalizer.Form.NFKC)

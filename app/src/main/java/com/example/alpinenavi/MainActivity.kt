@@ -1426,25 +1426,13 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                     val previouslySelected = highwayFacilityLookup?.facilities
                         ?.getOrNull(selectedHighwayFacilityIndex)
                     val replacementIndex = previouslySelected?.let { selectedFacility ->
-                        completeLookup.facilities.indexOfFirst { candidate ->
-                            (candidate.sourceName == selectedFacility.sourceName &&
-                                candidate.facilityId == selectedFacility.facilityId) ||
-                                areSameHighwayFacilityForSelection(selectedFacility, candidate)
+                        completeLookup.facilities.indexOfFirst {
+                            it.sourceName == selectedFacility.sourceName &&
+                                it.facilityId == selectedFacility.facilityId
                         }.takeIf { it >= 0 }
-                    }
-                    // If the provider switched the record identity and no conservative
-                    // match exists, resume at the nearest facility still ahead of the car.
-                    val nextUpcomingIndex = completeLookup.facilities.withIndex()
-                        .filter { (_, facility) ->
-                            facility.routeProgressMeters?.let {
-                                it.isFinite() && it >= myAlong - 30.0
-                            } == true
-                        }
-                        .minByOrNull { it.value.routeProgressMeters ?: Double.MAX_VALUE }
-                        ?.index
-                    val resolvedSelectionIndex = replacementIndex ?: nextUpcomingIndex ?: 0
+                    } ?: 0
                     highwayFacilityLookup = completeLookup
-                    selectedHighwayFacilityIndex = resolvedSelectionIndex.coerceIn(
+                    selectedHighwayFacilityIndex = replacementIndex.coerceIn(
                         0,
                         (completeLookup.facilities.size - 1).coerceAtLeast(0)
                     )
@@ -1459,11 +1447,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 if (highwayFacilityLookup?.status == FacilityLookupStatus.FAILED) {
                     Log.w("HighwayOSM", highwayFacilityLookup?.message ?: "Highway facility lookup failed")
                 }
-            } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                // A route change cancels the previous lookup; do not swallow that signal
-                // or let an old route's facility refresh continue as if it were current.
-                throw cancelled
-            } catch (error: Exception) {
+            } catch (error: Throwable) {
                 Log.e("HighwayOSM", "Facility lookup failed", error)
                 if (highwayFacilityLookup == null) {
                     highwayFacilityLookup = HighwayFacilityLookup(
