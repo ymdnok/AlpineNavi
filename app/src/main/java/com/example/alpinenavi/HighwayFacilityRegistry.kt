@@ -85,36 +85,71 @@ class HighwayFacilityRegistry(
                 it.latitude != null && it.longitude != null &&
                 it.routeProgressMeters?.isFinite() == true
         }
+
+        fun matchesRouteNativeStop(candidate: HighwayFacility, routeStop: HighwayFacility): Boolean {
+            val candidateName = normalizedRestName(candidate.name)
+            val routeStopName = normalizedRestName(routeStop.name)
+            val candidateLat = candidate.latitude ?: return false
+            val candidateLon = candidate.longitude ?: return false
+            val routeStopLat = routeStop.latitude ?: return false
+            val routeStopLon = routeStop.longitude ?: return false
+            val candidateDirection = normalizeHighwayFacilityDirection(candidate.direction)
+                ?: inferHighwayFacilityDirection(candidate.name)
+            val routeStopDirection = normalizeHighwayFacilityDirection(routeStop.direction)
+                ?: inferHighwayFacilityDirection(routeStop.name)
+            val sameDirectionOrBothUnknown = candidateDirection == routeStopDirection
+            val sameKnownRestType =
+                candidate.type in setOf(HighwayFacilityType.SA, HighwayFacilityType.PA) &&
+                    candidate.type == routeStop.type
+            val routeProgressClose = kotlin.math.abs(
+                (candidate.routeProgressMeters ?: return false) -
+                    (routeStop.routeProgressMeters ?: return false)
+            ) <= 120.0
+            return candidateName.isNotBlank() &&
+                candidateName == routeStopName &&
+                sameDirectionOrBothUnknown &&
+                sameKnownRestType &&
+                routeProgressClose &&
+                kotlin.math.abs(candidateLat - routeStopLat) <= 0.001 &&
+                kotlin.math.abs(candidateLon - routeStopLon) <= 0.001
+        }
+
+        // Keep Mapbox's exact route location/name, but retain the OSM-verified amenities
+        // when both sources describe the same SA/PA.
+        val enrichedRouteRestStops = routeNativeRestStops.map { routeStop ->
+            val matchingOsmAreas = osmRestAreas.filter { matchesRouteNativeStop(it, routeStop) }
+            val mergedAmenities = (routeStop.amenities + matchingOsmAreas.flatMap { it.amenities })
+                .groupBy { it.amenity }
+                .map { (_, records) ->
+                    records.firstOrNull { it.presence == FacilityPresence.PRESENT }
+                        ?: records.firstOrNull { it.presence == FacilityPresence.ABSENT }
+                        ?: records.first()
+                }
+            routeStop.copy(amenities = mergedAmenities)
+        }
+        val enrichedRouteStopsById = enrichedRouteRestStops.associateBy {
+            it.sourceName to it.facilityId
+        }
         val unique = collected
             .distinctBy { it.sourceName to it.facilityId }
+            .map { facility ->
+                if (facility.sourceName == "Mapbox Directions") {
+                    enrichedRouteStopsById[facility.sourceName to facility.facilityId] ?: facility
+                } else {
+                    facility
+                }
+            }
             .filter { it.routeProgressMeters?.isFinite() == true }
             .filter { facility ->
                 if (facility.sourceName == "Mapbox Directions") return@filter true
-                val name = normalizedRestName(facility.name)
-                val lat = facility.latitude ?: return@filter true
-                val lon = facility.longitude ?: return@filter true
-                val direction = normalizeHighwayFacilityDirection(facility.direction)
-                    ?: inferHighwayFacilityDirection(facility.name)
-                val duplicateOfRouteStop = routeNativeRestStops.any { routeStop ->
-                    val routeStopLat = routeStop.latitude ?: return@any false
-                    val routeStopLon = routeStop.longitude ?: return@any false
-                    val routeStopDirection = normalizeHighwayFacilityDirection(routeStop.direction)
-                        ?: inferHighwayFacilityDirection(routeStop.name)
-                    val sameDirectionOrBothUnknown = direction == routeStopDirection
-                    val routeProgressClose = kotlin.math.abs(
-                        (facility.routeProgressMeters ?: return@any false) -
-                            (routeStop.routeProgressMeters ?: return@any false)
-                    ) <= 120.0
-                    val sameKnownRestType =
-                        facility.type in setOf(HighwayFacilityType.SA, HighwayFacilityType.PA) &&
-                            facility.type == routeStop.type
-                    name.isNotBlank() && name == normalizedRestName(routeStop.name) &&
-                        sameDirectionOrBothUnknown && sameKnownRestType && routeProgressClose &&
-                        kotlin.math.abs(lat - routeStopLat) <= 0.001 &&
-                        kotlin.math.abs(lon - routeStopLon) <= 0.001
+                val duplicateOfRouteStop = enrichedRouteRestStops.any {
+                    matchesRouteNativeStop(facility, it)
                 }
                 if (duplicateOfRouteStop) return@filter false
                 if (facility.sourceName != "HighwayOrderedDS") return@filter true
+                val name = normalizedRestName(facility.name)
+                val lat = facility.latitude ?: return@filter true
+                val lon = facility.longitude ?: return@filter true
                 osmRestAreas.none { osm ->
                     val osmName = normalizedRestName(osm.name)
                     val osmLat = osm.latitude ?: return@none false
@@ -126,13 +161,10 @@ class HighwayFacilityRegistry(
                     // If only one source knows the direction, identity is ambiguous:
                     // keep both records rather than accidentally hiding one carriageway.
                     val sameDirectionOrBothUnknown = sourceDirection == osmDirection
-                    // Do not merge an explicitly classified SA with an explicitly
-                    // classified PA, even when their names and coordinates are close.
+                    // Merge only when both sources independently agree on SA vs PA.
                     val bothRestTypesKnown =
                         facility.type in setOf(HighwayFacilityType.SA, HighwayFacilityType.PA) &&
                             osm.type in setOf(HighwayFacilityType.SA, HighwayFacilityType.PA)
-                    // Never let an unclassified OSM REST_AREA hide a verified SA/PA type.
-                    // Merge only when both providers independently agree on SA vs PA.
                     val sameKnownRestType = bothRestTypesKnown && facility.type == osm.type
                     name.isNotBlank() && name == osmName &&
                         sameDirectionOrBothUnknown &&
