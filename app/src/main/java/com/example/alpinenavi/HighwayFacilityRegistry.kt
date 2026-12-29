@@ -97,8 +97,16 @@ class HighwayFacilityRegistry(
                     // If only one source knows the direction, identity is ambiguous:
                     // keep both records rather than accidentally hiding one carriageway.
                     val sameDirectionOrBothUnknown = sourceDirection == osmDirection
+                    // Do not merge an explicitly classified SA with an explicitly
+                    // classified PA, even when their names and coordinates are close.
+                    // An unclassified OSM REST_AREA may still match either supplement.
+                    val bothRestTypesKnown =
+                        facility.type in setOf(HighwayFacilityType.SA, HighwayFacilityType.PA) &&
+                            osm.type in setOf(HighwayFacilityType.SA, HighwayFacilityType.PA)
+                    val sameKnownRestType = !bothRestTypesKnown || facility.type == osm.type
                     name.isNotBlank() && name == osmName &&
                         sameDirectionOrBothUnknown &&
+                        sameKnownRestType &&
                         kotlin.math.abs(lat - osmLat) <= 0.006 &&
                         kotlin.math.abs(lon - osmLon) <= 0.006
                 }
