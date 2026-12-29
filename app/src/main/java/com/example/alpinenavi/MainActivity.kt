@@ -1413,7 +1413,22 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                     }
                 }
                 if (completeLookup != null) {
+                    // OSM enrichment can change the merged facility list and its ordering.
+                    // Preserve the facility the user selected while the network lookup ran,
+                    // rather than reusing an index that may now point at a different facility.
+                    val previouslySelected = highwayFacilityLookup?.facilities
+                        ?.getOrNull(selectedHighwayFacilityIndex)
+                    val replacementIndex = previouslySelected?.let { selectedFacility ->
+                        completeLookup.facilities.indexOfFirst {
+                            it.sourceName == selectedFacility.sourceName &&
+                                it.facilityId == selectedFacility.facilityId
+                        }.takeIf { it >= 0 }
+                    } ?: 0
                     highwayFacilityLookup = completeLookup
+                    selectedHighwayFacilityIndex = replacementIndex.coerceIn(
+                        0,
+                        (completeLookup.facilities.size - 1).coerceAtLeast(0)
+                    )
                 } else if (localLookup.status != FacilityLookupStatus.AVAILABLE ||
                     localLookup.facilities.isEmpty()
                 ) {
