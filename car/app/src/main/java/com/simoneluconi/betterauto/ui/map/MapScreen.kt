@@ -175,6 +175,7 @@ fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
                 RoadWarningKind.STOP -> "この先、一時停止です。"
                 RoadWarningKind.MERGE_LEFT -> "この先、左からの合流があります"
                 RoadWarningKind.MERGE_RIGHT -> "この先、右からの合流があります"
+                RoadWarningKind.LANE_REDUCTION -> "この先、車線数が減少します。"
                 RoadWarningKind.MERGE -> continue
             }
             roadWarningSpokenAt[warning.id] = nowMs
@@ -325,6 +326,7 @@ fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
                         RoadWarningKind.MERGE_RIGHT -> com.example.alpinenavi.R.drawable.road_sign_merge_right
                         RoadWarningKind.LEVEL_CROSSING -> com.example.alpinenavi.R.drawable.road_sign_level_crossing
                         RoadWarningKind.STOP -> com.example.alpinenavi.R.drawable.road_sign_stop
+                        RoadWarningKind.LANE_REDUCTION -> com.example.alpinenavi.R.drawable.road_sign_lane_reduction
                         RoadWarningKind.MERGE -> com.example.alpinenavi.R.drawable.road_sign_merge_left
                     }
                     Box(Modifier.size(128.dp).background(androidx.compose.ui.graphics.Color.Black)) {
@@ -334,6 +336,7 @@ fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
                                 RoadWarningKind.MERGE_LEFT, RoadWarningKind.MERGE_RIGHT, RoadWarningKind.MERGE -> "合流注意"
                                 RoadWarningKind.LEVEL_CROSSING -> "踏切注意"
                                 RoadWarningKind.STOP -> "一時停止"
+                                RoadWarningKind.LANE_REDUCTION -> "車線数減少"
                             },
                             modifier = Modifier.fillMaxSize()
                         )

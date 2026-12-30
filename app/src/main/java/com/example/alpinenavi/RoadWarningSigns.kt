@@ -9,13 +9,23 @@ import java.net.URL
 import java.net.URLEncoder
 import kotlin.math.*
 
-enum class RoadWarningKind { MERGE, MERGE_LEFT, MERGE_RIGHT, LEVEL_CROSSING, STOP }
+enum class RoadWarningKind { MERGE, MERGE_LEFT, MERGE_RIGHT, LANE_REDUCTION, LEVEL_CROSSING, STOP }
 data class RoadWarningDisplay(val id: String, val kind: RoadWarningKind, val distanceMeters: Double)
 data class RoadWarningEvaluation(val visible: List<RoadWarningDisplay>, val currentRoadId: String?)
 data class RoadWarningSnapshot(val marks: List<RoadWarningMark>, val roads: List<RoadWarningWay>) {
     companion object { val EMPTY = RoadWarningSnapshot(emptyList(), emptyList()) }
 }
-data class RoadWarningMark(val id: String, val kind: RoadWarningKind, val lat: Double, val lon: Double, val node: Long? = null, val direction: String? = null)
+data class RoadWarningMark(
+    val id: String,
+    val kind: RoadWarningKind,
+    val lat: Double,
+    val lon: Double,
+    val node: Long? = null,
+    /** Direction affected relative to the highway way. */
+    val direction: String? = null,
+    /** Absolute compass bearing faced by a separately mapped roadside sign. */
+    val facingBearing: Double? = null
+)
 data class RoadWarningWay(val id: String, val highway: String, val nodes: List<Long>, val points: List<Pair<Double, Double>>, val tags: Map<String, String>) {
     val rank get() = when (highway) {
         "motorway", "motorway_link" -> 6
@@ -108,20 +118,41 @@ object RoadWarningSigns {
                 "node" -> {
                     val a = e.optDouble("lat", Double.NaN); val b = e.optDouble("lon", Double.NaN)
                     if (!a.isFinite() || !b.isFinite()) continue
-                    val sign = tags["traffic_sign"]
+                    val forwardSign = isWarningSign(tags["traffic_sign:forward"])
+                    val backwardSign = isWarningSign(tags["traffic_sign:backward"])
+                    val signValues = listOf(
+                        tags["traffic_sign"],
+                        tags["traffic_sign:forward"],
+                        tags["traffic_sign:backward"]
+                    )
                     val kind = when {
                         tags["highway"] == "stop" -> RoadWarningKind.STOP
                         tags["railway"] == "level_crossing" -> RoadWarningKind.LEVEL_CROSSING
-                        isMerge(sign) || isMerge(tags["traffic_sign:forward"]) || isMerge(tags["traffic_sign:backward"]) -> RoadWarningKind.MERGE
+                        signValues.any(::isMerge) -> RoadWarningKind.MERGE
+                        signValues.any(::isLaneReduction) -> RoadWarningKind.LANE_REDUCTION
                         else -> null
                     } ?: continue
+                    // traffic_sign:direction and traffic_sign:forward/backward describe
+                    // affected highway direction. direction=* on a standalone node
+                    // instead describes the compass bearing faced by the sign.
+                    val relativeDirection =
+                        normalizeRelativeRoadSignDirection(tags["traffic_sign:direction"])
+                            ?: when {
+                                forwardSign && !backwardSign -> "forward"
+                                backwardSign && !forwardSign -> "backward"
+                                else -> normalizeRelativeRoadSignDirection(tags["direction"])
+                            }
+                    val facingBearing = if (relativeDirection == null) {
+                        parseRoadSignFacingBearing(tags["direction"])
+                    } else null
                     marks += RoadWarningMark(
-                        "node/$id/${kind.name}",
-                        kind,
-                        a,
-                        b,
-                        id,
-                        normalizeRoadSignDirection(tags["traffic_sign:direction"] ?: tags["direction"])
+                        id = "node/$id/${kind.name}",
+                        kind = kind,
+                        lat = a,
+                        lon = b,
+                        node = id,
+                        direction = relativeDirection,
+                        facingBearing = facingBearing
                     )
                         (tags["traffic_sign:direction"] ?: tags["direction"])?.lowercase()?.takeIf { it == "forward" || it == "backward" || it.toDoubleOrNull() != null })
                 }
@@ -166,19 +197,23 @@ object RoadWarningSigns {
                     false
                 } else {
                     val attachedToRoad = mark.node != null && mark.node in r.nodes
-                    val separatelyDirected = mark.direction != null &&
+                    val separatelyDirected = mark.facingBearing != null &&
                         (r.project(mark.lat, mark.lon)?.cross ?: Double.MAX_VALUE) <= SIGN_MATCH
                     attachedToRoad || separatelyDirected
                 }
             } ?: continue
-            if (mark.direction == "forward" && !forward || mark.direction == "backward" && forward) continue
+            val attachedToRoad = mark.node != null && mark.node in approach.nodes
+            if (attachedToRoad &&
+                (mark.direction == "forward" && !forward || mark.direction == "backward" && forward)
+            ) continue
             val target = approach.project(mark.lat, mark.lon) ?: continue
             if (target.cross > SIGN_MATCH) continue
             val travelBearing = if (forward) target.bearing else norm(target.bearing + 180.0)
-            // Numeric/cardinal OSM direction describes the way the sign faces.
-            // Approaching traffic travels in the opposite direction.
-            val signFacing = mark.direction?.toDoubleOrNull()
-            if (signFacing != null && angle(norm(signFacing + 180.0), travelBearing) > SIGN_DIRECTION_TOLERANCE) continue
+            // Only independent roadside nodes use the absolute sign-facing bearing.
+            val signFacing = mark.facingBearing
+            if (!attachedToRoad && signFacing != null &&
+                angle(norm(signFacing + 180.0), travelBearing) > SIGN_DIRECTION_TOLERANCE
+            ) continue
             val ahead = if (forward) target.along - here.along else here.along - target.along
             if (ahead < -12.0) continue
             when (mark.kind) {
@@ -191,7 +226,15 @@ object RoadWarningSigns {
                 RoadWarningKind.MERGE -> {
                     val side = inferMergeSide(approach, target.along, forward, s.roads) ?: continue
                     val limit = if (approach.fast) 300.0 else 150.0
-                    if (approach.major && ahead <= limit) visible += RoadWarningDisplay(mark.id, side, ahead.coerceAtLeast(0.0))
+                    if (approach.major && ahead <= limit) {
+                        visible += RoadWarningDisplay(mark.id, side, ahead.coerceAtLeast(0.0))
+                    }
+                }
+                RoadWarningKind.LANE_REDUCTION -> {
+                    val limit = if (approach.fast) 300.0 else 150.0
+                    if (approach.major && ahead <= limit) {
+                        visible += RoadWarningDisplay(mark.id, mark.kind, ahead.coerceAtLeast(0.0))
+                    }
                 }
                 else -> Unit
             }
@@ -259,7 +302,17 @@ object RoadWarningSigns {
         return choices.minByOrNull { it.first }?.second
     }
 
-    private fun isMerge(value: String?) = value.orEmpty().split(';').any { it.trim().let { code -> code.contains("JP:210") || code.contains("JP:211") } }
+    private fun signCodes(value: String?): List<String> =
+        value.orEmpty().split(';').map { it.trim() }.filter { it.isNotEmpty() }
+
+    private fun isWarningSign(value: String?): Boolean =
+        signCodes(value).any { it == "JP:210" || it == "JP:211" }
+
+    private fun isMerge(value: String?): Boolean =
+        signCodes(value).any { it == "JP:210" }
+
+    private fun isLaneReduction(value: String?): Boolean =
+        signCodes(value).any { it == "JP:211" }
     private fun post(query: String): JSONObject {
         var last: Exception? = null
         for (endpoint in listOf("https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter")) {
@@ -300,13 +353,14 @@ object RoadWarningSigns {
     private fun signed(v: Double): Double { var x = v % 360.0; if (x > 180) x -= 360.0; if (x < -180) x += 360.0; return x }
 }
 
-/**
- * Normalize OSM traffic-sign facing direction. "forward"/"backward" are
- * way-relative; numeric and compass values are absolute bearings of the sign face.
- */
-private fun normalizeRoadSignDirection(value: String?): String? {
+/** Relative affected direction on a highway way. */
+private fun normalizeRelativeRoadSignDirection(value: String?): String? =
+    value?.trim()?.lowercase(java.util.Locale.ROOT)
+        ?.takeIf { it == "forward" || it == "backward" }
+
+/** Absolute compass direction faced by a separately mapped roadside sign. */
+private fun parseRoadSignFacingBearing(value: String?): Double? {
     val normalized = value?.trim()?.lowercase(java.util.Locale.ROOT) ?: return null
-    if (normalized == "forward" || normalized == "backward") return normalized
     val compass = when (normalized) {
         "n", "north" -> 0.0
         "ne", "north_east", "northeast" -> 45.0
@@ -319,7 +373,7 @@ private fun normalizeRoadSignDirection(value: String?): String? {
         else -> null
     }
     val bearing = compass ?: normalized.toDoubleOrNull()?.takeIf { it.isFinite() } ?: return null
-    return roadWarningNorm(bearing).toString()
+    return roadWarningNorm(bearing)
 }
 
 private fun hasMergeSign(value: String?) = value.orEmpty().split(';').any { it.trim().contains("JP:210") }
