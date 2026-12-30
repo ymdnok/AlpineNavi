@@ -2337,7 +2337,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             }
             LaunchedEffect(roadWarningDisplays, voiceOn) {
                 if (voiceOn) {
-                    val nowMs = System.currentTimeMillis()
+                    val nowMs = android.os.SystemClock.elapsedRealtime()
                     for (warning in roadWarningDisplays) {
                         val lastSpokenAt = roadWarningSpokenAt[warning.eventKey] ?: 0L
                         if (nowMs - lastSpokenAt < 5 * 60 * 1000L) continue
@@ -2353,7 +2353,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                         sayRoadWarning(phrase, "road_warning_${warning.eventKey}")
                     }
                 }
-                val cutoff = System.currentTimeMillis() - 30 * 60 * 1000L
+                val cutoff = android.os.SystemClock.elapsedRealtime() - 30 * 60 * 1000L
                 roadWarningSpokenAt.entries.removeAll { it.value < cutoff }
             }
 

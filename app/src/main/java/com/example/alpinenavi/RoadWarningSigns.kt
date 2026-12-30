@@ -464,11 +464,6 @@ object RoadWarningSigns {
         }
         throw IllegalStateException("標識データを取得できませんでした", last)
     }
-    private fun distance(a: Pair<Double, Double>, b: Pair<Double, Double>): Double {
-        val p = Math.toRadians(b.first - a.first); val q = Math.toRadians(b.second - a.second)
-        val h = sin(p / 2).pow(2) + cos(Math.toRadians(a.first)) * cos(Math.toRadians(b.first)) * sin(q / 2).pow(2)
-        return 2.0 * 6_371_000.0 * atan2(sqrt(h), sqrt(1.0 - h))
-    }
     private fun bearing(a: Pair<Double, Double>, b: Pair<Double, Double>): Double {
         val p1 = Math.toRadians(a.first); val p2 = Math.toRadians(b.first); val dLon = Math.toRadians(b.second - a.second)
         return norm(Math.toDegrees(atan2(sin(dLon) * cos(p2), cos(p1) * sin(p2) - sin(p1) * cos(p2) * cos(dLon))))
@@ -569,9 +564,6 @@ private fun parseRoadSignFacingBearing(value: String?): Double? {
     val bearing = compass ?: normalized.toDoubleOrNull()?.takeIf { it.isFinite() } ?: return null
     return roadWarningNorm(bearing)
 }
-
-private fun hasMergeSign(value: String?) = value.orEmpty().split(';').any { it.trim().contains("JP:210") }
-private const val ROAD_WARNING_EARTH_RADIUS_M = 6_371_000.0
 
 private fun roadDistance(a: Pair<Double, Double>, b: Pair<Double, Double>): Double {
     val p = Math.toRadians(b.first - a.first)
