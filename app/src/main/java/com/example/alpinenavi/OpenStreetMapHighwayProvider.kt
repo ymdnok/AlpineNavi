@@ -234,9 +234,7 @@ class OpenStreetMapHighwayProvider(
                     expandMeters = INTERCHANGE_RAMP_EXTENSION_METERS
                 )
                 val routeJoints = matchFacilitiesToRoute(
-                    facilities.filter {
-                        it.type == HighwayFacilityType.IC || it.type == HighwayFacilityType.JCT
-                    },
+                    facilities.filter { it.type.isHighwayJunctionType() },
                     route,
                     MAX_JOINT_DISTANCE_METERS,
                     interchangeRanges

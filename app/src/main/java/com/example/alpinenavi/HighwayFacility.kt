@@ -17,6 +17,12 @@ enum class HighwayFacilityType {
     REST_AREA
 }
 
+/** IC, smart IC and JCT are all route-matched interchange facilities. */
+fun HighwayFacilityType.isHighwayJunctionType(): Boolean =
+    this == HighwayFacilityType.IC ||
+        this == HighwayFacilityType.SMART_IC ||
+        this == HighwayFacilityType.JCT
+
 /**
  * Normalize explicit Japanese expressway direction markers. Compass directions and
  * generic inbound/outbound values are intentionally not guessed as 上り/下り.

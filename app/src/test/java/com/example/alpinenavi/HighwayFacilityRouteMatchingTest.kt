@@ -75,4 +75,14 @@ class HighwayFacilityRouteMatchingTest {
             orderFacilitiesAlongRoute(listOf(second, unknown, first)).map { it.facilityId }
         )
     }
+
+    @Test
+    fun smartIcIsAnInterchangeFacilityForRouteMatching() {
+        assertTrue(HighwayFacilityType.IC.isHighwayJunctionType())
+        assertTrue(HighwayFacilityType.SMART_IC.isHighwayJunctionType())
+        assertTrue(HighwayFacilityType.JCT.isHighwayJunctionType())
+        assertTrue(!HighwayFacilityType.SA.isHighwayJunctionType())
+        assertTrue(!HighwayFacilityType.PA.isHighwayJunctionType())
+    }
+
 }
