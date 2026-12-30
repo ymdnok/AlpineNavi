@@ -181,7 +181,14 @@ class OpenStreetMapHighwayProvider(
                     // ref=* is a road number, not a service-area name. Keep it
                     // separate so an unnamed rest-area polygon with ref=E1 is not
                     // misclassified as a named SA/PA label.
-                    val nameCandidates = sequenceOf("name:ja", "name", "official_name", "short_name", "alt_name")
+                    val nameCandidates = sequenceOf(
+                        "name:ja",
+                        "alt_name:ja",
+                        "name",
+                        "official_name",
+                        "short_name",
+                        "alt_name"
+                    )
                         .map { tags.optString(it).trim() }
                         .filter { it.isNotBlank() }
                         .distinct()
