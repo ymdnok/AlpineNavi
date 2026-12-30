@@ -144,7 +144,10 @@ fun isUsableOpenStreetMapFeature(
         ?.lowercase(java.util.Locale.ROOT)
     val isDisused = disused?.trim()?.equals("yes", ignoreCase = true) == true
     val isAbandoned = abandoned?.trim()?.equals("yes", ignoreCase = true) == true
-    return effectiveAccess !in setOf("no", "private") && !isDisused && !isAbandoned
+    val restrictedAccess = setOf(
+        "no", "private", "agricultural", "forestry", "military", "emergency"
+    )
+    return effectiveAccess !in restrictedAccess && !isDisused && !isAbandoned
 }
 
 /** OSM food outlets that should appear under the highway-panel restaurant icon. */
