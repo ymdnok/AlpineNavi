@@ -239,7 +239,7 @@ fun filterMapHighwayFacilitiesToViewport(
     pitchDegrees: Double = 0.0
 ): List<HighwayFacility> {
     if (widthPixels <= 0 || heightPixels <= 0 || maxResults <= 0 || zoom < 10.5 ||
-        !centerLongitude.isFinite() || !centerLatitude.isFinite() || !zoom.isFinite() ||
+        !isValidGeographicCoordinate(centerLatitude, centerLongitude) || !zoom.isFinite() ||
         !bearingDegrees.isFinite() || !pitchDegrees.isFinite()
     ) return emptyList()
 

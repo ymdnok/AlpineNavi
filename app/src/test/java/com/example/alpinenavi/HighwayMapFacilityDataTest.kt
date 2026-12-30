@@ -51,6 +51,31 @@ class HighwayMapFacilityDataTest {
     }
 
     @Test
+    fun viewportRejectsOutOfRangeCenterCoordinates() {
+        val facilities = listOf(facility("near", "MLIT N06"))
+
+        val invalidLatitude = filterMapHighwayFacilitiesToViewport(
+            facilities = facilities,
+            centerLongitude = 139.0,
+            centerLatitude = 91.0,
+            zoom = 15.0,
+            widthPixels = 1000,
+            heightPixels = 800
+        )
+        val invalidLongitude = filterMapHighwayFacilitiesToViewport(
+            facilities = facilities,
+            centerLongitude = 181.0,
+            centerLatitude = 35.0,
+            zoom = 15.0,
+            widthPixels = 1000,
+            heightPixels = 800
+        )
+
+        assertTrue(invalidLatitude.isEmpty())
+        assertTrue(invalidLongitude.isEmpty())
+    }
+
+    @Test
     fun viewportLimitRejectsNonPositiveValuesWithoutThrowing() {
         val visible = filterMapHighwayFacilitiesToViewport(
             facilities = listOf(facility("near", "MLIT N06")),
