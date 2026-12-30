@@ -77,6 +77,10 @@ fun highwayRestAreaTypeFromName(name: String): HighwayFacilityType? {
     }
 }
 
+/** True when OSM name variants explicitly disagree on SA versus PA classification. */
+fun hasConflictingHighwayRestAreaNames(names: Iterable<String>): Boolean =
+    names.mapNotNull(::highwayRestAreaTypeFromName).distinct().size > 1
+
 /** Remove the SA/PA suffix but keep the direction visible in the facility list. */
 fun displayHighwayFacilityName(name: String, direction: String? = null): String {
     val resolvedDirection = normalizeHighwayFacilityDirection(direction)
