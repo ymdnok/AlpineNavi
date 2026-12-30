@@ -40,10 +40,10 @@ fun normalizeHighwayFacilityDirection(value: String?): String? {
 fun inferHighwayFacilityDirection(name: String): String? {
     val value = name.trim()
     return when {
-        Regex("[（(［【]\\s*上り(?:線)?\\s*[）)］】]\\s*$").containsMatchIn(value) ||
-            Regex("(?:上り線?|上り方向)$").containsMatchIn(value) -> "上り"
-        Regex("[（(［【]\\s*下り(?:線)?\\s*[）)］】]\\s*$").containsMatchIn(value) ||
-            Regex("(?:下り線?|下り方向)$").containsMatchIn(value) -> "下り"
+        Regex("[（(［【]\\s*上り(?:線|方向)?\\s*[）)］】]\\s*$").containsMatchIn(value) ||
+            Regex("(?:上り)(?:線|方向)?$").containsMatchIn(value) -> "上り"
+        Regex("[（(［【]\\s*下り(?:線|方向)?\\s*[）)］】]\\s*$").containsMatchIn(value) ||
+            Regex("(?:下り)(?:線|方向)?$").containsMatchIn(value) -> "下り"
         else -> null
     }
 }
@@ -51,7 +51,7 @@ fun inferHighwayFacilityDirection(name: String): String? {
 /** Remove only a trailing explicit direction token, preserving it separately for display. */
 fun stripHighwayFacilityDirection(name: String): String =
     name.replace(
-        Regex("[（(［【]\\s*(?:上り|下り)(?:線)?\\s*[）)］】]\\s*$|[\\s　・／/]+(?:上り|下り)(?:線)?\\s*$|(?:上り|下り)線?$"),
+        Regex("[（(［【]\\s*(?:上り|下り)(?:線|方向)?\\s*[）)］】]\\s*$|[\\s　・／/]+(?:上り|下り)(?:線|方向)?\\s*$|(?:上り|下り)(?:線|方向)?$"),
         ""
     ).trim()
 
