@@ -45,5 +45,13 @@ class HighwayFacilityLabelTest {
             "三芳",
             displayHighwayFacilityLabelName("三芳SIC", HighwayFacilityType.SMART_IC)
         )
+        assertEquals(
+            "三芳",
+            displayHighwayFacilityLabelName("三芳スマートSIC", HighwayFacilityType.SMART_IC)
+        )
+        assertEquals(
+            "三芳",
+            displayHighwayFacilityLabelName("三芳スマートＳＩＣ", HighwayFacilityType.SMART_IC)
+        )
     }
 }

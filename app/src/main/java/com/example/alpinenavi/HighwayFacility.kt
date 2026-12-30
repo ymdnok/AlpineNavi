@@ -102,7 +102,7 @@ fun displayHighwayFacilityLabelName(
         HighwayFacilityType.IC ->
             Regex("(?i)\\s*(?:I\\s*C|ＩＣ|インターチェンジ)\\s*$")
         HighwayFacilityType.SMART_IC ->
-            Regex("(?i)\\s*(?:S\\s*I\\s*C|ＳＩＣ|SMART\\s*I\\s*C|スマート(?:I\\s*C|ＩＣ)|スマートインターチェンジ)\\s*$")
+            Regex("(?i)\\s*(?:S\\s*I\\s*C|ＳＩＣ|SMART\\s*I\\s*C|スマート(?:S\\s*I\\s*C|ＳＩＣ|I\\s*C|ＩＣ|インターチェンジ))\\s*$")
         HighwayFacilityType.JCT ->
             Regex("(?i)\\s*(?:J\\s*C\\s*T|ＪＣＴ|J\\s*C|ＪＣ|ジャンクション)\\s*$")
         HighwayFacilityType.SA,
