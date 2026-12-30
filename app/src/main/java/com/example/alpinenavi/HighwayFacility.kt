@@ -620,6 +620,26 @@ interface HighwayFacilityProvider {
 fun HighwayFacility.visibleAmenities(): List<HighwayAmenity> =
     amenities.filter { it.presence == FacilityPresence.PRESENT }.map { it.amenity }
 
+/** Reject invalid latitude/longitude pairs before geometry or distance calculations. */
+internal fun isValidGeographicCoordinate(latitude: Double, longitude: Double): Boolean =
+    latitude.isFinite() && longitude.isFinite() &&
+        latitude in -90.0..90.0 && longitude in -180.0..180.0
+
+/**
+ * A cumulative route-distance array is valid only when it aligns with the
+ * geometry, begins at the route origin, and never moves backwards.
+ */
+internal fun isValidRouteCumulativeDistances(
+    cumulative: List<Double>,
+    expectedPointCount: Int
+): Boolean {
+    if (expectedPointCount < 2 || cumulative.size != expectedPointCount) return false
+    val first = cumulative.firstOrNull() ?: return false
+    return first.isFinite() && kotlin.math.abs(first) <= 0.000001 &&
+        cumulative.all { it.isFinite() } &&
+        cumulative.zipWithNext().all { (previous, current) -> current >= previous }
+}
+
 /**
  * Accept only a usable non-negative route progress value for highway-panel
  * filtering and distance calculations. Invalid GPS/intermediate values are
@@ -654,11 +674,14 @@ fun matchFacilitiesToRoute(
         "maxDistanceMeters must be finite and not negative"
     }
     if (route.pts.size < 2) return emptyList()
-    if (allowedProgressRanges != null && allowedProgressRanges.isEmpty()) return emptyList()
     if (route.pts.any { point ->
-        !point.latitude().isFinite() || !point.longitude().isFinite() ||
-            point.latitude() !in -90.0..90.0 || point.longitude() !in -180.0..180.0
+        !isValidGeographicCoordinate(point.latitude(), point.longitude())
     }) return emptyList()
+    val validAllowedRanges = allowedProgressRanges?.filter { range ->
+        range.start.isFinite() && range.endInclusive.isFinite() &&
+            range.start >= 0.0 && range.endInclusive >= range.start
+    }
+    if (allowedProgressRanges != null && validAllowedRanges.isNullOrEmpty()) return emptyList()
 
     // Nationwide datasets contain facilities across the entire country. Reject
     // points outside the route's expanded bounding box before projecting them
@@ -678,13 +701,8 @@ fun matchFacilitiesToRoute(
     val maxAllowedLongitude = maxRouteLongitude + longitudeMargin
 
     // Reject malformed cumulative distances; recompute them from route geometry.
-    val suppliedCumulativeIsValid = route.cum.size == route.pts.size &&
-        route.cum.firstOrNull()?.let { it.isFinite() && it >= 0.0 } == true &&
-        route.cum.zipWithNext().all { pair ->
-            val previous = pair.first
-            val current = pair.second
-            current.isFinite() && current >= previous
-        }
+    val suppliedCumulativeIsValid =
+        isValidRouteCumulativeDistances(route.cum, route.pts.size)
 
     val cumulative = if (suppliedCumulativeIsValid) {
         route.cum
@@ -742,7 +760,7 @@ fun matchFacilitiesToRoute(
                     bestProgress = segmentProgressStart + progressSpan * t
                 }
             } else {
-                for (range in allowedProgressRanges) {
+                for (range in validAllowedRanges.orEmpty()) {
                     val clipStart = maxOf(segmentProgressStart, range.start)
                     val clipEnd = minOf(segmentProgressEnd, range.endInclusive)
                     if (clipEnd <= clipStart) continue

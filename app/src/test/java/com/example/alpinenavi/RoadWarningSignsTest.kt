@@ -14,6 +14,15 @@ class RoadWarningSignsTest {
     ) = RoadWarningWay(id, highway, nodes, points, emptyMap())
 
     @Test
+    fun roadWarningCoordinatesMustBeGeographicallyValid() {
+        assertTrue(isValidRoadWarningCoordinate(35.0, 139.0))
+        assertFalse(isValidRoadWarningCoordinate(Double.NaN, 139.0))
+        assertFalse(isValidRoadWarningCoordinate(35.0, Double.NEGATIVE_INFINITY))
+        assertFalse(isValidRoadWarningCoordinate(91.0, 139.0))
+        assertFalse(isValidRoadWarningCoordinate(35.0, 181.0))
+    }
+
+    @Test
     fun roadProjectionUsesCachedCumulativeDistanceForSegmentProgress() {
         val road = way(
             "way/projection",

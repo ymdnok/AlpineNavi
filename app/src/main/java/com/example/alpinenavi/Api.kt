@@ -783,11 +783,9 @@ fun routePointAtProgress(route: Route, progressMeters: Double): Pair<Point, Int>
 
 private fun routeProgressForPoint(route: Route, point: Point): Double? {
     if (route.pts.size < 2) return null
-    val cumulative = if (route.cum.size == route.pts.size &&
-        route.cum.firstOrNull()?.let { it.isFinite() && it >= 0.0 } == true &&
-        route.cum.zipWithNext().all { (previous, current) ->
-            current.isFinite() && current >= previous
-        }
+    val cumulative = if (
+        isValidRouteCumulativeDistances(route.cum, route.pts.size) &&
+        route.pts.all { isValidGeographicCoordinate(it.latitude(), it.longitude()) }
     ) route.cum else buildList {
         add(0.0)
         for (i in 1 until route.pts.size) add(last() + dm(route.pts[i - 1], route.pts[i]))
@@ -801,7 +799,11 @@ private fun routeProgressForPoint(
     cumulative: List<Double>,
     point: Point
 ): Double? {
-    if (points.size < 2 || cumulative.size != points.size) return null
+    if (points.size < 2 ||
+        !isValidRouteCumulativeDistances(cumulative, points.size) ||
+        !isValidGeographicCoordinate(point.latitude(), point.longitude()) ||
+        points.any { !isValidGeographicCoordinate(it.latitude(), it.longitude()) }
+    ) return null
     var bestDistance = Double.POSITIVE_INFINITY
     var bestProgress: Double? = null
     for (i in 0 until points.lastIndex) {

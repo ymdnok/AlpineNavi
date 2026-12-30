@@ -99,11 +99,8 @@ class OpenStreetMapHighwayProvider(
                 )
             }
             try {
-                val cumulative = if (route.cum.size == route.pts.size &&
-                    route.cum.firstOrNull()?.let {
-                        it.isFinite() && it >= 0.0 && kotlin.math.abs(it) <= 0.000001
-                    } == true &&
-                    route.cum.zipWithNext().all { it.second.isFinite() && it.second >= it.first }
+                val cumulative = if (
+                    isValidRouteCumulativeDistances(route.cum, route.pts.size)
                 ) route.cum else buildList {
                     add(0.0)
                     for (i in 1 until route.pts.size) add(last() + dm(route.pts[i - 1], route.pts[i]))
@@ -240,7 +237,7 @@ class OpenStreetMapHighwayProvider(
                         else center?.optDouble("lat", Double.NaN) ?: Double.NaN
                     val lon = if (element.has("lon")) element.optDouble("lon", Double.NaN)
                         else center?.optDouble("lon", Double.NaN) ?: Double.NaN
-                    if (!lat.isFinite() || !lon.isFinite()) return@mapNotNull null
+                    if (!isValidGeographicCoordinate(lat, lon)) return@mapNotNull null
 
                     val amenities = buildList {
                         val sourceUrl = "https://www.openstreetmap.org/$osmId"
@@ -440,12 +437,22 @@ class OpenStreetMapHighwayProvider(
                 }
                 append(");out center tags;")
             }
-            val array = postQuery(
-                query = query,
-                useMirrors = false,
-                connectTimeoutMs = 2_500,
-                readTimeoutMs = 6_500
-            ).optJSONArray("elements") ?: continue
+            val response = try {
+                postQuery(
+                    query = query,
+                    useMirrors = false,
+                    connectTimeoutMs = 2_500,
+                    readTimeoutMs = 6_500
+                )
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                // Nearby amenity enrichment is optional. Preserve POIs found in
+                // earlier batches if one later Overpass request is rate-limited.
+                android.util.Log.w("HighwayOSM", "Nearby amenity batch failed; keeping other batches", error)
+                continue
+            }
+            val array = response.optJSONArray("elements") ?: continue
             currentCoroutineContext().ensureActive()
             for (i in 0 until array.length()) {
                 val element = array.optJSONObject(i) ?: continue
@@ -490,7 +497,7 @@ class OpenStreetMapHighwayProvider(
                     else center?.optDouble("lat", Double.NaN) ?: Double.NaN
                 val lon = if (element.has("lon")) element.optDouble("lon", Double.NaN)
                     else center?.optDouble("lon", Double.NaN) ?: Double.NaN
-                if (id.endsWith("/-1") || !lat.isFinite() || !lon.isFinite()) continue
+                if (id.endsWith("/-1") || !isValidGeographicCoordinate(lat, lon)) continue
                 pois[id] = PoiAmenity(id, lat, lon, amenity)
             }
         }

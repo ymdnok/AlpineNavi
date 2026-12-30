@@ -9,6 +9,9 @@ import java.net.URL
 import java.net.URLEncoder
 import kotlin.math.*
 
+internal fun isValidRoadWarningCoordinate(latitude: Double, longitude: Double): Boolean =
+    isValidGeographicCoordinate(latitude, longitude)
+
 enum class RoadWarningKind { MERGE, MERGE_LEFT, MERGE_RIGHT, LANE_REDUCTION, LEVEL_CROSSING, STOP }
 data class RoadWarningDisplay(
     val id: String,
@@ -136,6 +139,7 @@ object RoadWarningSigns {
     private const val ROAD_ENTRY_TURN_DEGREES = 35.0
 
     suspend fun load(lat: Double, lon: Double): RoadWarningSnapshot = withContext(Dispatchers.IO) {
+        if (!isValidRoadWarningCoordinate(lat, lon)) return@withContext RoadWarningSnapshot.EMPTY
         val query = """
             [out:json][timeout:25];
             (
@@ -171,20 +175,25 @@ object RoadWarningSigns {
                 "way" -> {
                     val h = tags["highway"].orEmpty()
                     val geometry = e.optJSONArray("geometry") ?: continue
+                    if (geometry.length() < 2) continue
                     val points = (0 until geometry.length()).mapNotNull { j ->
                         val p = geometry.optJSONObject(j) ?: return@mapNotNull null
                         val a = p.optDouble("lat", Double.NaN); val b = p.optDouble("lon", Double.NaN)
-                        if (a.isFinite() && b.isFinite()) a to b else null
+                        if (isValidRoadWarningCoordinate(a, b)) a to b else null
                     }
+                    // Never shorten geometry independently of its node list: the
+                    // two arrays share indices used to locate junction branches.
+                    if (points.size != geometry.length()) continue
                     val nodeArray = e.optJSONArray("nodes")
                     val nodes = if (nodeArray == null) emptyList() else (0 until nodeArray.length()).mapNotNull { j ->
                         nodeArray.optLong(j, -1L).takeIf { it >= 0L }
                     }
-                    if (points.size >= 2) roads += RoadWarningWay("way/$id", h, nodes, points, tags)
+                    if (nodeArray != null && nodes.size != points.size) continue
+                    roads += RoadWarningWay("way/$id", h, nodes, points, tags)
                 }
                 "node" -> {
                     val a = e.optDouble("lat", Double.NaN); val b = e.optDouble("lon", Double.NaN)
-                    if (!a.isFinite() || !b.isFinite()) continue
+                    if (!isValidRoadWarningCoordinate(a, b)) continue
                     val signValues = listOf(
                         tags["traffic_sign"],
                         tags["traffic_sign:forward"],
@@ -267,6 +276,7 @@ object RoadWarningSigns {
             angle(previousTravelBearing, currentTravelBearing) >= ROAD_ENTRY_TURN_DEGREES
         val visible = mutableListOf<RoadWarningDisplay>()
         for (mark in s.marks) {
+            if (!isValidRoadWarningCoordinate(mark.lat, mark.lon)) continue
             // The selected road is already known. Project the sign once and use
             // the way's cached node set rather than rescanning every road per mark.
             val target = road.project(mark.lat, mark.lon) ?: continue

@@ -32,6 +32,28 @@ class HighwayFacilityRouteMatchingTest {
     )
 
     @Test
+    fun cumulativeDistanceMustStartAtRouteOriginAndRemainMonotonic() {
+        assertTrue(isValidRouteCumulativeDistances(listOf(0.0, 10.0, 20.0), 3))
+        assertTrue(isValidRouteCumulativeDistances(listOf(0.0000001, 10.0, 20.0), 3))
+        assertTrue(!isValidRouteCumulativeDistances(listOf(1.0, 11.0, 21.0), 3))
+        assertTrue(!isValidRouteCumulativeDistances(listOf(-1.0, 9.0, 19.0), 3))
+        assertTrue(!isValidRouteCumulativeDistances(listOf(0.0, Double.NaN, 20.0), 3))
+        assertTrue(!isValidRouteCumulativeDistances(listOf(0.0, 20.0, 10.0), 3))
+        assertTrue(!isValidRouteCumulativeDistances(listOf(0.0, 10.0), 3))
+    }
+
+    @Test
+    fun geographicCoordinatesRejectNonFiniteAndOutOfRangeValues() {
+        assertTrue(isValidGeographicCoordinate(35.0, 139.0))
+        assertTrue(isValidGeographicCoordinate(-90.0, -180.0))
+        assertTrue(isValidGeographicCoordinate(90.0, 180.0))
+        assertTrue(!isValidGeographicCoordinate(Double.NaN, 139.0))
+        assertTrue(!isValidGeographicCoordinate(35.0, Double.POSITIVE_INFINITY))
+        assertTrue(!isValidGeographicCoordinate(91.0, 139.0))
+        assertTrue(!isValidGeographicCoordinate(35.0, 181.0))
+    }
+
+    @Test
     fun routeMatchingAssignsAlongProgressOnlyInsideAllowedHighwayRanges() {
         val inside = facility("inside", longitude = 139.008)
         val outsideSection = facility("outside-section", longitude = 139.002)
