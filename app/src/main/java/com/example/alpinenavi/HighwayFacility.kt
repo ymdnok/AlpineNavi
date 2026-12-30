@@ -60,19 +60,19 @@ fun highwayRestAreaTypeFromName(name: String): HighwayFacilityType? {
     val normalized = java.text.Normalizer.normalize(
         stripHighwayFacilityDirection(name),
         java.text.Normalizer.Form.NFKC
-    ).replace(Regex("[\\s　]+"), "")
+    ).trim()
+    // Match ASCII abbreviations as complete trailing tokens. A name such as
+    // "MUSA" or "KAMPA" is not a service/parking-area suffix.
+    val hasSaSuffix = normalized.endsWith("サービスエリア") ||
+        Regex("(?i)(?<![A-Z])SA$").containsMatchIn(normalized)
+    val hasPaSuffix = normalized.endsWith("パーキングエリア") ||
+        Regex("(?i)(?<![A-Z])PA$").containsMatchIn(normalized)
     // Some source names literally say "SA/PA". That does not identify either
     // facility type, so keep it unknown instead of arbitrarily choosing PA.
-    val hasSa = normalized.contains("サービスエリア") ||
-        Regex("(?i)(?<![A-Z])SA(?![A-Z])").containsMatchIn(normalized)
-    val hasPa = normalized.contains("パーキングエリア") ||
-        Regex("(?i)(?<![A-Z])PA(?![A-Z])").containsMatchIn(normalized)
-    if (hasSa && hasPa) return null
+    if (hasSaSuffix && hasPaSuffix) return null
     return when {
-        normalized.endsWith("PA", ignoreCase = true) || normalized.endsWith("パーキングエリア") ->
-            HighwayFacilityType.PA
-        normalized.endsWith("SA", ignoreCase = true) || normalized.endsWith("サービスエリア") ->
-            HighwayFacilityType.SA
+        hasPaSuffix -> HighwayFacilityType.PA
+        hasSaSuffix -> HighwayFacilityType.SA
         else -> null
     }
 }
@@ -178,7 +178,7 @@ fun displayHighwayFacilityName(name: String, direction: String? = null): String 
         ?: inferHighwayFacilityDirection(name)
     val withoutDirection = stripHighwayFacilityDirection(name)
     val base = withoutDirection.replace(
-        Regex("(?i)\\s*(?:(?:SA|PA|ＰＡ|ＳＡ)(?:\\s*[/／]\\s*(?:SA|PA|ＰＡ|ＳＡ))+|パーキングエリア|サービスエリア|PA|SA|ＰＡ|ＳＡ)\\s*$"),
+        Regex("(?i)(?:(?<![A-Z])(?:SA|PA|ＰＡ|ＳＡ)(?:\\s*[/／]\\s*(?:SA|PA|ＰＡ|ＳＡ))+|パーキングエリア|サービスエリア|(?<![A-Z])(?:PA|SA|ＰＡ|ＳＡ))\\s*$"),
         ""
     ).trim()
     val displayBase = base.ifBlank { withoutDirection.ifBlank { name.trim() } }
@@ -363,7 +363,7 @@ fun normalizeHighwayRestAreaNameForMatch(value: String): String {
     return java.text.Normalizer.normalize(withoutDirection, java.text.Normalizer.Form.NFKC)
         .replace("サービスエリア", "")
         .replace("パーキングエリア", "")
-        .replace(Regex("(?i)(SA|PA)$"), "")
+        .replace(Regex("(?i)(?<![A-Z])(?:SA|PA)$"), "")
         .replace(Regex("[\\s　・（）()【】\\[\\]]+"), "")
         .lowercase(java.util.Locale.ROOT)
 }

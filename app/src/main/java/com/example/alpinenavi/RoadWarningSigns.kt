@@ -426,10 +426,10 @@ object RoadWarningSigns {
         value.orEmpty().split(';').map { it.trim() }.filter { it.isNotEmpty() }
 
     private fun isMerge(value: String?): Boolean =
-        signCodes(value).any { it == "JP:210" }
+        isJapaneseMergeSignTag(value)
 
     private fun isLaneReduction(value: String?): Boolean =
-        signCodes(value).any { it == "JP:211" }
+        isJapaneseLaneReductionSignTag(value)
 
     private fun hasMergeToLane(value: String?): Boolean =
         value.orEmpty().split('|').any { it.trim().startsWith("merge_to_", ignoreCase = true) }
@@ -480,12 +480,26 @@ object RoadWarningSigns {
  * OSM values for the Japanese stop sign include JP:330. Some mappers use the
  * literal "stop"; accept both without matching unrelated codes such as JP:3300.
  */
+private fun isJapaneseTrafficSignCodeOrVariant(code: String, baseCode: String): Boolean =
+    code.equals(baseCode, ignoreCase = true) ||
+        code.startsWith("$baseCode:", ignoreCase = true)
+
+/** Japanese OSM traffic-sign codes may carry a colon-delimited variant suffix. */
+fun isJapaneseMergeSignTag(value: String?): Boolean =
+    value.orEmpty().split(';').any { isJapaneseTrafficSignCodeOrVariant(it.trim(), "JP:210") }
+
+fun isJapaneseLaneReductionSignTag(value: String?): Boolean =
+    value.orEmpty().split(';').any { isJapaneseTrafficSignCodeOrVariant(it.trim(), "JP:211") }
+
+/**
+ * OSM values for the Japanese stop sign include JP:330. Some mappers use the
+ * literal "stop"; accept code variants without matching unrelated JP:3300.
+ */
 fun isJapaneseStopSignTag(value: String?): Boolean =
     value.orEmpty().split(';').any { raw ->
         val code = raw.trim()
         code.equals("stop", ignoreCase = true) ||
-            code.equals("JP:330", ignoreCase = true) ||
-            code.startsWith("JP:330:", ignoreCase = true)
+            isJapaneseTrafficSignCodeOrVariant(code, "JP:330")
     }
 
 
@@ -509,14 +523,14 @@ internal fun resolveRoadSignRelativeDirection(
                 RoadWarningKind.MERGE,
                 RoadWarningKind.MERGE_LEFT,
                 RoadWarningKind.MERGE_RIGHT ->
-                    code.equals("JP:210", ignoreCase = true)
+                    isJapaneseMergeSignTag(code)
                 RoadWarningKind.LANE_REDUCTION ->
-                    code.equals("JP:211", ignoreCase = true)
+                    isJapaneseLaneReductionSignTag(code)
                 RoadWarningKind.LEVEL_CROSSING ->
                     false
                 null ->
-                    code.equals("JP:210", ignoreCase = true) ||
-                        code.equals("JP:211", ignoreCase = true) ||
+                    isJapaneseMergeSignTag(code) ||
+                        isJapaneseLaneReductionSignTag(code) ||
                         isJapaneseStopSignTag(code)
             }
         }

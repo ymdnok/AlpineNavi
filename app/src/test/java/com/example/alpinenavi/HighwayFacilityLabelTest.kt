@@ -58,6 +58,17 @@ class HighwayFacilityLabelTest {
     }
 
     @Test
+    fun restAreaSuffixMustBeASeparateAsciiToken() {
+        assertNull(highwayRestAreaTypeFromName("MUSA"))
+        assertNull(highwayRestAreaTypeFromName("KAMPA"))
+        assertEquals(HighwayFacilityType.SA, highwayRestAreaTypeFromName("三芳SA"))
+        assertEquals(HighwayFacilityType.PA, highwayRestAreaTypeFromName("高坂 PA"))
+        assertEquals(HighwayFacilityType.SA, highwayRestAreaTypeFromName("NEXCO SA"))
+        assertEquals("MUSA", displayHighwayFacilityLabelName("MUSA", HighwayFacilityType.SA))
+        assertEquals("NEXCO", displayHighwayFacilityLabelName("NEXCO PA", HighwayFacilityType.PA))
+    }
+
+    @Test
     fun genericRestAreaIsMapLabelEligibleOnlyWithUnambiguousSaOrPaName() {
         val knownSa = HighwayFacility(
             facilityId = "OSM:known-sa",

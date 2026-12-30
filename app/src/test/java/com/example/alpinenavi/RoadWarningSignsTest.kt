@@ -400,6 +400,19 @@ class RoadWarningSignsTest {
 
 
     @Test
+    fun mergeAndLaneReductionCodesAcceptVariantsButRejectLongerUnrelatedCodes() {
+        assertTrue(isJapaneseMergeSignTag("JP:210"))
+        assertTrue(isJapaneseMergeSignTag("JP:210:1"))
+        assertTrue(isJapaneseMergeSignTag("JP:330;JP:210:2"))
+        assertFalse(isJapaneseMergeSignTag("JP:2100"))
+        assertFalse(isJapaneseMergeSignTag("JP:211"))
+        assertTrue(isJapaneseLaneReductionSignTag("JP:211"))
+        assertTrue(isJapaneseLaneReductionSignTag("JP:211:1"))
+        assertFalse(isJapaneseLaneReductionSignTag("JP:2110"))
+        assertFalse(isJapaneseLaneReductionSignTag("JP:210"))
+    }
+
+    @Test
     fun levelCrossingIsSuppressedOnFastRoads() {
         val motorway = way(
             "way/motorway-crossing",

@@ -628,8 +628,8 @@ internal fun isSmartHighwayIcName(name: String): Boolean {
 }
 
 private fun isJapaneseRestAreaName(name: String): Boolean {
-    val normalized = name.replace(" ", "").replace("　", "")
-    return Regex("サービスエリア|パーキングエリア|ＳＡ|ＰＡ|(?:^|[^A-Za-z])SA(?:$|[^A-Za-z])|(?:^|[^A-Za-z])PA(?:$|[^A-Za-z])",
+    val normalized = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFKC)
+    return Regex("サービスエリア|パーキングエリア|(?:^|[^A-Za-z])SA(?:$|[^A-Za-z])|(?:^|[^A-Za-z])PA(?:$|[^A-Za-z])",
         RegexOption.IGNORE_CASE).containsMatchIn(normalized)
 }
 
