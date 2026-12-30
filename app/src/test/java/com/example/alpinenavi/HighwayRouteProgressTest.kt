@@ -102,6 +102,16 @@ class HighwayRouteProgressTest {
     }
 
     @Test
+    fun turnProgressFallbackIsLimitedToLowSpeedAndSufficientProgress() {
+        assertTrue(isLowSpeedTurnProgressFallback(0.5f, 1014.0, 1000.0, 8.0))
+        assertTrue(!isLowSpeedTurnProgressFallback(1.2f, 1014.0, 1000.0, 8.0))
+        assertTrue(!isLowSpeedTurnProgressFallback(20.0f, 1014.0, 1000.0, 8.0))
+        assertTrue(!isLowSpeedTurnProgressFallback(0.5f, 1013.0, 1000.0, 8.0))
+        assertTrue(!isLowSpeedTurnProgressFallback(0.5f, 1014.0, 1000.0, 5.9))
+        assertTrue(!isLowSpeedTurnProgressFallback(Float.NaN, 1014.0, 1000.0, 8.0))
+    }
+
+    @Test
     fun directionsRouteMetricsRejectNonFiniteAndNegativeValues() {
         assertTrue(isValidDirectionsRouteMetrics(100.0, 20.0))
         assertTrue(isValidDirectionsRouteMetrics(0.1, 0.0))

@@ -1546,6 +1546,10 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 } else {
                     gpsProgressAnchorMs = 0L
                 }
+            } else {
+                // Do not keep interpolating from an old on-route anchor when the
+                // newest GPS fix cannot be projected onto the active route.
+                gpsProgressAnchorMs = 0L
             }
         }
         if (r.tunnels.isNotEmpty()) {
@@ -1564,9 +1568,13 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 val outgoingIndex = (r.cum.indexOfFirst { it >= expectedAlong }
                     .takeIf { it >= 0 } ?: (r.pts.lastIndex - 1)).coerceIn(0, r.pts.lastIndex - 1)
                 val outgoingBearing = bearingDeg(r.pts[outgoingIndex], r.pts[outgoingIndex + 1])
-                val headingConfirmed = heading >= 0.0 && angDiff(heading, outgoingBearing) <= 80.0
-                // GPS方位が取得できない低速時だけ、曲がった先へ十分進んだルート進捗で補完。
-                val progressFallback = myAlong >= s.along + 14.0 && dd >= 6f
+                // 位置センサーは1.2m/s以上で方位を更新するため、低速時は古い方位を使わない。
+                val headingConfirmed = heading >= 0.0 && speedMps >= 1.2f &&
+                    angDiff(heading, outgoingBearing) <= 80.0
+                // 低速で方位が更新されないときだけ、曲がった先へ十分進んだ進捗で補完。
+                val progressFallback = isLowSpeedTurnProgressFallback(
+                    speedMps, myAlong, s.along, dd.toDouble()
+                )
                 passedManeuver && (headingConfirmed || progressFallback)
             } else {
                 dd < 12f || (minD < 60f && dd > minD + 30f)

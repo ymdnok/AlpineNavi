@@ -628,6 +628,23 @@ internal suspend fun <T> runSuspendCatching(
     Result.failure(error)
 }
 
+/**
+ * Use route-progress-only turn completion only while GPS bearing updates are
+ * intentionally suppressed at low speed. At higher speed, an actual heading
+ * change must confirm that the vehicle took the planned turn.
+ */
+internal fun isLowSpeedTurnProgressFallback(
+    speedMetersPerSecond: Float,
+    currentProgressMeters: Double,
+    maneuverProgressMeters: Double,
+    distanceToManeuverMeters: Double
+): Boolean =
+    speedMetersPerSecond.isFinite() && speedMetersPerSecond < 1.2f &&
+        currentProgressMeters.isFinite() && maneuverProgressMeters.isFinite() &&
+        distanceToManeuverMeters.isFinite() &&
+        currentProgressMeters >= maneuverProgressMeters + 14.0 &&
+        distanceToManeuverMeters >= 6.0
+
 /** Validate Mapbox Directions summary metrics before using them for route guidance. */
 internal fun isValidDirectionsRouteMetrics(distanceMeters: Double, durationSeconds: Double): Boolean =
     distanceMeters.isFinite() && distanceMeters > 0.0 &&
