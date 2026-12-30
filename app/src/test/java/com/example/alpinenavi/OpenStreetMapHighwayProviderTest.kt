@@ -69,6 +69,16 @@ class OpenStreetMapHighwayProviderTest {
     }
 
     @Test
+    fun defaultSamplingSpacingCoversFiveKilometerHighwayIntervals() {
+        val route = route(
+            progressValues = (0..10).map { it * 1000.0 },
+            highwaySteps = listOf(0.0 to true)
+        )
+
+        assertEquals(listOf(0, 5, 10), sampleHighwayRouteIndices(route, route.cum))
+    }
+
+    @Test
     fun returnsNoSamplesWhenRouteHasNoHighwayIntervals() {
         val route = route(
             progressValues = (0..4).map { it * 1000.0 },
