@@ -2,7 +2,6 @@ package com.example.alpinenavi
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -26,8 +25,8 @@ class RoadWarningSignsTest {
             id = "node/2/lane",
             kind = RoadWarningKind.LANE_REDUCTION,
             lat = 35.0,
-            lon = 139.004,
-            node = 3L
+            lon = 139.002,
+            node = 2L
         )
 
         val insideRange = RoadWarningSigns.evaluate(
@@ -42,7 +41,7 @@ class RoadWarningSignsTest {
         val outsideGeneralRoadRange = RoadWarningSigns.evaluate(
             RoadWarningSnapshot(listOf(mark), listOf(road)),
             lat = 35.0,
-            lon = 139.002,
+            lon = 139.0,
             heading = 90.0,
             previousRoadId = null
         )
