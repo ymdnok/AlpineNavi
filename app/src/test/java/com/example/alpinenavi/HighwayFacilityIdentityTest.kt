@@ -386,6 +386,32 @@ class HighwayFacilityIdentityTest {
     }
 
     @Test
+    fun explicitAndUnknownDirectionCanMatchOnlyAtNearlyIdenticalCoordinates() {
+        val knownDirection = facility(
+            id = "HODS:sayama-up",
+            source = "HighwayOrderedDS",
+            name = "狭山SA（上り）",
+            direction = "上り",
+            progress = 12000.0
+        )
+        val unknownDirectionNear = facility(
+            id = "OSM:sayama",
+            source = "OpenStreetMap",
+            name = "狭山サービスエリア",
+            direction = "",
+            progress = 12020.0,
+            longitude = 139.0001
+        )
+        val unknownDirectionFar = unknownDirectionNear.copy(
+            facilityId = "OSM:sayama-centroid",
+            longitude = 139.0005
+        )
+
+        assertTrue(areSameHighwayRestAreas(knownDirection, unknownDirectionNear))
+        assertFalse(areSameHighwayRestAreas(knownDirection, unknownDirectionFar))
+    }
+
+    @Test
     fun explicitSameDirectionKeepsWiderCrossSourceCoordinateTolerance() {
         val first = facility(
             id = "HODS:sayama-up",
