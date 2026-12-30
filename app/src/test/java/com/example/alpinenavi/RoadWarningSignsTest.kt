@@ -468,4 +468,25 @@ class RoadWarningSignsTest {
         assertTrue(minorResult.visible.isEmpty())
     }
 
+
+    @Test
+    fun directionalStopSignsResolveTheirAffectedTrafficDirection() {
+        assertEquals(
+            "forward",
+            resolveRoadSignRelativeDirection(null, "JP:330", null, null)
+        )
+        assertEquals(
+            "backward",
+            resolveRoadSignRelativeDirection(null, null, "stop", null)
+        )
+        assertEquals(
+            null,
+            resolveRoadSignRelativeDirection(null, "JP:330", "JP:330", null)
+        )
+        assertEquals(
+            "backward",
+            resolveRoadSignRelativeDirection("backward", "JP:330", null, "forward")
+        )
+    }
+
 }

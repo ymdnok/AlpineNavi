@@ -121,10 +121,6 @@ object RoadWarningSigns {
                 "node" -> {
                     val a = e.optDouble("lat", Double.NaN); val b = e.optDouble("lon", Double.NaN)
                     if (!a.isFinite() || !b.isFinite()) continue
-                    val forwardSign = isWarningSign(tags["traffic_sign:forward"]) ||
-                        isJapaneseStopSignTag(tags["traffic_sign:forward"])
-                    val backwardSign = isWarningSign(tags["traffic_sign:backward"]) ||
-                        isJapaneseStopSignTag(tags["traffic_sign:backward"])
                     val signValues = listOf(
                         tags["traffic_sign"],
                         tags["traffic_sign:forward"],
@@ -148,13 +144,12 @@ object RoadWarningSigns {
                     // traffic_sign:direction and traffic_sign:forward/backward describe
                     // affected highway direction. direction=* on a standalone node
                     // instead describes the compass bearing faced by the sign.
-                    val relativeDirection =
-                        normalizeRelativeRoadSignDirection(tags["traffic_sign:direction"])
-                            ?: when {
-                                forwardSign && !backwardSign -> "forward"
-                                backwardSign && !forwardSign -> "backward"
-                                else -> normalizeRelativeRoadSignDirection(tags["direction"])
-                            }
+                    val relativeDirection = resolveRoadSignRelativeDirection(
+                        trafficSignDirection = tags["traffic_sign:direction"],
+                        forwardSigns = tags["traffic_sign:forward"],
+                        backwardSigns = tags["traffic_sign:backward"],
+                        direction = tags["direction"]
+                    )
                     val facingBearing = if (relativeDirection == null) {
                         parseRoadSignFacingBearing(tags["direction"])
                     } else null
@@ -429,6 +424,34 @@ fun isJapaneseStopSignTag(value: String?): Boolean =
             code.equals("JP:330", ignoreCase = true) ||
             code.startsWith("JP:330:", ignoreCase = true)
     }
+
+
+/**
+ * Resolve way-relative direction for any direction-specific warning sign,
+ * including the Japanese JP:330 stop code and literal "stop" values.
+ */
+internal fun resolveRoadSignRelativeDirection(
+    trafficSignDirection: String?,
+    forwardSigns: String?,
+    backwardSigns: String?,
+    direction: String?
+): String? {
+    fun containsDirectionalWarning(value: String?): Boolean =
+        value.orEmpty().split(';').any { code ->
+            code.trim().let {
+                it == "JP:210" || it == "JP:211" || isJapaneseStopSignTag(it)
+            }
+        }
+
+    val forwardSign = containsDirectionalWarning(forwardSigns)
+    val backwardSign = containsDirectionalWarning(backwardSigns)
+    return normalizeRelativeRoadSignDirection(trafficSignDirection)
+        ?: when {
+            forwardSign && !backwardSign -> "forward"
+            backwardSign && !forwardSign -> "backward"
+            else -> normalizeRelativeRoadSignDirection(direction)
+        }
+}
 
 /** Relative affected direction on a highway way. */
 private fun normalizeRelativeRoadSignDirection(value: String?): String? =
