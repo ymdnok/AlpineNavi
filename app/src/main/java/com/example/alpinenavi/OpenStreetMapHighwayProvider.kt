@@ -47,7 +47,10 @@ class OpenStreetMapHighwayProvider(
                 }.distinct()
 
                 val elements = LinkedHashMap<String, JSONObject>()
-                for (batch in sampleIndices.chunked(MAX_SAMPLES_PER_REQUEST)) {
+                val batches = sampleIndices.chunked(MAX_SAMPLES_PER_REQUEST)
+                val batchFailures = mutableListOf<String>()
+                var successfulBatchCount = 0
+                for (batch in batches) {
                     val query = buildString {
                         append("[out:json][timeout:25];(")
                         for (index in batch) {
@@ -68,7 +71,16 @@ class OpenStreetMapHighwayProvider(
                         }
                         append(");out center tags;")
                     }
-                    val response = postQuery(query)
+                    val response = try {
+                        postQuery(query).also { successfulBatchCount++ }
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        // A failed route section must not discard facilities already
+                        // fetched for other sections of this route.
+                        batchFailures += error.message ?: error.javaClass.simpleName
+                        continue
+                    }
                     val array = response.optJSONArray("elements") ?: continue
                     for (i in 0 until array.length()) {
                         val element = array.optJSONObject(i) ?: continue
@@ -76,6 +88,14 @@ class OpenStreetMapHighwayProvider(
                         val id = element.optLong("id", -1L)
                         if (id > 0 && type.isNotBlank()) elements["$type/$id"] = element
                     }
+                }
+
+                if (successfulBatchCount == 0) {
+                    return@withContext HighwayFacilityLookup(
+                        status = FacilityLookupStatus.FAILED,
+                        message = batchFailures.firstOrNull()
+                            ?: "OSMの施設検索に成功しませんでした"
+                    )
                 }
 
                 val candidateElementCount = elements.size
@@ -242,7 +262,13 @@ class OpenStreetMapHighwayProvider(
                 HighwayFacilityLookup(
                     status = FacilityLookupStatus.AVAILABLE,
                     facilities = matched,
-                    message = "OSM候補 ${candidateElementCount}件 / 施設判定 ${facilities.size}件 / ルート照合 ${matched.size}件 / © OpenStreetMap contributors"
+                    message = buildString {
+                        append("OSM候補 ${candidateElementCount}件 / 施設判定 ${facilities.size}件 / ルート照合 ${matched.size}件")
+                        if (batchFailures.isNotEmpty()) {
+                            append(" / 一部区間の検索失敗 ${batchFailures.size}/${batches.size}件")
+                        }
+                        append(" / © OpenStreetMap contributors")
+                    }
                 )
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
