@@ -56,9 +56,7 @@ def parse_coordinates(coords):
 
 
 def classify(name):
-    normalized = unicodedata.normalize(
-        "NFKC", re.sub(r"\s+", "", strip_direction(name))
-    ).upper()
+    normalized = unicodedata.normalize("NFKC", strip_direction(name)).strip().upper()
     has_sa = "サービスエリア" in normalized or re.search(
         r"(?<![A-Z])SA(?![A-Z])", normalized
     )
@@ -68,12 +66,17 @@ def classify(name):
     # A shared label such as "SA/PA" does not identify either facility type.
     if has_sa and has_pa:
         return "REST_AREA"
-    if normalized.endswith(("PA", "パーキングエリア")):
+    has_sa_suffix = normalized.endswith("サービスエリア") or re.search(
+        r"(?<![A-Z])SA$", normalized
+    )
+    has_pa_suffix = normalized.endswith("パーキングエリア") or re.search(
+        r"(?<![A-Z])PA$", normalized
+    )
+    if has_pa_suffix:
         return "PA"
-    if normalized.endswith(("SA", "サービスエリア")):
+    if has_sa_suffix:
         return "SA"
     return "REST_AREA"
-
 def main():
     request = urllib.request.Request(SOURCE_URL, headers={"User-Agent": "AlpineNavi-data-import/1.0"})
     with urllib.request.urlopen(request, timeout=60) as response:

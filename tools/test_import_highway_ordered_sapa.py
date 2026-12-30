@@ -34,6 +34,8 @@ class HighwayOrderedSapaImportTest(unittest.TestCase):
         self.assertEqual("REST_AREA", IMPORTER.classify("海老名SA/PA"))
         self.assertEqual("REST_AREA", IMPORTER.classify("海老名ＰＡ／ＳＡ"))
         self.assertEqual("REST_AREA", IMPORTER.classify("海老名休憩施設"))
+        self.assertEqual("REST_AREA", IMPORTER.classify("MUSA"))
+        self.assertEqual("REST_AREA", IMPORTER.classify("KAMPA"))
 
     def test_extracts_direction_before_classifying(self):
         self.assertEqual("上り", IMPORTER.infer_direction("狭山SA（上り）"))
