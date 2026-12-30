@@ -86,6 +86,9 @@ class HighwayFacilityLabelTest {
         assertFalse(
             hasConflictingHighwayRestAreaNames(listOf("高坂SA/PA", "高坂休憩施設"))
         )
+        assertTrue(
+            hasConflictingHighwayRestAreaNames(listOf("狭山SA/PA", "狭山PA"))
+        )
     }
 
 }
