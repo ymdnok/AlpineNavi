@@ -314,8 +314,8 @@ object RoadWarningSigns {
                 else -> Unit
             }
         }
-        for (main in s.roads) {
-            if (main.id != road.id || !main.major) continue
+        if (road.major) {
+            val main = road
             val forwardLaneSign = isLaneReduction(main.tags["traffic_sign:forward"]) ||
                 (hasMergeToLane(main.tags["turn:lanes:forward"]) &&
                     allowsLaneChange(main.tags["change:lanes:forward"]))
