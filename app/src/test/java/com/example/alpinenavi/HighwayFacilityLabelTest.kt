@@ -111,4 +111,32 @@ class HighwayFacilityLabelTest {
         )
     }
 
+    @Test
+    fun osmRoadReferenceIsNotUsedAsAnUnnamedRestAreaName() {
+        assertEquals(
+            "休憩施設（名称未登録）",
+            resolveOpenStreetMapHighwayFacilityName(
+                type = HighwayFacilityType.REST_AREA,
+                nameCandidates = emptyList(),
+                roadReference = "E1"
+            )
+        )
+        assertEquals(
+            "E1",
+            resolveOpenStreetMapHighwayFacilityName(
+                type = HighwayFacilityType.IC,
+                nameCandidates = emptyList(),
+                roadReference = "E1"
+            )
+        )
+        assertEquals(
+            "海老名SA",
+            resolveOpenStreetMapHighwayFacilityName(
+                type = HighwayFacilityType.SA,
+                nameCandidates = listOf("海老名SA"),
+                roadReference = "E1"
+            )
+        )
+    }
+
 }
