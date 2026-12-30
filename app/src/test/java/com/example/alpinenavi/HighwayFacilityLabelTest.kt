@@ -76,6 +76,18 @@ class HighwayFacilityLabelTest {
     }
 
     @Test
+    fun compoundSaPaSuffixIsRemovedWhenSourceTypeIsAuthoritative() {
+        assertEquals(
+            "海老名",
+            displayHighwayFacilityLabelName("海老名SA/PA", HighwayFacilityType.SA)
+        )
+        assertEquals(
+            "海老名",
+            displayHighwayFacilityLabelName("海老名ＰＡ／ＳＡ", HighwayFacilityType.PA)
+        )
+    }
+
+    @Test
     fun conflictingOsmNameVariantsDoNotChooseSaOrPaArbitrarily() {
         assertTrue(
             hasConflictingHighwayRestAreaNames(listOf("狭山SA", "狭山サービスエリア", "狭山PA"))
