@@ -11,12 +11,15 @@ class HighwayMapFacilityDataTest {
         progress: Double? = null,
         longitude: Double = 139.0,
         latitude: Double = 35.0,
-        name: String = id
+        name: String = id,
+        direction: String? = null,
+        type: HighwayFacilityType = HighwayFacilityType.IC
     ) = HighwayFacility(
         facilityId = id,
         sourceName = source,
         name = name,
-        type = HighwayFacilityType.IC,
+        direction = direction,
+        type = type,
         latitude = latitude,
         longitude = longitude,
         routeProgressMeters = progress
@@ -107,4 +110,60 @@ class HighwayMapFacilityDataTest {
 
         assertEquals(setOf("static", "route"), merged.map { it.facilityId }.toSet())
     }
+
+    @Test
+    fun oppositeDirectionSaPaRecordsRemainSeparateOnMap() {
+        val staticUp = facility(
+            id = "HODS:ebina-up",
+            source = "HighwayOrderedDS",
+            name = "海老名SA",
+            progress = null,
+            direction = "上り",
+            type = HighwayFacilityType.SA
+        )
+        val routeDown = facility(
+            id = "OSM:ebina-down",
+            source = "OpenStreetMap",
+            name = "海老名SA",
+            progress = 4200.0,
+            direction = "下り",
+            type = HighwayFacilityType.SA
+        )
+
+        val merged = mergeRouteMatchedMapHighwayFacilities(
+            staticFacilities = listOf(staticUp),
+            routeFacilities = listOf(routeDown)
+        )
+
+        assertEquals(2, merged.size)
+        assertEquals(setOf("上り", "下り"), merged.map { it.direction }.toSet())
+    }
+
+    @Test
+    fun oppositeDirectionIcRecordsRemainSeparateOnMap() {
+        val staticUp = facility(
+            id = "N06:kawagoe-up",
+            source = "MLIT N06",
+            name = "川越IC",
+            direction = "上り",
+            type = HighwayFacilityType.IC
+        )
+        val routeDown = facility(
+            id = "OSM:kawagoe-down",
+            source = "OpenStreetMap",
+            name = "川越インターチェンジ",
+            progress = 4200.0,
+            direction = "下り",
+            type = HighwayFacilityType.IC
+        )
+
+        val merged = mergeRouteMatchedMapHighwayFacilities(
+            staticFacilities = listOf(staticUp),
+            routeFacilities = listOf(routeDown)
+        )
+
+        assertEquals(2, merged.size)
+        assertEquals(setOf("上り", "下り"), merged.map { it.direction }.toSet())
+    }
+
 }
