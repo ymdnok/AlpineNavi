@@ -116,6 +116,8 @@ class OpenStreetMapHighwayProvider(
                         .distinct()
                         .toList()
                     val taggedName = nameCandidates.firstOrNull()
+                    val hasConflictingRestAreaNames =
+                        hasConflictingHighwayRestAreaNames(nameCandidates)
                     val knownRestAreaTypes = nameCandidates
                         .mapNotNull(::highwayRestAreaTypeFromName)
                         .distinct()
@@ -138,11 +140,16 @@ class OpenStreetMapHighwayProvider(
                     }
                     // OSMの休憩施設ポリゴンには名称が付いていない場合がある。
                     // 名前がないことだけを理由に施設レコードを捨てない。
-                    val name = taggedName ?: when (facilityType) {
-                        HighwayFacilityType.SA -> "SA（名称未登録）"
-                        HighwayFacilityType.PA -> "PA（名称未登録）"
-                        HighwayFacilityType.REST_AREA -> "休憩施設（名称未登録）"
-                        else -> return@mapNotNull null
+                    val name = when {
+                        facilityType == HighwayFacilityType.REST_AREA && hasConflictingRestAreaNames ->
+                            "休憩施設（SA/PA分類不明）"
+                        taggedName != null -> taggedName
+                        else -> when (facilityType) {
+                            HighwayFacilityType.SA -> "SA（名称未登録）"
+                            HighwayFacilityType.PA -> "PA（名称未登録）"
+                            HighwayFacilityType.REST_AREA -> "休憩施設（名称未登録）"
+                            else -> return@mapNotNull null
+                        }
                     }
                     val center = element.optJSONObject("center")
                     val lat = if (element.has("lat")) element.optDouble("lat", Double.NaN)
