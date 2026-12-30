@@ -823,7 +823,10 @@ fun routePointAtProgress(route: Route, progressMeters: Double): Pair<Point, Int>
         add(0.0)
         for (i in 1 until route.pts.size) add(last() + dm(route.pts[i - 1], route.pts[i]))
     }
-    val progress = progressMeters.coerceIn(0.0, cumulative.last())
+    val routeEnd = cumulative.lastOrNull()?.takeIf { it.isFinite() } ?: return null
+    // Never clamp an out-of-route IC/exit position to the destination point.
+    if (progressMeters > routeEnd + 0.5) return null
+    val progress = progressMeters.coerceIn(0.0, routeEnd)
     val segment = (0 until route.pts.lastIndex).firstOrNull { cumulative[it + 1] >= progress }
         ?: route.pts.lastIndex - 1
     val span = cumulative[segment + 1] - cumulative[segment]

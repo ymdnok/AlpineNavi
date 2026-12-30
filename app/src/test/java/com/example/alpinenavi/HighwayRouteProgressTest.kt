@@ -130,6 +130,26 @@ class HighwayRouteProgressTest {
     }
 
     @Test
+    fun routePointAtProgressRejectsValuesBeyondRouteEndInsteadOfClamping() {
+        val route = Route(
+            pts = listOf(
+                Point.fromLngLat(139.0, 35.0),
+                Point.fromLngLat(139.01, 35.0)
+            ),
+            sec = 60.0,
+            meters = 900.0,
+            steps = emptyList(),
+            dest = "",
+            cum = listOf(0.0, 900.0)
+        )
+
+        assertTrue(routePointAtProgress(route, 900.0) != null)
+        assertTrue(routePointAtProgress(route, 900.5) != null)
+        assertTrue(routePointAtProgress(route, 901.0) == null)
+        assertTrue(routePointAtProgress(route, 5000.0) == null)
+    }
+
+    @Test
     fun duplicateStepProgressUsesLastProviderEntryConsistently() {
         val route = route(
             listOf(
