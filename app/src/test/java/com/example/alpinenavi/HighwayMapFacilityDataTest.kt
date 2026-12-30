@@ -59,7 +59,6 @@ class HighwayMapFacilityDataTest {
 
         assertTrue(visible.isEmpty())
     }
-}
 
     @Test
     fun routeProgressIsMergedIntoExistingStaticLabelWithoutDuplicate() {
@@ -105,3 +104,4 @@ class HighwayMapFacilityDataTest {
 
         assertEquals(setOf("static", "route"), merged.map { it.facilityId }.toSet())
     }
+}
