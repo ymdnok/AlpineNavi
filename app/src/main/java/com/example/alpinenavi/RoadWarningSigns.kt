@@ -85,7 +85,9 @@ object RoadWarningSigns {
             [out:json][timeout:25];
             (
               node(around:$RADIUS,$lat,$lon)["highway"="stop"];
-              node(around:$RADIUS,$lat,$lon)["traffic_sign"="stop"];
+              node(around:$RADIUS,$lat,$lon)["traffic_sign"~"stop|JP:330"];
+              node(around:$RADIUS,$lat,$lon)["traffic_sign:forward"~"JP:330"];
+              node(around:$RADIUS,$lat,$lon)["traffic_sign:backward"~"JP:330"];
               node(around:$RADIUS,$lat,$lon)["railway"="level_crossing"];
               node(around:$RADIUS,$lat,$lon)["traffic_sign"~"JP:(210|211)"];
               node(around:$RADIUS,$lat,$lon)["traffic_sign:forward"~"JP:(210|211)"];
@@ -127,7 +129,11 @@ object RoadWarningSigns {
                         tags["traffic_sign:backward"]
                     )
                     val kinds = buildList {
-                        if (tags["highway"] == "stop" || isStopSign(tags["traffic_sign"])) {
+                        if (tags["highway"] == "stop" ||
+                            isJapaneseStopSignTag(tags["traffic_sign"]) ||
+                            isJapaneseStopSignTag(tags["traffic_sign:forward"]) ||
+                            isJapaneseStopSignTag(tags["traffic_sign:backward"])
+                        ) {
                             add(RoadWarningKind.STOP)
                         }
                         if (tags["railway"] == "level_crossing") {
@@ -356,9 +362,6 @@ object RoadWarningSigns {
     private fun signCodes(value: String?): List<String> =
         value.orEmpty().split(';').map { it.trim() }.filter { it.isNotEmpty() }
 
-    private fun isStopSign(value: String?): Boolean =
-        signCodes(value).any { it.equals("stop", ignoreCase = true) }
-
     private fun isWarningSign(value: String?): Boolean =
         signCodes(value).any { it == "JP:210" || it == "JP:211" }
 
@@ -412,6 +415,18 @@ object RoadWarningSigns {
     private fun angle(a: Double, b: Double): Double { val d = abs(norm(a) - norm(b)); return min(d, 360.0 - d) }
     private fun signed(v: Double): Double { var x = v % 360.0; if (x > 180) x -= 360.0; if (x < -180) x += 360.0; return x }
 }
+
+/**
+ * OSM values for the Japanese stop sign include JP:330. Some mappers use the
+ * literal "stop"; accept both without matching unrelated codes such as JP:3300.
+ */
+fun isJapaneseStopSignTag(value: String?): Boolean =
+    value.orEmpty().split(';').any { raw ->
+        val code = raw.trim()
+        code.equals("stop", ignoreCase = true) ||
+            code.equals("JP:330", ignoreCase = true) ||
+            code.startsWith("JP:330:", ignoreCase = true)
+    }
 
 /** Relative affected direction on a highway way. */
 private fun normalizeRelativeRoadSignDirection(value: String?): String? =

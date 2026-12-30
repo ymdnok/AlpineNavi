@@ -355,4 +355,14 @@ class RoadWarningSignsTest {
         assertEquals("node/near-stop", result.visible.single().id)
     }
 
+    @Test
+    fun recognizesJapaneseStopSignCodeAndMultipleSigns() {
+        assertTrue(isJapaneseStopSignTag("JP:330"))
+        assertTrue(isJapaneseStopSignTag("JP:330;JP:210"))
+        assertTrue(isJapaneseStopSignTag("JP:330:1"))
+        assertTrue(isJapaneseStopSignTag("stop"))
+        assertFalse(isJapaneseStopSignTag("JP:3300"))
+        assertFalse(isJapaneseStopSignTag("JP:210"))
+    }
+
 }
