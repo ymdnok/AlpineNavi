@@ -387,6 +387,14 @@ fun HighwayFacility.visibleAmenities(): List<HighwayAmenity> =
     amenities.filter { it.presence == FacilityPresence.PRESENT }.map { it.amenity }
 
 /**
+ * Accept only a usable non-negative route progress value for highway-panel
+ * filtering and distance calculations. Invalid GPS/intermediate values are
+ * treated as not-yet-available instead of hiding the entire facility list.
+ */
+fun normalizeHighwayPanelProgress(progressMeters: Double?): Double? =
+    progressMeters?.takeIf { it.isFinite() && it >= 0.0 }
+
+/**
  * Stable route ordering for facilities already matched by a provider.
  * Unknown route positions are excluded rather than guessed from list order.
  */

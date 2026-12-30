@@ -73,9 +73,10 @@ fun HighwayFacilityPanel(
     plannedSecondsPerMeter: Double? = null,
     lookupMessage: String? = null
 ) {
+    val effectiveProgressMeters = normalizeHighwayPanelProgress(currentProgressMeters)
     val ordered = orderFacilitiesAlongRoute(facilities)
         .filter(::isSelectableHighwayPanelFacility)
-        .filter { currentProgressMeters == null || (it.routeProgressMeters ?: Double.MAX_VALUE) >= currentProgressMeters - 30.0 }
+        .filter { effectiveProgressMeters == null || (it.routeProgressMeters ?: Double.MAX_VALUE) >= effectiveProgressMeters - 30.0 }
     // selectedIndexは元のlookup配列に対するindex。表示時の除外・並べ替え後のindexへ変換する。
     val selectedFacility = facilities.getOrNull(selectedIndex)
     val selectedPosition = selectedFacility?.let { selected ->
@@ -86,8 +87,8 @@ fun HighwayFacilityPanel(
 
     // Keep the current manual selection while it remains ahead. Once it is passed,
     // automatically select the next confirmed facility so the map and panel advance together.
-    LaunchedEffect(facilities, currentProgressMeters?.toInt(), selectedIndex) {
-        val progress = currentProgressMeters ?: return@LaunchedEffect
+    LaunchedEffect(facilities, effectiveProgressMeters?.toInt(), selectedIndex) {
+        val progress = effectiveProgressMeters ?: return@LaunchedEffect
         val selected = facilities.getOrNull(selectedIndex)
         val selectedIsUpcoming = selected != null &&
             isSelectableHighwayPanelFacility(selected) &&
@@ -242,7 +243,7 @@ fun HighwayFacilityPanel(
                         page.asReversed().forEachIndexed { index, facility ->
                             HighwayFacilityRow(
                                 facility = facility,
-                                currentProgressMeters = currentProgressMeters,
+                                currentProgressMeters = effectiveProgressMeters,
                                 onInfoClick = { infoFacility = facility },
                                 compactLayout = compactLayout,
                                 ultraCompactLayout = ultraCompactLayout
@@ -305,7 +306,7 @@ fun HighwayFacilityPanel(
                     page.asReversed().forEachIndexed { index, facility ->
                         HighwayFacilityMetrics(
                             facility,
-                            currentProgressMeters,
+                            effectiveProgressMeters,
                             currentSpeedMetersPerSecond,
                             plannedSecondsPerMeter,
                             compactLayout = compactLayout,
