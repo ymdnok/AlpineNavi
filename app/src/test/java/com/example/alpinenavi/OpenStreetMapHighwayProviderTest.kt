@@ -89,6 +89,17 @@ class OpenStreetMapHighwayProviderTest {
     }
 
     @Test
+    fun smartIcClassifierAcceptsExplicitAliasesButNotOrdinaryWords() {
+        assertTrue(isSmartHighwayIcName("三芳スマートIC"))
+        assertTrue(isSmartHighwayIcName("三芳SIC"))
+        assertTrue(isSmartHighwayIcName("三芳ＳＩＣ"))
+        assertTrue(isSmartHighwayIcName("三芳 SMART IC"))
+        assertTrue(!isSmartHighwayIcName("MUSIC"))
+        assertTrue(!isSmartHighwayIcName("BASIC"))
+        assertTrue(!isSmartHighwayIcName("SICILY"))
+    }
+
+    @Test
     fun rejectsMalformedCumulativeDistances() {
         val route = route(
             progressValues = listOf(0.0, 1000.0, 2000.0),
