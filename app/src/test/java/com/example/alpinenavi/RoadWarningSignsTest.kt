@@ -489,4 +489,53 @@ class RoadWarningSignsTest {
         )
     }
 
+
+    @Test
+    fun mixedSignKindsKeepTheirOwnForwardAndBackwardDirections() {
+        assertEquals(
+            "forward",
+            resolveRoadSignRelativeDirection(
+                trafficSignDirection = null,
+                forwardSigns = "JP:330",
+                backwardSigns = "JP:210",
+                direction = null,
+                kind = RoadWarningKind.STOP
+            )
+        )
+        assertEquals(
+            "backward",
+            resolveRoadSignRelativeDirection(
+                trafficSignDirection = null,
+                forwardSigns = "JP:330",
+                backwardSigns = "JP:210",
+                direction = null,
+                kind = RoadWarningKind.MERGE
+            )
+        )
+        assertEquals(
+            "forward",
+            resolveRoadSignRelativeDirection(
+                trafficSignDirection = null,
+                forwardSigns = "JP:211",
+                backwardSigns = "JP:330",
+                direction = null,
+                kind = RoadWarningKind.LANE_REDUCTION
+            )
+        )
+    }
+
+    @Test
+    fun aSignRegisteredForBothDirectionsHasNoSingleRelativeDirection() {
+        assertEquals(
+            null,
+            resolveRoadSignRelativeDirection(
+                trafficSignDirection = null,
+                forwardSigns = "JP:330",
+                backwardSigns = "JP:330",
+                direction = null,
+                kind = RoadWarningKind.STOP
+            )
+        )
+    }
+
 }

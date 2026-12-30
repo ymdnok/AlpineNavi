@@ -144,16 +144,17 @@ object RoadWarningSigns {
                     // traffic_sign:direction and traffic_sign:forward/backward describe
                     // affected highway direction. direction=* on a standalone node
                     // instead describes the compass bearing faced by the sign.
-                    val relativeDirection = resolveRoadSignRelativeDirection(
-                        trafficSignDirection = tags["traffic_sign:direction"],
-                        forwardSigns = tags["traffic_sign:forward"],
-                        backwardSigns = tags["traffic_sign:backward"],
-                        direction = tags["direction"]
-                    )
-                    val facingBearing = if (relativeDirection == null) {
-                        parseRoadSignFacingBearing(tags["direction"])
-                    } else null
                     kinds.forEach { kind ->
+                        val relativeDirection = resolveRoadSignRelativeDirection(
+                            trafficSignDirection = tags["traffic_sign:direction"],
+                            forwardSigns = tags["traffic_sign:forward"],
+                            backwardSigns = tags["traffic_sign:backward"],
+                            direction = tags["direction"],
+                            kind = kind
+                        )
+                        val facingBearing = if (relativeDirection == null) {
+                            parseRoadSignFacingBearing(tags["direction"])
+                        } else null
                         marks += RoadWarningMark(
                             id = "node/$id/${kind.name}",
                             kind = kind,
@@ -431,17 +432,32 @@ internal fun resolveRoadSignRelativeDirection(
     trafficSignDirection: String?,
     forwardSigns: String?,
     backwardSigns: String?,
-    direction: String?
+    direction: String?,
+    kind: RoadWarningKind? = null
 ): String? {
-    fun containsDirectionalWarning(value: String?): Boolean =
-        value.orEmpty().split(';').any { code ->
-            code.trim().let {
-                it == "JP:210" || it == "JP:211" || isJapaneseStopSignTag(it)
+    fun containsRelevantSign(value: String?): Boolean =
+        value.orEmpty().split(';').any { raw ->
+            val code = raw.trim()
+            when (kind) {
+                RoadWarningKind.STOP ->
+                    isJapaneseStopSignTag(code)
+                RoadWarningKind.MERGE,
+                RoadWarningKind.MERGE_LEFT,
+                RoadWarningKind.MERGE_RIGHT ->
+                    code.equals("JP:210", ignoreCase = true)
+                RoadWarningKind.LANE_REDUCTION ->
+                    code.equals("JP:211", ignoreCase = true)
+                RoadWarningKind.LEVEL_CROSSING ->
+                    false
+                null ->
+                    code.equals("JP:210", ignoreCase = true) ||
+                        code.equals("JP:211", ignoreCase = true) ||
+                        isJapaneseStopSignTag(code)
             }
         }
 
-    val forwardSign = containsDirectionalWarning(forwardSigns)
-    val backwardSign = containsDirectionalWarning(backwardSigns)
+    val forwardSign = containsRelevantSign(forwardSigns)
+    val backwardSign = containsRelevantSign(backwardSigns)
     return normalizeRelativeRoadSignDirection(trafficSignDirection)
         ?: when {
             forwardSign && !backwardSign -> "forward"
