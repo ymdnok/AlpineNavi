@@ -677,6 +677,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     var roadWarningSnapshot by remember { mutableStateOf(RoadWarningSnapshot.EMPTY) }
     var roadWarningDisplays by remember { mutableStateOf<List<RoadWarningDisplay>>(emptyList()) }
     var roadWarningRoadId by remember { mutableStateOf<String?>(null) }
+    var roadWarningRoadIdMatchedAtMs by remember { mutableStateOf(0L) }
     val roadWarningSpokenAt = remember { mutableMapOf<String, Long>() }
     val latestRoadWarningPosition by rememberUpdatedState(me)
 
@@ -715,19 +716,33 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
 
     LaunchedEffect(me, heading, roadWarningSnapshot) {
         val position = me
+        val nowElapsed = android.os.SystemClock.elapsedRealtime()
+        val previousRoadId = roadWarningRoadId.takeIf {
+            it != null && nowElapsed - roadWarningRoadIdMatchedAtMs <= 20_000L
+        }
         if (position == null || heading < 0.0) {
             roadWarningDisplays = emptyList()
-            roadWarningRoadId = null
+            if (previousRoadId == null) {
+                roadWarningRoadId = null
+                roadWarningRoadIdMatchedAtMs = 0L
+            }
         } else {
             val evaluated = RoadWarningSigns.evaluate(
                 roadWarningSnapshot,
                 position.latitude(),
                 position.longitude(),
                 heading,
-                roadWarningRoadId
+                previousRoadId
             )
-            // Keep the last matched road through a brief GPS/heading gap while turning.
-            roadWarningRoadId = evaluated.currentRoadId ?: roadWarningRoadId
+            // Preserve the previous road briefly across GPS/compass dropouts, but
+            // never treat a stale road ID from a past stop/trip as a new turn-in.
+            if (evaluated.currentRoadId != null) {
+                roadWarningRoadId = evaluated.currentRoadId
+                roadWarningRoadIdMatchedAtMs = nowElapsed
+            } else if (previousRoadId == null) {
+                roadWarningRoadId = null
+                roadWarningRoadIdMatchedAtMs = 0L
+            }
             roadWarningDisplays = evaluated.visible
         }
     }

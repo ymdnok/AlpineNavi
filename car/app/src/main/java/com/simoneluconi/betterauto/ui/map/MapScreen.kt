@@ -118,6 +118,7 @@ fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
     var roadWarningSnapshot by remember { mutableStateOf(RoadWarningSnapshot.EMPTY) }
     var roadWarningDisplays by remember { mutableStateOf<List<RoadWarningDisplay>>(emptyList()) }
     var roadWarningRoadId by remember { mutableStateOf<String?>(null) }
+    var roadWarningRoadIdMatchedAtMs by remember { mutableStateOf(0L) }
     val roadWarningSpokenAt = remember { mutableMapOf<String, Long>() }
     val latestRoadWarningFix by rememberUpdatedState(fix)
     LaunchedEffect(Unit) {
@@ -155,15 +156,27 @@ fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
     LaunchedEffect(fix, roadWarningSnapshot) {
         val current = fix
         val course = current?.bearing?.toDouble()
+        val nowElapsed = android.os.SystemClock.elapsedRealtime()
+        val previousRoadId = roadWarningRoadId.takeIf {
+            it != null && nowElapsed - roadWarningRoadIdMatchedAtMs <= 20_000L
+        }
         if (current == null || course == null) {
             roadWarningDisplays = emptyList()
-            roadWarningRoadId = null
+            if (previousRoadId == null) {
+                roadWarningRoadId = null
+                roadWarningRoadIdMatchedAtMs = 0L
+            }
         } else {
             val evaluated = RoadWarningSigns.evaluate(
-                roadWarningSnapshot, current.latitude, current.longitude, course, roadWarningRoadId
+                roadWarningSnapshot, current.latitude, current.longitude, course, previousRoadId
             )
-            // Keep the last matched road through a brief GPS/heading gap while turning.
-            roadWarningRoadId = evaluated.currentRoadId ?: roadWarningRoadId
+            if (evaluated.currentRoadId != null) {
+                roadWarningRoadId = evaluated.currentRoadId
+                roadWarningRoadIdMatchedAtMs = nowElapsed
+            } else if (previousRoadId == null) {
+                roadWarningRoadId = null
+                roadWarningRoadIdMatchedAtMs = 0L
+            }
             roadWarningDisplays = evaluated.visible
         }
     }
