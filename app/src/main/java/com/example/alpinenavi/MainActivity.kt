@@ -724,7 +724,8 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 heading,
                 roadWarningRoadId
             )
-            roadWarningRoadId = evaluated.currentRoadId
+            // Keep the last matched road through a brief GPS/heading gap while turning.
+            roadWarningRoadId = evaluated.currentRoadId ?: roadWarningRoadId
             roadWarningDisplays = evaluated.visible
         }
     }
@@ -1345,6 +1346,10 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     }
     fun cancel() {
         route = null
+        icRoutePreview = false
+        selectedEntryIc = null
+        selectedExitIc = null
+        verifiedEntranceIcName = null
         pendingVias = emptyList()
         resetRouteState()
         inTunnel = false
@@ -1393,6 +1398,10 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
 
     LaunchedEffect(route) {
         val selected = route
+        if (!icRoutePreview || selected == null) {
+            selectedEntryIc = null
+            selectedExitIc = null
+        }
         highwayFacilityLookup = null
         highwayFacilityLoading = false
         selectedHighwayFacilityIndex = 0

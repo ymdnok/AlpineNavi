@@ -67,6 +67,8 @@ object RoadWarningSigns {
     private const val RADIUS = 850
     private const val ROAD_MATCH = 38.0
     private const val SIGN_MATCH = 24.0
+    private const val SIGN_DIRECTION_TOLERANCE = 70.0
+    private const val ROAD_ENTRY_TURN_DEGREES = 35.0
 
     suspend fun load(lat: Double, lon: Double): RoadWarningSnapshot = withContext(Dispatchers.IO) {
         val query = """
@@ -113,7 +115,14 @@ object RoadWarningSigns {
                         isMerge(sign) || isMerge(tags["traffic_sign:forward"]) || isMerge(tags["traffic_sign:backward"]) -> RoadWarningKind.MERGE
                         else -> null
                     } ?: continue
-                    marks += RoadWarningMark("node/$id/${kind.name}", kind, a, b, id,
+                    marks += RoadWarningMark(
+                        "node/$id/${kind.name}",
+                        kind,
+                        a,
+                        b,
+                        id,
+                        normalizeRoadSignDirection(tags["traffic_sign:direction"] ?: tags["direction"])
+                    )
                         (tags["traffic_sign:direction"] ?: tags["direction"])?.lowercase()?.takeIf { it == "forward" || it == "backward" || it.toDoubleOrNull() != null })
                 }
             }
@@ -137,7 +146,19 @@ object RoadWarningSigns {
         val best = candidates.firstOrNull() ?: return RoadWarningEvaluation(emptyList(), null)
         val selected = candidates.firstOrNull { it.first.id == previousRoadId && it.third.second <= best.third.second + 8.0 } ?: best
         val road = selected.first; val here = selected.second; val forward = selected.third.first
-        val entered = previousRoadId != null && previousRoadId != road.id
+        val currentTravelBearing = if (forward) here.bearing else norm(here.bearing + 180.0)
+        // OSM splits a continuous road into different way IDs at some junctions.
+        // Require a real direction change before treating a way change as a turn-in.
+        val previousRoad = previousRoadId?.takeIf { it != road.id }
+            ?.let { previousId -> s.roads.firstOrNull { it.id == previousId } }
+        val previousProjection = previousRoad?.project(lat, lon)
+        val previousForward = previousProjection?.let { angle(heading, it.bearing) <= 90.0 }
+        val previousTravelBearing = previousProjection?.let { projection ->
+            if (previousForward == true) projection.bearing else norm(projection.bearing + 180.0)
+        }
+        val entered = previousTravelBearing != null &&
+            previousProjection.cross <= ROAD_MATCH &&
+            angle(previousTravelBearing, currentTravelBearing) >= ROAD_ENTRY_TURN_DEGREES
         val visible = mutableListOf<RoadWarningDisplay>()
         for (mark in s.marks) {
             val approach = s.roads.firstOrNull { r ->
@@ -146,6 +167,11 @@ object RoadWarningSigns {
             if (mark.direction == "forward" && !forward || mark.direction == "backward" && forward) continue
             val target = approach.project(mark.lat, mark.lon) ?: continue
             if (target.cross > SIGN_MATCH) continue
+            val travelBearing = if (forward) target.bearing else norm(target.bearing + 180.0)
+            // Numeric/cardinal OSM direction describes the way the sign faces.
+            // Approaching traffic travels in the opposite direction.
+            val signFacing = mark.direction?.toDoubleOrNull()
+            if (signFacing != null && angle(norm(signFacing + 180.0), travelBearing) > SIGN_DIRECTION_TOLERANCE) continue
             val ahead = if (forward) target.along - here.along else here.along - target.along
             if (ahead < -12.0) continue
             when (mark.kind) {
@@ -266,6 +292,29 @@ object RoadWarningSigns {
     private fun angle(a: Double, b: Double): Double { val d = abs(norm(a) - norm(b)); return min(d, 360.0 - d) }
     private fun signed(v: Double): Double { var x = v % 360.0; if (x > 180) x -= 360.0; if (x < -180) x += 360.0; return x }
 }
+
+/**
+ * Normalize OSM traffic-sign facing direction. "forward"/"backward" are
+ * way-relative; numeric and compass values are absolute bearings of the sign face.
+ */
+private fun normalizeRoadSignDirection(value: String?): String? {
+    val normalized = value?.trim()?.lowercase(java.util.Locale.ROOT) ?: return null
+    if (normalized == "forward" || normalized == "backward") return normalized
+    val compass = when (normalized) {
+        "n", "north" -> 0.0
+        "ne", "north_east", "northeast" -> 45.0
+        "e", "east" -> 90.0
+        "se", "south_east", "southeast" -> 135.0
+        "s", "south" -> 180.0
+        "sw", "south_west", "southwest" -> 225.0
+        "w", "west" -> 270.0
+        "nw", "north_west", "northwest" -> 315.0
+        else -> null
+    }
+    val bearing = compass ?: normalized.toDoubleOrNull()?.takeIf { it.isFinite() } ?: return null
+    return roadWarningNorm(bearing).toString()
+}
+
 private fun hasMergeSign(value: String?) = value.orEmpty().split(';').any { it.trim().contains("JP:210") }
 private const val ROAD_WARNING_EARTH_RADIUS_M = 6_371_000.0
 
