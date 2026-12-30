@@ -2321,7 +2321,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 if (voiceOn) {
                     val nowMs = System.currentTimeMillis()
                     for (warning in roadWarningDisplays) {
-                        val lastSpokenAt = roadWarningSpokenAt[warning.id] ?: 0L
+                        val lastSpokenAt = roadWarningSpokenAt[warning.eventKey] ?: 0L
                         if (nowMs - lastSpokenAt < 5 * 60 * 1000L) continue
                         val phrase = when (warning.kind) {
                             RoadWarningKind.LEVEL_CROSSING -> "この先、踏切です。"
@@ -2331,8 +2331,8 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                             RoadWarningKind.LANE_REDUCTION -> "この先、車線数が減少します。"
                             RoadWarningKind.MERGE -> "この先、合流があります。"
                         }
-                        roadWarningSpokenAt[warning.id] = nowMs
-                        sayRoadWarning(phrase, "road_warning_${warning.id}")
+                        roadWarningSpokenAt[warning.eventKey] = nowMs
+                        sayRoadWarning(phrase, "road_warning_${warning.eventKey}")
                     }
                 }
                 val cutoff = System.currentTimeMillis() - 30 * 60 * 1000L
