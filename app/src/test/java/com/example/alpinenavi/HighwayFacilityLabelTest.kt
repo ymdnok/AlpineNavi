@@ -139,4 +139,15 @@ class HighwayFacilityLabelTest {
         )
     }
 
+    @Test
+    fun privateOrInactiveOsmFeaturesAreNotUsedForHighwayAmenities() {
+        assertTrue(isUsableOpenStreetMapFeature(null, null, null))
+        assertTrue(isUsableOpenStreetMapFeature("customers", null, null))
+        assertFalse(isUsableOpenStreetMapFeature("private", null, null))
+        assertFalse(isUsableOpenStreetMapFeature("no", null, null))
+        assertFalse(isUsableOpenStreetMapFeature(null, "yes", null))
+        assertFalse(isUsableOpenStreetMapFeature(null, null, "yes"))
+        assertTrue(isUsableOpenStreetMapFeature("yes", "no", "no"))
+    }
+
 }
