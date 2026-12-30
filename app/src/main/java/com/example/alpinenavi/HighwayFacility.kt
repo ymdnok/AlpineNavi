@@ -417,6 +417,52 @@ fun areSameHighwayRestAreas(
         kotlin.math.abs(firstLon - secondLon) <= coordinateTolerance
 }
 
+/** True when a provider has a typed stop but its optional name was not supplied. */
+fun hasUnnamedHighwayRestAreaLabel(name: String): Boolean {
+    val normalized = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFKC)
+        .replace(Regex("[\\s　]+"), "")
+    return normalized.isBlank() || normalized.contains("名称未登録")
+}
+
+/**
+ * Match a name-less provider rest stop to a named facility only by verified type,
+ * compatible direction and near-identical coordinates. Route-progress proximity
+ * must still be checked by the caller.
+ */
+fun areSameHighwayRestAreasWhenNameMissing(
+    first: HighwayFacility,
+    second: HighwayFacility,
+    maxCoordinateDelta: Double = 0.001
+): Boolean {
+    if (!maxCoordinateDelta.isFinite() || maxCoordinateDelta < 0.0) return false
+    if (!hasUnnamedHighwayRestAreaLabel(first.name) &&
+        !hasUnnamedHighwayRestAreaLabel(second.name)
+    ) return false
+    val firstType = resolvedHighwayRestAreaType(first) ?: return false
+    val secondType = resolvedHighwayRestAreaType(second) ?: return false
+    if (firstType != secondType) return false
+
+    val firstDirection = normalizeHighwayFacilityDirection(first.direction)
+        ?: inferHighwayFacilityDirection(first.name)
+    val secondDirection = normalizeHighwayFacilityDirection(second.direction)
+        ?: inferHighwayFacilityDirection(second.name)
+    if (firstDirection != null && secondDirection != null &&
+        firstDirection != secondDirection
+    ) return false
+    val tolerance = if (firstDirection == null || secondDirection == null) {
+        minOf(maxCoordinateDelta, 0.0002)
+    } else {
+        maxCoordinateDelta
+    }
+
+    val firstLat = first.latitude ?: return false
+    val firstLon = first.longitude ?: return false
+    val secondLat = second.latitude ?: return false
+    val secondLon = second.longitude ?: return false
+    return kotlin.math.abs(firstLat - secondLat) <= tolerance &&
+        kotlin.math.abs(firstLon - secondLon) <= tolerance
+}
+
 enum class HighwayAmenity {
     GAS_STATION,
     RESTAURANT,
