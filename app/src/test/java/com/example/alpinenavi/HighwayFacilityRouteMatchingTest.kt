@@ -34,7 +34,7 @@ class HighwayFacilityRouteMatchingTest {
     @Test
     fun routeMatchingAssignsAlongProgressOnlyInsideAllowedHighwayRanges() {
         val inside = facility("inside", longitude = 139.008)
-        val outsideSection = facility("outside-section", longitude = 139.005)
+        val outsideSection = facility("outside-section", longitude = 139.002)
 
         val matched = matchFacilitiesToRoute(
             facilities = listOf(inside, outsideSection),
