@@ -125,8 +125,15 @@ fun HighwayFacilityPanel(
         }
     }
 
-    Column(
-        modifier = modifier
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier = modifier) {
+        val compactLayout = maxHeight < 520.dp
+        val arrowWidth = if (compactLayout) 62.dp else 84.dp
+        val arrowHeight = if (compactLayout) 30.dp else 42.dp
+        val rowSpacing = if (compactLayout) 4.dp else 10.dp
+        val connectorHeight = if (compactLayout) 14.dp else 22.dp
+
+        Column(
+        modifier = Modifier.fillMaxSize()
             .background(
                 Brush.verticalGradient(
                     listOf(Color(0xFF080D14), Color(0xFF101B27), Color(0xFF05080D))
@@ -154,12 +161,12 @@ fun HighwayFacilityPanel(
             }
             .padding(horizontal = 7.dp, vertical = 7.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(5.dp)
-    ) {
+        verticalArrangement = Arrangement.spacedBy(if (compactLayout) 3.dp else 5.dp)
+        ) {
         // 白枠の上向き矢印。押すたび次の3施設へ進み、最後のページから先頭へ戻る。
         Box(
             modifier = Modifier
-                .size(width = 84.dp, height = 42.dp)
+                .size(width = arrowWidth, height = arrowHeight)
                 .background(Color(0xFF1B2233), RoundedCornerShape(5.dp))
                 .border(1.2.dp, HighwayWhite, RoundedCornerShape(5.dp))
                 .clickable(enabled = ordered.size > 3) {
@@ -174,7 +181,7 @@ fun HighwayFacilityPanel(
                 },
             contentAlignment = Alignment.Center
         ) {
-            Text("▲", color = HighwayWhite, fontSize = 34.sp, fontWeight = FontWeight.Black)
+            Text("▲", color = HighwayWhite, fontSize = if (compactLayout) 25.sp else 34.sp, fontWeight = FontWeight.Black)
         }
 
         if (page.isEmpty()) {
@@ -208,18 +215,19 @@ fun HighwayFacilityPanel(
                         )
                     }
                     Column(
-                        modifier = Modifier.fillMaxSize().padding(bottom = 22.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        modifier = Modifier.fillMaxSize().padding(bottom = if (compactLayout) 16.dp else 22.dp),
+                        verticalArrangement = Arrangement.spacedBy(rowSpacing)
                     ) {
                         page.asReversed().forEachIndexed { index, facility ->
                             HighwayFacilityRow(
                                 facility = facility,
                                 currentProgressMeters = currentProgressMeters,
-                                onInfoClick = { infoFacility = facility }
+                                onInfoClick = { infoFacility = facility },
+                                compactLayout = compactLayout
                             )
                             if (index < page.lastIndex) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth().height(22.dp),
+                                    modifier = Modifier.fillMaxWidth().height(connectorHeight),
                                     horizontalArrangement = Arrangement.Center,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -227,7 +235,7 @@ fun HighwayFacilityPanel(
                                         Text(
                                             amenity.icon(),
                                             color = HighwayWhite,
-                                            fontSize = 16.sp,
+                                            fontSize = if (compactLayout) 12.sp else 16.sp,
                                             modifier = Modifier.padding(horizontal = 5.dp)
                                         )
                                     }
@@ -237,10 +245,17 @@ fun HighwayFacilityPanel(
                     }
                     // リスト最下部に地図の現在地パックと同じ赤い進行方向マークを表示。外周リングは描かない。
                     Row(
-                        modifier = Modifier.align(Alignment.BottomStart).padding(start = 42.dp, bottom = 1.dp).offset(y = 18.dp),
+                        modifier = Modifier.align(Alignment.BottomStart)
+                            .padding(start = if (compactLayout) 30.dp else 42.dp, bottom = 1.dp)
+                            .offset(y = if (compactLayout) 10.dp else 18.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        androidx.compose.foundation.Canvas(Modifier.size(width = 48.dp, height = 66.dp)) {
+                        androidx.compose.foundation.Canvas(
+                            Modifier.size(
+                                width = if (compactLayout) 34.dp else 48.dp,
+                                height = if (compactLayout) 48.dp else 66.dp
+                            )
+                        ) {
                             val left = Path().apply {
                                 moveTo(size.width * 0.5f, size.height * 0.16f)
                                 lineTo(size.width * 0.30f, size.height * 0.73f)
@@ -263,16 +278,17 @@ fun HighwayFacilityPanel(
                 }
                 Column(
                     modifier = Modifier.weight(0.22f),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(rowSpacing)
                 ) {
                     page.asReversed().forEach { facility ->
                         HighwayFacilityMetrics(
                             facility,
                             currentProgressMeters,
                             currentSpeedMetersPerSecond,
-                            plannedSecondsPerMeter
+                            plannedSecondsPerMeter,
+                            compactLayout = compactLayout
                         )
-                        Spacer(Modifier.height(22.dp))
+                        Spacer(Modifier.height(connectorHeight))
                     }
                 }
             }
@@ -282,7 +298,7 @@ fun HighwayFacilityPanel(
         if (pageStart > 0) {
             Box(
                 modifier = Modifier.align(Alignment.CenterHorizontally)
-                    .size(width = 84.dp, height = 42.dp)
+                    .size(width = arrowWidth, height = arrowHeight)
                     .background(Color(0xFF1B2233), RoundedCornerShape(5.dp))
                     .border(1.2.dp, HighwayWhite, RoundedCornerShape(5.dp))
                     .clickable {
@@ -296,14 +312,14 @@ fun HighwayFacilityPanel(
                     },
                 contentAlignment = Alignment.Center
             ) {
-                Text("▼", color = HighwayWhite, fontSize = 34.sp, fontWeight = FontWeight.Black)
+                Text("▼", color = HighwayWhite, fontSize = if (compactLayout) 25.sp else 34.sp, fontWeight = FontWeight.Black)
             }
         } else {
-            Spacer(Modifier.size(width = 84.dp, height = 42.dp))
+            Spacer(Modifier.size(width = arrowWidth, height = arrowHeight))
         }
         if (sourceAttributions.isNotEmpty()) {
             Row(
-                modifier = Modifier.fillMaxWidth().height(14.dp)
+                modifier = Modifier.fillMaxWidth().height(if (compactLayout) 10.dp else 14.dp)
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
@@ -318,15 +334,14 @@ fun HighwayFacilityPanel(
                             runCatching { uriHandler.openUri(url) }
                         },
                         color = Color(0xFFB7C4D0),
-                        fontSize = 8.sp,
+                        fontSize = if (compactLayout) 7.sp else 8.sp,
                         maxLines = 1
                     )
                 }
             }
         }
+        }
     }
-
-
 
     infoFacility?.let { facility ->
         val amenities = facility.visibleAmenities()
@@ -378,7 +393,8 @@ private fun restAreaTypeLabel(name: String): String? =
 private fun HighwayFacilityRow(
     facility: HighwayFacility,
     currentProgressMeters: Double?,
-    onInfoClick: () -> Unit
+    onInfoClick: () -> Unit,
+    compactLayout: Boolean = false
 ) {
     val isJct = facility.type == HighwayFacilityType.JCT
     val isRest = facility.type in setOf(HighwayFacilityType.SA, HighwayFacilityType.PA, HighwayFacilityType.REST_AREA)
@@ -395,18 +411,21 @@ private fun HighwayFacilityRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(70.dp)
+            .height(if (compactLayout) 50.dp else 70.dp)
             .background(
                 Brush.verticalGradient(listOf(HighwayDeepGreen, HighwayGreen)),
                 RoundedCornerShape(7.dp)
             )
-            .padding(horizontal = 10.dp, vertical = 5.dp),
+            .padding(
+                horizontal = if (compactLayout) 6.dp else 10.dp,
+                vertical = if (compactLayout) 3.dp else 5.dp
+            ),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .width(54.dp)
-                .height(48.dp)
+                .width(if (compactLayout) 42.dp else 54.dp)
+                .height(if (compactLayout) 36.dp else 48.dp)
                 .background(Color(0xFF0B5B2A), RoundedCornerShape(4.dp))
                 .border(0.8.dp, Color.White, RoundedCornerShape(4.dp)),
             contentAlignment = Alignment.Center
@@ -414,23 +433,23 @@ private fun HighwayFacilityRow(
             Text(
                 typeLabel,
                 color = HighwayWhite,
-                fontSize = 24.sp,
+                fontSize = if (compactLayout) 18.sp else 24.sp,
                 fontWeight = FontWeight.Black,
                 maxLines = 1
             )
         }
-        Spacer(Modifier.width(16.dp))
+        Spacer(Modifier.width(if (compactLayout) 8.dp else 16.dp))
         Box(
             modifier = Modifier
                 .weight(1f)
-                .height(54.dp)
-                .padding(horizontal = 4.dp),
+                .height(if (compactLayout) 40.dp else 54.dp)
+                .padding(horizontal = if (compactLayout) 2.dp else 4.dp),
             contentAlignment = Alignment.CenterStart
         ) {
             Text(
                 displayName,
                 color = HighwayWhite,
-                fontSize = 20.sp,
+                fontSize = if (compactLayout) 15.sp else 20.sp,
                 fontWeight = if (isJct || !isRest) FontWeight.Bold else FontWeight.Black,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -440,12 +459,12 @@ private fun HighwayFacilityRow(
             Spacer(Modifier.width(3.dp))
             Box(
                 modifier = Modifier
-                    .size(46.dp)
+                    .size(if (compactLayout) 36.dp else 46.dp)
                     .background(Color(0xFF536477), RoundedCornerShape(6.dp))
                     .clickable(onClick = onInfoClick),
                 contentAlignment = Alignment.Center
             ) {
-                Text("i", color = HighwayWhite, fontSize = 30.sp, fontWeight = FontWeight.Black)
+                Text("i", color = HighwayWhite, fontSize = if (compactLayout) 24.sp else 30.sp, fontWeight = FontWeight.Black)
             }
         } else {
             Spacer(Modifier.width(3.dp))
@@ -458,7 +477,8 @@ private fun HighwayFacilityMetrics(
     facility: HighwayFacility,
     currentProgressMeters: Double?,
     currentSpeedMetersPerSecond: Double?,
-    plannedSecondsPerMeter: Double?
+    plannedSecondsPerMeter: Double?,
+    compactLayout: Boolean = false
 ) {
     val rawRemaining = if (currentProgressMeters != null && facility.routeProgressMeters != null) {
         facility.routeProgressMeters!! - currentProgressMeters
@@ -492,15 +512,15 @@ private fun HighwayFacilityMetrics(
         else -> "${(remaining * secondsPerMeter / 60.0).roundToInt()}分"
     }
     Column(
-        modifier = Modifier.fillMaxWidth().height(70.dp)
+        modifier = Modifier.fillMaxWidth().height(if (compactLayout) 50.dp else 70.dp)
             .background(HighwayCharcoal, RoundedCornerShape(5.dp))
             .border(0.8.dp, Color.White, RoundedCornerShape(5.dp))
             .padding(horizontal = 2.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text(etaText, color = HighwayWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-        Text(distanceText, color = HighwayWhite, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(etaText, color = HighwayWhite, fontSize = if (compactLayout) 12.sp else 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(distanceText, color = HighwayWhite, fontSize = if (compactLayout) 11.sp else 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
