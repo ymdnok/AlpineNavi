@@ -106,6 +106,10 @@ data class RouteRestStop(
     val alongMeters: Double
 )
 
+/** Mapbox's rest_stop name is optional; keep a confirmed stop with a safe fallback label. */
+fun normalizeMapboxRestStopName(value: String?): String =
+    value?.trim()?.takeIf { it.isNotBlank() } ?: "名称未登録"
+
 /**
  * Return the road class of the route step currently occupied by route progress.
  * The first-to-last-highway range incorrectly kept highway mode active across
@@ -717,8 +721,7 @@ private suspend fun fetchRouteRaw(
                 ?: return@mapNotNull null
             // A confirmed Mapbox rest_stop with a type and route position remains
             // useful even when its optional name is absent.
-            val stopName = intersection.restStopName?.takeIf { it.isNotBlank() }
-                ?: "名称未登録"
+            val stopName = normalizeMapboxRestStopName(intersection.restStopName)
             RouteRestStop(
                 name = stopName,
                 sourceType = sourceType,
