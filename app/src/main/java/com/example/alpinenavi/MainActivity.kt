@@ -8287,7 +8287,9 @@ private fun IcSelectionScreen(
                     Text(if (pattern == 1) "入口ICを選択" else "出口ICを選択",
                         color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(vertical = 4.dp))
                     visible.forEach { facility ->
-                        val active = selected?.facilityId == facility.facilityId
+                        val active = selected?.let {
+                            it.sourceName == facility.sourceName && it.facilityId == facility.facilityId
+                        } == true
                         Box(Modifier.fillMaxWidth().weight(1f).padding(vertical = 2.dp)
                             .background(if (active) Color(0xFF68737F) else muted, RoundedCornerShape(2.dp))
                             .border(if (active) 2.dp else 1.dp, if (active) Color.White else line)
