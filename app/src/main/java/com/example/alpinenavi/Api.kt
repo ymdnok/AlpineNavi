@@ -117,12 +117,25 @@ fun normalizeMapboxRestStopName(value: String?): String =
  */
 fun Route.isHighwayAtProgress(progressMeters: Double): Boolean {
     if (!progressMeters.isFinite() || progressMeters < 0.0) return false
+    val validCumulativeEnd = if (
+        isValidRouteCumulativeDistances(cum, pts.size) &&
+        pts.all { isValidGeographicCoordinate(it.latitude(), it.longitude()) }
+    ) cum.last() else 0.0
+    val knownRouteEnd = maxOf(
+        meters.takeIf { it.isFinite() && it > 0.0 } ?: 0.0,
+        validCumulativeEnd
+    )
+    // Once progress has passed the actual route endpoint, do not keep the last
+    // motorway step active because of a stray Step.along value.
+    if (knownRouteEnd > 0.0 && progressMeters > knownRouteEnd + 1.0) return false
     // Step lists can contain duplicate or out-of-order along values after route
     // refreshes. Resolve the road class from the greatest valid progress instead
     // of depending on the provider's original list order.
     val activeStep = steps.withIndex().asSequence()
         .filter { (_, step) ->
-            step.along.isFinite() && step.along >= 0.0 && step.along <= progressMeters
+            step.along.isFinite() && step.along >= 0.0 &&
+                step.along <= progressMeters &&
+                (knownRouteEnd <= 0.0 || step.along <= knownRouteEnd + 1.0)
         }
         .maxWithOrNull(compareBy<IndexedValue<Step>>({ it.value.along }, { it.index }))
         ?.value
