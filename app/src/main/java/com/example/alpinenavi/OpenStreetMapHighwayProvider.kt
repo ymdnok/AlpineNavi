@@ -402,6 +402,11 @@ class OpenStreetMapHighwayProvider(
                     val lon = facility.longitude ?: continue
                     append("nwr(around:300,$lat,$lon)[amenity~\"^(fuel|restaurant|fast_food|cafe|food_court|toilets|atm|vending_machine|drinking_water|shower)$\"];")
                     append("nwr(around:300,$lat,$lon)[shop];")
+                    append("nwr(around:300,$lat,$lon)[fuel=yes];")
+                    append("nwr(around:300,$lat,$lon)[restaurant=yes];")
+                    append("nwr(around:300,$lat,$lon)[toilets=yes];")
+                    append("nwr(around:300,$lat,$lon)[atm=yes];")
+                    append("nwr(around:300,$lat,$lon)[vending_machine=yes];")
                     append("nwr(around:300,$lat,$lon)[drinking_water=yes];")
                     append("nwr(around:300,$lat,$lon)[shower=yes];")
                     append("nwr(around:300,$lat,$lon)[picnic_table=yes];")
