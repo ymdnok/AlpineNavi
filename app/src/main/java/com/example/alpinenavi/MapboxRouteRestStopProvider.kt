@@ -6,8 +6,14 @@ package com.example.alpinenavi
  */
 class MapboxRouteRestStopProvider : HighwayFacilityProvider {
     override suspend fun findAlongRoute(route: Route): HighwayFacilityLookup {
+        // Directions may include a rest_stop intersection on a non-motorway leg.
+        // The highway panel should only show stops whose route progress falls
+        // inside an actual mainline motorway interval.
+        val highwayRanges = route.highwayProgressRanges(includeRamps = false)
         val facilities = route.restStops.mapNotNull { stop ->
-            if (!stop.alongMeters.isFinite() || stop.alongMeters < 0.0) return@mapNotNull null
+            if (!stop.alongMeters.isFinite() || stop.alongMeters < 0.0 ||
+                highwayRanges.none { stop.alongMeters in it }
+            ) return@mapNotNull null
             val sourceType = when (stop.sourceType) {
                 "service_area" -> "service_area"
                 "rest_area" -> "rest_area"
