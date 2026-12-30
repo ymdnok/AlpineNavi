@@ -57,9 +57,18 @@ internal fun deduplicateSameSourceHighwayRestAreas(
         }
 
         val existing = result[duplicateIndex]
+        val existingHasDirection =
+            normalizeHighwayFacilityDirection(existing.direction) != null ||
+                inferHighwayFacilityDirection(existing.name) != null
+        val facilityHasDirection =
+            normalizeHighwayFacilityDirection(facility.direction) != null ||
+                inferHighwayFacilityDirection(facility.name) != null
         val preferred = when {
+            facilityHasDirection && !existingHasDirection -> facility
+            existingHasDirection && !facilityHasDirection -> existing
             facility.amenities.size > existing.amenities.size -> facility
-            facility.name.length > existing.name.length && facility.amenities.size >= existing.amenities.size -> facility
+            facility.name.length > existing.name.length &&
+                facility.amenities.size >= existing.amenities.size -> facility
             else -> existing
         }
         val amenities = (existing.amenities + facility.amenities)
