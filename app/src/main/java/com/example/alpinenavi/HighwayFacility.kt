@@ -267,12 +267,6 @@ fun areSameHighwayFacilityForSelection(
 }
 
 /**
- * Match IC / smart IC / JCT records from separate providers without conflating
- * a nearby junction or two similarly named ramps. Smart IC classification may
- * be missing from OSM, so SMART_IC and IC are compatible only after the name,
- * direction, coordinates and selected-route progress all agree.
- */
-/**
  * Location-only identity for static map labels and route-matched provider records.
  * Static nationwide records have no route progress, so the strict route matcher
  * below adds an along-route distance requirement.
@@ -329,6 +323,11 @@ fun areSameHighwayJunctionLocations(
     return firstName.isNotBlank() && firstName == normalizedName(second)
 }
 
+/**
+ * Match IC / smart IC / JCT records from separate providers without conflating
+ * a nearby junction or two similarly named ramps. SMART_IC and IC are compatible
+ * only after name, direction, coordinates and route progress agree.
+ */
 fun areSameHighwayJunctions(
     first: HighwayFacility,
     second: HighwayFacility,
