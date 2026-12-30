@@ -23,7 +23,12 @@ internal fun sampleHighwayRoutePoints(
     if (route.pts.size < 2 || cumulative.size != route.pts.size ||
         !sampleSpacingMeters.isFinite() || sampleSpacingMeters <= 0.0 ||
         cumulative.any { !it.isFinite() } ||
-        cumulative.zipWithNext().any { it.second < it.first }
+        cumulative.zipWithNext().any { it.second < it.first } ||
+        cumulative.first() < 0.0 || kotlin.math.abs(cumulative.first()) > 0.000001 ||
+        route.pts.any { point ->
+            !point.latitude().isFinite() || !point.longitude().isFinite() ||
+                point.latitude() !in -90.0..90.0 || point.longitude() !in -180.0..180.0
+        }
     ) return emptyList()
 
     val ranges = route.highwayProgressRanges()

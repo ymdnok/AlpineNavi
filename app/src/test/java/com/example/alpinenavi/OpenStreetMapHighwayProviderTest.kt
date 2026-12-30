@@ -114,6 +114,42 @@ class OpenStreetMapHighwayProviderTest {
     }
 
     @Test
+    fun rejectsCumulativeProgressThatDoesNotStartAtRouteOrigin() {
+        val sampleRoute = route(
+            progressValues = listOf(0.0, 1000.0, 2000.0),
+            highwaySteps = listOf(0.0 to true)
+        )
+
+        assertTrue(
+            sampleHighwayRoutePoints(sampleRoute, listOf(500.0, 1500.0, 2500.0)).isEmpty()
+        )
+        assertTrue(
+            sampleHighwayRoutePoints(sampleRoute, listOf(-1.0, 999.0, 1999.0)).isEmpty()
+        )
+    }
+
+    @Test
+    fun rejectsInvalidRouteCoordinatesBeforeBuildingOverpassSamples() {
+        val sampleRoute = route(
+            progressValues = listOf(0.0, 1000.0, 2000.0),
+            highwaySteps = listOf(0.0 to true)
+        )
+        val invalidCoordinateRoute = sampleRoute.copy(
+            pts = sampleRoute.pts.toMutableList().apply {
+                this[1] = Point.fromLngLat(Double.NaN, 35.0)
+            }
+        )
+        val outOfRangeRoute = sampleRoute.copy(
+            pts = sampleRoute.pts.toMutableList().apply {
+                this[1] = Point.fromLngLat(139.01, 95.0)
+            }
+        )
+
+        assertTrue(sampleHighwayRoutePoints(invalidCoordinateRoute, invalidCoordinateRoute.cum).isEmpty())
+        assertTrue(sampleHighwayRoutePoints(outOfRangeRoute, outOfRangeRoute.cum).isEmpty())
+    }
+
+    @Test
     fun smartIcClassifierAcceptsExplicitAliasesButNotOrdinaryWords() {
         assertTrue(isSmartHighwayIcName("三芳スマートIC"))
         assertTrue(isSmartHighwayIcName("三芳SIC"))
