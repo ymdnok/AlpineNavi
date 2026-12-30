@@ -429,9 +429,12 @@ fun resolveHighwayFacilitySelectionIndex(
     previouslySelected: HighwayFacility?,
     currentProgressMeters: Double?
 ): Int {
+    val progress = normalizeHighwayPanelProgress(currentProgressMeters)
     val preservedIndex = previouslySelected?.let { selected ->
         facilities.indexOfFirst { candidate ->
             candidate.isHighwayMapLabelFacility() &&
+                (progress == null ||
+                    candidate.routeProgressMeters?.let { it >= progress - 30.0 } == true) &&
                 ((candidate.sourceName == selected.sourceName &&
                     candidate.facilityId == selected.facilityId) ||
                     areSameHighwayFacilityForSelection(selected, candidate))
@@ -439,7 +442,7 @@ fun resolveHighwayFacilitySelectionIndex(
     }
     if (preservedIndex != null) return preservedIndex
 
-    val progress = normalizeHighwayPanelProgress(currentProgressMeters) ?: return -1
+    progress ?: return -1
     return facilities.withIndex()
         .filter { (_, facility) ->
             facility.isHighwayMapLabelFacility() &&
