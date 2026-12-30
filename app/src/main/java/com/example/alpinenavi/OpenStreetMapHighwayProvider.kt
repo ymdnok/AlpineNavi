@@ -536,7 +536,7 @@ class OpenStreetMapHighwayProvider(
  * directions. Classify SA vs PA only when the feature name says so; otherwise
  * keep the generic type instead of assuming every services polygon is an SA.
  */
-private fun isSmartHighwayIcName(name: String): Boolean {
+internal fun isSmartHighwayIcName(name: String): Boolean {
     val normalized = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFKC)
         .replace(Regex("[\\s　]+"), "")
     return normalized.contains("スマートIC") ||
