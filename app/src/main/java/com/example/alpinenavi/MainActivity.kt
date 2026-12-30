@@ -565,6 +565,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     var mv by remember { mutableStateOf<MapView?>(null) }
     var me by remember { mutableStateOf<Point?>(null) }
     var route by remember { mutableStateOf<Route?>(null) }
+    var routeRequestGeneration by remember { mutableLongStateOf(0L) }
     var stepIdx by remember { mutableIntStateOf(0) }
     var follow by remember { mutableStateOf(true) }
     val currentFollow by rememberUpdatedState(follow)
@@ -1251,17 +1252,22 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     fun startRoute(dest: Point, name: String) {
         val from = me ?: run { Toast.makeText(ctx, "現在地を取得中です", Toast.LENGTH_SHORT).show(); return }
         val vias = pendingVias
+        val requestId = ++routeRequestGeneration
+        routeOptionsLoading = false
         scope.launch {
-            val r = runCatching { fetchRoute(from, dest, name, token, null, vias) }.getOrNull()
-            if (r == null) { Toast.makeText(ctx, "ルートが見つかりません", Toast.LENGTH_SHORT).show(); return@launch }
-            route = r
+            val result = runCatching { fetchRoute(from, dest, name, token, null, vias) }.getOrNull()
+            if (requestId != routeRequestGeneration) return@launch
+            if (result == null) { Toast.makeText(ctx, "ルートが見つかりません", Toast.LENGTH_SHORT).show(); return@launch }
+            route = result
             resetRouteState()
             pendingVias = emptyList()
-            drawRoute(r)
-            announceRouteStart(r)
+            drawRoute(result)
+            announceRouteStart(result)
         }
     }
     fun chooseRoute(r: Route, demo: Boolean = false) {
+        ++routeRequestGeneration
+        routeOptionsLoading = false
         // デモ開始を先に確定し、残っているGPS更新が逸脱判定へ入らないようにする。
         demoMode = demo
         offSince = 0L
@@ -1287,6 +1293,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
         val from = me ?: run { floatingNotice = "現在地を取得中です"; return }
         // 候補決定の連続タップで複数の画面遷移・ルート取得が走らないようにする。
         if (routeOptionsLoading) return
+        val requestId = ++routeRequestGeneration
         routeOptionsLoading = true
         // 施設リストから目的地を確定した場合、検索画面が破棄されると
         // onResultsVisibility(false) が実行されないため、親側の表示状態を先に解除する。
@@ -1311,6 +1318,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                         prefs.edit().putString("route_debug_stage", "ルート取得例外: ${error.javaClass.simpleName}: ${error.message}").commit()
                     }
                     .getOrDefault(emptyList())
+                if (requestId != routeRequestGeneration) return@launch
                 prefs.edit().putString("route_debug_stage", "ルート取得完了・候補検証中").commit()
                 val opts = rawOptions.filter { candidate ->
                         candidate.pts.size >= 2 &&
@@ -1340,7 +1348,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 showRouteOptions = true
                 if (keepSearchUntilRouteOptions) showSearch = false
             } finally {
-                routeOptionsLoading = false
+                if (requestId == routeRequestGeneration) routeOptionsLoading = false
             }
         }
     }
@@ -1355,15 +1363,22 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
         }
         val remain = r.vias.drop(arrivedVia)
         if (remain.size >= 10) { Toast.makeText(ctx, "経由地は10件までです", Toast.LENGTH_SHORT).show(); return }
+        val requestId = ++routeRequestGeneration
+        routeOptionsLoading = false
         scope.launch {
-            val n = runCatching { fetchRoute(from, r.pts.last(), r.dest, token, null, remain + (vp to vname)) }.getOrNull()
-            if (n == null) { Toast.makeText(ctx, "ルートが見つかりません", Toast.LENGTH_SHORT).show(); return@launch }
-            route = n
+            val updatedRoute = runCatching {
+                fetchRoute(from, r.pts.last(), r.dest, token, null, remain + (vp to vname))
+            }.getOrNull()
+            if (requestId != routeRequestGeneration || route !== r) return@launch
+            if (updatedRoute == null) { Toast.makeText(ctx, "ルートが見つかりません", Toast.LENGTH_SHORT).show(); return@launch }
+            route = updatedRoute
             resetRouteState()
-            drawRoute(n)
+            drawRoute(updatedRoute)
         }
     }
     fun cancel() {
+        ++routeRequestGeneration
+        routeOptionsLoading = false
         route = null
         icRoutePreview = false
         selectedEntryIc = null
@@ -1569,7 +1584,10 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             if (!cur.highway && dd <= 310f && lmAsked.add(stepIdx)) {
                 val idxL = stepIdx
                 val loc = cur.loc
-                scope.launch { runCatching { nearbyLandmark(loc, token) }.getOrNull()?.let { landmarks[idxL] = it } }
+                scope.launch {
+                    val landmark = runCatching { nearbyLandmark(loc, token) }.getOrNull()
+                    if (route === r && landmark != null) landmarks[idxL] = landmark
+                }
             }
             val dir = dirWord(cur.modifier)
             val side = sideOnly(cur.modifier)
@@ -1713,10 +1731,18 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 val goal = r.pts.last()
                 val gname = r.dest
                 val remainVias = r.vias.drop(arrivedVia)
-                // 位置が更新されるたびにこの処理が中断されないよう、別のスコープで実行する
+                // 位置が更新されるたびにこの処理が中断されないよう、別のスコープで実行する。
+                // ただし取得中に目的地・ルートが変更されたら古い結果を破棄する。
+                val rerouteRequestId = ++routeRequestGeneration
                 scope.launch {
-                    val n = runCatching { fetchRoute(p, goal, gname, token, hd, remainVias) }.getOrNull()
-                    if (n != null) { route = n; resetRouteState(resetFollow = false); drawRoute(n) }
+                    val updatedRoute = runCatching {
+                        fetchRoute(p, goal, gname, token, hd, remainVias)
+                    }.getOrNull()
+                    if (rerouteRequestId == routeRequestGeneration && route === r && updatedRoute != null) {
+                        route = updatedRoute
+                        resetRouteState(resetFollow = false)
+                        drawRoute(updatedRoute)
+                    }
                 }
             }
         }
@@ -3330,6 +3356,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                         routePointAtProgress(activeRoute, facility.routeProgressMeters!!)?.first
                             ?.let { point -> point to facility.name }
                     }
+                    val requestId = ++routeRequestGeneration
                     routeOptionsLoading = true
                     showIcSettings = false
                     floatingNotice = "入口ICまで一般道のルートを検索しています"
@@ -3346,6 +3373,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                                     listOfNotNull(exitVia)
                                 )
                             }.onFailure { Log.e("RouteDebug", "IC route preview failed", it) }.getOrNull()
+                            if (requestId != routeRequestGeneration || route !== activeRoute) return@launch
                             if (combined == null) {
                                 floatingNotice = "入口IC経由のルートが見つかりません"
                                 showGuidanceSettings = true
@@ -3365,7 +3393,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                                 floatingNotice = "入口IC経由のルートを確認してください"
                             }
                         } finally {
-                            routeOptionsLoading = false
+                            if (requestId == routeRequestGeneration) routeOptionsLoading = false
                         }
                     }
                 }
