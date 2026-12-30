@@ -180,7 +180,7 @@ class OpenStreetMapHighwayProvider(
                             record(HighwayAmenity.GAS_STATION, FacilityPresence.PRESENT)
                         } else yesNoTag(HighwayAmenity.GAS_STATION, "fuel")
 
-                        if (amenityTag == "restaurant" || amenityTag == "fast_food") {
+                        if (amenityTag in setOf("restaurant", "fast_food", "cafe", "food_court")) {
                             record(HighwayAmenity.RESTAURANT, FacilityPresence.PRESENT)
                         } else yesNoTag(HighwayAmenity.RESTAURANT, "restaurant")
 
