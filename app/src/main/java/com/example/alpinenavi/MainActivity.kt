@@ -3276,6 +3276,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             onConfirm = {
                 val activeRoute = route
                 val entry = selectedEntryIc
+                val exitFacility = selectedExitIc
                 val entryPoint = entry?.let { facility ->
                     val lat = facility.latitude
                     val lon = facility.longitude
@@ -3287,10 +3288,10 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                     floatingNotice = "入口ICを選択してください"
                 } else if (entry.routeProgressMeters == null) {
                     floatingNotice = "選択した入口ICの進行方向を確認できません。ICを選び直してください"
-                } else if (selectedExitIc != null && (
-                    selectedExitIc.routeProgressMeters == null ||
-                    selectedExitIc.routeProgressMeters <= entry.routeProgressMeters + 100.0 ||
-                    routePointAtProgress(activeRoute, selectedExitIc.routeProgressMeters) == null
+                } else if (exitFacility != null && (
+                    exitFacility.routeProgressMeters == null ||
+                    exitFacility.routeProgressMeters <= entry.routeProgressMeters + 100.0 ||
+                    routePointAtProgress(activeRoute, exitFacility.routeProgressMeters) == null
                 )) {
                     floatingNotice = "出口ICは入口ICより先のICを選択してください"
                 } else if (routeOptionsLoading) {
@@ -3299,7 +3300,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                     // Use the matched along-route position rather than the source's
                     // representative IC coordinate, which may be hundreds of metres
                     // away from the actual carriageway/ramp.
-                    val exitVia = selectedExitIc?.let { facility ->
+                    val exitVia = exitFacility?.let { facility ->
                         routePointAtProgress(activeRoute, facility.routeProgressMeters!!)?.first
                             ?.let { point -> point to facility.name }
                     }

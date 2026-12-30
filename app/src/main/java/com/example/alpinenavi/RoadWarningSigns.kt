@@ -157,7 +157,7 @@ object RoadWarningSigns {
             if (previousForward == true) projection.bearing else norm(projection.bearing + 180.0)
         }
         val entered = previousTravelBearing != null &&
-            previousProjection.cross <= ROAD_MATCH &&
+            previousProjection?.cross?.let { it <= ROAD_MATCH } == true &&
             angle(previousTravelBearing, currentTravelBearing) >= ROAD_ENTRY_TURN_DEGREES
         val visible = mutableListOf<RoadWarningDisplay>()
         for (mark in s.marks) {
