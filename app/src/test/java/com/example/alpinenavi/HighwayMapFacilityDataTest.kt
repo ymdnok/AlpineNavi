@@ -243,6 +243,41 @@ class HighwayMapFacilityDataTest {
     }
 
     @Test
+    fun smartIcRouteMatchDoesNotPromoteOrdinaryIcStaticLabel() {
+        val staticOrdinaryIc = facility(
+            id = "N06:miyoshi-ordinary",
+            source = "MLIT N06",
+            name = "三芳IC",
+            progress = null,
+            direction = null,
+            type = HighwayFacilityType.IC
+        )
+        val routeSmartIc = facility(
+            id = "OSM:miyoshi-smart",
+            source = "OpenStreetMap",
+            name = "三芳スマートIC",
+            progress = 4200.0,
+            longitude = 139.0001,
+            latitude = 35.0001,
+            direction = null,
+            type = HighwayFacilityType.SMART_IC
+        )
+
+        val merged = mergeRouteMatchedMapHighwayFacilities(
+            staticFacilities = listOf(staticOrdinaryIc),
+            routeFacilities = listOf(routeSmartIc)
+        )
+
+        assertEquals(2, merged.size)
+        assertNull(merged.first { it.facilityId == "N06:miyoshi-ordinary" }.routeProgressMeters)
+        assertEquals(
+            4200.0,
+            merged.first { it.facilityId == "OSM:miyoshi-smart" }.routeProgressMeters!!,
+            0.0
+        )
+    }
+
+    @Test
     fun oppositeDirectionIcRecordsRemainSeparateOnMap() {
         val staticUp = facility(
             id = "N06:kawagoe-up",
