@@ -238,11 +238,11 @@ class HighwayFacilityRegistryTest {
         val sitePolygon = facility(
             id = "way/ebina",
             source = "OpenStreetMap",
-            name = "海老名SA",
+            name = "海老名サービスエリア",
             type = HighwayFacilityType.SA,
             progress = 5000.0,
             longitude = 139.05,
-            direction = "上り",
+            direction = null,
             amenities = listOf(
                 HighwayAmenityInfo(
                     amenity = HighwayAmenity.GAS_STATION,
@@ -290,9 +290,11 @@ class HighwayFacilityRegistryTest {
         ).findAlongRoute(route)
 
         assertEquals(2, result.facilities.size)
+        val mergedUp = result.facilities.first { it.direction == "上り" }
+        assertEquals("node/ebina", mergedUp.facilityId)
         assertEquals(
             setOf(HighwayAmenity.GAS_STATION, HighwayAmenity.RESTROOM),
-            result.facilities.first { it.direction == "上り" }.visibleAmenities().toSet()
+            mergedUp.visibleAmenities().toSet()
         )
         assertTrue(result.facilities.any { it.facilityId == "way/ebina-down" })
     }
