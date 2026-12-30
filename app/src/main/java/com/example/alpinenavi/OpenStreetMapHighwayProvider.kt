@@ -110,7 +110,10 @@ class OpenStreetMapHighwayProvider(
                     val highwayTag = tags.optString("highway")
                     val amenityTag = tags.optString("amenity")
                     val parkingTag = tags.optString("parking")
-                    val nameCandidates = sequenceOf("name:ja", "name", "official_name", "short_name", "alt_name", "ref")
+                    // ref=* is a road number, not a service-area name. Keep it
+                    // separate so an unnamed rest-area polygon with ref=E1 is not
+                    // misclassified as a named SA/PA label.
+                    val nameCandidates = sequenceOf("name:ja", "name", "official_name", "short_name", "alt_name")
                         .map { tags.optString(it).trim() }
                         .filter { it.isNotBlank() }
                         .distinct()
@@ -141,6 +144,8 @@ class OpenStreetMapHighwayProvider(
                         facilityType == HighwayFacilityType.REST_AREA && hasConflictingRestAreaNames ->
                             "休憩施設（SA/PA分類不明）"
                         taggedName != null -> taggedName
+                        facilityType.isHighwayJunctionType() ->
+                            tags.optString("ref").trim().ifBlank { return@mapNotNull null }
                         else -> when (facilityType) {
                             HighwayFacilityType.SA -> "SA（名称未登録）"
                             HighwayFacilityType.PA -> "PA（名称未登録）"
