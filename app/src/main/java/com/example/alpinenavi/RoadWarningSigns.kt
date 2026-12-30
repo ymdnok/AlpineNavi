@@ -359,9 +359,6 @@ object RoadWarningSigns {
     private fun signCodes(value: String?): List<String> =
         value.orEmpty().split(';').map { it.trim() }.filter { it.isNotEmpty() }
 
-    private fun isWarningSign(value: String?): Boolean =
-        signCodes(value).any { it == "JP:210" || it == "JP:211" }
-
     private fun isMerge(value: String?): Boolean =
         signCodes(value).any { it == "JP:210" }
 
