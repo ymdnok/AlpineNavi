@@ -212,8 +212,11 @@ class HighwayFacilityLabelTest {
         assertTrue(isOpenStreetMapFoodAmenity("fast_food"))
         assertTrue(isOpenStreetMapFoodAmenity("cafe"))
         assertTrue(isOpenStreetMapFoodAmenity("food_court"))
+        assertTrue(isOpenStreetMapFoodAmenity(null, "yes"))
+        assertTrue(isOpenStreetMapFoodAmenity("cafe", "no"))
         assertFalse(isOpenStreetMapFoodAmenity("fuel"))
         assertFalse(isOpenStreetMapFoodAmenity(null))
+        assertFalse(isOpenStreetMapFoodAmenity(null, "no"))
     }
 
     @Test
