@@ -139,6 +139,11 @@ fun isUsableOpenStreetMapFeature(
     return normalizedAccess !in setOf("no", "private") && !isDisused && !isAbandoned
 }
 
+/** OSM food outlets that should appear under the highway-panel restaurant icon. */
+fun isOpenStreetMapFoodAmenity(value: String?): Boolean =
+    value?.trim()?.lowercase(java.util.Locale.ROOT) in
+        setOf("restaurant", "fast_food", "cafe", "food_court")
+
 /** Remove the SA/PA suffix but keep the direction visible in the facility list. */
 fun displayHighwayFacilityName(name: String, direction: String? = null): String {
     val resolvedDirection = normalizeHighwayFacilityDirection(direction)
