@@ -168,6 +168,34 @@ class HighwayMapFacilityDataTest {
     }
 
     @Test
+    fun routeDirectionalJunctionPromotesNearIdenticalStaticRecordWithoutDirection() {
+        val staticFacility = facility(
+            id = "N06:kawagoe",
+            source = "MLIT N06",
+            name = "川越IC",
+            direction = null,
+            longitude = 139.0
+        )
+        val routeFacility = facility(
+            id = "OSM:kawagoe-up",
+            source = "OpenStreetMap",
+            name = "川越インターチェンジ（上り）",
+            direction = "上り",
+            progress = 4200.0,
+            longitude = 139.0001
+        )
+
+        val merged = mergeRouteMatchedMapHighwayFacilities(
+            staticFacilities = listOf(staticFacility),
+            routeFacilities = listOf(routeFacility)
+        )
+
+        assertEquals(1, merged.size)
+        assertEquals("N06:kawagoe", merged.single().facilityId)
+        assertEquals(4200.0, merged.single().routeProgressMeters!!, 0.0)
+    }
+
+    @Test
     fun unmatchedRouteFacilityIsAddedAlongsideStaticLabels() {
         val staticFacility = facility("static", "MLIT N06")
         val routeFacility = facility(
