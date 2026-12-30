@@ -14,11 +14,11 @@ import java.net.URLEncoder
  * the whole route wastes requests on urban approach roads and can consume the
  * lookup timeout before reaching the expressway section.
  */
-internal fun sampleHighwayRouteIndices(
+internal fun sampleHighwayRoutePoints(
     route: Route,
     cumulative: List<Double>,
     sampleSpacingMeters: Double = 5000.0
-): List<Int> {
+): List<Point> {
     if (route.pts.size < 2 || cumulative.size != route.pts.size ||
         !sampleSpacingMeters.isFinite() || sampleSpacingMeters <= 0.0 ||
         cumulative.any { !it.isFinite() } ||
@@ -28,27 +28,39 @@ internal fun sampleHighwayRouteIndices(
     val ranges = route.highwayProgressRanges()
     if (ranges.isEmpty()) return emptyList()
 
-    val samples = linkedSetOf<Int>()
+    fun pointAt(progress: Double): Point {
+        val exactIndex = cumulative.binarySearch(progress)
+        if (exactIndex >= 0) return route.pts[exactIndex]
+        val upperIndex = (-exactIndex - 1).coerceIn(1, route.pts.lastIndex)
+        val lowerIndex = upperIndex - 1
+        val start = cumulative[lowerIndex]
+        val span = cumulative[upperIndex] - start
+        val fraction = if (span > 0.0) {
+            ((progress - start) / span).coerceIn(0.0, 1.0)
+        } else 0.0
+        val a = route.pts[lowerIndex]
+        val b = route.pts[upperIndex]
+        return Point.fromLngLat(
+            a.longitude() + (b.longitude() - a.longitude()) * fraction,
+            a.latitude() + (b.latitude() - a.latitude()) * fraction
+        )
+    }
+
+    val sampleProgresses = sortedSetOf<Double>()
     for (range in ranges) {
         val startProgress = range.start.coerceIn(cumulative.first(), cumulative.last())
         val endProgress = range.endInclusive.coerceIn(cumulative.first(), cumulative.last())
         if (endProgress < startProgress) continue
 
-        val startIndex = cumulative.indexOfFirst { it >= startProgress }
-            .takeIf { it >= 0 } ?: cumulative.lastIndex
-        val endIndex = cumulative.indexOfLast { it <= endProgress }
-            .coerceAtLeast(startIndex)
-        samples += startIndex
-        var lastAdded = startIndex
-        for (index in (startIndex + 1)..endIndex) {
-            if (cumulative[index] - cumulative[lastAdded] >= sampleSpacingMeters) {
-                samples += index
-                lastAdded = index
-            }
+        sampleProgresses += startProgress
+        var nextProgress = startProgress + sampleSpacingMeters
+        while (nextProgress < endProgress) {
+            sampleProgresses += nextProgress
+            nextProgress += sampleSpacingMeters
         }
-        samples += endIndex
+        sampleProgresses += endProgress
     }
-    return samples.toList()
+    return sampleProgresses.map(::pointAt)
 }
 
 /**
@@ -78,12 +90,12 @@ class OpenStreetMapHighwayProvider(
                     add(0.0)
                     for (i in 1 until route.pts.size) add(last() + dm(route.pts[i - 1], route.pts[i]))
                 }
-                val sampleIndices = sampleHighwayRouteIndices(
+                val samplePoints = sampleHighwayRoutePoints(
                     route = route,
                     cumulative = cumulative,
                     sampleSpacingMeters = SAMPLE_SPACING_METERS
                 )
-                if (sampleIndices.isEmpty()) {
+                if (samplePoints.isEmpty()) {
                     return@withContext HighwayFacilityLookup(
                         status = FacilityLookupStatus.AVAILABLE,
                         message = "選択ルートに高速道路区間がありません"
@@ -91,15 +103,14 @@ class OpenStreetMapHighwayProvider(
                 }
 
                 val elements = LinkedHashMap<String, JSONObject>()
-                val batches = sampleIndices.chunked(MAX_SAMPLES_PER_REQUEST)
+                val batches = samplePoints.chunked(MAX_SAMPLES_PER_REQUEST)
                 val batchFailures = mutableListOf<String>()
                 var successfulBatchCount = 0
                 for (batch in batches) {
                     currentCoroutineContext().ensureActive()
                     val query = buildString {
                         append("[out:json][timeout:25];(")
-                        for (index in batch) {
-                            val point = route.pts[index]
+                        for (point in batch) {
                             val lat = point.latitude()
                             val lon = point.longitude()
                             append("nwr(around:$SEARCH_RADIUS_METERS,$lat,$lon)[highway=motorway_junction];")
