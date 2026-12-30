@@ -2042,33 +2042,14 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                             }
                         }
                     }
-                    // 地図ドラッグ中のCompose再描画を間引き、操作レスポンスを確保する。
-                    var lastMapOverlayUpdateMs = 0L
-                    // Facility labels use Mapbox screen coordinates. Keep them aligned
-                    // during pinch zoom, rotation and programmatic camera animations too,
-                    // not only while the user pans the map.
-                    m.mapboxMap.subscribeCameraChanged(CameraChangedCallback {
-                        val nowMs = System.currentTimeMillis()
-                        if (nowMs - lastMapOverlayUpdateMs >= 40L) {
-                            lastMapOverlayUpdateMs = nowMs
-                            camTick++
-                        }
-                    })
                     m.gestures.addOnMoveListener(object : OnMoveListener {
                         override fun onMoveBegin(d: MoveGestureDetector) {
                             follow = false
                             mapBrowseMode = true
                             mapBrowseMoving = true
                         }
-                        // 座標に設置したピンを地図のパン操作中も追従させる。
-                        override fun onMove(d: MoveGestureDetector): Boolean {
-                            val nowMs = System.currentTimeMillis()
-                            if (nowMs - lastMapOverlayUpdateMs >= 40L) {
-                                lastMapOverlayUpdateMs = nowMs
-                                camTick++
-                            }
-                            return false
-                        }
+                        // CameraChangedCallback updates projected overlays for every camera gesture.
+                        override fun onMove(d: MoveGestureDetector): Boolean = false
                         override fun onMoveEnd(d: MoveGestureDetector) {
                             scope.launch {
                                 var previous = m.mapboxMap.cameraState.center
@@ -2093,6 +2074,20 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                     })
                 }
             })
+            // Bind the listener to the Compose MapView lifetime so split-screen
+            // changes and Activity recreation cannot leave a stale map callback.
+            DisposableEffect(mv) {
+                val map = mv?.mapboxMap
+                var lastOverlayUpdateMs = 0L
+                val subscription = map?.subscribeCameraChanged(CameraChangedCallback {
+                    val nowMs = System.currentTimeMillis()
+                    if (nowMs - lastOverlayUpdateMs >= 40L) {
+                        lastOverlayUpdateMs = nowMs
+                        camTick++
+                    }
+                })
+                onDispose { subscription?.cancel() }
+            }
             // 目的地候補のピンは候補画面だけに表示し、ルート選択画面では全て消す。
             if ((!useKenwoodMapUi || showFacilityList ||
                     (showKenwoodNameSearch && (kenwoodNamePage == "map" || kenwoodNamePage == "pin_actions"))) &&
