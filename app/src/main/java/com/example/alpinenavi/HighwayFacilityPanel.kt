@@ -280,7 +280,7 @@ fun HighwayFacilityPanel(
                     modifier = Modifier.weight(0.22f),
                     verticalArrangement = Arrangement.spacedBy(rowSpacing)
                 ) {
-                    page.asReversed().forEach { facility ->
+                    page.asReversed().forEachIndexed { index, facility ->
                         HighwayFacilityMetrics(
                             facility,
                             currentProgressMeters,
@@ -288,7 +288,9 @@ fun HighwayFacilityPanel(
                             plannedSecondsPerMeter,
                             compactLayout = compactLayout
                         )
-                        Spacer(Modifier.height(connectorHeight))
+                        if (index < page.lastIndex) {
+                            Spacer(Modifier.height(connectorHeight))
+                        }
                     }
                 }
             }
