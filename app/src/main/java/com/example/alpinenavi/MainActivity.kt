@@ -1437,6 +1437,8 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                         )
                     ).findAlongRoute(selected)
                 }
+                // A superseded route lookup must never publish into the new route's state.
+                if (route !== selected) return@LaunchedEffect
                 highwayFacilityLookup = localLookup
 
                 // OSMの応答が遅くても、ローカル施設一覧を消したりパネル表示を待たせたりしない。
@@ -1445,6 +1447,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                         createHighwayFacilityProvider(ctx, localLookup).findAlongRoute(selected)
                     }
                 }
+                if (route !== selected) return@LaunchedEffect
                 if (completeLookup != null) {
                     // OSM enrichment can change the merged facility list and its ordering.
                     // Preserve the facility the user selected while the network lookup ran,
@@ -1490,15 +1493,18 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 // or let an old route's facility refresh continue as if it were current.
                 throw cancelled
             } catch (error: Exception) {
-                Log.e("HighwayOSM", "Facility lookup failed", error)
-                if (highwayFacilityLookup == null) {
-                    highwayFacilityLookup = HighwayFacilityLookup(
-                        status = FacilityLookupStatus.FAILED,
-                        message = error.message ?: "施設情報を取得できませんでした"
-                    )
+                if (route === selected) {
+                    Log.e("HighwayOSM", "Facility lookup failed", error)
+                    if (highwayFacilityLookup == null) {
+                        highwayFacilityLookup = HighwayFacilityLookup(
+                            status = FacilityLookupStatus.FAILED,
+                            message = error.message ?: "施設情報を取得できませんでした"
+                        )
+                    }
                 }
             } finally {
-                highwayFacilityLoading = false
+                // A cancelled older route must not clear the new route's loading state.
+                if (route === selected) highwayFacilityLoading = false
             }
         }
     }
