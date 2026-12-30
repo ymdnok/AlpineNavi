@@ -3278,6 +3278,12 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                     floatingNotice = "入口ICを選択してください"
                 } else if (entry.routeProgressMeters == null) {
                     floatingNotice = "選択した入口ICの進行方向を確認できません。ICを選び直してください"
+                } else if (selectedExitIc != null && (
+                    selectedExitIc.latitude == null || selectedExitIc.longitude == null ||
+                    selectedExitIc.routeProgressMeters == null ||
+                    selectedExitIc.routeProgressMeters <= entry.routeProgressMeters + 100.0
+                )) {
+                    floatingNotice = "出口ICは入口ICより先のICを選択してください"
                 } else if (routeOptionsLoading) {
                     // 二重取得を防止
                 } else {

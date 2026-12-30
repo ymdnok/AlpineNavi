@@ -67,7 +67,6 @@ object RoadWarningSigns {
     private const val RADIUS = 850
     private const val ROAD_MATCH = 38.0
     private const val SIGN_MATCH = 24.0
-    private const val ROAD_ENTRY_TURN_DEGREES = 35.0
 
     suspend fun load(lat: Double, lon: Double): RoadWarningSnapshot = withContext(Dispatchers.IO) {
         val query = """
@@ -138,20 +137,7 @@ object RoadWarningSigns {
         val best = candidates.firstOrNull() ?: return RoadWarningEvaluation(emptyList(), null)
         val selected = candidates.firstOrNull { it.first.id == previousRoadId && it.third.second <= best.third.second + 8.0 } ?: best
         val road = selected.first; val here = selected.second; val forward = selected.third.first
-        val currentTravelBearing = if (forward) here.bearing else norm(here.bearing + 180.0)
-        // OSM splits a continuous road into separate way IDs at some junctions.
-        // Treat a new way as an actual turn-in only when the previous way still
-        // projects near the vehicle and the travel direction changed substantially.
-        val previousRoad = previousRoadId?.takeIf { it != road.id }
-            ?.let { previousId -> s.roads.firstOrNull { it.id == previousId } }
-        val previousProjection = previousRoad?.project(lat, lon)
-        val previousForward = previousProjection?.let { angle(heading, it.bearing) <= 90.0 }
-        val previousTravelBearing = previousProjection?.let { projection ->
-            if (previousForward == true) projection.bearing else norm(projection.bearing + 180.0)
-        }
-        val entered = previousTravelBearing != null &&
-            previousProjection.cross <= ROAD_MATCH &&
-            angle(previousTravelBearing, currentTravelBearing) >= ROAD_ENTRY_TURN_DEGREES
+        val entered = previousRoadId != null && previousRoadId != road.id
         val visible = mutableListOf<RoadWarningDisplay>()
         for (mark in s.marks) {
             val approach = s.roads.firstOrNull { r ->
