@@ -334,7 +334,7 @@ class RoadWarningSignsTest {
             id = "node/far-stop",
             kind = RoadWarningKind.STOP,
             lat = 35.0,
-            lon = 139.002,
+            lon = 139.0014,
             node = 3L
         )
         val nearer = RoadWarningMark(
