@@ -28,7 +28,7 @@ fun HighwayFacilityType.isHighwayJunctionType(): Boolean =
  * generic inbound/outbound values are intentionally not guessed as 上り/下り.
  */
 fun normalizeHighwayFacilityDirection(value: String?): String? {
-    val normalized = value?.trim()?.replace(Regex("\\s+"), "") ?: return null
+    val normalized = value?.trim()?.replace(Regex("[\\s　]+"), "") ?: return null
     return when (normalized.lowercase(java.util.Locale.ROOT)) {
         "上り", "上り線", "上り方向", "up", "upward", "ascending" -> "上り"
         "下り", "下り線", "下り方向", "down", "downward", "descending" -> "下り"
