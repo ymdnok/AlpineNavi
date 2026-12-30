@@ -176,6 +176,20 @@ class HighwayFacilityIdentityTest {
     }
 
     @Test
+    fun ordinaryNameEndingInSicIsNotMisclassifiedAsSmartIcIdentity() {
+        val ordinary = facility(
+            id = "OSM:music",
+            source = "OpenStreetMap",
+            name = "MUSIC",
+            direction = "",
+            progress = 1000.0,
+            type = HighwayFacilityType.IC
+        )
+
+        assertEquals("music", normalizedHighwayJunctionNameForIdentity(ordinary))
+    }
+
+    @Test
     fun smartIcDoesNotMergeWithOrdinaryIcSharingBaseNameAndLocation() {
         val smart = facility(
             id = "N06:miyoshi-smart",

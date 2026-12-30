@@ -286,10 +286,11 @@ internal fun normalizedHighwayJunctionNameForIdentity(facility: HighwayFacility)
     // OSM may label a smart interchange as generic IC, so the explicit name
     // suffix must be enough to retain the smart identity across provider types.
     val isSmartIc = facility.type == HighwayFacilityType.SMART_IC ||
-        Regex("(?i)(?:S\\s*I\\s*C|SMART\\s*I\\s*C|スマート(?:IC|インターチェンジ)?)$")
-            .containsMatchIn(normalizedName)
+        Regex("(?i)(?<![A-Z])(?:S\\s*I\\s*C|SMART\\s*I\\s*C)(?![A-Z])$")
+            .containsMatchIn(normalizedName) ||
+        Regex("スマート(?:IC|インターチェンジ)?$").containsMatchIn(normalizedName)
     val name = normalizedName
-        .replace(Regex("(?i)\\s*(?:S\\s*I\\s*C|SMART\\s*I\\s*C|I\\s*C|J\\s*C\\s*T)$"), "")
+        .replace(Regex("(?i)(?<![A-Z])\\s*(?:S\\s*I\\s*C|SMART\\s*I\\s*C|I\\s*C|J\\s*C\\s*T)(?![A-Z])$"), "")
         .replace(Regex("(?:スマートインターチェンジ|インターチェンジ|ジャンクション|スマート)$"), "")
         .replace(Regex("[\\s　・（）()【】\\[\\]]+"), "")
         .lowercase(java.util.Locale.ROOT)
