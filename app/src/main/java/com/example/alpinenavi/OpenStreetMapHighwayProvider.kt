@@ -221,14 +221,15 @@ class OpenStreetMapHighwayProvider(
 
                         val amenityTag = tags.optString("amenity")
                         val shopTag = tags.optString("shop")
-                        if (amenityTag == "fuel") {
-                            record(HighwayAmenity.GAS_STATION, FacilityPresence.PRESENT)
-                        } else yesNoTag(HighwayAmenity.GAS_STATION, "fuel")
+                        val directAmenity = openStreetMapAmenityFromTag(amenityTag)
+                        directAmenity?.let { record(it, FacilityPresence.PRESENT) }
 
-                        if (isOpenStreetMapFoodAmenity(amenityTag)) {
-                            record(HighwayAmenity.RESTAURANT, FacilityPresence.PRESENT)
-                        } else yesNoTag(HighwayAmenity.RESTAURANT, "restaurant")
-
+                        if (directAmenity != HighwayAmenity.GAS_STATION) {
+                            yesNoTag(HighwayAmenity.GAS_STATION, "fuel")
+                        }
+                        if (directAmenity != HighwayAmenity.RESTAURANT) {
+                            yesNoTag(HighwayAmenity.RESTAURANT, "restaurant")
+                        }
                         when {
                             shopTag == "convenience" ->
                                 record(HighwayAmenity.CONVENIENCE_STORE, FacilityPresence.PRESENT)
@@ -238,15 +239,21 @@ class OpenStreetMapHighwayProvider(
                                 record(HighwayAmenity.SHOP, FacilityPresence.ABSENT)
                         }
                         yesNoTag(HighwayAmenity.PARK_AND_REST, "picnic_table")
-                        yesNoTag(HighwayAmenity.RESTROOM, "toilets")
-                        yesNoTag(HighwayAmenity.SHOWER, "shower")
-                        yesNoTag(HighwayAmenity.DRINKING_WATER, "drinking_water")
-                        if (amenityTag == "atm") {
-                            record(HighwayAmenity.ATM, FacilityPresence.PRESENT)
-                        } else yesNoTag(HighwayAmenity.ATM, "atm")
-                        if (amenityTag == "vending_machine") {
-                            record(HighwayAmenity.VENDING_MACHINE, FacilityPresence.PRESENT)
-                        } else yesNoTag(HighwayAmenity.VENDING_MACHINE, "vending_machine")
+                        if (directAmenity != HighwayAmenity.RESTROOM) {
+                            yesNoTag(HighwayAmenity.RESTROOM, "toilets")
+                        }
+                        if (directAmenity != HighwayAmenity.SHOWER) {
+                            yesNoTag(HighwayAmenity.SHOWER, "shower")
+                        }
+                        if (directAmenity != HighwayAmenity.DRINKING_WATER) {
+                            yesNoTag(HighwayAmenity.DRINKING_WATER, "drinking_water")
+                        }
+                        if (directAmenity != HighwayAmenity.ATM) {
+                            yesNoTag(HighwayAmenity.ATM, "atm")
+                        }
+                        if (directAmenity != HighwayAmenity.VENDING_MACHINE) {
+                            yesNoTag(HighwayAmenity.VENDING_MACHINE, "vending_machine")
+                        }
 
                         // Explicit yes/no tags are authoritative; untagged items stay UNKNOWN.
                         HighwayAmenity.entries
