@@ -252,6 +252,34 @@ class HighwayFacilityIdentityTest {
     }
 
     @Test
+    fun staticJunctionWithUnknownDirectionMatchesOnlyNearIdenticalDirectionalRecord() {
+        val staticMlit = facility(
+            id = "N06:kawagoe-static-unknown",
+            source = "MLIT N06",
+            name = "川越IC",
+            direction = "",
+            progress = 0.0,
+            type = HighwayFacilityType.IC
+        ).copy(routeProgressMeters = null)
+        val closeUp = facility(
+            id = "OSM:kawagoe-up",
+            source = "OpenStreetMap",
+            name = "川越インターチェンジ（上り）",
+            direction = "上り",
+            progress = 4200.0,
+            longitude = 139.0001,
+            type = HighwayFacilityType.IC
+        )
+        val offsetUp = closeUp.copy(
+            facilityId = "OSM:kawagoe-up-offset",
+            longitude = 139.0005
+        )
+
+        assertTrue(areSameHighwayJunctionLocations(staticMlit, closeUp))
+        assertFalse(areSameHighwayJunctionLocations(staticMlit, offsetUp))
+    }
+
+    @Test
     fun smartIcAbbreviationMatchesAcrossSources() {
         val mlit = facility(
             id = "N06:smart-sic",
