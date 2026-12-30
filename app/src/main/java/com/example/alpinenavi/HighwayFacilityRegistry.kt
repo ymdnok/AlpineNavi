@@ -10,6 +10,74 @@ package com.example.alpinenavi
  * NEXCO / expressway-company feeds are intentionally not enabled until a public
  * API or explicit bulk-use / redistribution permission is confirmed.
  */
+/**
+ * Collapse duplicate OSM objects for one physical SA/PA (for example a service
+ * site polygon plus a separately mapped node). Keep opposite carriageways and
+ * route-separated facilities independent; merge only confirmed amenity records.
+ */
+internal fun deduplicateSameSourceHighwayRestAreas(
+    facilities: List<HighwayFacility>,
+    maxRouteProgressDeltaMeters: Double = 120.0
+): List<HighwayFacility> {
+    if (!maxRouteProgressDeltaMeters.isFinite() || maxRouteProgressDeltaMeters < 0.0) {
+        return facilities
+    }
+    val result = ArrayList<HighwayFacility>(facilities.size)
+    for (facility in facilities) {
+        if (facility.sourceName != "OpenStreetMap" ||
+            facility.type !in setOf(
+                HighwayFacilityType.SA,
+                HighwayFacilityType.PA,
+                HighwayFacilityType.REST_AREA
+            )
+        ) {
+            result += facility
+            continue
+        }
+        val progress = facility.routeProgressMeters ?: run {
+            result += facility
+            continue
+        }
+        val duplicateIndex = result.indexOfFirst { existing ->
+            existing.sourceName == "OpenStreetMap" &&
+                existing.type in setOf(
+                    HighwayFacilityType.SA,
+                    HighwayFacilityType.PA,
+                    HighwayFacilityType.REST_AREA
+                ) &&
+                existing.routeProgressMeters?.let {
+                    kotlin.math.abs(it - progress) <= maxRouteProgressDeltaMeters
+                } == true &&
+                areSameHighwayRestAreas(existing, facility, maxCoordinateDelta = 0.001)
+        }
+        if (duplicateIndex < 0) {
+            result += facility
+            continue
+        }
+
+        val existing = result[duplicateIndex]
+        val preferred = when {
+            facility.amenities.size > existing.amenities.size -> facility
+            facility.name.length > existing.name.length && facility.amenities.size >= existing.amenities.size -> facility
+            else -> existing
+        }
+        val amenities = (existing.amenities + facility.amenities)
+            .groupBy { it.amenity }
+            .map { (_, records) ->
+                records.firstOrNull { it.presence == FacilityPresence.PRESENT }
+                    ?: records.firstOrNull { it.presence == FacilityPresence.ABSENT }
+                    ?: records.first()
+            }
+        result[duplicateIndex] = preferred.copy(
+            amenities = amenities,
+            roadName = preferred.roadName?.takeIf { it.isNotBlank() }
+                ?: existing.roadName?.takeIf { it.isNotBlank() }
+                ?: facility.roadName?.takeIf { it.isNotBlank() }
+        )
+    }
+    return result
+}
+
 class HighwayFacilityRegistry(
     private val providers: List<HighwayFacilityProvider>
 ) : HighwayFacilityProvider {
