@@ -195,7 +195,25 @@ fun dm(a: Point, b: Point): Double {
     return r[0].toDouble()
 }
 
-private suspend fun get(u: String) = withContext(Dispatchers.IO) { URL(u).readText() }
+private suspend fun get(u: String): String = withContext(Dispatchers.IO) {
+    val connection = (URL(u).openConnection() as HttpURLConnection).apply {
+        requestMethod = "GET"
+        connectTimeout = 12_000
+        readTimeout = 12_000
+        setRequestProperty("User-Agent", "AlpineNavi/0.1 (Mapbox reverse geocoding)")
+    }
+    try {
+        val code = connection.responseCode
+        val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+        val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+        if (code !in 200..299) {
+            throw IllegalStateException("Mapbox geocoding HTTP $code: ${body.take(240)}")
+        }
+        body
+    } finally {
+        connection.disconnect()
+    }
+}
 
 private suspend fun getRouteResponse(u: String) = withContext(Dispatchers.IO) {
     val connection = (URL(u).openConnection() as HttpURLConnection).apply {
@@ -312,8 +330,15 @@ private suspend fun searchNearbyOsmParking(near: Point): List<DestinationCandida
             for (i in 0 until elements.length()) {
                 val element = elements.optJSONObject(i) ?: continue
                 val tags = element.optJSONObject("tags") ?: continue
-                val access = tags.optString("access").lowercase()
-                if (access == "private" || access == "no") continue
+                if (!isUsableOpenStreetMapFeature(
+                        access = tags.optString("access"),
+                        disused = tags.optString("disused"),
+                        abandoned = tags.optString("abandoned"),
+                        vehicle = tags.optString("vehicle"),
+                        motorVehicle = tags.optString("motor_vehicle"),
+                        motorcar = tags.optString("motorcar")
+                    )
+                ) continue
                 val center = element.optJSONObject("center")
                 val elementLat = element.optDouble("lat", Double.NaN).takeIf { it.isFinite() }
                     ?: center?.optDouble("lat", Double.NaN)?.takeIf { it.isFinite() }
@@ -383,8 +408,15 @@ suspend fun searchOsmParkingNearFacilities(facilities: List<DestinationCandidate
             for (i in 0 until elements.length()) {
                 val element = elements.optJSONObject(i) ?: continue
                 val tags = element.optJSONObject("tags") ?: continue
-                val access = tags.optString("access").lowercase()
-                if (access == "private" || access == "no") continue
+                if (!isUsableOpenStreetMapFeature(
+                        access = tags.optString("access"),
+                        disused = tags.optString("disused"),
+                        abandoned = tags.optString("abandoned"),
+                        vehicle = tags.optString("vehicle"),
+                        motorVehicle = tags.optString("motor_vehicle"),
+                        motorcar = tags.optString("motorcar")
+                    )
+                ) continue
                 val center = element.optJSONObject("center")
                 val lat = element.optDouble("lat", Double.NaN).takeIf { it.isFinite() }
                     ?: center?.optDouble("lat", Double.NaN)?.takeIf { it.isFinite() }
