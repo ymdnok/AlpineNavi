@@ -554,6 +554,9 @@ class RoadWarningSignsTest {
             listOf("node/stop/STOP", "node/42/MERGE_LEFT", "node/43/MERGE"),
             result.map { it.id }
         )
+        assertEquals("STOP:node/stop", result[0].eventKey)
+        assertEquals("MERGE:node/42", result[1].eventKey)
+        assertEquals("MERGE:node/43", result[2].eventKey)
     }
 
     @Test
