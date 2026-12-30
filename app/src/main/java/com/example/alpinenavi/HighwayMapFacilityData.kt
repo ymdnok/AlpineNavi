@@ -118,6 +118,29 @@ fun mergeRouteMatchedMapHighwayFacilities(
     staticFacilities: List<HighwayFacility>,
     routeFacilities: List<HighwayFacility>
 ): List<HighwayFacility> {
+    fun identityKey(facility: HighwayFacility): Pair<String, String>? =
+        when (facility.type) {
+            HighwayFacilityType.IC,
+            HighwayFacilityType.SMART_IC -> {
+                val name = normalizedHighwayJunctionNameForIdentity(facility)
+                name.takeIf { it.isNotBlank() }?.let { "IC" to it }
+            }
+            HighwayFacilityType.JCT -> {
+                val name = normalizedHighwayJunctionNameForIdentity(facility)
+                name.takeIf { it.isNotBlank() }?.let { "JCT" to it }
+            }
+            HighwayFacilityType.SA,
+            HighwayFacilityType.PA,
+            HighwayFacilityType.REST_AREA -> {
+                val resolvedType = when (facility.type) {
+                    HighwayFacilityType.SA, HighwayFacilityType.PA -> facility.type
+                    else -> highwayRestAreaTypeFromName(facility.name)
+                } ?: return null
+                val name = normalizeHighwayRestAreaNameForMatch(facility.name)
+                name.takeIf { it.isNotBlank() }?.let { resolvedType.name to it }
+            }
+        }
+
     fun matches(staticFacility: HighwayFacility, routeFacility: HighwayFacility): Boolean =
         if (routeFacility.type in setOf(
                 HighwayFacilityType.IC,
@@ -130,6 +153,13 @@ fun mergeRouteMatchedMapHighwayFacilities(
             areSameHighwayRestAreas(staticFacility, routeFacility)
         }
 
+    // Index the nationwide dataset by normalized type/name first. The expensive
+    // direction/coordinate checks then run only against same-name candidates,
+    // instead of scanning every national IC/JCT/SA/PA record for every route item.
+    val staticByIdentity = staticFacilities.mapNotNull { facility ->
+        identityKey(facility)?.let { key -> key to facility }
+    }.groupBy({ it.first }, { it.second })
+
     // One route-resolved point may be close to two static records on opposite
     // carriageways. Assign it only to the nearest static record so its route
     // progress cannot promote multiple labels as if both were on the route.
@@ -137,7 +167,8 @@ fun mergeRouteMatchedMapHighwayFacilities(
     for (routeFacility in routeFacilities) {
         val progress = routeFacility.routeProgressMeters
             ?.takeIf { it.isFinite() && it >= 0.0 } ?: continue
-        val nearestStatic = staticFacilities.asSequence()
+        val identity = identityKey(routeFacility) ?: continue
+        val nearestStatic = staticByIdentity[identity].orEmpty().asSequence()
             .filter { matches(it, routeFacility) }
             .mapNotNull { staticFacility ->
                 val staticLat = staticFacility.latitude ?: return@mapNotNull null
@@ -164,7 +195,8 @@ fun mergeRouteMatchedMapHighwayFacilities(
     }
 
     val additionalRouteFacilities = routeFacilities.filter { routeFacility ->
-        staticFacilities.none { staticFacility -> matches(staticFacility, routeFacility) }
+        val identity = identityKey(routeFacility)
+        identity == null || staticByIdentity[identity].orEmpty().none { matches(it, routeFacility) }
     }
     return (mergedStatic + additionalRouteFacilities).distinctBy {
         it.sourceName to it.facilityId
