@@ -1,6 +1,8 @@
 package com.example.alpinenavi
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -51,6 +53,7 @@ class OpenStreetMapHighwayProvider(
                 val batchFailures = mutableListOf<String>()
                 var successfulBatchCount = 0
                 for (batch in batches) {
+                    currentCoroutineContext().ensureActive()
                     val query = buildString {
                         append("[out:json][timeout:25];(")
                         for (index in batch) {
@@ -72,7 +75,10 @@ class OpenStreetMapHighwayProvider(
                         append(");out center tags;")
                     }
                     val response = try {
-                        postQuery(query).also { successfulBatchCount++ }
+                        postQuery(query).also {
+                            currentCoroutineContext().ensureActive()
+                            successfulBatchCount++
+                        }
                     } catch (cancelled: kotlinx.coroutines.CancellationException) {
                         throw cancelled
                     } catch (error: Exception) {
@@ -288,7 +294,7 @@ class OpenStreetMapHighwayProvider(
      * and attach a POI only when one facility is clearly its nearest candidate.
      * This adds confirmed PRESENT data only; it never infers ABSENT.
      */
-    private fun attachNearbyAmenities(
+    private suspend fun attachNearbyAmenities(
         facilities: List<HighwayFacility>
     ): List<HighwayFacility> {
         if (facilities.isEmpty()) return facilities
@@ -311,6 +317,7 @@ class OpenStreetMapHighwayProvider(
 
         val pois = LinkedHashMap<String, PoiAmenity>()
         for (batch in serviceAreaIndices.chunked(12)) {
+            currentCoroutineContext().ensureActive()
             val query = buildString {
                 append("[out:json][timeout:25];(")
                 for (index in batch) {
@@ -326,6 +333,7 @@ class OpenStreetMapHighwayProvider(
                 append(");out center tags;")
             }
             val array = postQuery(query).optJSONArray("elements") ?: continue
+            currentCoroutineContext().ensureActive()
             for (i in 0 until array.length()) {
                 val element = array.optJSONObject(i) ?: continue
                 val id = "${element.optString("type")}/${element.optLong("id", -1L)}"
@@ -443,6 +451,8 @@ class OpenStreetMapHighwayProvider(
                     throw IllegalStateException("Overpass HTTP $code: ${body.take(300)}")
                 }
                 return JSONObject(body)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 lastError = error
             } finally {
