@@ -261,6 +261,13 @@ class HighwayFacilityRegistryTest {
     }
 
     @Test
+    fun unnamedMapboxRestStopKeepsAReadableFallbackName() {
+        assertEquals("名称未登録", normalizeMapboxRestStopName(null))
+        assertEquals("名称未登録", normalizeMapboxRestStopName("   "))
+        assertEquals("狭山SA", normalizeMapboxRestStopName("  狭山SA  "))
+    }
+
+    @Test
     fun mapboxRestStopsOutsideMotorwaySectionsAreExcluded() = runBlocking {
         val start = Point.fromLngLat(139.0, 35.0)
         val end = Point.fromLngLat(139.1, 35.0)
