@@ -105,6 +105,28 @@ fun resolveHighwayRestAreaTypeFromNames(names: Iterable<String>): HighwayFacilit
         ?: HighwayFacilityType.REST_AREA
 }
 
+/** Resolve a display name without mistaking an OSM road ref for a rest-area name. */
+fun resolveOpenStreetMapHighwayFacilityName(
+    type: HighwayFacilityType,
+    nameCandidates: Iterable<String>,
+    roadReference: String?
+): String? {
+    val candidates = nameCandidates.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+    if (type == HighwayFacilityType.REST_AREA &&
+        hasConflictingHighwayRestAreaNames(candidates)
+    ) return "休憩施設（SA/PA分類不明）"
+    candidates.firstOrNull()?.let { return it }
+    if (type.isHighwayJunctionType()) {
+        return roadReference?.trim()?.takeIf { it.isNotBlank() }
+    }
+    return when (type) {
+        HighwayFacilityType.SA -> "SA（名称未登録）"
+        HighwayFacilityType.PA -> "PA（名称未登録）"
+        HighwayFacilityType.REST_AREA -> "休憩施設（名称未登録）"
+        else -> null
+    }
+}
+
 /** Remove the SA/PA suffix but keep the direction visible in the facility list. */
 fun displayHighwayFacilityName(name: String, direction: String? = null): String {
     val resolvedDirection = normalizeHighwayFacilityDirection(direction)
