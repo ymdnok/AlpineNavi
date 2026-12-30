@@ -391,6 +391,35 @@ fun HighwayFacility.isHighwayMapLabelFacility(): Boolean =
             )
     }
 
+/**
+ * Resolve the selected panel/map facility after an asynchronous provider refresh.
+ * Preserve the selected physical facility across source-ID changes; otherwise
+ * select the nearest displayable facility still ahead. Return -1 when none remain.
+ */
+fun resolveHighwayFacilitySelectionIndex(
+    facilities: List<HighwayFacility>,
+    previouslySelected: HighwayFacility?,
+    currentProgressMeters: Double?
+): Int {
+    val preservedIndex = previouslySelected?.let { selected ->
+        facilities.indexOfFirst { candidate ->
+            (candidate.sourceName == selected.sourceName &&
+                candidate.facilityId == selected.facilityId) ||
+                areSameHighwayFacilityForSelection(selected, candidate)
+        }.takeIf { it >= 0 }
+    }
+    if (preservedIndex != null) return preservedIndex
+
+    val progress = normalizeHighwayPanelProgress(currentProgressMeters) ?: return -1
+    return facilities.withIndex()
+        .filter { (_, facility) ->
+            facility.isHighwayMapLabelFacility() &&
+                facility.routeProgressMeters?.let { it >= progress - 30.0 } == true
+        }
+        .minByOrNull { it.value.routeProgressMeters ?: Double.MAX_VALUE }
+        ?.index ?: -1
+}
+
 enum class FacilityLookupStatus {
     /** A source returned data; the list may legitimately be empty. */
     AVAILABLE,
