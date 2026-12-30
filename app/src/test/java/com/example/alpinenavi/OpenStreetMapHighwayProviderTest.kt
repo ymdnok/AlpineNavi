@@ -43,10 +43,11 @@ class OpenStreetMapHighwayProviderTest {
             )
         )
 
-        assertEquals(
-            listOf(139.01, 139.03, 139.05),
-            sampleHighwayRoutePoints(route, route.cum, sampleSpacingMeters = 2000.0).map { it.longitude() }
-        )
+        val samples = sampleHighwayRoutePoints(route, route.cum, sampleSpacingMeters = 2000.0)
+        assertEquals(3, samples.size)
+        assertEquals(139.01, samples[0].longitude(), 0.0000001)
+        assertEquals(139.03, samples[1].longitude(), 0.0000001)
+        assertEquals(139.05, samples[2].longitude(), 0.0000001)
     }
 
     @Test
@@ -62,10 +63,12 @@ class OpenStreetMapHighwayProviderTest {
             )
         )
 
-        assertEquals(
-            listOf(139.01, 139.03, 139.05, 139.08),
-            sampleHighwayRoutePoints(route, route.cum, sampleSpacingMeters = 3000.0).map { it.longitude() }
-        )
+        val samples = sampleHighwayRoutePoints(route, route.cum, sampleSpacingMeters = 3000.0)
+        assertEquals(4, samples.size)
+        assertEquals(139.01, samples[0].longitude(), 0.0000001)
+        assertEquals(139.03, samples[1].longitude(), 0.0000001)
+        assertEquals(139.05, samples[2].longitude(), 0.0000001)
+        assertEquals(139.08, samples[3].longitude(), 0.0000001)
     }
 
     @Test
@@ -75,7 +78,11 @@ class OpenStreetMapHighwayProviderTest {
             highwaySteps = listOf(0.0 to true)
         )
 
-        assertEquals(listOf(139.0, 139.05, 139.1), sampleHighwayRoutePoints(route, route.cum).map { it.longitude() })
+        val samples = sampleHighwayRoutePoints(route, route.cum)
+        assertEquals(3, samples.size)
+        assertEquals(139.0, samples[0].longitude(), 0.0000001)
+        assertEquals(139.05, samples[1].longitude(), 0.0000001)
+        assertEquals(139.1, samples[2].longitude(), 0.0000001)
     }
 
     @Test
@@ -91,7 +98,9 @@ class OpenStreetMapHighwayProviderTest {
 
         val samples = sampleHighwayRoutePoints(route, route.cum)
 
-        assertEquals(listOf(139.01, 139.02), samples.map { it.longitude() })
+        assertEquals(2, samples.size)
+        assertEquals(139.01, samples[0].longitude(), 0.0000001)
+        assertEquals(139.02, samples[1].longitude(), 0.0000001)
     }
 
     @Test
