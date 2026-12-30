@@ -10,7 +10,13 @@ import java.net.URLEncoder
 import kotlin.math.*
 
 enum class RoadWarningKind { MERGE, MERGE_LEFT, MERGE_RIGHT, LANE_REDUCTION, LEVEL_CROSSING, STOP }
-data class RoadWarningDisplay(val id: String, val kind: RoadWarningKind, val distanceMeters: Double)
+data class RoadWarningDisplay(
+    val id: String,
+    val kind: RoadWarningKind,
+    val distanceMeters: Double,
+    /** Stable physical-event key for speech cooldown across node/way source changes. */
+    val eventKey: String = id
+)
 data class RoadWarningEvaluation(val visible: List<RoadWarningDisplay>, val currentRoadId: String?)
 data class RoadWarningSnapshot(val marks: List<RoadWarningMark>, val roads: List<RoadWarningWay>) {
     companion object { val EMPTY = RoadWarningSnapshot(emptyList(), emptyList()) }
@@ -29,15 +35,16 @@ fun prioritizeRoadWarningDisplays(
     return warnings
         .filter { it.distanceMeters.isFinite() && it.distanceMeters >= 0.0 }
         .sortedBy { it.distanceMeters }
-        .distinctBy { warning ->
+        .map { warning ->
             val family = when (warning.kind) {
                 RoadWarningKind.MERGE,
                 RoadWarningKind.MERGE_LEFT,
                 RoadWarningKind.MERGE_RIGHT -> "MERGE"
                 else -> warning.kind.name
             }
-            "$family:${roadWarningEventIdentity(warning.id)}"
+            warning.copy(eventKey = "$family:${roadWarningEventIdentity(warning.id)}")
         }
+        .distinctBy { it.eventKey }
         .take(maximumVisible)
 }
 
