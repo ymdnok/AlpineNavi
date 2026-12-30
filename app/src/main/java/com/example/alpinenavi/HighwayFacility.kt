@@ -173,19 +173,21 @@ fun areSameHighwayFacilityForSelection(
  * be missing from OSM, so SMART_IC and IC are compatible only after the name,
  * direction, coordinates and selected-route progress all agree.
  */
-fun areSameHighwayJunctions(
+/**
+ * Location-only identity for static map labels and route-matched provider records.
+ * Static nationwide records have no route progress, so the strict route matcher
+ * below adds an along-route distance requirement.
+ */
+fun areSameHighwayJunctionLocations(
     first: HighwayFacility,
     second: HighwayFacility,
-    maxCoordinateDelta: Double = 0.001,
-    maxRouteProgressDeltaMeters: Double = 150.0
+    maxCoordinateDelta: Double = 0.001
 ): Boolean {
     val firstIsIc = first.type == HighwayFacilityType.IC || first.type == HighwayFacilityType.SMART_IC
     val secondIsIc = second.type == HighwayFacilityType.IC || second.type == HighwayFacilityType.SMART_IC
     val compatibleTypes = (firstIsIc && secondIsIc) ||
         (first.type == HighwayFacilityType.JCT && second.type == HighwayFacilityType.JCT)
-    if (!compatibleTypes || !maxCoordinateDelta.isFinite() || maxCoordinateDelta < 0.0 ||
-        !maxRouteProgressDeltaMeters.isFinite() || maxRouteProgressDeltaMeters < 0.0
-    ) return false
+    if (!compatibleTypes || !maxCoordinateDelta.isFinite() || maxCoordinateDelta < 0.0) return false
 
     val firstLat = first.latitude ?: return false
     val firstLon = first.longitude ?: return false
@@ -193,12 +195,6 @@ fun areSameHighwayJunctions(
     val secondLon = second.longitude ?: return false
     if (kotlin.math.abs(firstLat - secondLat) > maxCoordinateDelta ||
         kotlin.math.abs(firstLon - secondLon) > maxCoordinateDelta
-    ) return false
-
-    val firstProgress = first.routeProgressMeters ?: return false
-    val secondProgress = second.routeProgressMeters ?: return false
-    if (!firstProgress.isFinite() || !secondProgress.isFinite() ||
-        kotlin.math.abs(firstProgress - secondProgress) > maxRouteProgressDeltaMeters
     ) return false
 
     val firstDirection = normalizeHighwayFacilityDirection(first.direction)
@@ -216,8 +212,6 @@ fun areSameHighwayJunctions(
             .replace(Regex("(?:スマートインターチェンジ|インターチェンジ|ジャンクション)$"), "")
             .replace(Regex("[\\s　・（）()【】\\[\\]]+"), "")
             .lowercase(java.util.Locale.ROOT)
-        // Some OSM records classify a smart IC as a regular IC but retain
-        // "スマート" in the base name; remove it only for IC-family comparison.
         if (facility.type == HighwayFacilityType.SMART_IC ||
             facility.name.contains("スマート") || facility.name.contains("SMART", ignoreCase = true)
         ) {
@@ -228,6 +222,21 @@ fun areSameHighwayJunctions(
 
     val firstName = normalizedName(first)
     return firstName.isNotBlank() && firstName == normalizedName(second)
+}
+
+fun areSameHighwayJunctions(
+    first: HighwayFacility,
+    second: HighwayFacility,
+    maxCoordinateDelta: Double = 0.001,
+    maxRouteProgressDeltaMeters: Double = 150.0
+): Boolean {
+    if (!maxRouteProgressDeltaMeters.isFinite() || maxRouteProgressDeltaMeters < 0.0 ||
+        !areSameHighwayJunctionLocations(first, second, maxCoordinateDelta)
+    ) return false
+    val firstProgress = first.routeProgressMeters ?: return false
+    val secondProgress = second.routeProgressMeters ?: return false
+    return firstProgress.isFinite() && secondProgress.isFinite() &&
+        kotlin.math.abs(firstProgress - secondProgress) <= maxRouteProgressDeltaMeters
 }
 
 fun normalizeHighwayRestAreaNameForMatch(value: String): String {

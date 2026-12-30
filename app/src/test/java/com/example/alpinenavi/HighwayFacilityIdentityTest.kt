@@ -228,4 +228,27 @@ class HighwayFacilityIdentityTest {
         assertTrue(areSameHighwayJunctions(mlit, osm))
     }
 
+    @Test
+    fun staticJunctionLabelMatchesRouteRecordWithoutProgressOnStaticRecord() {
+        val staticMlit = facility(
+            id = "N06:kawagoe-static",
+            source = "MLIT N06",
+            name = "川越IC",
+            direction = "",
+            progress = 0.0,
+            type = HighwayFacilityType.IC
+        ).copy(routeProgressMeters = null)
+        val routeOsm = facility(
+            id = "OSM:kawagoe-route",
+            source = "OpenStreetMap",
+            name = "川越インターチェンジ",
+            direction = "",
+            progress = 4500.0,
+            type = HighwayFacilityType.IC
+        )
+
+        assertTrue(areSameHighwayJunctionLocations(staticMlit, routeOsm))
+        assertFalse(areSameHighwayJunctions(staticMlit, routeOsm))
+    }
+
 }

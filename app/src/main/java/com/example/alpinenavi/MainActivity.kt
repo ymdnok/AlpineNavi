@@ -2104,15 +2104,32 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             }
             // 全国の名称に加え、選択ルート上でMapbox/OSMが返したSA/PAも地図に描画する。
             // 静的データと同じ施設なら静的側を残し、重複ラベルを出さない。
-            val routeMapRestAreas = highwayFacilityLookup?.facilities.orEmpty().filter {
+            val routeFacilitiesForMap = highwayFacilityLookup?.facilities.orEmpty().filter {
                 it.sourceName in setOf("Mapbox Directions", "OpenStreetMap") &&
-                    it.type in setOf(HighwayFacilityType.SA, HighwayFacilityType.PA)
+                    it.type in setOf(
+                        HighwayFacilityType.SA,
+                        HighwayFacilityType.PA,
+                        HighwayFacilityType.IC,
+                        HighwayFacilityType.SMART_IC,
+                        HighwayFacilityType.JCT
+                    )
             }
-            val mapFacilitiesForDisplay = remember(mapHighwayFacilities, routeMapRestAreas) {
-                val additionalRouteAreas = routeMapRestAreas.filter { routeFacility ->
-                    mapHighwayFacilities.none { areSameHighwayRestAreas(it, routeFacility) }
+            val mapFacilitiesForDisplay = remember(mapHighwayFacilities, routeFacilitiesForMap) {
+                val additionalRouteFacilities = routeFacilitiesForMap.filter { routeFacility ->
+                    mapHighwayFacilities.none { staticFacility ->
+                        if (routeFacility.type in setOf(
+                                HighwayFacilityType.IC,
+                                HighwayFacilityType.SMART_IC,
+                                HighwayFacilityType.JCT
+                            )
+                        ) {
+                            areSameHighwayJunctionLocations(staticFacility, routeFacility)
+                        } else {
+                            areSameHighwayRestAreas(staticFacility, routeFacility)
+                        }
+                    }
                 }
-                (mapHighwayFacilities + additionalRouteAreas).distinctBy {
+                (mapHighwayFacilities + additionalRouteFacilities).distinctBy {
                     it.sourceName to it.facilityId
                 }
             }
@@ -2138,7 +2155,8 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                     selected = selectedMapFacility?.let { selected ->
                         (selected.sourceName == facility.sourceName &&
                             selected.facilityId == facility.facilityId) ||
-                            areSameHighwayRestAreas(selected, facility)
+                            areSameHighwayRestAreas(selected, facility) ||
+                            areSameHighwayJunctionLocations(selected, facility)
                     } == true,
                     tick = camTick,
                     gpsPoint = me,
@@ -2147,7 +2165,8 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                             ?.indexOfFirst { candidate ->
                                 (candidate.sourceName == facility.sourceName &&
                                     candidate.facilityId == facility.facilityId) ||
-                                    areSameHighwayRestAreas(candidate, facility)
+                                    areSameHighwayRestAreas(candidate, facility) ||
+                                    areSameHighwayJunctionLocations(candidate, facility)
                             } ?: -1
                         if (index >= 0) {
                             Sfx.play(Sfx.CLICK)

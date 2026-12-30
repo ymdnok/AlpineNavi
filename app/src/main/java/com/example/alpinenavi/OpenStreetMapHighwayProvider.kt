@@ -122,11 +122,13 @@ class OpenStreetMapHighwayProvider(
                     val resolvedRestAreaType = knownRestAreaTypes.singleOrNull()
                         ?: HighwayFacilityType.REST_AREA
                     val facilityType = when {
-                        highwayTag == "motorway_junction" -> if (
+                        highwayTag == "motorway_junction" -> when {
                             nameCandidates.any {
                                 Regex("(JCT|ジャンクション)", RegexOption.IGNORE_CASE).containsMatchIn(it)
-                            }
-                        ) HighwayFacilityType.JCT else HighwayFacilityType.IC
+                            } -> HighwayFacilityType.JCT
+                            nameCandidates.any(::isSmartHighwayIcName) -> HighwayFacilityType.SMART_IC
+                            else -> HighwayFacilityType.IC
+                        }
                         highwayTag == "services" || highwayTag == "rest_area" ||
                             amenityTag == "rest_area" ||
                             (amenityTag == "parking" && parkingTag == "services") ||
@@ -484,6 +486,14 @@ class OpenStreetMapHighwayProvider(
  * directions. Classify SA vs PA only when the feature name says so; otherwise
  * keep the generic type instead of assuming every services polygon is an SA.
  */
+private fun isSmartHighwayIcName(name: String): Boolean {
+    val normalized = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFKC)
+        .replace(Regex("[\\s　]+"), "")
+    return normalized.contains("スマートIC") ||
+        normalized.contains("スマートインターチェンジ") ||
+        Regex("SMART\\s*I\\s*C", RegexOption.IGNORE_CASE).containsMatchIn(normalized)
+}
+
 private fun isJapaneseRestAreaName(name: String): Boolean {
     val normalized = name.replace(" ", "").replace("　", "")
     return Regex("サービスエリア|パーキングエリア|ＳＡ|ＰＡ|(?:^|[^A-Za-z])SA(?:$|[^A-Za-z])|(?:^|[^A-Za-z])PA(?:$|[^A-Za-z])",
