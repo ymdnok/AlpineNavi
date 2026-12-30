@@ -86,8 +86,8 @@ object RoadWarningSigns {
             (
               node(around:$RADIUS,$lat,$lon)["highway"="stop"];
               node(around:$RADIUS,$lat,$lon)["traffic_sign"~"stop|JP:330"];
-              node(around:$RADIUS,$lat,$lon)["traffic_sign:forward"~"JP:330"];
-              node(around:$RADIUS,$lat,$lon)["traffic_sign:backward"~"JP:330"];
+              node(around:$RADIUS,$lat,$lon)["traffic_sign:forward"~"stop|JP:330"];
+              node(around:$RADIUS,$lat,$lon)["traffic_sign:backward"~"stop|JP:330"];
               node(around:$RADIUS,$lat,$lon)["railway"="level_crossing"];
               node(around:$RADIUS,$lat,$lon)["traffic_sign"~"JP:(210|211)"];
               node(around:$RADIUS,$lat,$lon)["traffic_sign:forward"~"JP:(210|211)"];
@@ -121,8 +121,10 @@ object RoadWarningSigns {
                 "node" -> {
                     val a = e.optDouble("lat", Double.NaN); val b = e.optDouble("lon", Double.NaN)
                     if (!a.isFinite() || !b.isFinite()) continue
-                    val forwardSign = isWarningSign(tags["traffic_sign:forward"])
-                    val backwardSign = isWarningSign(tags["traffic_sign:backward"])
+                    val forwardSign = isWarningSign(tags["traffic_sign:forward"]) ||
+                        isJapaneseStopSignTag(tags["traffic_sign:forward"])
+                    val backwardSign = isWarningSign(tags["traffic_sign:backward"]) ||
+                        isJapaneseStopSignTag(tags["traffic_sign:backward"])
                     val signValues = listOf(
                         tags["traffic_sign"],
                         tags["traffic_sign:forward"],
