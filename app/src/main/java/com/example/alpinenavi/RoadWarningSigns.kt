@@ -241,7 +241,19 @@ object RoadWarningSigns {
         }
         for (main in s.roads) {
             if (main.id != road.id || !main.major) continue
-            val hazardMerge = main.tags["hazard"]?.split(';')?.any { it.trim() == "merge" } == true
+            val forwardLaneSign = isLaneReduction(main.tags["traffic_sign:forward"]) ||
+                (hasMergeToLane(main.tags["turn:lanes:forward"]) &&
+                    allowsLaneChange(main.tags["change:lanes:forward"]))
+            val backwardLaneSign = isLaneReduction(main.tags["traffic_sign:backward"]) ||
+                (hasMergeToLane(main.tags["turn:lanes:backward"]) &&
+                    allowsLaneChange(main.tags["change:lanes:backward"]))
+            val generalLaneSign = isLaneReduction(main.tags["traffic_sign"]) ||
+                (hasMergeToLane(main.tags["turn:lanes"]) && allowsLaneChange(main.tags["change:lanes"]))
+            val laneReductionTagged = forwardLaneSign || backwardLaneSign || generalLaneSign
+            // OSM maps JP:211 using the generic hazard=merge tag too. Do not
+            // announce the same marked lane decrease as a separate JP:210 merge.
+            val hazardMerge = !laneReductionTagged &&
+                main.tags["hazard"]?.split(';')?.any { it.trim() == "merge" } == true
             val forwardSign = isMerge(main.tags["traffic_sign:forward"])
             val backwardSign = isMerge(main.tags["traffic_sign:backward"])
             val generalSign = isMerge(main.tags["traffic_sign"])
@@ -259,10 +271,7 @@ object RoadWarningSigns {
 
             // JP:211 may be attached to the affected road way rather than a physical
             // node. Use its next mapped lane-convergence point, if one exists.
-            val forwardLaneSign = isLaneReduction(main.tags["traffic_sign:forward"])
-            val backwardLaneSign = isLaneReduction(main.tags["traffic_sign:backward"])
-            val generalLaneSign = isLaneReduction(main.tags["traffic_sign"])
-            if (forwardLaneSign || backwardLaneSign || generalLaneSign) {
+            if (laneReductionTagged) {
                 if (!(forwardLaneSign && !backwardLaneSign && !forward) &&
                     !(backwardLaneSign && !forwardLaneSign && forward)
                 ) {
@@ -339,6 +348,12 @@ object RoadWarningSigns {
 
     private fun isLaneReduction(value: String?): Boolean =
         signCodes(value).any { it == "JP:211" }
+
+    private fun hasMergeToLane(value: String?): Boolean =
+        value.orEmpty().split('|').any { it.trim().startsWith("merge_to_", ignoreCase = true) }
+
+    private fun allowsLaneChange(value: String?): Boolean =
+        value.orEmpty().split('|').any { it.trim().equals("yes", ignoreCase = true) }
     private fun post(query: String): JSONObject {
         var last: Exception? = null
         for (endpoint in listOf("https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter")) {
