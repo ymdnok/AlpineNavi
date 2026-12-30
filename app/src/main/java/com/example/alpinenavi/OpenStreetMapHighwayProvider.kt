@@ -10,6 +10,48 @@ import java.net.URL
 import java.net.URLEncoder
 
 /**
+ * Choose Overpass sample vertices only from motorway/ramp intervals. Sampling
+ * the whole route wastes requests on urban approach roads and can consume the
+ * lookup timeout before reaching the expressway section.
+ */
+internal fun sampleHighwayRouteIndices(
+    route: Route,
+    cumulative: List<Double>,
+    sampleSpacingMeters: Double = 3000.0
+): List<Int> {
+    if (route.pts.size < 2 || cumulative.size != route.pts.size ||
+        !sampleSpacingMeters.isFinite() || sampleSpacingMeters <= 0.0 ||
+        cumulative.any { !it.isFinite() } ||
+        cumulative.zipWithNext().any { it.second < it.first }
+    ) return emptyList()
+
+    val ranges = route.highwayProgressRanges()
+    if (ranges.isEmpty()) return emptyList()
+
+    val samples = linkedSetOf<Int>()
+    for (range in ranges) {
+        val startProgress = range.start.coerceIn(cumulative.first(), cumulative.last())
+        val endProgress = range.endInclusive.coerceIn(cumulative.first(), cumulative.last())
+        if (endProgress < startProgress) continue
+
+        val startIndex = cumulative.indexOfFirst { it >= startProgress }
+            .takeIf { it >= 0 } ?: cumulative.lastIndex
+        val endIndex = cumulative.indexOfLast { it <= endProgress }
+            .coerceAtLeast(startIndex)
+        samples += startIndex
+        var lastAdded = startIndex
+        for (index in (startIndex + 1)..endIndex) {
+            if (cumulative[index] - cumulative[lastAdded] >= sampleSpacingMeters) {
+                samples += index
+                lastAdded = index
+            }
+        }
+        samples += endIndex
+    }
+    return samples.toList()
+}
+
+/**
  * OpenStreetMap / Overpass provider for route-related motorway facilities.
  *
  * OSM is community-maintained. It does not consistently distinguish Japanese
@@ -36,17 +78,17 @@ class OpenStreetMapHighwayProvider(
                     add(0.0)
                     for (i in 1 until route.pts.size) add(last() + dm(route.pts[i - 1], route.pts[i]))
                 }
-                val sampleIndices = buildList {
-                    add(0)
-                    var lastAdded = 0
-                    for (i in 1 until route.pts.lastIndex) {
-                        if (cumulative[i] - cumulative[lastAdded] >= SAMPLE_SPACING_METERS) {
-                            add(i)
-                            lastAdded = i
-                        }
-                    }
-                    if (last() != route.pts.lastIndex) add(route.pts.lastIndex)
-                }.distinct()
+                val sampleIndices = sampleHighwayRouteIndices(
+                    route = route,
+                    cumulative = cumulative,
+                    sampleSpacingMeters = SAMPLE_SPACING_METERS
+                )
+                if (sampleIndices.isEmpty()) {
+                    return@withContext HighwayFacilityLookup(
+                        status = FacilityLookupStatus.AVAILABLE,
+                        message = "選択ルートに高速道路区間がありません"
+                    )
+                }
 
                 val elements = LinkedHashMap<String, JSONObject>()
                 val batches = sampleIndices.chunked(MAX_SAMPLES_PER_REQUEST)
