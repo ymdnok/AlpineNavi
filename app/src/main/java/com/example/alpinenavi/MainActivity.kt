@@ -696,7 +696,9 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                     )
                     result[0].toDouble()
                 }
-                if (movedMeters >= 220.0 || nowMs - lastAttemptAt >= 45_000L) {
+                if ((movedMeters >= 300.0 && nowMs - lastAttemptAt >= 12_000L) ||
+                    nowMs - lastAttemptAt >= 45_000L
+                ) {
                     lastAttemptAt = nowMs
                     try {
                         roadWarningSnapshot = RoadWarningSigns.load(position.latitude(), position.longitude())

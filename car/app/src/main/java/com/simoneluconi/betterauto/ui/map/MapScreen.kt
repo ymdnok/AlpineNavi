@@ -136,7 +136,9 @@ fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
                     )
                     result[0].toDouble()
                 }
-                if (movedMeters >= 220.0 || nowMs - lastAttemptAt >= 45_000L) {
+                if ((movedMeters >= 300.0 && nowMs - lastAttemptAt >= 12_000L) ||
+                    nowMs - lastAttemptAt >= 45_000L
+                ) {
                     lastAttemptAt = nowMs
                     try {
                         roadWarningSnapshot = RoadWarningSigns.load(current.latitude, current.longitude)
