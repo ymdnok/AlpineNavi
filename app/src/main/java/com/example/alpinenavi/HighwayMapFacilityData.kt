@@ -162,12 +162,15 @@ fun mergeRouteMatchedMapHighwayFacilities(
     val staticByIdentity = staticFacilities.mapNotNull { facility ->
         identityKey(facility)?.let { key -> key to facility }
     }.groupBy({ it.first }, { it.second })
-    val unnamedStaticRestAreas = staticFacilities.filter {
+    val staticRestAreas = staticFacilities.filter {
         it.type in setOf(
             HighwayFacilityType.SA,
             HighwayFacilityType.PA,
             HighwayFacilityType.REST_AREA
-        ) && hasUnnamedHighwayRestAreaLabel(it.name)
+        )
+    }
+    val unnamedStaticRestAreas = staticRestAreas.filter {
+        hasUnnamedHighwayRestAreaLabel(it.name)
     }
 
     // One route-resolved point may be close to two static records on opposite
@@ -179,7 +182,7 @@ fun mergeRouteMatchedMapHighwayFacilities(
             ?.takeIf { it.isFinite() && it >= 0.0 } ?: continue
         val identity = identityKey(routeFacility)
         val candidates = if (identity == null) {
-            unnamedStaticRestAreas
+            staticRestAreas
         } else {
             staticByIdentity[identity].orEmpty() + unnamedStaticRestAreas
         }
