@@ -112,4 +112,29 @@ class HighwayFacilityPanelProgressTest {
             )
         )
     }
+
+    @Test
+    fun refreshDoesNotPreservePreviouslySelectedFacilityThatBecameAmbiguous() {
+        val previous = facility(
+            "OSM:sayama", "OpenStreetMap", "狭山SA",
+            HighwayFacilityType.SA, 12000.0
+        )
+        val refreshedAmbiguous = facility(
+            "OSM:sayama", "OpenStreetMap", "狭山SA/PA",
+            HighwayFacilityType.REST_AREA, 12000.0
+        )
+        val next = facility(
+            "HODS:takasaka", "HighwayOrderedDS", "高坂PA",
+            HighwayFacilityType.PA, 14000.0
+        )
+
+        assertEquals(
+            1,
+            resolveHighwayFacilitySelectionIndex(
+                facilities = listOf(refreshedAmbiguous, next),
+                previouslySelected = previous,
+                currentProgressMeters = 11000.0
+            )
+        )
+    }
 }
