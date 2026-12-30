@@ -198,12 +198,14 @@ class HighwayFacilityRegistry(
             }
             .sortedBy { it.routeProgressMeters }
 
+        val deduplicatedRestAreas = deduplicateSameSourceHighwayRestAreas(unique)
+
         // OSM motorway_junction points and MLIT N06 junction points often describe
         // the same IC/JCT. Keep one route item when the independent sources agree
         // on name, direction, coordinates and route progress; prefer MLIT's type
         // (so SMART_IC remains distinguishable) while retaining OSM road-name data.
-        val deduplicated = ArrayList<HighwayFacility>(unique.size)
-        for (facility in unique) {
+        val deduplicated = ArrayList<HighwayFacility>(deduplicatedRestAreas.size)
+        for (facility in deduplicatedRestAreas) {
             val isJunction = facility.type in setOf(
                 HighwayFacilityType.IC,
                 HighwayFacilityType.SMART_IC,
