@@ -1,6 +1,8 @@
 package com.example.alpinenavi
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -71,6 +73,19 @@ class HighwayFacilityLabelTest {
         )
         assertEquals(true, knownSa.isHighwayMapLabelFacility())
         assertEquals(false, ambiguous.isHighwayMapLabelFacility())
+    }
+
+    @Test
+    fun conflictingOsmNameVariantsDoNotChooseSaOrPaArbitrarily() {
+        assertTrue(
+            hasConflictingHighwayRestAreaNames(listOf("狭山SA", "狭山サービスエリア", "狭山PA"))
+        )
+        assertFalse(
+            hasConflictingHighwayRestAreaNames(listOf("狭山SA", "狭山サービスエリア"))
+        )
+        assertFalse(
+            hasConflictingHighwayRestAreaNames(listOf("高坂SA/PA", "高坂休憩施設"))
+        )
     }
 
 }
