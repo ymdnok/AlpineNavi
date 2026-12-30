@@ -127,6 +127,18 @@ fun resolveOpenStreetMapHighwayFacilityName(
     }
 }
 
+/** Filter out OSM features explicitly marked private, inaccessible, disused or abandoned. */
+fun isUsableOpenStreetMapFeature(
+    access: String?,
+    disused: String?,
+    abandoned: String?
+): Boolean {
+    val normalizedAccess = access?.trim()?.lowercase(java.util.Locale.ROOT)
+    val isDisused = disused?.trim()?.equals("yes", ignoreCase = true) == true
+    val isAbandoned = abandoned?.trim()?.equals("yes", ignoreCase = true) == true
+    return normalizedAccess !in setOf("no", "private") && !isDisused && !isAbandoned
+}
+
 /** Remove the SA/PA suffix but keep the direction visible in the facility list. */
 fun displayHighwayFacilityName(name: String, direction: String? = null): String {
     val resolvedDirection = normalizeHighwayFacilityDirection(direction)
