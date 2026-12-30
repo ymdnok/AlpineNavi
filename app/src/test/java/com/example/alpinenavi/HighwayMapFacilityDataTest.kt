@@ -66,6 +66,80 @@ class HighwayMapFacilityDataTest {
     }
 
     @Test
+    fun viewportBoundsExpandForMapBearing() {
+        val centerLongitude = 139.0
+        val centerLatitude = 35.0
+        val worldSize = 512.0 * Math.pow(2.0, 15.0)
+        val point = facility(
+            id = "rotated-visible",
+            source = "MLIT N06",
+            longitude = centerLongitude + 600.0 * 360.0 / worldSize
+        )
+
+        val rotated = filterMapHighwayFacilitiesToViewport(
+            facilities = listOf(point),
+            centerLongitude = centerLongitude,
+            centerLatitude = centerLatitude,
+            zoom = 15.0,
+            widthPixels = 500,
+            heightPixels = 1200,
+            bearingDegrees = 90.0
+        )
+        val unrotated = filterMapHighwayFacilitiesToViewport(
+            facilities = listOf(point),
+            centerLongitude = centerLongitude,
+            centerLatitude = centerLatitude,
+            zoom = 15.0,
+            widthPixels = 500,
+            heightPixels = 1200,
+            bearingDegrees = 0.0
+        )
+
+        assertEquals(listOf("rotated-visible"), rotated.map { it.facilityId })
+        assertTrue(unrotated.isEmpty())
+    }
+
+    @Test
+    fun viewportBoundsExpandForTiltedMapGroundFootprint() {
+        val centerLongitude = 139.0
+        val centerLatitude = 35.0
+        val worldSize = 512.0 * Math.pow(2.0, 15.0)
+        val latitudeRad = Math.toRadians(centerLatitude)
+        val centerY = (1.0 - Math.log(Math.tan(latitudeRad) + 1.0 / Math.cos(latitudeRad)) / Math.PI) *
+            0.5 * worldSize
+        val targetY = centerY - 1000.0
+        val mercator = Math.PI * (1.0 - 2.0 * targetY / worldSize)
+        val targetLatitude = Math.toDegrees(Math.atan(Math.sinh(mercator)))
+        val point = facility(
+            id = "tilted-visible",
+            source = "MLIT N06",
+            latitude = targetLatitude
+        )
+
+        val tilted = filterMapHighwayFacilitiesToViewport(
+            facilities = listOf(point),
+            centerLongitude = centerLongitude,
+            centerLatitude = centerLatitude,
+            zoom = 15.0,
+            widthPixels = 1000,
+            heightPixels = 1000,
+            pitchDegrees = 55.0
+        )
+        val flat = filterMapHighwayFacilitiesToViewport(
+            facilities = listOf(point),
+            centerLongitude = centerLongitude,
+            centerLatitude = centerLatitude,
+            zoom = 15.0,
+            widthPixels = 1000,
+            heightPixels = 1000,
+            pitchDegrees = 0.0
+        )
+
+        assertEquals(listOf("tilted-visible"), tilted.map { it.facilityId })
+        assertTrue(flat.isEmpty())
+    }
+
+    @Test
     fun routeProgressIsMergedIntoExistingStaticLabelWithoutDuplicate() {
         val staticFacility = facility(
             id = "N06:kawagoe",
