@@ -17,7 +17,7 @@ import java.net.URLEncoder
 internal fun sampleHighwayRouteIndices(
     route: Route,
     cumulative: List<Double>,
-    sampleSpacingMeters: Double = 3000.0
+    sampleSpacingMeters: Double = 5000.0
 ): List<Int> {
     if (route.pts.size < 2 || cumulative.size != route.pts.size ||
         !sampleSpacingMeters.isFinite() || sampleSpacingMeters <= 0.0 ||
