@@ -23,7 +23,7 @@ def strip_direction(name):
 
 def infer_direction(name):
     normalized = unicodedata.normalize("NFKC", str(name or "").strip())
-    normalized = re.sub(r"[\\s　]+", "", normalized)
+    normalized = re.sub(r"[\s　]+", "", normalized)
     if re.search(r"[（(［【]上り(?:線|方向)?[）)］】]$|上り(?:線|方向)?$", normalized):
         return "上り"
     if re.search(r"[（(［【]下り(?:線|方向)?[）)］】]$|下り(?:線|方向)?$", normalized):
@@ -32,7 +32,7 @@ def infer_direction(name):
 
 def normalize_direction(value):
     normalized = unicodedata.normalize(
-        "NFKC", re.sub(r"[\\s　]+", "", str(value or "").strip())
+        "NFKC", re.sub(r"[\s　]+", "", str(value or "").strip())
     ).lower()
     if normalized in ("上り", "上り線", "上り方向", "up", "upward", "ascending"):
         return "上り"
