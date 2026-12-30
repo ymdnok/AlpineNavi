@@ -76,6 +76,20 @@ class HighwayFacilityLabelTest {
     }
 
     @Test
+    fun directionSuffixWithJapaneseHoukouIsNormalizedAndDisplayedOnce() {
+        assertEquals("上り", normalizeHighwayFacilityDirection(" 上り方向 "))
+        assertEquals("下り", inferHighwayFacilityDirection("狭山SA（下り方向）"))
+        assertEquals(
+            "狭山（上り）",
+            displayHighwayFacilityLabelName("狭山SA（上り方向）", HighwayFacilityType.SA)
+        )
+        assertEquals(
+            HighwayFacilityType.SA,
+            highwayRestAreaTypeFromName("狭山SA（上り方向）")
+        )
+    }
+
+    @Test
     fun compoundSaPaSuffixIsRemovedWhenSourceTypeIsAuthoritative() {
         assertEquals(
             "海老名",
