@@ -7,6 +7,7 @@ coordinates are unavailable. Keep this source attribution with the asset.
 import json
 import re
 import urllib.request
+import unicodedata
 from pathlib import Path
 
 SOURCE_URL = "https://raw.githubusercontent.com/yH3PO4/HighwayOrderedDS/main/data/highway_point.geojson"
@@ -37,19 +38,21 @@ def normalize_direction(value):
     return None
 
 def classify(name):
-    normalized = re.sub(r"\s+", "", strip_direction(name))
+    normalized = unicodedata.normalize(
+        "NFKC", re.sub(r"\s+", "", strip_direction(name))
+    ).upper()
     has_sa = "サービスエリア" in normalized or re.search(
-        r"(?<![A-Z])SA(?![A-Z])|ＳＡ", normalized, re.IGNORECASE
+        r"(?<![A-Z])SA(?![A-Z])", normalized
     )
     has_pa = "パーキングエリア" in normalized or re.search(
-        r"(?<![A-Z])PA(?![A-Z])|ＰＡ", normalized, re.IGNORECASE
+        r"(?<![A-Z])PA(?![A-Z])", normalized
     )
     # A shared label such as "SA/PA" does not identify either facility type.
     if has_sa and has_pa:
         return "REST_AREA"
-    if normalized.endswith(("PA", "パーキングエリア", "ＰＡ")):
+    if normalized.endswith(("PA", "パーキングエリア")):
         return "PA"
-    if normalized.endswith(("SA", "サービスエリア", "ＳＡ")):
+    if normalized.endswith(("SA", "サービスエリア")):
         return "SA"
     return "REST_AREA"
 
