@@ -13,6 +13,15 @@ SPEC.loader.exec_module(IMPORTER)
 
 
 class HighwayOrderedSapaImportTest(unittest.TestCase):
+    def test_rejects_malformed_and_out_of_range_coordinates(self):
+        self.assertEqual((139.0, 35.0), IMPORTER.parse_coordinates([139, 35]))
+        self.assertIsNone(IMPORTER.parse_coordinates(None))
+        self.assertIsNone(IMPORTER.parse_coordinates([139]))
+        self.assertIsNone(IMPORTER.parse_coordinates(["not-a-number", 35]))
+        self.assertIsNone(IMPORTER.parse_coordinates([float("nan"), 35]))
+        self.assertIsNone(IMPORTER.parse_coordinates([181, 35]))
+        self.assertIsNone(IMPORTER.parse_coordinates([139, 91]))
+
     def test_classifies_japanese_and_ascii_sa_pa_aliases(self):
         self.assertEqual("SA", IMPORTER.classify("狭山サービスエリア"))
         self.assertEqual("SA", IMPORTER.classify("狭山ＳＡ"))
