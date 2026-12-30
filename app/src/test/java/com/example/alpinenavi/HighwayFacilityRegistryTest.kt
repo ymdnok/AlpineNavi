@@ -22,11 +22,13 @@ class HighwayFacilityRegistryTest {
         type: HighwayFacilityType,
         progress: Double,
         longitude: Double = 139.05,
+        direction: String? = null,
         amenities: List<HighwayAmenityInfo> = emptyList()
     ) = HighwayFacility(
         facilityId = id,
         sourceName = source,
         name = name,
+        direction = direction,
         type = type,
         latitude = 35.0,
         longitude = longitude,
@@ -195,4 +197,39 @@ class HighwayFacilityRegistryTest {
             result.facilities.map { it.routeProgressMeters }
         )
     }
+
+    @Test
+    fun oppositeDirectionSupplementalRestAreaIsNotDeduplicated() = runBlocking {
+        val osm = facility(
+            id = "way/ebina-up",
+            source = "OpenStreetMap",
+            name = "海老名SA",
+            type = HighwayFacilityType.SA,
+            progress = 5000.0,
+            direction = "上り"
+        )
+        val supplement = facility(
+            id = "HODS:ebina-down",
+            source = "HighwayOrderedDS",
+            name = "海老名SA",
+            type = HighwayFacilityType.SA,
+            progress = 5000.0,
+            direction = "下り"
+        )
+        val registry = HighwayFacilityRegistry(
+            listOf(
+                provider(HighwayFacilityLookup(FacilityLookupStatus.AVAILABLE, listOf(osm))),
+                provider(HighwayFacilityLookup(FacilityLookupStatus.AVAILABLE, listOf(supplement)))
+            )
+        )
+
+        val result = registry.findAlongRoute(route)
+
+        assertEquals(2, result.facilities.size)
+        assertEquals(
+            setOf("OpenStreetMap", "HighwayOrderedDS"),
+            result.facilities.map { it.sourceName }.toSet()
+        )
+    }
+
 }
