@@ -37,10 +37,19 @@ def normalize_direction(value):
     return None
 
 def classify(name):
-    normalized = strip_direction(name).replace(" ", "").replace("　", "")
-    if re.search(r"(?:PA|パーキングエリア)$|ＰＡ$", normalized, re.IGNORECASE):
+    normalized = re.sub(r"\s+", "", strip_direction(name))
+    has_sa = "サービスエリア" in normalized or re.search(
+        r"(?<![A-Z])SA(?![A-Z])|ＳＡ", normalized, re.IGNORECASE
+    )
+    has_pa = "パーキングエリア" in normalized or re.search(
+        r"(?<![A-Z])PA(?![A-Z])|ＰＡ", normalized, re.IGNORECASE
+    )
+    # A shared label such as "SA/PA" does not identify either facility type.
+    if has_sa and has_pa:
+        return "REST_AREA"
+    if normalized.endswith(("PA", "パーキングエリア", "ＰＡ")):
         return "PA"
-    if re.search(r"(?:SA|サービスエリア)$|ＳＡ$", normalized, re.IGNORECASE):
+    if normalized.endswith(("SA", "サービスエリア", "ＳＡ")):
         return "SA"
     return "REST_AREA"
 
