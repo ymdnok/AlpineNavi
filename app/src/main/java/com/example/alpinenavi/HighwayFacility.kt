@@ -292,15 +292,21 @@ fun areSameHighwayJunctionLocations(
     val firstLon = first.longitude ?: return false
     val secondLat = second.latitude ?: return false
     val secondLon = second.longitude ?: return false
-    if (kotlin.math.abs(firstLat - secondLat) > maxCoordinateDelta ||
-        kotlin.math.abs(firstLon - secondLon) > maxCoordinateDelta
-    ) return false
-
     val firstDirection = normalizeHighwayFacilityDirection(first.direction)
         ?: inferHighwayFacilityDirection(first.name)
     val secondDirection = normalizeHighwayFacilityDirection(second.direction)
         ?: inferHighwayFacilityDirection(second.name)
-    if (firstDirection != secondDirection) return false
+    if (firstDirection != null && secondDirection != null &&
+        firstDirection != secondDirection
+    ) return false
+    val coordinateTolerance = if (firstDirection == null || secondDirection == null) {
+        minOf(maxCoordinateDelta, 0.0002)
+    } else {
+        maxCoordinateDelta
+    }
+    if (kotlin.math.abs(firstLat - secondLat) > coordinateTolerance ||
+        kotlin.math.abs(firstLon - secondLon) > coordinateTolerance
+    ) return false
 
     fun normalizedName(facility: HighwayFacility): String {
         var name = java.text.Normalizer.normalize(
