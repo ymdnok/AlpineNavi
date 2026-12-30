@@ -2,7 +2,6 @@ package com.example.alpinenavi
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HighwayFacilityLabelTest {
@@ -42,6 +41,9 @@ class HighwayFacilityLabelTest {
             HighwayFacilityType.SMART_IC
         )
         assertEquals("三芳", name)
-        assertTrue("SIC".isNotBlank())
+        assertEquals(
+            "三芳",
+            displayHighwayFacilityLabelName("三芳SIC", HighwayFacilityType.SMART_IC)
+        )
     }
 }
