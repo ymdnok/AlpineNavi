@@ -6765,6 +6765,8 @@ private fun AlpineSearchPanel(
     var savedLat by remember { mutableStateOf("") }
     var savedLon by remember { mutableStateOf("") }
     var page by remember { mutableStateOf(initialPage) }
+    var destinationSearchGeneration by remember { mutableIntStateOf(0) }
+    var busy by remember { mutableStateOf(false) }
     // 通常の「戻る」は画面遷移履歴をたどらず、NAVIを開いた直後の検索画面へ戻す。
     // 登録地点の専用キーボードだけは、開いた元のフルスクリーン編集画面へ戻す。
     val rootSearchPage = initialPage
@@ -6772,17 +6774,19 @@ private fun AlpineSearchPanel(
     fun navigateTo(nextPage: String) {
         if (page != nextPage) {
             if (nextPage == "saved_keyboard") savedKeyboardReturnPage = page
+            ++destinationSearchGeneration
+            busy = false
             page = nextPage
         }
     }
     fun returnFromSavedKeyboard() {
-        page = savedKeyboardReturnPage
+        navigateTo(savedKeyboardReturnPage)
     }
     fun goBack() {
         if (page == "saved_keyboard") {
             returnFromSavedKeyboard()
         } else {
-            page = rootSearchPage
+            navigateTo(rootSearchPage)
         }
     }
     LaunchedEffect(page) {
@@ -6814,7 +6818,6 @@ private fun AlpineSearchPanel(
     }
     var prefecture by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<DestinationCandidate>>(emptyList()) }
-    var destinationSearchGeneration by remember { mutableIntStateOf(0) }
     var focusedResultKey by remember { mutableStateOf<String?>(null) }
     var searchOriginPage by remember { mutableStateOf("") }
     var parkingByFacility by remember { mutableStateOf<Map<String, List<DestinationCandidate>>>(emptyMap()) }
@@ -6850,7 +6853,6 @@ private fun AlpineSearchPanel(
             if (requestId == parkingLookupGeneration) parkingLookupBusy = false
         }
     }
-    var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var nearbyCategory by remember { mutableStateOf("") }
     val kana = listOf(
@@ -7771,7 +7773,7 @@ private fun AlpineSearchPanel(
                                 .putString("map_saved_place_${selectedSavedIndex}_memo", savedMemo)
                                 .putString("map_saved_place_${selectedSavedIndex}_marker", savedMarker)
                                 .apply()
-                            page = "saved_places"
+                            navigateTo("saved_places")
                             message = "登録地点を保存しました"
                         }) { Text("保存", color = Color(0xFFFFD36A)) }
                         TextButton(onClick = {
