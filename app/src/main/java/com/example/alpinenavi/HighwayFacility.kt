@@ -395,7 +395,7 @@ data class HighwayFacility(
     val sourceName: String,
     val name: String,
     val roadName: String? = null,
-    /** Examples: UP, DOWN, INBOUND, OUTBOUND. Keep null when not verified. */
+    /** Normalized 上り/下り only; retain null for compass or inbound/outbound-only data. */
     val direction: String? = null,
     val type: HighwayFacilityType,
     val latitude: Double? = null,
