@@ -541,7 +541,8 @@ private fun isSmartHighwayIcName(name: String): Boolean {
         .replace(Regex("[\\s　]+"), "")
     return normalized.contains("スマートIC") ||
         normalized.contains("スマートインターチェンジ") ||
-        Regex("(?:S\\s*I\\s*C|SMART\\s*I\\s*C)", RegexOption.IGNORE_CASE).containsMatchIn(normalized)
+        Regex("(?<![A-Z])(?:S\\s*I\\s*C|SMART\\s*I\\s*C)(?![A-Z])", RegexOption.IGNORE_CASE)
+            .containsMatchIn(normalized)
 }
 
 private fun isJapaneseRestAreaName(name: String): Boolean {
