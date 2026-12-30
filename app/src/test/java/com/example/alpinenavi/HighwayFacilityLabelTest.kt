@@ -150,4 +150,14 @@ class HighwayFacilityLabelTest {
         assertTrue(isUsableOpenStreetMapFeature("yes", "no", "no"))
     }
 
+    @Test
+    fun mapsRestaurantCafeAndFoodCourtTagsToFoodAmenity() {
+        assertTrue(isOpenStreetMapFoodAmenity("restaurant"))
+        assertTrue(isOpenStreetMapFoodAmenity("fast_food"))
+        assertTrue(isOpenStreetMapFoodAmenity("cafe"))
+        assertTrue(isOpenStreetMapFoodAmenity("food_court"))
+        assertFalse(isOpenStreetMapFoodAmenity("fuel"))
+        assertFalse(isOpenStreetMapFoodAmenity(null))
+    }
+
 }
