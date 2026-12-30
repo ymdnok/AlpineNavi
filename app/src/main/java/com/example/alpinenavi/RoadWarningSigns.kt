@@ -44,9 +44,22 @@ data class RoadWarningWay(val id: String, val highway: String, val nodes: List<L
         }
         return if (best == Double.MAX_VALUE) null else RoadProjection(best, bestAlong, bearing)
     }
-    fun cumulative(): List<Double> = points.indices.map { i ->
-        if (i == 0) 0.0 else (1..i).sumOf { roadDistance(points[it - 1], points[it]) }
+    // Way geometry is reused for every GPS evaluation. Cache route distances and
+    // node lookups instead of rebuilding O(n²) cumulative sums on every update.
+    private val cumulativeDistances: List<Double> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        if (points.isEmpty()) emptyList()
+        else buildList {
+            add(0.0)
+            for (i in 1 until points.size) {
+                add(last() + roadDistance(points[i - 1], points[i]))
+            }
+        }
     }
+    internal val nodeSet: Set<Long> by lazy(LazyThreadSafetyMode.PUBLICATION) { nodes.toHashSet() }
+    internal val nodeIndexById: Map<Long, Int> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        nodes.withIndex().associate { it.value to it.index }
+    }
+    fun cumulative(): List<Double> = cumulativeDistances
 }
 data class RoadProjection(val cross: Double, val along: Double, val bearing: Double)
 
@@ -194,13 +207,12 @@ object RoadWarningSigns {
         val nextMain = if (forward) index + 1 else index - 1
         if (nextMain !in main.points.indices) return null
         val base = bearing(main.points[index], main.points[nextMain])
-        val mainNodes = main.nodes.toHashSet()
+        val mainNodes = main.nodeSet
         val join = main.nodes[index]
         val choices = mutableListOf<Pair<Double, RoadWarningKind>>()
         for (branch in roads) {
             if (branch.id == main.id || branch.rank > main.rank || branch.nodes.size < 2 || branch.nodes.size != branch.points.size) continue
-            val j = branch.nodes.indexOf(join)
-            if (j < 0) continue
+            val j = branch.nodeIndexById[join] ?: continue
             for (n in listOf(j - 1, j + 1)) {
                 if (n !in branch.points.indices || branch.nodes[n] in mainNodes) continue
                 val before = n < j
@@ -231,8 +243,12 @@ object RoadWarningSigns {
                 val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
                 if (code !in 200..299) throw IllegalStateException("Overpass HTTP $code")
                 return JSONObject(response)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                // Do not retry a request after the owning route/screen scope is cancelled.
+                throw cancelled
             } catch (e: Exception) {
-                last = e; Log.w("RoadWarningSigns", "Overpass query failed at $endpoint", e)
+                last = e
+                Log.w("RoadWarningSigns", "Overpass query failed at $endpoint", e)
             } finally { c?.disconnect() }
         }
         throw IllegalStateException("標識データを取得できませんでした", last)
