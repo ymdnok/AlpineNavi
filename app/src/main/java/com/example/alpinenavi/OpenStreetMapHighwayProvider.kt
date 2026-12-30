@@ -124,6 +124,8 @@ class OpenStreetMapHighwayProvider(
                             append("nwr(around:$SEARCH_RADIUS_METERS,$lat,$lon)[name:ja~\"サービスエリア|パーキングエリア|ＳＡ|ＰＡ|\\bSA\\b|\\bPA\\b\",i];")
                             append("nwr(around:$SEARCH_RADIUS_METERS,$lat,$lon)[official_name~\"サービスエリア|パーキングエリア|ＳＡ|ＰＡ|\\bSA\\b|\\bPA\\b\",i];")
                             append("nwr(around:$SEARCH_RADIUS_METERS,$lat,$lon)[short_name~\"サービスエリア|パーキングエリア|ＳＡ|ＰＡ|\\bSA\\b|\\bPA\\b\",i];")
+                            append("nwr(around:$SEARCH_RADIUS_METERS,$lat,$lon)[alt_name~\"サービスエリア|パーキングエリア|ＳＡ|ＰＡ|\\bSA\\b|\\bPA\\b\",i];")
+                            append("nwr(around:$SEARCH_RADIUS_METERS,$lat,$lon)[alt_name:ja~\"サービスエリア|パーキングエリア|ＳＡ|ＰＡ|\\bSA\\b|\\bPA\\b\",i];")
                         }
                         append(");out center tags;")
                     }
