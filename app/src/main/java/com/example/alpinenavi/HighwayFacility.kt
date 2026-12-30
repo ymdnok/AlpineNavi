@@ -630,7 +630,7 @@ fun normalizeHighwayPanelProgress(progressMeters: Double?): Double? =
  * Unknown route positions are excluded rather than guessed from list order.
  */
 fun orderFacilitiesAlongRoute(facilities: List<HighwayFacility>): List<HighwayFacility> =
-    facilities.filter { it.routeProgressMeters != null }
+    facilities.filter { normalizeHighwayPanelProgress(it.routeProgressMeters) != null }
         .sortedBy { it.routeProgressMeters }
 
 /**
