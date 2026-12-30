@@ -251,4 +251,26 @@ class HighwayFacilityIdentityTest {
         assertFalse(areSameHighwayJunctions(staticMlit, routeOsm))
     }
 
+    @Test
+    fun smartIcAbbreviationMatchesAcrossSources() {
+        val mlit = facility(
+            id = "N06:smart-sic",
+            source = "MLIT N06",
+            name = "三芳ＳＩＣ",
+            direction = "",
+            progress = 12000.0,
+            type = HighwayFacilityType.SMART_IC
+        )
+        val osm = facility(
+            id = "OSM:smart-ic",
+            source = "OpenStreetMap",
+            name = "三芳SIC",
+            direction = "",
+            progress = 12040.0,
+            type = HighwayFacilityType.IC
+        )
+
+        assertTrue(areSameHighwayJunctions(mlit, osm))
+    }
+
 }

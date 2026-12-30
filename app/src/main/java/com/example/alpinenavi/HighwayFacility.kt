@@ -208,7 +208,7 @@ fun areSameHighwayJunctionLocations(
             stripHighwayFacilityDirection(facility.name),
             java.text.Normalizer.Form.NFKC
         )
-        name = name.replace(Regex("(?i)\\s*(?:SMART\\s*I\\s*C|I\\s*C|J\\s*C\\s*T)$"), "")
+        name = name.replace(Regex("(?i)\\s*(?:S\\s*I\\s*C|SMART\\s*I\\s*C|I\\s*C|J\\s*C\\s*T)$"), "")
             .replace(Regex("(?:スマートインターチェンジ|インターチェンジ|ジャンクション)$"), "")
             .replace(Regex("[\\s　・（）()【】\\[\\]]+"), "")
             .lowercase(java.util.Locale.ROOT)
