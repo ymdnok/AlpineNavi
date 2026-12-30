@@ -206,4 +206,26 @@ class HighwayFacilityIdentityTest {
         assertFalse(areSameHighwayJunctions(mlit, osmOther))
     }
 
+    @Test
+    fun deduplicatesDirectionSuffixedJunctionNames() {
+        val mlit = facility(
+            id = "N06:jct-up",
+            source = "MLIT N06",
+            name = "鶴ヶ島JCT（上り）",
+            direction = "上り",
+            progress = 18000.0,
+            type = HighwayFacilityType.JCT
+        )
+        val osm = facility(
+            id = "OSM:jct-up",
+            source = "OpenStreetMap",
+            name = "鶴ヶ島ジャンクション",
+            direction = "上り",
+            progress = 18050.0,
+            type = HighwayFacilityType.JCT
+        )
+
+        assertTrue(areSameHighwayJunctions(mlit, osm))
+    }
+
 }

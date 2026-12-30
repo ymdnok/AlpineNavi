@@ -208,7 +208,10 @@ fun areSameHighwayJunctions(
     if (firstDirection != secondDirection) return false
 
     fun normalizedName(facility: HighwayFacility): String {
-        var name = java.text.Normalizer.normalize(facility.name, java.text.Normalizer.Form.NFKC)
+        var name = java.text.Normalizer.normalize(
+            stripHighwayFacilityDirection(facility.name),
+            java.text.Normalizer.Form.NFKC
+        )
         name = name.replace(Regex("(?i)\\s*(?:SMART\\s*I\\s*C|I\\s*C|J\\s*C\\s*T)$"), "")
             .replace(Regex("(?:スマートインターチェンジ|インターチェンジ|ジャンクション)$"), "")
             .replace(Regex("[\\s　・（）()【】\\[\\]]+"), "")
