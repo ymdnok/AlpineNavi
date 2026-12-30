@@ -538,4 +538,30 @@ class RoadWarningSignsTest {
         )
     }
 
+    @Test
+    fun genericAndSideSpecificMergeWarningsCollapseToNearestOne() {
+        val warnings = listOf(
+            RoadWarningDisplay("generic", RoadWarningKind.MERGE, 75.0),
+            RoadWarningDisplay("right", RoadWarningKind.MERGE_RIGHT, 45.0),
+            RoadWarningDisplay("left", RoadWarningKind.MERGE_LEFT, 22.0),
+            RoadWarningDisplay("stop", RoadWarningKind.STOP, 18.0)
+        )
+
+        val result = prioritizeRoadWarningDisplays(warnings)
+
+        assertEquals(listOf("stop", "left"), result.map { it.id })
+    }
+
+    @Test
+    fun invalidWarningDistancesAreNotDisplayed() {
+        val result = prioritizeRoadWarningDisplays(
+            listOf(
+                RoadWarningDisplay("nan", RoadWarningKind.STOP, Double.NaN),
+                RoadWarningDisplay("negative", RoadWarningKind.STOP, -1.0),
+                RoadWarningDisplay("valid", RoadWarningKind.STOP, 10.0)
+            )
+        )
+        assertEquals(listOf("valid"), result.map { it.id })
+    }
+
 }

@@ -15,6 +15,31 @@ data class RoadWarningEvaluation(val visible: List<RoadWarningDisplay>, val curr
 data class RoadWarningSnapshot(val marks: List<RoadWarningMark>, val roads: List<RoadWarningWay>) {
     companion object { val EMPTY = RoadWarningSnapshot(emptyList(), emptyList()) }
 }
+
+/**
+ * Sort by distance and keep the nearest warning per hazard family. Merge side
+ * variants and generic merge markers share one family so one physical event,
+ * mapped at both node and way level, cannot be rendered or announced twice.
+ */
+fun prioritizeRoadWarningDisplays(
+    warnings: List<RoadWarningDisplay>,
+    maximumVisible: Int = 4
+): List<RoadWarningDisplay> {
+    if (maximumVisible <= 0) return emptyList()
+    return warnings
+        .filter { it.distanceMeters.isFinite() && it.distanceMeters >= 0.0 }
+        .sortedBy { it.distanceMeters }
+        .distinctBy { warning ->
+            when (warning.kind) {
+                RoadWarningKind.MERGE,
+                RoadWarningKind.MERGE_LEFT,
+                RoadWarningKind.MERGE_RIGHT -> "MERGE"
+                else -> warning.kind.name
+            }
+        }
+        .take(maximumVisible)
+}
+
 data class RoadWarningMark(
     val id: String,
     val kind: RoadWarningKind,
@@ -304,10 +329,7 @@ object RoadWarningSigns {
                 }
             }
         }
-        // Sort first so duplicate signs of the same kind retain the nearest
-        // upcoming warning, independent of the order returned by Overpass.
-        val nearestByKind = visible.sortedBy { it.distanceMeters }.distinctBy { it.kind }.take(4)
-        return RoadWarningEvaluation(nearestByKind, road.id)
+        return RoadWarningEvaluation(prioritizeRoadWarningDisplays(visible), road.id)
     }
 
     private fun inferMergeSide(main: RoadWarningWay, at: Double, forward: Boolean, roads: List<RoadWarningWay>): RoadWarningKind? {
