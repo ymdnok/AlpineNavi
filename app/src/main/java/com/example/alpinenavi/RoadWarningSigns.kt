@@ -156,6 +156,12 @@ object RoadWarningSigns {
             val tags = buildMap { val it = tagsObject.keys(); while (it.hasNext()) { val k = it.next(); put(k, tagsObject.optString(k)) } }
             when (e.optString("type")) {
                 "way" -> {
+                    if (!isUsableOpenStreetMapFeature(
+                            access = tags["access"],
+                            disused = tags["disused"],
+                            abandoned = tags["abandoned"]
+                        )
+                    ) continue
                     val h = tags["highway"].orEmpty()
                     val geometry = e.optJSONArray("geometry") ?: continue
                     val points = (0 until geometry.length()).mapNotNull { j ->
