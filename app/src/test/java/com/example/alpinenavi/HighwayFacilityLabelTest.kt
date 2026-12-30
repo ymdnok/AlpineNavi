@@ -91,4 +91,24 @@ class HighwayFacilityLabelTest {
         )
     }
 
+    @Test
+    fun osmAliasesResolveOnlyWhenAllUsableNamesAgree() {
+        assertEquals(
+            HighwayFacilityType.SA,
+            resolveHighwayRestAreaTypeFromNames(listOf("狭山SA", "狭山サービスエリア"))
+        )
+        assertEquals(
+            HighwayFacilityType.REST_AREA,
+            resolveHighwayRestAreaTypeFromNames(listOf("狭山SA/PA", "狭山PA"))
+        )
+        assertEquals(
+            HighwayFacilityType.REST_AREA,
+            resolveHighwayRestAreaTypeFromNames(listOf("狭山SA", "狭山PA"))
+        )
+        assertEquals(
+            HighwayFacilityType.REST_AREA,
+            resolveHighwayRestAreaTypeFromNames(listOf("休憩施設"))
+        )
+    }
+
 }
