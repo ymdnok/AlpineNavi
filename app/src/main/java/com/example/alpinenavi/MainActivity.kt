@@ -2138,7 +2138,9 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                     centerLatitude = cameraState.center.latitude(),
                     zoom = cameraState.zoom,
                     widthPixels = view.width,
-                    heightPixels = view.height
+                    heightPixels = view.height,
+                    bearingDegrees = cameraState.bearing,
+                    pitchDegrees = cameraState.pitch
                 )
             }
             val selectedMapFacility = highwayFacilityLookup?.facilities
