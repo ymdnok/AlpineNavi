@@ -1,16 +1,6 @@
 package com.example.alpinenavi
 
 /**
- * Runs independently maintained highway-facility providers without mixing their
- * identities or claiming that one provider's missing data means another provider
- * has confirmed absence.
- *
- * Add a provider here only after its data source and reuse terms are verified.
- * The current OSM provider is licensed under ODbL and must retain attribution.
- * NEXCO / expressway-company feeds are intentionally not enabled until a public
- * API or explicit bulk-use / redistribution permission is confirmed.
- */
-/**
  * Collapse duplicate OSM objects for one physical SA/PA (for example a service
  * site polygon plus a separately mapped node). Keep opposite carriageways and
  * route-separated facilities independent; merge only confirmed amenity records.
@@ -88,6 +78,16 @@ internal fun deduplicateSameSourceHighwayRestAreas(
     return result
 }
 
+/**
+ * Runs independently maintained highway-facility providers without mixing their
+ * identities or claiming that one provider's missing data means another provider
+ * has confirmed absence.
+ *
+ * Add a provider here only after its data source and reuse terms are verified.
+ * The current OSM provider is licensed under ODbL and must retain attribution.
+ * NEXCO / expressway-company feeds are intentionally not enabled until a public
+ * API or explicit bulk-use / redistribution permission is confirmed.
+ */
 class HighwayFacilityRegistry(
     private val providers: List<HighwayFacilityProvider>
 ) : HighwayFacilityProvider {
