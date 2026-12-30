@@ -290,12 +290,22 @@ fun areSameHighwayRestAreas(
         ?: inferHighwayFacilityDirection(second.name)
     if (firstDirection != secondDirection) return false
 
+    // When neither source identifies 上り/下り, a 100 m tolerance can merge
+    // two physically separate service areas on parallel carriageways. Keep
+    // unknown-direction matches deliberately local; explicit same-direction
+    // records may use the wider tolerance to account for different site centroids.
+    val coordinateTolerance = if (firstDirection == null) {
+        minOf(maxCoordinateDelta, 0.0002)
+    } else {
+        maxCoordinateDelta
+    }
+
     val firstLat = first.latitude ?: return false
     val firstLon = first.longitude ?: return false
     val secondLat = second.latitude ?: return false
     val secondLon = second.longitude ?: return false
-    return kotlin.math.abs(firstLat - secondLat) <= maxCoordinateDelta &&
-        kotlin.math.abs(firstLon - secondLon) <= maxCoordinateDelta
+    return kotlin.math.abs(firstLat - secondLat) <= coordinateTolerance &&
+        kotlin.math.abs(firstLon - secondLon) <= coordinateTolerance
 }
 
 enum class HighwayAmenity {
