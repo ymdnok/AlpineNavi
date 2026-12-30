@@ -3279,18 +3279,20 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 } else if (entry.routeProgressMeters == null) {
                     floatingNotice = "選択した入口ICの進行方向を確認できません。ICを選び直してください"
                 } else if (selectedExitIc != null && (
-                    selectedExitIc.latitude == null || selectedExitIc.longitude == null ||
                     selectedExitIc.routeProgressMeters == null ||
-                    selectedExitIc.routeProgressMeters <= entry.routeProgressMeters + 100.0
+                    selectedExitIc.routeProgressMeters <= entry.routeProgressMeters + 100.0 ||
+                    routePointAtProgress(activeRoute, selectedExitIc.routeProgressMeters) == null
                 )) {
                     floatingNotice = "出口ICは入口ICより先のICを選択してください"
                 } else if (routeOptionsLoading) {
                     // 二重取得を防止
                 } else {
+                    // Use the matched along-route position rather than the source's
+                    // representative IC coordinate, which may be hundreds of metres
+                    // away from the actual carriageway/ramp.
                     val exitVia = selectedExitIc?.let { facility ->
-                        val lat = facility.latitude
-                        val lon = facility.longitude
-                        if (lat != null && lon != null) Point.fromLngLat(lon, lat) to facility.name else null
+                        routePointAtProgress(activeRoute, facility.routeProgressMeters!!)?.first
+                            ?.let { point -> point to facility.name }
                     }
                     routeOptionsLoading = true
                     showIcSettings = false

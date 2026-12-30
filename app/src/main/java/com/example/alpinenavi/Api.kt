@@ -746,7 +746,7 @@ suspend fun fetchRoute(
 
 
 /** 選択した入口ICから、元ルートの同じ進行方向の区間へ接続する。 */
-private fun routePointAtProgress(route: Route, progressMeters: Double): Pair<Point, Int>? {
+fun routePointAtProgress(route: Route, progressMeters: Double): Pair<Point, Int>? {
     if (route.pts.size < 2) return null
     val cumulative = if (route.cum.size == route.pts.size &&
         route.cum.firstOrNull()?.let { it.isFinite() && it >= 0.0 } == true &&
