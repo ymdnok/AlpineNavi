@@ -156,7 +156,7 @@ object RoadWarningSigns {
                         direction = relativeDirection,
                         facingBearing = facingBearing
                     )
-                        (tags["traffic_sign:direction"] ?: tags["direction"])?.lowercase()?.takeIf { it == "forward" || it == "backward" || it.toDoubleOrNull() != null })
+
                 }
             }
         }
