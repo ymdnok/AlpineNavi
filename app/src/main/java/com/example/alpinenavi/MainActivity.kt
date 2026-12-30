@@ -6814,6 +6814,7 @@ private fun AlpineSearchPanel(
     }
     var prefecture by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<DestinationCandidate>>(emptyList()) }
+    var destinationSearchGeneration by remember { mutableIntStateOf(0) }
     var focusedResultKey by remember { mutableStateOf<String?>(null) }
     var searchOriginPage by remember { mutableStateOf("") }
     var parkingByFacility by remember { mutableStateOf<Map<String, List<DestinationCandidate>>>(emptyMap()) }
@@ -6879,6 +6880,8 @@ private fun AlpineSearchPanel(
     )
     fun search(text: String) {
         if (text.isBlank()) return
+        val requestId = ++destinationSearchGeneration
+        val originPage = page
         focusedResultKey = null
         searchOriginPage = page
         parkingByFacility = emptyMap()
@@ -6896,14 +6899,19 @@ private fun AlpineSearchPanel(
         scope.launch {
             busy = true
             message = "検索中…"
-            results = runSuspendCatching { searchDestinations(text, me, token) }
-                .onFailure { android.util.Log.e("DestinationSearch", "Search failed", it) }
-                .getOrDefault(emptyList()).sortedBy { c -> me?.let { dm(it, c.point) } ?: 0.0 }
-            // 名称・住所・電話番号など、検索方法に関係なく全結果を地図へピン表示する。
-            onNearby(results)
-            busy = false
-            message = if (results.isEmpty()) "候補が見つかりませんでした" else ""
-            navigateTo("results")
+            try {
+                val attempt = runSuspendCatching { searchDestinations(text, me, token) }
+                    .onFailure { android.util.Log.e("DestinationSearch", "Search failed", it) }
+                if (requestId != destinationSearchGeneration || page != originPage) return@launch
+                results = attempt.getOrDefault(emptyList())
+                    .sortedBy { candidate -> me?.let { dm(it, candidate.point) } ?: 0.0 }
+                // 名称・住所・電話番号など、検索方法に関係なく全結果を地図へピン表示する。
+                onNearby(results)
+                message = if (results.isEmpty()) "候補が見つかりませんでした" else ""
+                navigateTo("results")
+            } finally {
+                if (requestId == destinationSearchGeneration) busy = false
+            }
         }
     }
     fun prepareNameSearch() {
@@ -6913,27 +6921,34 @@ private fun AlpineSearchPanel(
             return
         }
         if (busy || (nameSearchReady && nameSearchPreparedQuery == text)) return
+        val requestId = ++destinationSearchGeneration
+        val originPage = page
         scope.launch {
             busy = true
             message = "検索中…"
-            val found = runSuspendCatching { searchDestinations(text, me, token) }
-                .onFailure { android.util.Log.e("DestinationSearch", "Name preview search failed", it) }
-                .getOrDefault(emptyList())
-                .sortedBy { candidate -> me?.let { dm(it, candidate.point) } ?: 0.0 }
-            results = found
-            searchOriginPage = "name"
-            nameSearchPreparedQuery = text
-            nameSearchMatchCount = found.size
-            nameSearchReady = true
-            onNearby(found)
-            busy = false
-            message = if (found.isEmpty()) "候補が見つかりませんでした" else ""
-            // ピンが地図に現れるタイミングに合わせ、動画から抽出した短い音を連続再生。
-            if (carHeadUnitDisplay && Sfx.isKenwood && found.isNotEmpty()) {
-                repeat(minOf(found.size, 6)) {
-                    kotlinx.coroutines.delay(112)
-                    Sfx.play(Sfx.PIN_SET)
+            try {
+                val found = runSuspendCatching { searchDestinations(text, me, token) }
+                    .onFailure { android.util.Log.e("DestinationSearch", "Name preview search failed", it) }
+                    .getOrDefault(emptyList())
+                    .sortedBy { candidate -> me?.let { dm(it, candidate.point) } ?: 0.0 }
+                if (requestId != destinationSearchGeneration || page != originPage) return@launch
+                results = found
+                searchOriginPage = "name"
+                nameSearchPreparedQuery = text
+                nameSearchMatchCount = found.size
+                nameSearchReady = true
+                onNearby(found)
+                message = if (found.isEmpty()) "候補が見つかりませんでした" else ""
+                // ピンが地図に現れるタイミングに合わせ、動画から抽出した短い音を連続再生。
+                if (carHeadUnitDisplay && Sfx.isKenwood && found.isNotEmpty()) {
+                    repeat(minOf(found.size, 6)) {
+                        kotlinx.coroutines.delay(112)
+                        if (requestId != destinationSearchGeneration || page != originPage) return@launch
+                        Sfx.play(Sfx.PIN_SET)
+                    }
                 }
+            } finally {
+                if (requestId == destinationSearchGeneration) busy = false
             }
         }
     }
@@ -6994,9 +7009,9 @@ private fun AlpineSearchPanel(
         nearbyActive = true
         navigateTo("nearby_results")
     }
-    LaunchedEffect(nearbyActive, nearbyCategoryId, nearbyCenter, nearbySearchTick) {
+    LaunchedEffect(nearbyActive, nearbyCategoryId, nearbyCenter, nearbySearchTick, page) {
         val requestId = ++nearbyRequestGeneration
-        if (!nearbyActive || nearbyCategoryId.isBlank()) {
+        if (page != "nearby_results" || !nearbyActive || nearbyCategoryId.isBlank()) {
             busy = false
             return@LaunchedEffect
         }
