@@ -644,69 +644,94 @@ private suspend fun fetchRouteRaw(
     }
 
     // 各ステップの交差点(信号・トンネル情報)
-    val ixs = List(stepObjs.size) { i ->
+    // Intersection records are supplemental; skip a malformed location rather than
+    // discarding an otherwise valid driving route.
+    val ixs: List<List<Ix>> = List(stepObjs.size) { i ->
         val arr = stepObjs[i].second.optJSONArray("intersections")
-        if (arr == null) emptyList() else List(arr.length()) { k ->
-            val o = arr.getJSONObject(k)
-            val l = o.getJSONArray("location")
-            val cl = o.optJSONArray("classes")
-            val roadClass = o.optJSONObject("mapbox_streets_v8")
-                ?.optString("class")
-                ?.trim()
-                ?.takeIf { it.isNotEmpty() && it != "null" }
-            val restStop = o.optJSONObject("rest_stop")
-            val restStopType = restStop?.optString("type")
-                ?.trim()
-                ?.takeIf { it == "rest_area" || it == "service_area" }
-            val restStopName = restStop?.optString("name")
-                ?.trim()
-                ?.takeIf { it.isNotEmpty() && it != "null" }
-                .orEmpty()
-            var tun = false
-            var mot = false
-            if (cl != null) for (c in 0 until cl.length()) {
-                if (cl.getString(c) == "tunnel") tun = true
-                if (cl.getString(c) == "motorway") mot = true
+        if (arr == null) {
+            emptyList()
+        } else {
+            buildList {
+                for (k in 0 until arr.length()) {
+                    val o = arr.optJSONObject(k) ?: continue
+                    val location = o.optJSONArray("location") ?: continue
+                    if (location.length() < 2) continue
+                    val lon = location.optDouble(0, Double.NaN)
+                    val lat = location.optDouble(1, Double.NaN)
+                    if (!isValidGeographicCoordinate(lat, lon)) continue
+                    val cl = o.optJSONArray("classes")
+                    val roadClass = o.optJSONObject("mapbox_streets_v8")
+                        ?.optString("class")
+                        ?.trim()
+                        ?.takeIf { it.isNotEmpty() && it != "null" }
+                    val restStop = o.optJSONObject("rest_stop")
+                    val restStopType = restStop?.optString("type")
+                        ?.trim()
+                        ?.takeIf { it == "rest_area" || it == "service_area" }
+                    val restStopName = restStop?.optString("name")
+                        ?.trim()
+                        ?.takeIf { it.isNotEmpty() && it != "null" }
+                        .orEmpty()
+                    var tun = false
+                    var mot = false
+                    if (cl != null) for (classIndex in 0 until cl.length()) {
+                        val roadClassTag = cl.optString(classIndex)
+                        if (roadClassTag == "tunnel") tun = true
+                        if (roadClassTag == "motorway") mot = true
+                    }
+                    // 「角」として数えるのは、進入・退出方向以外に進入可能な枝道がある交差点だけ。
+                    // access制限で進入不可の枝道(entry=false)はカウントしない。
+                    val entry = o.optJSONArray("entry")
+                    val inIndex = o.optInt("in", -1)
+                    val outIndex = o.optInt("out", -1)
+                    val hasCrossRoad = entry != null && (0 until entry.length()).any { roadIndex ->
+                        entry.optBoolean(roadIndex, false) && roadIndex != inIndex && roadIndex != outIndex
+                    }
+                    // Mapbox Directions の intersection.lanes は道路上の左→右順。
+                    // valid はルートを進めるレーン、active は特に推奨されるレーンを示す。
+                    val laneArray = o.optJSONArray("lanes")
+                    val laneGuidance = if (laneArray == null) emptyList() else buildList {
+                        for (laneIndex in 0 until laneArray.length()) {
+                            val lane = laneArray.optJSONObject(laneIndex) ?: continue
+                            val indications = lane.optJSONArray("indications")?.let { indicationsArray ->
+                                List(indicationsArray.length()) {
+                                    indicationsArray.optString(it).trim()
+                                }.filter { it.isNotBlank() && it != "none" }
+                            }.orEmpty()
+                            val active = if (lane.has("active") && !lane.isNull("active")) {
+                                lane.optBoolean("active")
+                            } else null
+                            val validIndication = lane.optString("valid_indication")
+                                .trim()
+                                .takeIf { it.isNotBlank() }
+                            add(
+                                RouteLane(
+                                    indications = indications,
+                                    valid = lane.optBoolean("valid", false),
+                                    active = active,
+                                    validIndication = validIndication
+                                )
+                            )
+                        }
+                    }
+                    val armCount = o.optJSONArray("bearings")?.length() ?: 0
+                    add(
+                        Ix(
+                            Point.fromLngLat(lon, lat),
+                            o.optBoolean("traffic_signal", false),
+                            tun,
+                            laneGuidance.size,
+                            mot,
+                            hasCrossRoad,
+                            armCount,
+                            laneGuidance,
+                            roadClass,
+                            restStopType,
+                            restStopName
+                        )
+                    )
+                }
             }
-            // 「角」として数えるのは、進入・退出方向以外に進入可能な枝道がある交差点だけ。
-            // access制限で進入不可の枝道(entry=false)はカウントしない。
-            val entry = o.optJSONArray("entry")
-            val inIndex = o.optInt("in", -1)
-            val outIndex = o.optInt("out", -1)
-            val hasCrossRoad = entry != null && (0 until entry.length()).any { roadIndex ->
-                entry.optBoolean(roadIndex, false) && roadIndex != inIndex && roadIndex != outIndex
-            }
-            // Mapbox Directions の intersection.lanes は道路上の左→右順。
-            // valid はルートを進めるレーン、active は特に推奨されるレーンを示す。
-            val armCount = o.optJSONArray("bearings")?.length() ?: 0
-            val laneArray = o.optJSONArray("lanes")
-            val laneGuidance = if (laneArray == null) emptyList() else List(laneArray.length()) { laneIndex ->
-                val lane = laneArray.getJSONObject(laneIndex)
-                val indications = lane.optJSONArray("indications")?.let { array ->
-                    List(array.length()) { array.optString(it).trim() }.filter { it.isNotBlank() && it != "none" }
-                }.orEmpty()
-                val active = if (lane.has("active") && !lane.isNull("active")) lane.optBoolean("active") else null
-                val validIndication = lane.optString("valid_indication").trim().takeIf { it.isNotBlank() }
-                RouteLane(
-                    indications = indications,
-                    valid = lane.optBoolean("valid", false),
-                    active = active,
-                    validIndication = validIndication
-                )
-            }
-            Ix(
-                Point.fromLngLat(l.getDouble(0), l.getDouble(1)),
-                o.optBoolean("traffic_signal", false),
-                tun,
-                laneArray?.length() ?: 0,
-                mot,
-                hasCrossRoad,
-                armCount,
-                laneGuidance,
-                roadClass,
-                restStopType,
-                restStopName
-            )
         }
     }
 
@@ -724,7 +749,14 @@ private suspend fun fetchRouteRaw(
     val steps = List(stepObjs.size) { i ->
         val so = stepObjs[i].second
         val m = so.getJSONObject("maneuver")
-        val l = m.getJSONArray("location")
+        val location = m.getJSONArray("location")
+        require(location.length() >= 2 &&
+            isValidGeographicCoordinate(
+                location.optDouble(1, Double.NaN),
+                location.optDouble(0, Double.NaN)
+            )
+        ) { "Invalid maneuver coordinate at step $i" }
+        val maneuverPoint = Point.fromLngLat(location.getDouble(0), location.getDouble(1))
         val prevAll = if (i > 0) ixs[i - 1].drop(1) else emptyList()
         val prevCorners = prevAll.filter { it.hasCrossRoad }
         val turnSig = ixs[i].firstOrNull()?.signal == true
@@ -736,7 +768,7 @@ private suspend fun fetchRouteRaw(
         val viaName = vias.getOrNull(leg)?.second ?: ""
         Step(
             if (leg < vias.size && m.optString("type") == "arrive") "${viaName}に到着しました".let { if (viaName.isEmpty()) "経由地に到着しました" else it } else m.getString("instruction"),
-            Point.fromLngLat(l.getDouble(0), l.getDouble(1)),
+            maneuverPoint,
             m.optString("type"), m.optString("modifier"),
             prevAll.count { it.signal } + (if (turnSig) 1 else 0), prevCorners.size + 1, turnSig,
             ixs[i].firstOrNull()?.lanes ?: 0,
@@ -759,7 +791,7 @@ private suspend fun fetchRouteRaw(
             leg = leg,
             label = so.optString("destinations").ifEmpty { so.optString("name") },
             exits = so.optString("exits"),
-            along = cum[pointIndex.nearest(Point.fromLngLat(l.getDouble(0), l.getDouble(1)))],
+            along = cum[pointIndex.nearest(maneuverPoint)],
             interAlongs = prevCorners.map { cum[pointIndex.nearest(it.loc)] },
             signalAlongs = prevAll.filter { it.signal }.map { cum[pointIndex.nearest(it.loc)] },
             cornerAlongs = prevCorners.map { cum[pointIndex.nearest(it.loc)] },
