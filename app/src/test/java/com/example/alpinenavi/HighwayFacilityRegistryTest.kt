@@ -234,6 +234,70 @@ class HighwayFacilityRegistryTest {
 
 
     @Test
+    fun duplicateOsmRestAreaObjectsMergeAmenitiesWithoutMergingOtherDirections() = runBlocking {
+        val sitePolygon = facility(
+            id = "way/ebina",
+            source = "OpenStreetMap",
+            name = "海老名SA",
+            type = HighwayFacilityType.SA,
+            progress = 5000.0,
+            longitude = 139.05,
+            direction = "上り",
+            amenities = listOf(
+                HighwayAmenityInfo(
+                    amenity = HighwayAmenity.GAS_STATION,
+                    presence = FacilityPresence.PRESENT,
+                    sourceName = "OpenStreetMap",
+                    sourceUrl = "https://www.openstreetmap.org/way/ebina"
+                )
+            )
+        )
+        val serviceNode = facility(
+            id = "node/ebina",
+            source = "OpenStreetMap",
+            name = "海老名サービスエリア",
+            type = HighwayFacilityType.SA,
+            progress = 5050.0,
+            longitude = 139.0501,
+            direction = "上り",
+            amenities = listOf(
+                HighwayAmenityInfo(
+                    amenity = HighwayAmenity.RESTROOM,
+                    presence = FacilityPresence.PRESENT,
+                    sourceName = "OpenStreetMap",
+                    sourceUrl = "https://www.openstreetmap.org/node/ebina"
+                )
+            )
+        )
+        val opposite = facility(
+            id = "way/ebina-down",
+            source = "OpenStreetMap",
+            name = "海老名SA",
+            type = HighwayFacilityType.SA,
+            progress = 5020.0,
+            longitude = 139.0501,
+            direction = "下り"
+        )
+        val result = HighwayFacilityRegistry(
+            listOf(
+                provider(
+                    HighwayFacilityLookup(
+                        FacilityLookupStatus.AVAILABLE,
+                        listOf(sitePolygon, serviceNode, opposite)
+                    )
+                )
+            )
+        ).findAlongRoute(route)
+
+        assertEquals(2, result.facilities.size)
+        assertEquals(
+            setOf(HighwayAmenity.GAS_STATION, HighwayAmenity.RESTROOM),
+            result.facilities.first { it.direction == "上り" }.visibleAmenities().toSet()
+        )
+        assertTrue(result.facilities.any { it.facilityId == "way/ebina-down" })
+    }
+
+    @Test
     fun providerCancellationPropagatesToRouteLookupCaller() = runBlocking {
         val cancellingProvider = object : HighwayFacilityProvider {
             override suspend fun findAlongRoute(route: Route): HighwayFacilityLookup {
