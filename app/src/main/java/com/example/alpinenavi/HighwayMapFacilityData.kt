@@ -118,8 +118,8 @@ fun mergeRouteMatchedMapHighwayFacilities(
     staticFacilities: List<HighwayFacility>,
     routeFacilities: List<HighwayFacility>
 ): List<HighwayFacility> {
-    fun identityKey(facility: HighwayFacility): Pair<String, String>? =
-        when (facility.type) {
+    fun identityKey(facility: HighwayFacility): Pair<String, String>? {
+        return when (facility.type) {
             HighwayFacilityType.IC,
             HighwayFacilityType.SMART_IC -> {
                 val name = normalizedHighwayJunctionNameForIdentity(facility)
@@ -140,6 +140,7 @@ fun mergeRouteMatchedMapHighwayFacilities(
                 name.takeIf { it.isNotBlank() }?.let { resolvedType.name to it }
             }
         }
+    }
 
     fun matches(staticFacility: HighwayFacility, routeFacility: HighwayFacility): Boolean =
         if (routeFacility.type in setOf(
