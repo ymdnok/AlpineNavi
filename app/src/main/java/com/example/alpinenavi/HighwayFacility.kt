@@ -139,7 +139,7 @@ fun isUsableOpenStreetMapFeature(
     // Follow OSM access hierarchy: the most specific motorcar tag overrides
     // motor_vehicle, vehicle and the general access value.
     val effectiveAccess = sequenceOf(motorcar, motorVehicle, vehicle, access)
-        .mapNotNull { it?.trim()?.takeIf(String::isNotEmpty) }
+        .mapNotNull { value -> value?.trim()?.takeIf { it.isNotEmpty() } }
         .firstOrNull()
         ?.lowercase(java.util.Locale.ROOT)
     val isDisused = disused?.trim()?.equals("yes", ignoreCase = true) == true
