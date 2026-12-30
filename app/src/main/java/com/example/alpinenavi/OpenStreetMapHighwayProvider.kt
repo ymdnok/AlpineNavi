@@ -140,19 +140,11 @@ class OpenStreetMapHighwayProvider(
                     }
                     // OSMの休憩施設ポリゴンには名称が付いていない場合がある。
                     // 名前がないことだけを理由に施設レコードを捨てない。
-                    val name = when {
-                        facilityType == HighwayFacilityType.REST_AREA && hasConflictingRestAreaNames ->
-                            "休憩施設（SA/PA分類不明）"
-                        taggedName != null -> taggedName
-                        facilityType.isHighwayJunctionType() ->
-                            tags.optString("ref").trim().ifBlank { return@mapNotNull null }
-                        else -> when (facilityType) {
-                            HighwayFacilityType.SA -> "SA（名称未登録）"
-                            HighwayFacilityType.PA -> "PA（名称未登録）"
-                            HighwayFacilityType.REST_AREA -> "休憩施設（名称未登録）"
-                            else -> return@mapNotNull null
-                        }
-                    }
+                    val name = resolveOpenStreetMapHighwayFacilityName(
+                        type = facilityType,
+                        nameCandidates = nameCandidates,
+                        roadReference = tags.optString("ref")
+                    ) ?: return@mapNotNull null
                     val center = element.optJSONObject("center")
                     val lat = if (element.has("lat")) element.optDouble("lat", Double.NaN)
                         else center?.optDouble("lat", Double.NaN) ?: Double.NaN
