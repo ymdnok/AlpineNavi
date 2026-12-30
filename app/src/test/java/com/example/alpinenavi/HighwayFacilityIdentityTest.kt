@@ -176,6 +176,28 @@ class HighwayFacilityIdentityTest {
     }
 
     @Test
+    fun smartIcDoesNotMergeWithOrdinaryIcSharingBaseNameAndLocation() {
+        val smart = facility(
+            id = "N06:miyoshi-smart",
+            source = "MLIT N06",
+            name = "三芳スマートIC",
+            direction = "",
+            progress = 12000.0,
+            type = HighwayFacilityType.SMART_IC
+        )
+        val ordinary = facility(
+            id = "OSM:miyoshi-ordinary",
+            source = "OpenStreetMap",
+            name = "三芳IC",
+            direction = "",
+            progress = 12020.0,
+            type = HighwayFacilityType.IC
+        )
+
+        assertFalse(areSameHighwayJunctions(smart, ordinary))
+    }
+
+    @Test
     fun sameJctAcrossSourcesIsMergedOnlyAtSameRoutePosition() {
         val mlit = facility(
             id = "N06:jct",

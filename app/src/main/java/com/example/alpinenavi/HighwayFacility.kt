@@ -278,20 +278,22 @@ fun areSameHighwayFacilityForSelection(
  * Direction, physical coordinates and route progress are checked separately.
  */
 internal fun normalizedHighwayJunctionNameForIdentity(facility: HighwayFacility): String {
-    var name = java.text.Normalizer.normalize(
+    val normalizedName = java.text.Normalizer.normalize(
         stripHighwayFacilityDirection(facility.name),
         java.text.Normalizer.Form.NFKC
     )
-    name = name.replace(Regex("(?i)\\s*(?:S\\s*I\\s*C|SMART\\s*I\\s*C|I\\s*C|J\\s*C\\s*T)$"), "")
-        .replace(Regex("(?:スマートインターチェンジ|インターチェンジ|ジャンクション)$"), "")
+    // Keep SMART_IC distinct from an ordinary IC with the same base place name.
+    // OSM may label a smart interchange as generic IC, so the explicit name
+    // suffix must be enough to retain the smart identity across provider types.
+    val isSmartIc = facility.type == HighwayFacilityType.SMART_IC ||
+        Regex("(?i)(?:S\\s*I\\s*C|SMART\\s*I\\s*C|スマート(?:IC|インターチェンジ)?)$")
+            .containsMatchIn(normalizedName)
+    val name = normalizedName
+        .replace(Regex("(?i)\\s*(?:S\\s*I\\s*C|SMART\\s*I\\s*C|I\\s*C|J\\s*C\\s*T)$"), "")
+        .replace(Regex("(?:スマートインターチェンジ|インターチェンジ|ジャンクション|スマート)$"), "")
         .replace(Regex("[\\s　・（）()【】\\[\\]]+"), "")
         .lowercase(java.util.Locale.ROOT)
-    if (facility.type == HighwayFacilityType.SMART_IC ||
-        facility.name.contains("スマート") || facility.name.contains("SMART", ignoreCase = true)
-    ) {
-        name = name.removeSuffix("スマート").removeSuffix("smart")
-    }
-    return name
+    return if (isSmartIc) "$name:smart" else name
 }
 
 /**
