@@ -179,10 +179,13 @@ fun filterMapHighwayFacilitiesToViewport(
     zoom: Double,
     widthPixels: Int,
     heightPixels: Int,
-    maxResults: Int = 200
+    maxResults: Int = 200,
+    bearingDegrees: Double = 0.0,
+    pitchDegrees: Double = 0.0
 ): List<HighwayFacility> {
     if (widthPixels <= 0 || heightPixels <= 0 || maxResults <= 0 || zoom < 10.5 ||
-        !centerLongitude.isFinite() || !centerLatitude.isFinite() || !zoom.isFinite()
+        !centerLongitude.isFinite() || !centerLatitude.isFinite() || !zoom.isFinite() ||
+        !bearingDegrees.isFinite() || !pitchDegrees.isFinite()
     ) return emptyList()
 
     val worldSize = 512.0 * 2.0.pow(zoom)
@@ -190,8 +193,21 @@ fun filterMapHighwayFacilitiesToViewport(
     val latitudeRad = Math.toRadians(centerLatitude.coerceIn(-85.0, 85.0))
     val centerY = (1.0 - ln(tan(latitudeRad) + 1.0 / cos(latitudeRad)) / PI) *
         0.5 * worldSize
-    val halfWidth = widthPixels * 0.5 + 140.0
-    val halfHeight = heightPixels * 0.5 + 100.0
+
+    // Convert the rotated screen rectangle back to a conservative axis-aligned
+    // geographic box. Pitch expands the visible ground footprint further; final
+    // marker placement still clips against the actual MapView pixel coordinates.
+    val bearing = Math.toRadians(bearingDegrees)
+    val cosBearing = kotlin.math.abs(kotlin.math.cos(bearing))
+    val sinBearing = kotlin.math.abs(kotlin.math.sin(bearing))
+    val screenHalfWidth = widthPixels * 0.5
+    val screenHalfHeight = heightPixels * 0.5
+    val halfWidth = screenHalfWidth * cosBearing + screenHalfHeight * sinBearing +
+        maxOf(140.0, widthPixels * 0.25)
+    val unpitchedHalfHeight = screenHalfWidth * sinBearing + screenHalfHeight * cosBearing
+    val pitch = Math.toRadians(pitchDegrees.coerceIn(0.0, 60.0))
+    val pitchExpansion = 1.0 + 1.5 * kotlin.math.sin(pitch)
+    val halfHeight = unpitchedHalfHeight * pitchExpansion + maxOf(100.0, heightPixels * 0.2)
     val minLongitude = ((centerX - halfWidth) / worldSize * 360.0 - 180.0).coerceAtLeast(-180.0)
     val maxLongitude = ((centerX + halfWidth) / worldSize * 360.0 - 180.0).coerceAtMost(180.0)
 
