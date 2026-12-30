@@ -92,6 +92,50 @@ fun loadNationwideMapHighwayFacilities(context: Context): List<HighwayFacility> 
     return result.values.toList()
 }
 
+/**
+ * Combine nationwide labels with route-resolved records without drawing duplicate
+ * labels. When both sources identify the same facility, preserve the static
+ * dataset's display identity/coordinates but carry over the selected-route progress
+ * so it remains visible ahead of unrelated nearby labels.
+ */
+fun mergeRouteMatchedMapHighwayFacilities(
+    staticFacilities: List<HighwayFacility>,
+    routeFacilities: List<HighwayFacility>
+): List<HighwayFacility> {
+    fun matches(staticFacility: HighwayFacility, routeFacility: HighwayFacility): Boolean =
+        if (routeFacility.type in setOf(
+                HighwayFacilityType.IC,
+                HighwayFacilityType.SMART_IC,
+                HighwayFacilityType.JCT
+            )
+        ) {
+            areSameHighwayJunctionLocations(staticFacility, routeFacility)
+        } else {
+            areSameHighwayRestAreas(staticFacility, routeFacility)
+        }
+
+    val mergedStatic = staticFacilities.map { staticFacility ->
+        val matchingRouteFacility = routeFacilities.asSequence()
+            .filter { matches(staticFacility, it) }
+            .minByOrNull { routeFacility ->
+                val latDelta = (staticFacility.latitude ?: 0.0) - (routeFacility.latitude ?: 0.0)
+                val lonDelta = (staticFacility.longitude ?: 0.0) - (routeFacility.longitude ?: 0.0)
+                latDelta * latDelta + lonDelta * lonDelta
+            }
+        val routeProgress = matchingRouteFacility?.routeProgressMeters
+            ?.takeIf { it.isFinite() && it >= 0.0 }
+        if (routeProgress != null) staticFacility.copy(routeProgressMeters = routeProgress)
+        else staticFacility
+    }
+
+    val additionalRouteFacilities = routeFacilities.filter { routeFacility ->
+        staticFacilities.none { staticFacility -> matches(staticFacility, routeFacility) }
+    }
+    return (mergedStatic + additionalRouteFacilities).distinctBy {
+        it.sourceName to it.facilityId
+    }
+}
+
 /** Geographic pre-filter; final clipping uses pixelForCoordinate in the marker. */
 fun filterMapHighwayFacilitiesToViewport(
     facilities: List<HighwayFacility>,

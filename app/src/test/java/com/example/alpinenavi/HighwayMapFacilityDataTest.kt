@@ -60,3 +60,48 @@ class HighwayMapFacilityDataTest {
         assertTrue(visible.isEmpty())
     }
 }
+
+    @Test
+    fun routeProgressIsMergedIntoExistingStaticLabelWithoutDuplicate() {
+        val staticFacility = facility(
+            id = "N06:kawagoe",
+            source = "MLIT N06",
+            longitude = 139.0,
+            latitude = 35.0
+        )
+        val routeFacility = facility(
+            id = "OSM:kawagoe",
+            source = "OpenStreetMap",
+            progress = 4200.0,
+            longitude = 139.0001,
+            latitude = 35.0001
+        )
+
+        val merged = mergeRouteMatchedMapHighwayFacilities(
+            staticFacilities = listOf(staticFacility),
+            routeFacilities = listOf(routeFacility)
+        )
+
+        assertEquals(1, merged.size)
+        assertEquals("MLIT N06", merged.single().sourceName)
+        assertEquals(4200.0, merged.single().routeProgressMeters!!, 0.0)
+    }
+
+    @Test
+    fun unmatchedRouteFacilityIsAddedAlongsideStaticLabels() {
+        val staticFacility = facility("static", "MLIT N06")
+        val routeFacility = facility(
+            id = "route",
+            source = "OpenStreetMap",
+            progress = 1200.0,
+            longitude = 139.01,
+            latitude = 35.01
+        )
+
+        val merged = mergeRouteMatchedMapHighwayFacilities(
+            staticFacilities = listOf(staticFacility),
+            routeFacilities = listOf(routeFacility)
+        )
+
+        assertEquals(setOf("static", "route"), merged.map { it.facilityId }.toSet())
+    }

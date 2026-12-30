@@ -2130,23 +2130,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                     )
             }
             val mapFacilitiesForDisplay = remember(mapHighwayFacilities, routeFacilitiesForMap) {
-                val additionalRouteFacilities = routeFacilitiesForMap.filter { routeFacility ->
-                    mapHighwayFacilities.none { staticFacility ->
-                        if (routeFacility.type in setOf(
-                                HighwayFacilityType.IC,
-                                HighwayFacilityType.SMART_IC,
-                                HighwayFacilityType.JCT
-                            )
-                        ) {
-                            areSameHighwayJunctionLocations(staticFacility, routeFacility)
-                        } else {
-                            areSameHighwayRestAreas(staticFacility, routeFacility)
-                        }
-                    }
-                }
-                (mapHighwayFacilities + additionalRouteFacilities).distinctBy {
-                    it.sourceName to it.facilityId
-                }
+                mergeRouteMatchedMapHighwayFacilities(mapHighwayFacilities, routeFacilitiesForMap)
             }
             val visibleMapFacilities = remember(mapFacilitiesForDisplay, camTick, mapStyleTick, mv, me) {
                 val view = mv
