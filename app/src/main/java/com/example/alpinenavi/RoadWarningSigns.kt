@@ -93,7 +93,9 @@ data class RoadWarningWay(val id: String, val highway: String, val nodes: List<L
     val fast get() = highway in setOf("motorway", "motorway_link", "trunk", "trunk_link")
     val general get() = !fast
     fun project(lat: Double, lon: Double): RoadProjection? {
-        if (points.size < 2) return null
+        if (points.size < 2 || !isValidRoadWarningCoordinate(lat, lon) ||
+            points.any { !isValidRoadWarningCoordinate(it.first, it.second) }
+        ) return null
         val cosLat = cos(Math.toRadians(lat))
         fun xy(p: Pair<Double, Double>) = Math.toRadians(p.second - lon) * cosLat * 6371000.0 to Math.toRadians(p.first - lat) * 6371000.0
         val cumulative = cumulativeDistances
@@ -115,7 +117,9 @@ data class RoadWarningWay(val id: String, val highway: String, val nodes: List<L
     // Way geometry is reused for every GPS evaluation. Cache route distances and
     // node lookups instead of rebuilding O(n²) cumulative sums on every update.
     private val cumulativeDistances: List<Double> by lazy(LazyThreadSafetyMode.PUBLICATION) {
-        if (points.isEmpty()) emptyList()
+        if (points.size < 2 ||
+            points.any { !isValidRoadWarningCoordinate(it.first, it.second) }
+        ) emptyList()
         else buildList {
             add(0.0)
             for (i in 1 until points.size) {

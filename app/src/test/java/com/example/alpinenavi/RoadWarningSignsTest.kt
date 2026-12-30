@@ -23,6 +23,26 @@ class RoadWarningSignsTest {
     }
 
     @Test
+    fun invalidRoadGeometryCannotProduceProjectionOrCumulativeDistance() {
+        val invalid = RoadWarningWay(
+            "way/invalid",
+            "residential",
+            listOf(1L, 2L),
+            listOf(35.0 to 139.0, Double.NaN to 139.001),
+            emptyMap()
+        )
+
+        assertTrue(invalid.project(35.0, 139.0005) == null)
+        assertTrue(invalid.cumulative().isEmpty())
+        assertTrue(way(
+            "way/valid",
+            "residential",
+            listOf(1L, 2L),
+            listOf(35.0 to 139.0, 35.001 to 139.0)
+        ).project(35.0005, 139.0) != null)
+    }
+
+    @Test
     fun roadProjectionUsesCachedCumulativeDistanceForSegmentProgress() {
         val road = way(
             "way/projection",
