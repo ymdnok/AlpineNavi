@@ -1,0 +1,88 @@
+package com.example.alpinenavi
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class HighwayFacilityIdentityTest {
+    private fun facility(
+        id: String,
+        source: String,
+        name: String,
+        direction: String,
+        progress: Double,
+        longitude: Double = 139.0,
+        type: HighwayFacilityType = HighwayFacilityType.SA
+    ) = HighwayFacility(
+        facilityId = id,
+        sourceName = source,
+        name = name,
+        direction = direction,
+        type = type,
+        latitude = 35.0,
+        longitude = longitude,
+        routeProgressMeters = progress
+    )
+
+    @Test
+    fun preservesSameServiceAreaAcrossDifferentDataSources() {
+        val local = facility(
+            id = "HODS:sayama",
+            source = "HighwayOrderedDS",
+            name = "狭山SA（上り）",
+            direction = "上り",
+            progress = 12000.0
+        )
+        val routeNative = facility(
+            id = "DIRECTIONS:sayama",
+            source = "Mapbox Directions",
+            name = "狭山サービスエリア（上り）",
+            direction = "上り",
+            progress = 12080.0
+        )
+
+        assertTrue(areSameHighwayFacilityForSelection(local, routeNative))
+    }
+
+    @Test
+    fun doesNotMergeOppositeDirectionsOfSameServiceArea() {
+        val up = facility(
+            id = "HODS:sayama-up",
+            source = "HighwayOrderedDS",
+            name = "狭山SA",
+            direction = "上り",
+            progress = 12000.0
+        )
+        val down = facility(
+            id = "OSM:sayama-down",
+            source = "OpenStreetMap",
+            name = "狭山サービスエリア",
+            direction = "下り",
+            progress = 12020.0
+        )
+
+        assertFalse(areSameHighwayFacilityForSelection(up, down))
+    }
+
+    @Test
+    fun doesNotMergeSameNameFacilitiesWithDistantRouteProgress() {
+        val local = facility(
+            id = "N06:kawagoe",
+            source = "MLIT N06",
+            name = "川越IC",
+            direction = "上り",
+            progress = 4000.0,
+            type = HighwayFacilityType.IC
+        )
+        val other = facility(
+            id = "OSM:kawagoe",
+            source = "OpenStreetMap",
+            name = "川越インターチェンジ",
+            direction = "上り",
+            progress = 4151.0,
+            type = HighwayFacilityType.IC
+        )
+
+        assertFalse(areSameHighwayFacilityForSelection(local, other))
+    }
+}
