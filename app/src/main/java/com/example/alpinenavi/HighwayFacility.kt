@@ -421,9 +421,10 @@ fun resolveHighwayFacilitySelectionIndex(
 ): Int {
     val preservedIndex = previouslySelected?.let { selected ->
         facilities.indexOfFirst { candidate ->
-            (candidate.sourceName == selected.sourceName &&
-                candidate.facilityId == selected.facilityId) ||
-                areSameHighwayFacilityForSelection(selected, candidate)
+            candidate.isHighwayMapLabelFacility() &&
+                ((candidate.sourceName == selected.sourceName &&
+                    candidate.facilityId == selected.facilityId) ||
+                    areSameHighwayFacilityForSelection(selected, candidate))
         }.takeIf { it >= 0 }
     }
     if (preservedIndex != null) return preservedIndex
