@@ -118,11 +118,8 @@ class OpenStreetMapHighwayProvider(
                         .filter { it.isNotBlank() }
                         .distinct()
                         .toList()
-                    val taggedName = nameCandidates.firstOrNull()
                     val resolvedRestAreaType =
                         resolveHighwayRestAreaTypeFromNames(nameCandidates)
-                    val hasConflictingRestAreaNames =
-                        resolvedRestAreaType == HighwayFacilityType.REST_AREA
                     val facilityType = when {
                         highwayTag == "motorway_junction" -> when {
                             nameCandidates.any {
