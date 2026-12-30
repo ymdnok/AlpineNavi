@@ -294,14 +294,23 @@ class HighwayFacilityRegistryTest {
                     sourceType = "rest_area",
                     location = Point.fromLngLat(139.09, 35.0),
                     alongMeters = 8500.0
+                ),
+                RouteRestStop(
+                    name = "",
+                    sourceType = "rest_area",
+                    location = Point.fromLngLat(139.06, 35.0),
+                    alongMeters = 6000.0
                 )
             )
         )
 
         val result = MapboxRouteRestStopProvider().findAlongRoute(selectedRoute)
 
-        assertEquals(listOf("高速道路SA"), result.facilities.map { it.name })
-        assertEquals(4000.0, result.facilities.single().routeProgressMeters!!, 0.0)
+        assertEquals(
+            listOf("高速道路SA", "名称未登録"),
+            result.facilities.map { it.name }
+        )
+        assertEquals(listOf(4000.0, 6000.0), result.facilities.map { it.routeProgressMeters })
     }
 
 }
