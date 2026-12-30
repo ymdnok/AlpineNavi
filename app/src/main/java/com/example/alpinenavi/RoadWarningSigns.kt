@@ -246,7 +246,9 @@ object RoadWarningSigns {
     }
 
     fun evaluate(s: RoadWarningSnapshot, lat: Double, lon: Double, heading: Double, previousRoadId: String?): RoadWarningEvaluation {
-        if (!lat.isFinite() || !lon.isFinite() || !heading.isFinite() || heading !in 0.0..359.999) return RoadWarningEvaluation(emptyList(), null)
+        if (!isValidRoadWarningCoordinate(lat, lon) ||
+            !heading.isFinite() || heading !in 0.0..360.0
+        ) return RoadWarningEvaluation(emptyList(), null)
         val candidates = s.roads.mapNotNull { road ->
             val p = road.project(lat, lon) ?: return@mapNotNull null
             if (p.cross > ROAD_MATCH) return@mapNotNull null

@@ -618,6 +618,33 @@ class RoadWarningSignsTest {
     }
 
     @Test
+    fun headingAt360DegreesIsTreatedAsNorth() {
+        val road = way(
+            "way/northbound",
+            "residential",
+            listOf(1L, 2L, 3L),
+            listOf(35.0 to 139.0, 35.001 to 139.0, 35.002 to 139.0)
+        )
+        val stop = RoadWarningMark(
+            id = "node/2/stop",
+            kind = RoadWarningKind.STOP,
+            lat = 35.001,
+            lon = 139.0,
+            node = 2L
+        )
+
+        val result = RoadWarningSigns.evaluate(
+            RoadWarningSnapshot(listOf(stop), listOf(road)),
+            lat = 35.0005,
+            lon = 139.0,
+            heading = 360.0,
+            previousRoadId = null
+        )
+
+        assertEquals(RoadWarningKind.STOP, result.visible.single().kind)
+    }
+
+    @Test
     fun invalidWarningDistancesAreNotDisplayed() {
         val result = prioritizeRoadWarningDisplays(
             listOf(
