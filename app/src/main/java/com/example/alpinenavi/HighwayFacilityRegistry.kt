@@ -119,12 +119,12 @@ class HighwayFacilityRegistry(
                 if (facility.sourceName != "HighwayOrderedDS") return@filter true
                 val facilityProgress = facility.routeProgressMeters ?: return@filter true
                 osmRestAreas.none { osm ->
-                    val osmProgress = osm.routeProgressMeters ?: return@none true
-                    // Require close coordinates and close route progress as well as
-                    // matching name/type/direction. A broad 600m radius could merge
-                    // opposite carriageways or a nearby same-name facility.
-                    !areSameHighwayRestAreas(facility, osm, maxCoordinateDelta = 0.001) ||
-                        kotlin.math.abs(facilityProgress - osmProgress) > 120.0
+                    val osmProgress = osm.routeProgressMeters ?: return@none false
+                    // Drop the supplemental point only when OSM confirms the same
+                    // named, typed, directed facility at the same route position.
+                    // Keep unrelated OSM facilities and records with unknown progress.
+                    areSameHighwayRestAreas(facility, osm, maxCoordinateDelta = 0.001) &&
+                        kotlin.math.abs(facilityProgress - osmProgress) <= 120.0
                 }
             }
             .sortedBy { it.routeProgressMeters }
