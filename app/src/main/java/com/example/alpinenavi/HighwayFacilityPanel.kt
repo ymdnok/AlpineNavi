@@ -398,15 +398,7 @@ fun HighwayFacilityPanel(
 }
 
 private fun isSelectableHighwayPanelFacility(facility: HighwayFacility): Boolean =
-    when (facility.type) {
-        HighwayFacilityType.IC,
-        HighwayFacilityType.SMART_IC,
-        HighwayFacilityType.JCT,
-        HighwayFacilityType.SA,
-        HighwayFacilityType.PA -> true
-        // SA/PAの種別が確認できないREST_AREAはリスト・自動選択ともに対象外。
-        HighwayFacilityType.REST_AREA -> restAreaTypeLabel(facility.name) != null
-    }
+    facility.isHighwayMapLabelFacility()
 
 private fun restAreaTypeLabel(name: String): String? =
     when (highwayRestAreaTypeFromName(name)) {

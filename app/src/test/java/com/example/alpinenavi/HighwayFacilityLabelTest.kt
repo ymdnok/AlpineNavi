@@ -54,4 +54,23 @@ class HighwayFacilityLabelTest {
             displayHighwayFacilityLabelName("三芳スマートＳＩＣ", HighwayFacilityType.SMART_IC)
         )
     }
+
+    @Test
+    fun genericRestAreaIsMapLabelEligibleOnlyWithUnambiguousSaOrPaName() {
+        val knownSa = HighwayFacility(
+            facilityId = "OSM:known-sa",
+            sourceName = "OpenStreetMap",
+            name = "海老名SA",
+            type = HighwayFacilityType.REST_AREA
+        )
+        val ambiguous = HighwayFacility(
+            facilityId = "OSM:ambiguous",
+            sourceName = "OpenStreetMap",
+            name = "海老名SA/PA",
+            type = HighwayFacilityType.REST_AREA
+        )
+        assertEquals(true, knownSa.isHighwayMapLabelFacility())
+        assertEquals(false, ambiguous.isHighwayMapLabelFacility())
+    }
+
 }

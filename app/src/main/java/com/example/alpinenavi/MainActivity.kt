@@ -2130,13 +2130,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 // marker enrichment to Mapbox/OSM: local MLIT and HighwayOrderedDS
                 // records also carry progress and must promote their static labels.
                 it.routeProgressMeters?.let { progress -> progress.isFinite() && progress >= 0.0 } == true &&
-                    it.type in setOf(
-                        HighwayFacilityType.SA,
-                        HighwayFacilityType.PA,
-                        HighwayFacilityType.IC,
-                        HighwayFacilityType.SMART_IC,
-                        HighwayFacilityType.JCT
-                    )
+                    it.isHighwayMapLabelFacility()
             }
             val mapFacilitiesForDisplay = remember(mapHighwayFacilities, routeFacilitiesForMap) {
                 mergeRouteMatchedMapHighwayFacilities(mapHighwayFacilities, routeFacilitiesForMap)

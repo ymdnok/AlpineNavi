@@ -363,6 +363,24 @@ data class HighwayFacility(
     }
 }
 
+/**
+ * True when a facility has a displayable highway type. A generic REST_AREA is
+ * eligible only when its own name unambiguously identifies SA or PA.
+ */
+fun HighwayFacility.isHighwayMapLabelFacility(): Boolean =
+    when (type) {
+        HighwayFacilityType.IC,
+        HighwayFacilityType.SMART_IC,
+        HighwayFacilityType.JCT,
+        HighwayFacilityType.SA,
+        HighwayFacilityType.PA -> true
+        HighwayFacilityType.REST_AREA ->
+            highwayRestAreaTypeFromName(name) in setOf(
+                HighwayFacilityType.SA,
+                HighwayFacilityType.PA
+            )
+    }
+
 enum class FacilityLookupStatus {
     /** A source returned data; the list may legitimately be empty. */
     AVAILABLE,

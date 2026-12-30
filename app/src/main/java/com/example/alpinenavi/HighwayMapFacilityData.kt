@@ -206,6 +206,7 @@ fun filterMapHighwayFacilitiesToViewport(
     val maxLatitude = latitudeAt(centerY - halfHeight).coerceAtMost(85.0)
 
     return facilities.asSequence()
+        .filter { it.isHighwayMapLabelFacility() }
         .filter { facility ->
             val lat = facility.latitude ?: return@filter false
             val lon = facility.longitude ?: return@filter false
