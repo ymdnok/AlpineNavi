@@ -342,4 +342,68 @@ class HighwayFacilityIdentityTest {
         assertFalse(areSameHighwayFacilityForSelection(ambiguous, serviceArea))
     }
 
+
+    @Test
+    fun doesNotMergeNearbyOppositeCarriagewayWhenDirectionIsUnknown() {
+        val first = facility(
+            id = "HODS:sayama-up",
+            source = "HighwayOrderedDS",
+            name = "狭山SA",
+            direction = "",
+            progress = 12000.0
+        )
+        val opposite = facility(
+            id = "OSM:sayama-other",
+            source = "OpenStreetMap",
+            name = "狭山サービスエリア",
+            direction = "",
+            progress = 12020.0,
+            longitude = 139.0005
+        )
+
+        assertFalse(areSameHighwayRestAreas(first, opposite))
+    }
+
+    @Test
+    fun stillMergesUnknownDirectionRecordsAtNearlyIdenticalCoordinates() {
+        val first = facility(
+            id = "HODS:sayama",
+            source = "HighwayOrderedDS",
+            name = "狭山SA",
+            direction = "",
+            progress = 12000.0
+        )
+        val sameFacility = facility(
+            id = "OSM:sayama",
+            source = "OpenStreetMap",
+            name = "狭山サービスエリア",
+            direction = "",
+            progress = 12020.0,
+            longitude = 139.0001
+        )
+
+        assertTrue(areSameHighwayRestAreas(first, sameFacility))
+    }
+
+    @Test
+    fun explicitSameDirectionKeepsWiderCrossSourceCoordinateTolerance() {
+        val first = facility(
+            id = "HODS:sayama-up",
+            source = "HighwayOrderedDS",
+            name = "狭山SA（上り）",
+            direction = "上り",
+            progress = 12000.0
+        )
+        val sameFacility = facility(
+            id = "OSM:sayama-up",
+            source = "OpenStreetMap",
+            name = "狭山サービスエリア",
+            direction = "上り",
+            progress = 12020.0,
+            longitude = 139.0005
+        )
+
+        assertTrue(areSameHighwayRestAreas(first, sameFacility))
+    }
+
 }
