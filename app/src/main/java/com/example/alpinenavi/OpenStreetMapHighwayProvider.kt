@@ -130,7 +130,6 @@ class OpenStreetMapHighwayProvider(
                     val response = try {
                         postQuery(query).also {
                             currentCoroutineContext().ensureActive()
-                            successfulBatchCount++
                         }
                     } catch (cancelled: kotlinx.coroutines.CancellationException) {
                         throw cancelled
@@ -140,7 +139,12 @@ class OpenStreetMapHighwayProvider(
                         batchFailures += error.message ?: error.javaClass.simpleName
                         continue
                     }
-                    val array = response.optJSONArray("elements") ?: continue
+                    val array = response.optJSONArray("elements")
+                    if (array == null) {
+                        batchFailures += "Overpass response has no elements array"
+                        continue
+                    }
+                    successfulBatchCount++
                     for (i in 0 until array.length()) {
                         val element = array.optJSONObject(i) ?: continue
                         val type = element.optString("type")
