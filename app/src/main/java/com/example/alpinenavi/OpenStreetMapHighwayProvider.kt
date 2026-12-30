@@ -426,18 +426,19 @@ class OpenStreetMapHighwayProvider(
         var lastError: Exception? = null
         // Public Overpass instances are rate-limited independently. Retry the same
         // read-only query against mirrors when the primary instance is unavailable.
+        // Keep the worst-case retry budget below the route lookup's 45-second
+        // timeout. Local MLIT/HighwayOrderedDS data is already available meanwhile.
         val endpoints = listOf(
             endpoint,
-            "https://overpass.kumi.systems/api/interpreter",
-            "https://overpass.private.coffee/api/interpreter"
+            "https://overpass.kumi.systems/api/interpreter"
         ).distinct()
         for (target in endpoints) {
             var connection: HttpURLConnection? = null
             try {
                 connection = (URL(target).openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
-                    connectTimeout = 12000
-                    readTimeout = 30000
+                    connectTimeout = 7000
+                    readTimeout = 15000
                     doOutput = true
                     setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
                     setRequestProperty("User-Agent", "AlpineNavi/0.1 (Android highway facility lookup)")
