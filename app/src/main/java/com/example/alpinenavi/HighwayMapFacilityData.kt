@@ -10,8 +10,27 @@ import kotlin.math.pow
 import kotlin.math.sinh
 import kotlin.math.tan
 
+/**
+ * Nationwide highway datasets are immutable within an installed APK. Cache the
+ * parsed records once so map labels and each route lookup share the same objects
+ * instead of reparsing the full national JSON assets on every destination change.
+ */
+private object HighwayFacilityAssetCache {
+    @Volatile
+    private var cached: List<HighwayFacility>? = null
+
+    fun load(context: Context): List<HighwayFacility> {
+        cached?.let { return it }
+        return synchronized(this) {
+            cached ?: loadNationwideMapHighwayFacilitiesUncached(context).also { cached = it }
+        }
+    }
+}
+
+fun loadNationwideMapHighwayFacilities(context: Context): List<HighwayFacility> =
+    HighwayFacilityAssetCache.load(context)
 /** Nationwide map-label data; does not require a route or route matching. */
-fun loadNationwideMapHighwayFacilities(context: Context): List<HighwayFacility> {
+private fun loadNationwideMapHighwayFacilitiesUncached(context: Context): List<HighwayFacility> {
     val result = LinkedHashMap<String, HighwayFacility>()
 
     fun readAsset(fileName: String, sourceName: String, parse: (JSONObject) -> HighwayFacility?) {
