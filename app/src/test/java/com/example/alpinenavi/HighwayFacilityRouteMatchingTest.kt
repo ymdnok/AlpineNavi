@@ -86,15 +86,15 @@ class HighwayFacilityRouteMatchingTest {
     }
 
     @Test
-    fun routeMatchingRejectsInvalidFacilityCoordinates() {
-        val invalid = listOf(
-            facility("nan-lat", 139.005, Double.NaN),
-            facility("infinite-lon", Double.POSITIVE_INFINITY),
-            facility("out-of-range-lat", 139.005, 91.0),
-            facility("out-of-range-lon", 181.0)
+    fun highwayFacilityModelRejectsInvalidCoordinates() {
+        val invalidCoordinatesRejected = listOf(
+            runCatching { facility("nan-lat", 139.005, Double.NaN) }.isFailure,
+            runCatching { facility("infinite-lon", Double.POSITIVE_INFINITY) }.isFailure,
+            runCatching { facility("out-of-range-lat", 139.005, 91.0) }.isFailure,
+            runCatching { facility("out-of-range-lon", 181.0) }.isFailure
         )
 
-        assertTrue(matchFacilitiesToRoute(invalid, route).isEmpty())
+        assertTrue(invalidCoordinatesRejected.all { it })
     }
 
     @Test

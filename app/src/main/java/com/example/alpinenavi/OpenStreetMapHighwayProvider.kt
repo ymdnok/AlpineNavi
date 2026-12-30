@@ -88,9 +88,21 @@ class OpenStreetMapHighwayProvider(
                     message = "ルート形状がありません"
                 )
             }
+            if (route.pts.any { point ->
+                    !point.latitude().isFinite() || !point.longitude().isFinite() ||
+                        point.latitude() !in -90.0..90.0 || point.longitude() !in -180.0..180.0
+                }
+            ) {
+                return@withContext HighwayFacilityLookup(
+                    status = FacilityLookupStatus.FAILED,
+                    message = "ルート形状に無効な座標があります"
+                )
+            }
             try {
                 val cumulative = if (route.cum.size == route.pts.size &&
-                    route.cum.firstOrNull()?.let { it.isFinite() && it >= 0.0 } == true &&
+                    route.cum.firstOrNull()?.let {
+                        it.isFinite() && it >= 0.0 && kotlin.math.abs(it) <= 0.000001
+                    } == true &&
                     route.cum.zipWithNext().all { it.second.isFinite() && it.second >= it.first }
                 ) route.cum else buildList {
                     add(0.0)
