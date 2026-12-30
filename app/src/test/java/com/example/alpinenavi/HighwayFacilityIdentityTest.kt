@@ -152,4 +152,58 @@ class HighwayFacilityIdentityTest {
         assertFalse(areSameHighwayJunctions(first, second))
     }
 
+
+    @Test
+    fun sameIcNameOnOppositeDirectionsIsNotMerged() {
+        val up = facility(
+            id = "N06:ic-up",
+            source = "MLIT N06",
+            name = "川越IC",
+            direction = "上り",
+            progress = 4000.0,
+            type = HighwayFacilityType.IC
+        )
+        val down = facility(
+            id = "OSM:ic-down",
+            source = "OpenStreetMap",
+            name = "川越インターチェンジ",
+            direction = "下り",
+            progress = 4020.0,
+            type = HighwayFacilityType.IC
+        )
+
+        assertFalse(areSameHighwayJunctions(up, down))
+    }
+
+    @Test
+    fun sameJctAcrossSourcesIsMergedOnlyAtSameRoutePosition() {
+        val mlit = facility(
+            id = "N06:jct",
+            source = "MLIT N06",
+            name = "鶴ヶ島JCT",
+            direction = "",
+            progress = 18000.0,
+            type = HighwayFacilityType.JCT
+        )
+        val osmSame = facility(
+            id = "OSM:jct",
+            source = "OpenStreetMap",
+            name = "鶴ヶ島ジャンクション",
+            direction = "",
+            progress = 18070.0,
+            type = HighwayFacilityType.JCT
+        )
+        val osmOther = facility(
+            id = "OSM:jct-other",
+            source = "OpenStreetMap",
+            name = "鶴ヶ島ジャンクション",
+            direction = "",
+            progress = 18200.0,
+            type = HighwayFacilityType.JCT
+        )
+
+        assertTrue(areSameHighwayJunctions(mlit, osmSame))
+        assertFalse(areSameHighwayJunctions(mlit, osmOther))
+    }
+
 }
