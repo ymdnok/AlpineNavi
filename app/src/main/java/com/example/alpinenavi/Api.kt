@@ -227,7 +227,9 @@ data class DestinationCandidate(
 
 suspend fun searchDestinations(q: String, near: Point?, token: String): List<DestinationCandidate> =
     withContext(Dispatchers.IO) {
-        if (q.isBlank() || token.isBlank()) return@withContext emptyList()
+        if (q.isBlank() || token.isBlank() ||
+            (near != null && !isValidGeographicCoordinate(near.latitude(), near.longitude()))
+        ) return@withContext emptyList()
         val query = URLEncoder.encode(q.trim(), "UTF-8")
         val proximity = near?.let { "&proximity=${it.longitude()},${it.latitude()}" } ?: ""
         val url = "https://api.mapbox.com/search/searchbox/v1/forward?q=$query" +
@@ -254,7 +256,7 @@ suspend fun searchDestinations(q: String, near: Point?, token: String): List<Des
                 if (coordinates.length() < 2) continue
                 val lon = coordinates.optDouble(0, Double.NaN)
                 val lat = coordinates.optDouble(1, Double.NaN)
-                if (!lon.isFinite() || !lat.isFinite()) continue
+                if (!isValidGeographicCoordinate(lat, lon)) continue
                 val properties = feature.optJSONObject("properties") ?: continue
                 // 実在名が返っていない候補は表示しない。検索語を施設名として捏造しない。
                 val name = properties.optString("name").trim()
@@ -276,6 +278,7 @@ private suspend fun searchNearbyOsmParking(near: Point): List<DestinationCandida
     withContext(Dispatchers.IO) {
         val lat = near.latitude()
         val lon = near.longitude()
+        if (!isValidGeographicCoordinate(lat, lon)) return@withContext emptyList()
         val query = """
             [out:json][timeout:20];
             (
@@ -318,6 +321,7 @@ private suspend fun searchNearbyOsmParking(near: Point): List<DestinationCandida
                 val elementLon = element.optDouble("lon", Double.NaN).takeIf { it.isFinite() }
                     ?: center?.optDouble("lon", Double.NaN)?.takeIf { it.isFinite() }
                     ?: continue
+                if (!isValidGeographicCoordinate(elementLat, elementLon)) continue
                 val point = Point.fromLngLat(elementLon, elementLat)
                 if (dm(near, point) > 500.0) continue
                 val name = tags.optString("name").trim()
@@ -339,9 +343,11 @@ private suspend fun searchNearbyOsmParking(near: Point): List<DestinationCandida
 /** 複数の検索施設を中心に、周辺500mの駐車場をOverpassへ一括問い合わせする。 */
 suspend fun searchOsmParkingNearFacilities(facilities: List<DestinationCandidate>): List<DestinationCandidate> =
     withContext(Dispatchers.IO) {
-        val centers = facilities.take(10).distinctBy {
-            "${it.point.longitude()},${it.point.latitude()}"
-        }
+        val centers = facilities.asSequence()
+            .filter { isValidGeographicCoordinate(it.point.latitude(), it.point.longitude()) }
+            .take(10)
+            .distinctBy { "${it.point.longitude()},${it.point.latitude()}" }
+            .toList()
         if (centers.isEmpty()) return@withContext emptyList()
         val aroundQueries = centers.joinToString("\n") { facility ->
             val lat = facility.point.latitude()
@@ -386,6 +392,7 @@ suspend fun searchOsmParkingNearFacilities(facilities: List<DestinationCandidate
                 val lon = element.optDouble("lon", Double.NaN).takeIf { it.isFinite() }
                     ?: center?.optDouble("lon", Double.NaN)?.takeIf { it.isFinite() }
                     ?: continue
+                if (!isValidGeographicCoordinate(lat, lon)) continue
                 val point = Point.fromLngLat(lon, lat)
                 if (centers.none { dm(it.point, point) <= 500.0 }) continue
                 val name = tags.optString("name").trim()
@@ -406,7 +413,9 @@ suspend fun searchOsmParkingNearFacilities(facilities: List<DestinationCandidate
 
 /** Search Boxカテゴリ検索。駐車場だけはOpenStreetMapを検索元にする。 */
 suspend fun searchNearbyDestinations(categoryId: String, near: Point, token: String): List<DestinationCandidate> {
+    if (!isValidGeographicCoordinate(near.latitude(), near.longitude())) return emptyList()
     if (categoryId == "parking") return searchNearbyOsmParking(near)
+    if (token.isBlank()) return emptyList()
     return withContext(Dispatchers.IO) {
         val proximity = "${near.longitude()},${near.latitude()}"
         val url = "https://api.mapbox.com/search/searchbox/v1/category/$categoryId" +
@@ -433,7 +442,7 @@ suspend fun searchNearbyDestinations(categoryId: String, near: Point, token: Str
                 if (coordinates.length() < 2) continue
                 val lon = coordinates.optDouble(0, Double.NaN)
                 val lat = coordinates.optDouble(1, Double.NaN)
-                if (!lon.isFinite() || !lat.isFinite()) continue
+                if (!isValidGeographicCoordinate(lat, lon)) continue
                 val properties = feature.optJSONObject("properties") ?: continue
                 val name = properties.optString("name_preferred").takeIf { it.isNotBlank() }
                     ?: properties.optString("name").takeIf { it.isNotBlank() }
@@ -773,10 +782,11 @@ suspend fun fetchRoute(
 
 /** 選択した入口ICから、元ルートの同じ進行方向の区間へ接続する。 */
 fun routePointAtProgress(route: Route, progressMeters: Double): Pair<Point, Int>? {
-    if (route.pts.size < 2) return null
-    val cumulative = if (route.cum.size == route.pts.size &&
-        route.cum.firstOrNull()?.let { it.isFinite() && it >= 0.0 } == true &&
-        route.cum.zipWithNext().all { it.first.isFinite() && it.second.isFinite() && it.second >= it.first }
+    if (route.pts.size < 2 || !progressMeters.isFinite() || progressMeters < 0.0 ||
+        route.pts.any { !isValidGeographicCoordinate(it.latitude(), it.longitude()) }
+    ) return null
+    val cumulative = if (
+        isValidRouteCumulativeDistances(route.cum, route.pts.size)
     ) route.cum else buildList {
         add(0.0)
         for (i in 1 until route.pts.size) add(last() + dm(route.pts[i - 1], route.pts[i]))
@@ -1062,6 +1072,7 @@ fun findVerifiedEntranceIc(context: android.content.Context, route: Route): Stri
 
 /** 曲がる地点の近くにある目印(ガソリンスタンド・コンビニなど)の名前と位置 */
 suspend fun nearbyLandmark(p: Point, token: String): Pair<String, Point>? {
+    if (!isValidGeographicCoordinate(p.latitude(), p.longitude()) || token.isBlank()) return null
     val j = JSONObject(get("https://api.mapbox.com/geocoding/v5/mapbox.places/" +
         "${p.longitude()},${p.latitude()}.json?types=poi&limit=10&language=ja&access_token=$token"))
     val fs = j.optJSONArray("features") ?: return null
@@ -1075,7 +1086,10 @@ suspend fun nearbyLandmark(p: Point, token: String): Pair<String, Point>? {
         val maki = f.optJSONObject("properties")?.optString("maki") ?: ""
         if (maki !in want) continue
         val c = f.optJSONArray("center") ?: continue
-        val pt = Point.fromLngLat(c.getDouble(0), c.getDouble(1))
+            val lat = c.optDouble(1, Double.NaN)
+        val lon = c.optDouble(0, Double.NaN)
+        if (!isValidGeographicCoordinate(lat, lon)) continue
+        val pt = Point.fromLngLat(lon, lat)
         val d = dm(pt, p)
         if (d < bd) { bd = d; best = f.optString("text"); bestPt = pt }
     }
@@ -1085,6 +1099,7 @@ suspend fun nearbyLandmark(p: Point, token: String): Pair<String, Point>? {
 
 /** 現在地の道路名を取得する。道路名が得られない場合は null。 */
 suspend fun reverseGeocodeRoadName(p: Point, token: String): String? {
+    if (!isValidGeographicCoordinate(p.latitude(), p.longitude()) || token.isBlank()) return null
     val j = JSONObject(get("https://api.mapbox.com/geocoding/v5/mapbox.places/" +
         "${p.longitude()},${p.latitude()}.json?types=address&language=ja&limit=1&access_token=$token"))
     val f = j.optJSONArray("features")?.optJSONObject(0) ?: return null
@@ -1093,6 +1108,7 @@ suspend fun reverseGeocodeRoadName(p: Point, token: String): String? {
 
 /** 現在地の緯度経度から、都道府県＋市区町村を優先して取得する。 */
 suspend fun reverseGeocode(p: Point, token: String): String? {
+    if (!isValidGeographicCoordinate(p.latitude(), p.longitude()) || token.isBlank()) return null
     val j = JSONObject(get("https://api.mapbox.com/geocoding/v5/mapbox.places/" +
         "${p.longitude()},${p.latitude()}.json?language=ja&limit=1&access_token=$token"))
     val f = j.optJSONArray("features")?.optJSONObject(0) ?: return null
