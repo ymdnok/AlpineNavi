@@ -325,7 +325,12 @@ class OpenStreetMapHighwayProvider(
                 // Query only confirmed on-route facilities so off-route sites cannot
                 // absorb POIs belonging to a service area on the selected route.
                 val matched = try {
-                    attachNearbyAmenities(matchedFacilities)
+                    // Amenity enrichment is optional. Give it a smaller independent
+                    // budget so a slow POI query cannot discard valid route facilities
+                    // when MainActivity's overall OSM lookup timeout expires.
+                    kotlinx.coroutines.withTimeoutOrNull(12_000L) {
+                        attachNearbyAmenities(matchedFacilities)
+                    } ?: matchedFacilities
                 } catch (cancelled: kotlinx.coroutines.CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
