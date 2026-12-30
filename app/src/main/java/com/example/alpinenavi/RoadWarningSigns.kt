@@ -23,9 +23,9 @@ data class RoadWarningSnapshot(val marks: List<RoadWarningMark>, val roads: List
 }
 
 /**
- * Sort by distance and keep the nearest warning per hazard family. Merge side
- * variants and generic merge markers share one family so one physical event,
- * mapped at both node and way level, cannot be rendered or announced twice.
+ * Sort by distance and keep one warning per physical event. Merge side variants
+ * and generic merge markers share one family, while separate nodes of the same
+ * hazard type remain independently visible. Node/way duplicates collapse to one.
  */
 fun prioritizeRoadWarningDisplays(
     warnings: List<RoadWarningDisplay>,
