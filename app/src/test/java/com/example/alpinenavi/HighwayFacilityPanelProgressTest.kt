@@ -98,6 +98,26 @@ class HighwayFacilityPanelProgressTest {
     }
 
     @Test
+    fun refreshDoesNotPreserveTheSameFacilityAfterItHasBeenPassed() {
+        val previouslySelected = facility(
+            "HODS:sayama", "HighwayOrderedDS", "狭山SA", HighwayFacilityType.SA, 12000.0
+        )
+        val facilities = listOf(
+            previouslySelected,
+            facility("next", "HighwayOrderedDS", "高坂PA", HighwayFacilityType.PA, 14000.0)
+        )
+
+        assertEquals(
+            1,
+            resolveHighwayFacilitySelectionIndex(
+                facilities = facilities,
+                previouslySelected = previouslySelected,
+                currentProgressMeters = 12500.0
+            )
+        )
+    }
+
+    @Test
     fun invalidCurrentProgressDoesNotSelectAnUnrelatedFirstFacility() {
         val facilities = listOf(
             facility("first", "HighwayOrderedDS", "狭山SA", HighwayFacilityType.SA, 12000.0)
