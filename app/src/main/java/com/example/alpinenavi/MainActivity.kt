@@ -6824,7 +6824,7 @@ private fun AlpineSearchPanel(
     LaunchedEffect(page, results, searchOriginPage) {
         val requestId = ++parkingLookupGeneration
         if (page != "results" || searchOriginPage != "name" || results.isEmpty()) {
-            if (page != "results" || results.isEmpty()) parkingByFacility = emptyMap()
+            parkingByFacility = emptyMap()
             parkingLookupBusy = false
             return@LaunchedEffect
         }
