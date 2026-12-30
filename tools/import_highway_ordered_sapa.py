@@ -16,16 +16,16 @@ OUT = Path("app/src/main/assets/highway_sapa.json")
 
 def strip_direction(name):
     return re.sub(
-        r"[（(［【]\s*(?:上り|下り)(?:線)?\s*[）)］】]\s*$|[\s　・／/]+(?:上り|下り)(?:線)?\s*$|(?:上り|下り)線?$",
+        r"[（(［【]\s*(?:上り|下り)(?:線|方向)?\s*[）)］】]\s*$|[\s　・／/]+(?:上り|下り)(?:線|方向)?\s*$|(?:上り|下り)(?:線|方向)?$",
         "",
         name,
     ).strip()
 
 def infer_direction(name):
     normalized = name.strip()
-    if re.search(r"[（(［【]\s*上り(?:線)?\s*[）)］】]\s*$|(?:上り線?|上り方向)$", normalized):
+    if re.search(r"[（(［【]\s*上り(?:線|方向)?\s*[）)］】]\s*$|(?:上り線?|上り方向)$", normalized):
         return "上り"
-    if re.search(r"[（(［【]\s*下り(?:線)?\s*[）)］】]\s*$|(?:下り線?|下り方向)$", normalized):
+    if re.search(r"[（(［【]\s*下り(?:線|方向)?\s*[）)］】]\s*$|(?:下り線?|下り方向)$", normalized):
         return "下り"
     return None
 
