@@ -534,27 +534,29 @@ internal class RoutePointIndex(private val pts: List<Point>) {
     private var maxX = 0
     private var minY = 0
     private var maxY = 0
+    private val pointsAreValid = pts.isNotEmpty() &&
+        pts.all { isValidGeographicCoordinate(it.latitude(), it.longitude()) }
     private fun cellX(lon: Double) = kotlin.math.floor((lon + 180.0) / cellSize).toInt()
     private fun cellY(lat: Double) = kotlin.math.floor((lat + 90.0) / cellSize).toInt()
     private fun key(x: Int, y: Int) = (x.toLong() shl 32) xor (y.toLong() and 0xffffffffL)
 
     init {
-        if (pts.isNotEmpty()) {
+        if (pointsAreValid) {
             minX = pts.minOf { cellX(it.longitude()) }
             maxX = pts.maxOf { cellX(it.longitude()) }
             minY = pts.minOf { cellY(it.latitude()) }
             maxY = pts.maxOf { cellY(it.latitude()) }
-        }
-        pts.forEachIndexed { i, point ->
-            buckets.getOrPut(key(cellX(point.longitude()), cellY(point.latitude()))) { ArrayList() }.add(i)
+            pts.forEachIndexed { i, point ->
+                buckets.getOrPut(key(cellX(point.longitude()), cellY(point.latitude()))) { ArrayList() }.add(i)
+            }
         }
     }
 
     // 近傍セルだけを探索し、探索範囲の外側が現在の最短距離より遠くなった時点で終了する。
     // 長距離ルートでも、案内地点ごとに全ルート座標を走査しない。
     fun nearest(p: Point): Int? {
-        if (pts.isEmpty() || !isValidGeographicCoordinate(p.latitude(), p.longitude()) ||
-            pts.any { !isValidGeographicCoordinate(it.latitude(), it.longitude()) }
+        if (!pointsAreValid ||
+            !isValidGeographicCoordinate(p.latitude(), p.longitude())
         ) return null
         val qx = p.longitude()
         val qy = p.latitude()
