@@ -500,8 +500,10 @@ private fun HighwayFacilityMetrics(
     compactLayout: Boolean = false,
     ultraCompactLayout: Boolean = false
 ) {
-    val rawRemaining = if (currentProgressMeters != null && facility.routeProgressMeters != null) {
-        facility.routeProgressMeters!! - currentProgressMeters
+    val currentProgress = normalizeHighwayPanelProgress(currentProgressMeters)
+    val facilityProgress = normalizeHighwayPanelProgress(facility.routeProgressMeters)
+    val rawRemaining = if (currentProgress != null && facilityProgress != null) {
+        facilityProgress - currentProgress
     } else null
     val hasPassed = rawRemaining?.let { it < 0.0 } == true
     val remaining = rawRemaining?.coerceAtLeast(0.0)
