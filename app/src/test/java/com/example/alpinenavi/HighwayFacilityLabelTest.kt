@@ -184,4 +184,19 @@ class HighwayFacilityLabelTest {
         assertFalse(isOpenStreetMapFoodAmenity(null))
     }
 
+    @Test
+    fun directOsmAmenityTagsMapToConfirmedHighwayPanelAmenities() {
+        assertEquals(HighwayAmenity.GAS_STATION, openStreetMapAmenityFromTag("fuel"))
+        assertEquals(HighwayAmenity.RESTAURANT, openStreetMapAmenityFromTag("restaurant"))
+        assertEquals(HighwayAmenity.RESTAURANT, openStreetMapAmenityFromTag("cafe"))
+        assertEquals(HighwayAmenity.RESTAURANT, openStreetMapAmenityFromTag("food_court"))
+        assertEquals(HighwayAmenity.RESTROOM, openStreetMapAmenityFromTag("toilets"))
+        assertEquals(HighwayAmenity.SHOWER, openStreetMapAmenityFromTag("shower"))
+        assertEquals(HighwayAmenity.DRINKING_WATER, openStreetMapAmenityFromTag("drinking_water"))
+        assertEquals(HighwayAmenity.ATM, openStreetMapAmenityFromTag("atm"))
+        assertEquals(HighwayAmenity.VENDING_MACHINE, openStreetMapAmenityFromTag("vending_machine"))
+        assertNull(openStreetMapAmenityFromTag("parking"))
+        assertNull(openStreetMapAmenityFromTag(null))
+    }
+
 }
