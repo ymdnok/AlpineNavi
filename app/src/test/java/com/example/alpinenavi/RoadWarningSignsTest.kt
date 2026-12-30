@@ -180,4 +180,29 @@ class RoadWarningSignsTest {
         )
         assertFalse(result.visible.any { it.kind == RoadWarningKind.STOP })
     }
+    @Test
+    fun wayMappedLaneReductionUsesMappedConvergencePoint() {
+        val main = RoadWarningWay(
+            "way/main",
+            "primary",
+            listOf(1L, 2L, 3L),
+            listOf(35.0 to 139.0, 35.0 to 139.001, 35.0 to 139.003),
+            mapOf("traffic_sign:forward" to "JP:211")
+        )
+        val mergingLane = way(
+            "way/ending-lane",
+            "residential",
+            listOf(2L, 4L),
+            listOf(35.0 to 139.001, 35.0005 to 139.001)
+        )
+        val result = RoadWarningSigns.evaluate(
+            RoadWarningSnapshot(emptyList(), listOf(main, mergingLane)),
+            lat = 35.0,
+            lon = 139.0005,
+            heading = 90.0,
+            previousRoadId = null
+        )
+        assertEquals(RoadWarningKind.LANE_REDUCTION, result.visible.single().kind)
+    }
+
 }
