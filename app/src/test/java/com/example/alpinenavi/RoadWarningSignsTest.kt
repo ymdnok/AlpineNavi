@@ -539,17 +539,33 @@ class RoadWarningSignsTest {
     }
 
     @Test
-    fun genericAndSideSpecificMergeWarningsCollapseToNearestOne() {
+    fun mergeVariantsCollapseOnlyWhenTheyReferToSamePhysicalNode() {
         val warnings = listOf(
-            RoadWarningDisplay("generic", RoadWarningKind.MERGE, 75.0),
-            RoadWarningDisplay("right", RoadWarningKind.MERGE_RIGHT, 45.0),
-            RoadWarningDisplay("left", RoadWarningKind.MERGE_LEFT, 22.0),
-            RoadWarningDisplay("stop", RoadWarningKind.STOP, 18.0)
+            RoadWarningDisplay("node/42/MERGE", RoadWarningKind.MERGE, 75.0),
+            RoadWarningDisplay("way/100/merge/42", RoadWarningKind.MERGE_RIGHT, 45.0),
+            RoadWarningDisplay("node/42/MERGE_LEFT", RoadWarningKind.MERGE_LEFT, 22.0),
+            RoadWarningDisplay("node/43/MERGE", RoadWarningKind.MERGE, 50.0),
+            RoadWarningDisplay("node/stop/STOP", RoadWarningKind.STOP, 18.0)
         )
 
         val result = prioritizeRoadWarningDisplays(warnings)
 
-        assertEquals(listOf("stop", "left"), result.map { it.id })
+        assertEquals(
+            listOf("node/stop/STOP", "node/42/MERGE_LEFT", "node/43/MERGE"),
+            result.map { it.id }
+        )
+    }
+
+    @Test
+    fun wayAndNodeLaneReductionForSameNodeAreDeduplicated() {
+        val warnings = listOf(
+            RoadWarningDisplay("way/200/lane-reduction/55", RoadWarningKind.LANE_REDUCTION, 80.0),
+            RoadWarningDisplay("node/55/LANE_REDUCTION", RoadWarningKind.LANE_REDUCTION, 65.0)
+        )
+
+        val result = prioritizeRoadWarningDisplays(warnings)
+
+        assertEquals(listOf("node/55/LANE_REDUCTION"), result.map { it.id })
     }
 
     @Test
