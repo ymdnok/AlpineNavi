@@ -353,7 +353,7 @@ class OpenStreetMapHighwayProvider(
                 val amenity = when {
                     amenityTag == "fuel" || tags.optString("fuel") == "yes" ->
                         HighwayAmenity.GAS_STATION
-                    amenityTag == "restaurant" || amenityTag == "fast_food" ->
+                    amenityTag in setOf("restaurant", "fast_food", "cafe", "food_court") ->
                         HighwayAmenity.RESTAURANT
                     amenityTag == "toilets" || tags.optString("toilets") == "yes" ->
                         HighwayAmenity.RESTROOM
