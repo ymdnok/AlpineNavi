@@ -134,6 +134,21 @@ class HighwayFacilityPanelProgressTest {
     }
 
     @Test
+    fun routeOrderingDropsNanInfiniteAndNegativeFacilityProgress() {
+        val valid = facility("valid", "HighwayOrderedDS", "狭山SA", HighwayFacilityType.SA, 120.0)
+        val invalid = listOf(
+            facility("nan", "OpenStreetMap", "休憩施設", HighwayFacilityType.REST_AREA, Double.NaN),
+            facility("infinite", "OpenStreetMap", "休憩施設", HighwayFacilityType.REST_AREA, Double.POSITIVE_INFINITY),
+            facility("negative", "OpenStreetMap", "休憩施設", HighwayFacilityType.REST_AREA, -1.0)
+        )
+
+        assertEquals(
+            listOf("valid"),
+            orderFacilitiesAlongRoute(invalid + valid).map { it.facilityId }
+        )
+    }
+
+    @Test
     fun refreshDoesNotPreservePreviouslySelectedFacilityThatBecameAmbiguous() {
         val previous = facility(
             "OSM:sayama", "OpenStreetMap", "狭山SA",
