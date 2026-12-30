@@ -6,8 +6,9 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("import_highway_ordered_sapa.py")
 SPEC = importlib.util.spec_from_file_location("import_highway_ordered_sapa", SCRIPT)
+if SPEC is None or SPEC.loader is None:
+    raise RuntimeError(f"Cannot load importer module from {SCRIPT}")
 IMPORTER = importlib.util.module_from_spec(SPEC)
-assert SPEC is not None and SPEC.loader is not None
 SPEC.loader.exec_module(IMPORTER)
 
 
