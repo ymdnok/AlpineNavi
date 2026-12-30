@@ -335,6 +335,25 @@ fun matchFacilitiesToRoute(
         "maxDistanceMeters must be finite and not negative"
     }
     if (route.pts.size < 2) return emptyList()
+    if (allowedProgressRanges != null && allowedProgressRanges.isEmpty()) return emptyList()
+
+    // Nationwide datasets contain facilities across the entire country. Reject
+    // points outside the route's expanded bounding box before projecting them
+    // against every route segment; this avoids O(nationwideFacilities × routePoints)
+    // work for facilities that cannot possibly match this route.
+    val minRouteLatitude = route.pts.minOf { it.latitude() }
+    val maxRouteLatitude = route.pts.maxOf { it.latitude() }
+    val minRouteLongitude = route.pts.minOf { it.longitude() }
+    val maxRouteLongitude = route.pts.maxOf { it.longitude() }
+    val maxAbsRouteLatitude = maxOf(kotlin.math.abs(minRouteLatitude), kotlin.math.abs(maxRouteLatitude))
+        .coerceAtMost(85.0)
+    val latitudeMargin = maxDistanceMeters / 110_540.0
+    val metersPerLongitudeDegree = 111_320.0 * kotlin.math.cos(Math.toRadians(maxAbsRouteLatitude))
+    val longitudeMargin = maxDistanceMeters / metersPerLongitudeDegree.coerceAtLeast(1.0)
+    val minAllowedLatitude = minRouteLatitude - latitudeMargin
+    val maxAllowedLatitude = maxRouteLatitude + latitudeMargin
+    val minAllowedLongitude = minRouteLongitude - longitudeMargin
+    val maxAllowedLongitude = maxRouteLongitude + longitudeMargin
 
     // Reject malformed cumulative distances; recompute them from route geometry.
     val suppliedCumulativeIsValid = route.cum.size == route.pts.size &&
@@ -359,6 +378,9 @@ fun matchFacilitiesToRoute(
     return facilities.mapNotNull { facility ->
         val lat = facility.latitude ?: return@mapNotNull null
         val lon = facility.longitude ?: return@mapNotNull null
+        if (lat !in minAllowedLatitude..maxAllowedLatitude ||
+            lon !in minAllowedLongitude..maxAllowedLongitude
+        ) return@mapNotNull null
         var bestDistance = Double.POSITIVE_INFINITY
         var bestProgress: Double? = null
 
