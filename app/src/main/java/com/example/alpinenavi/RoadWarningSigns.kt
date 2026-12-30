@@ -30,14 +30,33 @@ fun prioritizeRoadWarningDisplays(
         .filter { it.distanceMeters.isFinite() && it.distanceMeters >= 0.0 }
         .sortedBy { it.distanceMeters }
         .distinctBy { warning ->
-            when (warning.kind) {
+            val family = when (warning.kind) {
                 RoadWarningKind.MERGE,
                 RoadWarningKind.MERGE_LEFT,
                 RoadWarningKind.MERGE_RIGHT -> "MERGE"
                 else -> warning.kind.name
             }
+            "$family:${roadWarningEventIdentity(warning.id)}"
         }
         .take(maximumVisible)
+}
+
+/**
+ * Normalize node/way warning IDs to the physical OSM node that represents the
+ * event. Merge side variants and a way-derived convergence marker should only
+ * collapse when they point to that same node; distinct hazards of one kind must
+ * remain independently visible.
+ */
+private fun roadWarningEventIdentity(id: String): String {
+    val parts = id.split('/')
+    return when {
+        parts.size >= 2 && parts[0] == "node" ->
+            "node/${parts[1]}"
+        parts.size >= 4 && parts[0] == "way" &&
+            parts[2] in setOf("merge", "lane-reduction") ->
+            "node/${parts.last()}"
+        else -> id
+    }
 }
 
 data class RoadWarningMark(
