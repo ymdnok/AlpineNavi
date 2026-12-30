@@ -355,13 +355,17 @@ fun areSameHighwayRestAreas(
         ?: inferHighwayFacilityDirection(first.name)
     val secondDirection = normalizeHighwayFacilityDirection(second.direction)
         ?: inferHighwayFacilityDirection(second.name)
-    if (firstDirection != secondDirection) return false
+    // An explicit conflict is decisive. A missing direction is not a conflict,
+    // but it requires near-identical coordinates so an unknown-direction polygon
+    // cannot absorb a different carriageway's service area.
+    if (firstDirection != null && secondDirection != null &&
+        firstDirection != secondDirection
+    ) return false
 
-    // When neither source identifies 上り/下り, a 100 m tolerance can merge
-    // two physically separate service areas on parallel carriageways. Keep
-    // unknown-direction matches deliberately local; explicit same-direction
-    // records may use the wider tolerance to account for different site centroids.
-    val coordinateTolerance = if (firstDirection == null) {
+    // When either source omits 上り/下り, keep matching deliberately local.
+    // Explicit same-direction records may use the wider tolerance for differing
+    // site centroids because the direction independently disambiguates carriageways.
+    val coordinateTolerance = if (firstDirection == null || secondDirection == null) {
         minOf(maxCoordinateDelta, 0.0002)
     } else {
         maxCoordinateDelta
