@@ -1734,6 +1734,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 // 位置が更新されるたびにこの処理が中断されないよう、別のスコープで実行する。
                 // ただし取得中に目的地・ルートが変更されたら古い結果を破棄する。
                 val rerouteRequestId = ++routeRequestGeneration
+                routeOptionsLoading = false
                 scope.launch {
                     val updatedRoute = runCatching {
                         fetchRoute(p, goal, gname, token, hd, remainVias)
