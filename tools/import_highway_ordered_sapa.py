@@ -30,9 +30,9 @@ def infer_direction(name):
 
 def normalize_direction(value):
     normalized = str(value or "").strip().lower()
-    if normalized in ("上り", "上り線", "up", "upward", "ascending"):
+    if normalized in ("上り", "上り線", "上り方向", "up", "upward", "ascending"):
         return "上り"
-    if normalized in ("下り", "下り線", "down", "downward", "descending"):
+    if normalized in ("下り", "下り線", "下り方向", "down", "downward", "descending"):
         return "下り"
     return None
 
