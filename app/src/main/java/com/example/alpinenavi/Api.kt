@@ -715,8 +715,10 @@ private suspend fun fetchRouteRaw(
             // This keeps rest-stop progress accurate on long/curved geometry segments.
             val alongMeters = routeProgressForPoint(pts, cum, intersection.loc)
                 ?: return@mapNotNull null
+            // A confirmed Mapbox rest_stop with a type and route position remains
+            // useful even when its optional name is absent.
             val stopName = intersection.restStopName?.takeIf { it.isNotBlank() }
-                ?: return@mapNotNull null
+                ?: "名称未登録"
             RouteRestStop(
                 name = stopName,
                 sourceType = sourceType,
