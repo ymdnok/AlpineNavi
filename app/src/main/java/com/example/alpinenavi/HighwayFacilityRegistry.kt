@@ -34,7 +34,8 @@ internal fun deduplicateSameSourceHighwayRestAreas(
             result += facility
             continue
         }
-        val progress = facility.routeProgressMeters ?: run {
+        val progress = facility.routeProgressMeters
+        if (progress == null) {
             result += facility
             continue
         }
