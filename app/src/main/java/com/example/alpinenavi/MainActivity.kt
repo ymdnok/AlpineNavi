@@ -79,6 +79,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -1947,7 +1948,11 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     // MapViewと地図上UIを独立したComposableに分割し、Kotlinのメソッドサイズ上限を回避する。
     @Composable
     fun NavigationMapArea(modifier: Modifier) {
-        Box(modifier) {
+        // Recalculate screen-projected facility labels when the MapView receives
+        // its first non-zero size or is resized for a split/auxiliary layout.
+        Box(modifier.onSizeChanged { size ->
+            if (size.width > 0 && size.height > 0) camTick++
+        }) {
             AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
                 MapView(c).also { m ->
                     mv = m
