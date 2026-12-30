@@ -178,7 +178,7 @@ fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
                 RoadWarningKind.MERGE_LEFT -> "この先、左からの合流があります"
                 RoadWarningKind.MERGE_RIGHT -> "この先、右からの合流があります"
                 RoadWarningKind.LANE_REDUCTION -> "この先、車線数が減少します。"
-                RoadWarningKind.MERGE -> continue
+                RoadWarningKind.MERGE -> "この先、合流があります。"
             }
             roadWarningSpokenAt[warning.id] = nowMs
             Navigation.sayRoadWarning(phrase)
@@ -329,7 +329,7 @@ fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
                         RoadWarningKind.LEVEL_CROSSING -> com.example.alpinenavi.R.drawable.road_sign_level_crossing
                         RoadWarningKind.STOP -> com.example.alpinenavi.R.drawable.road_sign_stop
                         RoadWarningKind.LANE_REDUCTION -> com.example.alpinenavi.R.drawable.road_sign_lane_reduction
-                        RoadWarningKind.MERGE -> com.example.alpinenavi.R.drawable.road_sign_merge_left
+                        RoadWarningKind.MERGE -> com.example.alpinenavi.R.drawable.road_sign_merge_generic
                     }
                     Box(Modifier.size(128.dp).background(androidx.compose.ui.graphics.Color.Black)) {
                         Image(

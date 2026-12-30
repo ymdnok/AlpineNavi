@@ -2299,7 +2299,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                             RoadWarningKind.MERGE_LEFT -> "この先、左からの合流があります"
                             RoadWarningKind.MERGE_RIGHT -> "この先、右からの合流があります"
                             RoadWarningKind.LANE_REDUCTION -> "この先、車線数が減少します。"
-                            RoadWarningKind.MERGE -> continue
+                            RoadWarningKind.MERGE -> "この先、合流があります。"
                         }
                         roadWarningSpokenAt[warning.id] = nowMs
                         sayRoadWarning(phrase, "road_warning_${warning.id}")
@@ -2333,7 +2333,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                             RoadWarningKind.LEVEL_CROSSING -> R.drawable.road_sign_level_crossing
                             RoadWarningKind.STOP -> R.drawable.road_sign_stop
                             RoadWarningKind.LANE_REDUCTION -> R.drawable.road_sign_lane_reduction
-                            RoadWarningKind.MERGE -> R.drawable.road_sign_merge_left
+                            RoadWarningKind.MERGE -> R.drawable.road_sign_merge_generic
                         }
                         Box(Modifier.size(roadWarningSignSize).background(Color.Black)) {
                             Image(

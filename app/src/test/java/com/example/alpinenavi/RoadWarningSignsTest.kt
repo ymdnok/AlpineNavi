@@ -205,4 +205,30 @@ class RoadWarningSignsTest {
         assertEquals(RoadWarningKind.LANE_REDUCTION, result.visible.single().kind)
     }
 
+    @Test
+    fun mergeSignRemainsVisibleWhenJoiningBranchIsNotMapped() {
+        val road = way(
+            "way/primary-merge",
+            "primary",
+            listOf(1L, 2L, 3L),
+            listOf(35.0 to 139.0, 35.0 to 139.001, 35.0 to 139.003)
+        )
+        val merge = RoadWarningMark(
+            id = "node/2/merge",
+            kind = RoadWarningKind.MERGE,
+            lat = 35.0,
+            lon = 139.001,
+            node = 2L
+        )
+        val result = RoadWarningSigns.evaluate(
+            RoadWarningSnapshot(listOf(merge), listOf(road)),
+            lat = 35.0,
+            lon = 139.0005,
+            heading = 90.0,
+            previousRoadId = null
+        )
+
+        assertEquals(RoadWarningKind.MERGE, result.visible.single().kind)
+    }
+
 }

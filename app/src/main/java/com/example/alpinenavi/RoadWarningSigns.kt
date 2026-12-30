@@ -224,7 +224,11 @@ object RoadWarningSigns {
                     visible += RoadWarningDisplay(mark.id, mark.kind, ahead.coerceAtLeast(0.0))
                 }
                 RoadWarningKind.MERGE -> {
-                    val side = inferMergeSide(approach, target.along, forward, s.roads) ?: continue
+                    // The sign itself is authoritative even if the local road graph
+                    // does not contain the joining branch. Show a generic warning rather
+                    // than suppressing it or guessing left/right.
+                    val side = inferMergeSide(approach, target.along, forward, s.roads)
+                        ?: RoadWarningKind.MERGE
                     val limit = if (approach.fast) 300.0 else 150.0
                     if (approach.major && ahead <= limit) {
                         visible += RoadWarningDisplay(mark.id, side, ahead.coerceAtLeast(0.0))
