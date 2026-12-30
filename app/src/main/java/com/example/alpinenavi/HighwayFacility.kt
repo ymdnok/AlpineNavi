@@ -652,6 +652,10 @@ fun matchFacilitiesToRoute(
     }
     if (route.pts.size < 2) return emptyList()
     if (allowedProgressRanges != null && allowedProgressRanges.isEmpty()) return emptyList()
+    if (route.pts.any { point ->
+        !point.latitude().isFinite() || !point.longitude().isFinite() ||
+            point.latitude() !in -90.0..90.0 || point.longitude() !in -180.0..180.0
+    }) return emptyList()
 
     // Nationwide datasets contain facilities across the entire country. Reject
     // points outside the route's expanded bounding box before projecting them
@@ -691,8 +695,10 @@ fun matchFacilitiesToRoute(
     }
 
     return facilities.mapNotNull { facility ->
-        val lat = facility.latitude ?: return@mapNotNull null
-        val lon = facility.longitude ?: return@mapNotNull null
+        val lat = facility.latitude?.takeIf { it.isFinite() && it in -90.0..90.0 }
+            ?: return@mapNotNull null
+        val lon = facility.longitude?.takeIf { it.isFinite() && it in -180.0..180.0 }
+            ?: return@mapNotNull null
         if (lat !in minAllowedLatitude..maxAllowedLatitude ||
             lon !in minAllowedLongitude..maxAllowedLongitude
         ) return@mapNotNull null
