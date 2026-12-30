@@ -83,6 +83,25 @@ class HighwayRouteProgressTest {
     }
 
     @Test
+    fun stepBeyondKnownRouteLengthCannotExtendHighwayRange() {
+        val route = route(
+            listOf(
+                step(100.0, highway = true),
+                step(100_000.0, highway = false)
+            ),
+            meters = 500.0,
+            cum = listOf(0.0, 500.0)
+        ).copy(
+            pts = listOf(
+                Point.fromLngLat(139.0, 35.0),
+                Point.fromLngLat(139.005, 35.0)
+            )
+        )
+
+        assertEquals(listOf(100.0..500.0), route.highwayProgressRanges())
+    }
+
+    @Test
     fun duplicateStepProgressUsesLastProviderEntryConsistently() {
         val route = route(
             listOf(

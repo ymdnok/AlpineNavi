@@ -139,14 +139,23 @@ fun Route.highwayProgressRanges(
     includeRamps: Boolean = true
 ): List<ClosedFloatingPointRange<Double>> {
     if (!expandMeters.isFinite() || expandMeters < 0.0) return emptyList()
-    val validSteps = steps.filter { it.along.isFinite() && it.along >= 0.0 }
     val cumulativeRouteEnd = if (
         isValidRouteCumulativeDistances(cum, pts.size) &&
         pts.all { isValidGeographicCoordinate(it.latitude(), it.longitude()) }
     ) cum.last() else 0.0
-    val routeEnd = maxOf(
+    val declaredRouteEnd = maxOf(
         meters.takeIf { it.isFinite() && it > 0.0 } ?: 0.0,
-        cumulativeRouteEnd,
+        cumulativeRouteEnd
+    )
+    // A malformed step far beyond the actual route length must not stretch the
+    // highway range indefinitely. When no route length is known, keep valid steps
+    // as the only available boundary source.
+    val validSteps = steps.filter {
+        it.along.isFinite() && it.along >= 0.0 &&
+            (declaredRouteEnd <= 0.0 || it.along <= declaredRouteEnd + 1.0)
+    }
+    val routeEnd = maxOf(
+        declaredRouteEnd,
         validSteps.maxOfOrNull { it.along } ?: 0.0
     )
     if (routeEnd <= 0.0) return emptyList()
