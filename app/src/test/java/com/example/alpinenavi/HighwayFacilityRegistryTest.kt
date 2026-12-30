@@ -260,4 +260,41 @@ class HighwayFacilityRegistryTest {
         assertTrue(result.facilities.isEmpty())
     }
 
+    @Test
+    fun mapboxRestStopsOutsideMotorwaySectionsAreExcluded() = runBlocking {
+        val start = Point.fromLngLat(139.0, 35.0)
+        val end = Point.fromLngLat(139.1, 35.0)
+        val selectedRoute = Route(
+            pts = listOf(start, end),
+            sec = 300.0,
+            meters = 9000.0,
+            steps = listOf(
+                Step(text = "一般道", loc = start, along = 0.0, highway = false),
+                Step(text = "高速道路", loc = start, along = 1000.0, highway = true),
+                Step(text = "一般道へ", loc = end, along = 8000.0, highway = false)
+            ),
+            dest = "",
+            cum = listOf(0.0, 9000.0),
+            restStops = listOf(
+                RouteRestStop(
+                    name = "高速道路SA",
+                    sourceType = "service_area",
+                    location = Point.fromLngLat(139.04, 35.0),
+                    alongMeters = 4000.0
+                ),
+                RouteRestStop(
+                    name = "一般道PA",
+                    sourceType = "rest_area",
+                    location = Point.fromLngLat(139.09, 35.0),
+                    alongMeters = 8500.0
+                )
+            )
+        )
+
+        val result = MapboxRouteRestStopProvider().findAlongRoute(selectedRoute)
+
+        assertEquals(listOf("高速道路SA"), result.facilities.map { it.name })
+        assertEquals(4000.0, result.facilities.single().routeProgressMeters!!, 0.0)
+    }
+
 }
