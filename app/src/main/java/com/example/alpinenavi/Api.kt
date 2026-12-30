@@ -671,19 +671,29 @@ private suspend fun fetchRouteRaw(
     // 各ステップの交差点(信号・トンネル情報)
     // Intersection records are supplemental; skip a malformed location rather than
     // discarding an otherwise valid driving route.
-    val ixs: List<List<Ix>> = List(stepObjs.size) { i ->
+    val ixs: List<List<Ix?>> = List(stepObjs.size) { i ->
         val arr = stepObjs[i].second.optJSONArray("intersections")
         if (arr == null) {
             emptyList()
         } else {
             buildList {
                 for (k in 0 until arr.length()) {
-                    val o = arr.optJSONObject(k) ?: continue
-                    val location = o.optJSONArray("location") ?: continue
-                    if (location.length() < 2) continue
+                    val o = arr.optJSONObject(k)
+                    if (o == null) {
+                        add(null)
+                        continue
+                    }
+                    val location = o.optJSONArray("location")
+                    if (location == null || location.length() < 2) {
+                        add(null)
+                        continue
+                    }
                     val lon = location.optDouble(0, Double.NaN)
                     val lat = location.optDouble(1, Double.NaN)
-                    if (!isValidGeographicCoordinate(lat, lon)) continue
+                    if (!isValidGeographicCoordinate(lat, lon)) {
+                        add(null)
+                        continue
+                    }
                     val cl = o.optJSONArray("classes")
                     val roadClass = o.optJSONObject("mapbox_streets_v8")
                         ?.optString("class")
@@ -782,13 +792,15 @@ private suspend fun fetchRouteRaw(
             )
         ) { "Invalid maneuver coordinate at step $i" }
         val maneuverPoint = Point.fromLngLat(location.getDouble(0), location.getDouble(1))
-        val prevAll = if (i > 0) ixs[i - 1].drop(1) else emptyList()
+        val prevAll = if (i > 0) ixs[i - 1].drop(1).filterNotNull() else emptyList()
         val prevCorners = prevAll.filter { it.hasCrossRoad }
-        val turnSig = ixs[i].firstOrNull()?.signal == true
+        val turnIntersection = ixs[i].firstOrNull()
+        val turnSig = turnIntersection?.signal == true
         // MapboxのStep.intersections先頭はそのStepの開始交差点(直前のマヌーバ地点)。
-        // ここに付くlanesを優先し、欠けている応答では進入側Step末尾を補助参照する。
-        val turnLaneGuidance = ixs[i].firstOrNull()?.laneGuidance
-            .orEmpty().ifEmpty { ixs.getOrNull(i - 1)?.lastOrNull()?.laneGuidance.orEmpty() }
+        // 欠損している場合は前Stepの末尾の有効な交差点だけを補助参照する。
+        val previousTurnIntersection = ixs.getOrNull(i - 1)?.lastOrNull { it != null }
+        val turnLaneGuidance = turnIntersection?.laneGuidance.orEmpty()
+            .ifEmpty { previousTurnIntersection?.laneGuidance.orEmpty() }
         val leg = stepObjs[i].first
         val viaName = vias.getOrNull(leg)?.second ?: ""
         Step(
@@ -796,20 +808,20 @@ private suspend fun fetchRouteRaw(
             maneuverPoint,
             m.optString("type"), m.optString("modifier"),
             prevAll.count { it.signal } + (if (turnSig) 1 else 0), prevCorners.size + 1, turnSig,
-            ixs[i].firstOrNull()?.lanes ?: 0,
+            turnIntersection?.lanes ?: previousTurnIntersection?.lanes ?: 0,
             // Mapbox Streets v8 は交差点からルートが進む道路のクラスを返す。
             // これを優先し、出口後の一般道へ前ステップの motorway 判定が漏れるのを防ぐ。
             // 旧形式の classes しかない応答では、当該Step内の情報に限って補完する。
             run {
                 val stepType = m.optString("type")
-                val roadClass = ixs[i].firstOrNull()?.roadClass
+                val roadClass = turnIntersection?.roadClass
                     ?.lowercase(java.util.Locale.ROOT)
                 val isRamp = stepType == "on ramp" || stepType == "off ramp" ||
                     roadClass == "motorway_link"
                 val isHighway = when {
                     isRamp -> true
                     roadClass != null -> roadClass == "motorway"
-                    else -> ixs[i].any { it.motorway }
+                    else -> ixs[i].any { it?.motorway == true }
                 }
                 isHighway
             },
@@ -821,10 +833,10 @@ private suspend fun fetchRouteRaw(
             signalAlongs = prevAll.filter { it.signal }.map { cum[pointIndex.nearest(it.loc)] },
             cornerAlongs = prevCorners.map { cum[pointIndex.nearest(it.loc)] },
             laneGuidance = turnLaneGuidance,
-            intersectionArmCount = ixs[i].firstOrNull()?.armCount ?: 0,
+            intersectionArmCount = turnIntersection?.armCount ?: previousTurnIntersection?.armCount ?: 0,
             motorwayLink = m.optString("type") == "on ramp" ||
                 m.optString("type") == "off ramp" ||
-                ixs[i].firstOrNull()?.roadClass?.equals("motorway_link", ignoreCase = true) == true
+                turnIntersection?.roadClass?.equals("motorway_link", ignoreCase = true) == true
         )
     }
 
@@ -832,6 +844,7 @@ private suspend fun fetchRouteRaw(
     val tunnels = ArrayList<IntRange>()
     var start = -1
     for (list in ixs) for (x in list) {
+        if (x == null) continue
         val idx = pointIndex.nearest(x.loc)
         if (x.tunnel && start < 0) start = idx
         else if (!x.tunnel && start >= 0) { if (idx > start) tunnels.add(start..idx); start = -1 }
@@ -840,6 +853,7 @@ private suspend fun fetchRouteRaw(
 
     val routeRestStops = ixs.asSequence()
         .flatten()
+        .filterNotNull()
         .mapNotNull { intersection ->
             val sourceType = intersection.restStopType ?: return@mapNotNull null
             // Project onto the route segment, not just the nearest geometry vertex.
