@@ -152,7 +152,10 @@ class OpenStreetMapHighwayProvider(
                     if (!isUsableOpenStreetMapFeature(
                             access = tags.optString("access"),
                             disused = tags.optString("disused"),
-                            abandoned = tags.optString("abandoned")
+                            abandoned = tags.optString("abandoned"),
+                            vehicle = tags.optString("vehicle"),
+                            motorVehicle = tags.optString("motor_vehicle"),
+                            motorcar = tags.optString("motorcar")
                         )
                     ) return@mapNotNull null
                     val highwayTag = tags.optString("highway")
@@ -387,7 +390,10 @@ class OpenStreetMapHighwayProvider(
                 if (!isUsableOpenStreetMapFeature(
                         access = tags.optString("access"),
                         disused = tags.optString("disused"),
-                        abandoned = tags.optString("abandoned")
+                        abandoned = tags.optString("abandoned"),
+                        vehicle = tags.optString("vehicle"),
+                        motorVehicle = tags.optString("motor_vehicle"),
+                        motorcar = tags.optString("motorcar")
                     )
                 ) continue
                 val amenityTag = tags.optString("amenity")
