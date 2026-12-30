@@ -2120,7 +2120,10 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             // 全国の名称に加え、選択ルート上でMapbox/OSMが返したSA/PAも地図に描画する。
             // 静的データと同じ施設なら静的側を残し、重複ラベルを出さない。
             val routeFacilitiesForMap = highwayFacilityLookup?.facilities.orEmpty().filter {
-                it.sourceName in setOf("Mapbox Directions", "OpenStreetMap") &&
+                // Every provider can return route-matched coordinates. Do not limit
+                // marker enrichment to Mapbox/OSM: local MLIT and HighwayOrderedDS
+                // records also carry progress and must promote their static labels.
+                it.routeProgressMeters?.let { progress -> progress.isFinite() && progress >= 0.0 } == true &&
                     it.type in setOf(
                         HighwayFacilityType.SA,
                         HighwayFacilityType.PA,
