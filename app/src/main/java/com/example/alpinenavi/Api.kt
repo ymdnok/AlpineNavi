@@ -112,8 +112,13 @@ data class RouteRestStop(
  * ordinary-road gaps between separate motorway sections.
  */
 fun Route.isHighwayAtProgress(progressMeters: Double): Boolean {
-    if (!progressMeters.isFinite()) return false
-    val activeStep = steps.lastOrNull { it.along.isFinite() && it.along <= progressMeters }
+    if (!progressMeters.isFinite() || progressMeters < 0.0) return false
+    // Step lists can contain duplicate or out-of-order along values after route
+    // refreshes. Resolve the road class from the greatest valid progress instead
+    // of depending on the provider's original list order.
+    val activeStep = steps.asSequence()
+        .filter { it.along.isFinite() && it.along >= 0.0 && it.along <= progressMeters }
+        .maxByOrNull { it.along }
     return activeStep?.highway == true
 }
 
@@ -127,15 +132,15 @@ fun Route.highwayProgressRanges(
     includeRamps: Boolean = true
 ): List<ClosedFloatingPointRange<Double>> {
     if (!expandMeters.isFinite() || expandMeters < 0.0) return emptyList()
+    val validSteps = steps.filter { it.along.isFinite() && it.along >= 0.0 }
     val routeEnd = maxOf(
         meters.takeIf { it.isFinite() && it > 0.0 } ?: 0.0,
-        cum.lastOrNull()?.takeIf { it.isFinite() && it > 0.0 } ?: 0.0
+        cum.filter { it.isFinite() && it > 0.0 }.maxOrNull() ?: 0.0,
+        validSteps.maxOfOrNull { it.along } ?: 0.0
     )
     if (routeEnd <= 0.0) return emptyList()
 
-    val ordered = steps
-        .filter { it.along.isFinite() && it.along >= 0.0 }
-        .sortedBy { it.along }
+    val ordered = validSteps.sortedBy { it.along }
         .groupBy { it.along }
         .values
         .map { it.last() }
