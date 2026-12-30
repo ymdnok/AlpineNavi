@@ -1478,13 +1478,13 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                         0,
                         (completeLookup.facilities.size - 1).coerceAtLeast(0)
                     )
-                } else if (localLookup.status != FacilityLookupStatus.AVAILABLE ||
-                    localLookup.facilities.isEmpty()
-                ) {
-                    highwayFacilityLookup = HighwayFacilityLookup(
-                        status = FacilityLookupStatus.FAILED,
-                        message = "追加の施設情報を取得できませんでした"
-                    )
+                } else if (localLookup.status != FacilityLookupStatus.AVAILABLE) {
+                    // Preserve the local provider's actual failure/configuration status.
+                    // An AVAILABLE lookup with zero facilities is still a valid empty result;
+                    // an optional OSM timeout must not relabel it as a failed lookup.
+                    highwayFacilityLookup = localLookup
+                } else {
+                    highwayFacilityLookup = localLookup
                 }
                 if (highwayFacilityLookup?.status == FacilityLookupStatus.FAILED) {
                     Log.w("HighwayOSM", highwayFacilityLookup?.message ?: "Highway facility lookup failed")
