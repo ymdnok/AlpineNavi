@@ -267,6 +267,27 @@ fun areSameHighwayFacilityForSelection(
 }
 
 /**
+ * Normalize IC / SIC / JCT aliases to a source-independent label key.
+ * Direction, physical coordinates and route progress are checked separately.
+ */
+internal fun normalizedHighwayJunctionNameForIdentity(facility: HighwayFacility): String {
+    var name = java.text.Normalizer.normalize(
+        stripHighwayFacilityDirection(facility.name),
+        java.text.Normalizer.Form.NFKC
+    )
+    name = name.replace(Regex("(?i)\\s*(?:S\\s*I\\s*C|SMART\\s*I\\s*C|I\\s*C|J\\s*C\\s*T)$"), "")
+        .replace(Regex("(?:スマートインターチェンジ|インターチェンジ|ジャンクション)$"), "")
+        .replace(Regex("[\\s　・（）()【】\\[\\]]+"), "")
+        .lowercase(java.util.Locale.ROOT)
+    if (facility.type == HighwayFacilityType.SMART_IC ||
+        facility.name.contains("スマート") || facility.name.contains("SMART", ignoreCase = true)
+    ) {
+        name = name.removeSuffix("スマート").removeSuffix("smart")
+    }
+    return name
+}
+
+/**
  * Location-only identity for static map labels and route-matched provider records.
  * Static nationwide records have no route progress, so the strict route matcher
  * below adds an along-route distance requirement.
@@ -302,25 +323,9 @@ fun areSameHighwayJunctionLocations(
         kotlin.math.abs(firstLon - secondLon) > coordinateTolerance
     ) return false
 
-    fun normalizedName(facility: HighwayFacility): String {
-        var name = java.text.Normalizer.normalize(
-            stripHighwayFacilityDirection(facility.name),
-            java.text.Normalizer.Form.NFKC
-        )
-        name = name.replace(Regex("(?i)\\s*(?:S\\s*I\\s*C|SMART\\s*I\\s*C|I\\s*C|J\\s*C\\s*T)$"), "")
-            .replace(Regex("(?:スマートインターチェンジ|インターチェンジ|ジャンクション)$"), "")
-            .replace(Regex("[\\s　・（）()【】\\[\\]]+"), "")
-            .lowercase(java.util.Locale.ROOT)
-        if (facility.type == HighwayFacilityType.SMART_IC ||
-            facility.name.contains("スマート") || facility.name.contains("SMART", ignoreCase = true)
-        ) {
-            name = name.removeSuffix("スマート").removeSuffix("smart")
-        }
-        return name
-    }
-
-    val firstName = normalizedName(first)
-    return firstName.isNotBlank() && firstName == normalizedName(second)
+    val firstName = normalizedHighwayJunctionNameForIdentity(first)
+    return firstName.isNotBlank() &&
+        firstName == normalizedHighwayJunctionNameForIdentity(second)
 }
 
 /**
