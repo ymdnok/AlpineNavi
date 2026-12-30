@@ -1,0 +1,184 @@
+package com.example.alpinenavi
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RoadWarningSignsTest {
+    private fun way(
+        id: String,
+        highway: String,
+        nodes: List<Long>,
+        points: List<Pair<Double, Double>>
+    ) = RoadWarningWay(id, highway, nodes, points, emptyMap())
+
+    @Test
+    fun laneReductionIsShownOnMajorRoadsWithinRoadSpecificRange() {
+        val road = way(
+            "way/primary",
+            "primary",
+            listOf(1L, 2L, 3L, 4L),
+            listOf(35.0 to 139.0, 35.0 to 139.002, 35.0 to 139.004, 35.0 to 139.006)
+        )
+        val mark = RoadWarningMark(
+            id = "node/2/lane",
+            kind = RoadWarningKind.LANE_REDUCTION,
+            lat = 35.0,
+            lon = 139.004,
+            node = 3L
+        )
+
+        val insideRange = RoadWarningSigns.evaluate(
+            RoadWarningSnapshot(listOf(mark), listOf(road)),
+            lat = 35.0,
+            lon = 139.001,
+            heading = 90.0,
+            previousRoadId = null
+        )
+        assertEquals(RoadWarningKind.LANE_REDUCTION, insideRange.visible.single().kind)
+
+        val outsideGeneralRoadRange = RoadWarningSigns.evaluate(
+            RoadWarningSnapshot(listOf(mark), listOf(road)),
+            lat = 35.0,
+            lon = 139.002,
+            heading = 90.0,
+            previousRoadId = null
+        )
+        assertTrue(outsideGeneralRoadRange.visible.isEmpty())
+    }
+
+    @Test
+    fun laneReductionUsesLongerRangeOnFastRoadsButNotMinorRoads() {
+        val fastRoad = way(
+            "way/motorway",
+            "motorway",
+            listOf(1L, 2L, 3L, 4L),
+            listOf(35.0 to 139.0, 35.0 to 139.002, 35.0 to 139.004, 35.0 to 139.006)
+        )
+        val mark = RoadWarningMark(
+            id = "node/3/lane",
+            kind = RoadWarningKind.LANE_REDUCTION,
+            lat = 35.0,
+            lon = 139.004,
+            node = 3L
+        )
+        val fastResult = RoadWarningSigns.evaluate(
+            RoadWarningSnapshot(listOf(mark), listOf(fastRoad)),
+            lat = 35.0,
+            lon = 139.001,
+            heading = 90.0,
+            previousRoadId = null
+        )
+        assertEquals(RoadWarningKind.LANE_REDUCTION, fastResult.visible.single().kind)
+
+        val minorRoad = way(
+            "way/tertiary",
+            "tertiary",
+            fastRoad.nodes,
+            fastRoad.points
+        )
+        val minorResult = RoadWarningSigns.evaluate(
+            RoadWarningSnapshot(listOf(mark), listOf(minorRoad)),
+            lat = 35.0,
+            lon = 139.001,
+            heading = 90.0,
+            previousRoadId = null
+        )
+        assertTrue(minorResult.visible.isEmpty())
+    }
+
+    @Test
+    fun levelCrossingUsesNormalApproachRangeAndOnlyExtendsAfterRealTurnIn() {
+        val previousRoad = way(
+            "way/approach",
+            "residential",
+            listOf(10L, 11L, 12L),
+            listOf(35.0 to 138.998, 35.0 to 139.0, 35.0 to 139.002)
+        )
+        val currentRoad = way(
+            "way/turn-in",
+            "residential",
+            listOf(20L, 21L, 22L, 23L),
+            listOf(35.0 to 139.0, 35.002 to 139.0, 35.004 to 139.0, 35.006 to 139.0)
+        )
+        val crossing = RoadWarningMark(
+            id = "node/21/crossing",
+            kind = RoadWarningKind.LEVEL_CROSSING,
+            lat = 35.002,
+            lon = 139.0,
+            node = 21L
+        )
+        val snapshot = RoadWarningSnapshot(listOf(crossing), listOf(previousRoad, currentRoad))
+
+        val afterTurn = RoadWarningSigns.evaluate(
+            snapshot,
+            lat = 35.0,
+            lon = 139.0,
+            heading = 0.0,
+            previousRoadId = previousRoad.id
+        )
+        assertEquals(RoadWarningKind.LEVEL_CROSSING, afterTurn.visible.single().kind)
+
+        val withoutTurnContext = RoadWarningSigns.evaluate(
+            snapshot,
+            lat = 35.0,
+            lon = 139.0,
+            heading = 0.0,
+            previousRoadId = null
+        )
+        assertTrue(withoutTurnContext.visible.isEmpty())
+    }
+
+    @Test
+    fun stopWarningsDoNotAppearOnFastRoads() {
+        val motorway = way(
+            "way/motorway-stop",
+            "motorway",
+            listOf(1L, 2L, 3L),
+            listOf(35.0 to 139.0, 35.0 to 139.001, 35.0 to 139.002)
+        )
+        val stop = RoadWarningMark(
+            id = "node/2/stop",
+            kind = RoadWarningKind.STOP,
+            lat = 35.0,
+            lon = 139.001,
+            node = 2L
+        )
+        val result = RoadWarningSigns.evaluate(
+            RoadWarningSnapshot(listOf(stop), listOf(motorway)),
+            lat = 35.0,
+            lon = 139.0005,
+            heading = 90.0,
+            previousRoadId = null
+        )
+        assertTrue(result.visible.isEmpty())
+    }
+
+    @Test
+    fun wayAttachedDirectionDoesNotLeakToOppositeTraffic() {
+        val road = way(
+            "way/directional",
+            "primary",
+            listOf(1L, 2L, 3L),
+            listOf(35.0 to 139.0, 35.0 to 139.001, 35.0 to 139.002)
+        )
+        val backwardOnlySign = RoadWarningMark(
+            id = "node/2/stop-backward",
+            kind = RoadWarningKind.STOP,
+            lat = 35.0,
+            lon = 139.001,
+            node = 2L,
+            direction = "backward"
+        )
+        val result = RoadWarningSigns.evaluate(
+            RoadWarningSnapshot(listOf(backwardOnlySign), listOf(road)),
+            lat = 35.0,
+            lon = 139.0005,
+            heading = 90.0,
+            previousRoadId = null
+        )
+        assertFalse(result.visible.any { it.kind == RoadWarningKind.STOP })
+    }
+}
