@@ -211,9 +211,11 @@ object RoadWarningSigns {
             val target = approach.project(mark.lat, mark.lon) ?: continue
             if (target.cross > SIGN_MATCH) continue
             val travelBearing = if (forward) target.bearing else norm(target.bearing + 180.0)
-            // Only independent roadside nodes use the absolute sign-facing bearing.
+            // When an absolute facing bearing is available, apply it to both
+            // roadside and way-attached sign nodes. forward/backward remain handled
+            // separately above for signs whose direction is way-relative.
             val signFacing = mark.facingBearing
-            if (!attachedToRoad && signFacing != null &&
+            if (signFacing != null &&
                 angle(norm(signFacing + 180.0), travelBearing) > SIGN_DIRECTION_TOLERANCE
             ) continue
             val ahead = if (forward) target.along - here.along else here.along - target.along

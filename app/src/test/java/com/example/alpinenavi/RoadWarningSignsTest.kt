@@ -260,4 +260,30 @@ class RoadWarningSignsTest {
         assertEquals(RoadWarningKind.STOP, result.visible.single().kind)
     }
 
+    @Test
+    fun wayAttachedAbsoluteSignFacingDoesNotWarnOppositeTraffic() {
+        val road = way(
+            "way/primary",
+            "primary",
+            listOf(1L, 2L, 3L),
+            listOf(35.0 to 139.0, 35.0 to 139.001, 35.0 to 139.002)
+        )
+        val eastFacingStop = RoadWarningMark(
+            id = "node/2/stop-facing-east",
+            kind = RoadWarningKind.STOP,
+            lat = 35.0,
+            lon = 139.001,
+            node = 2L,
+            facingBearing = 90.0
+        )
+        val eastbound = RoadWarningSigns.evaluate(
+            RoadWarningSnapshot(listOf(eastFacingStop), listOf(road)),
+            lat = 35.0,
+            lon = 139.0005,
+            heading = 90.0,
+            previousRoadId = null
+        )
+        assertTrue(eastbound.visible.none { it.kind == RoadWarningKind.STOP })
+    }
+
 }
