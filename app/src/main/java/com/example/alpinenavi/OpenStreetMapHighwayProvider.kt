@@ -107,6 +107,12 @@ class OpenStreetMapHighwayProvider(
                 val candidateElementCount = elements.size
                 val facilities = elements.mapNotNull { (osmId, element) ->
                     val tags = element.optJSONObject("tags") ?: return@mapNotNull null
+                    if (!isUsableOpenStreetMapFeature(
+                            access = tags.optString("access"),
+                            disused = tags.optString("disused"),
+                            abandoned = tags.optString("abandoned")
+                        )
+                    ) return@mapNotNull null
                     val highwayTag = tags.optString("highway")
                     val amenityTag = tags.optString("amenity")
                     val parkingTag = tags.optString("parking")
@@ -336,6 +342,12 @@ class OpenStreetMapHighwayProvider(
                 val element = array.optJSONObject(i) ?: continue
                 val id = "${element.optString("type")}/${element.optLong("id", -1L)}"
                 val tags = element.optJSONObject("tags") ?: continue
+                if (!isUsableOpenStreetMapFeature(
+                        access = tags.optString("access"),
+                        disused = tags.optString("disused"),
+                        abandoned = tags.optString("abandoned")
+                    )
+                ) continue
                 val amenityTag = tags.optString("amenity")
                 val shopTag = tags.optString("shop")
                 val amenity = when {
