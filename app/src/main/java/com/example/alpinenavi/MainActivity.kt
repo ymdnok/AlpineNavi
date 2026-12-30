@@ -1478,12 +1478,10 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                         0,
                         (completeLookup.facilities.size - 1).coerceAtLeast(0)
                     )
-                } else if (localLookup.status != FacilityLookupStatus.AVAILABLE) {
-                    // Preserve the local provider's actual failure/configuration status.
-                    // An AVAILABLE lookup with zero facilities is still a valid empty result;
-                    // an optional OSM timeout must not relabel it as a failed lookup.
-                    highwayFacilityLookup = localLookup
                 } else {
+                    // Preserve the local provider's actual status and data. An AVAILABLE
+                    // lookup with zero facilities is valid; an optional OSM timeout must
+                    // not relabel that empty result as a failed lookup.
                     highwayFacilityLookup = localLookup
                 }
                 if (highwayFacilityLookup?.status == FacilityLookupStatus.FAILED) {
