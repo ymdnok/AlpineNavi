@@ -365,4 +365,107 @@ class RoadWarningSignsTest {
         assertFalse(isJapaneseStopSignTag("JP:210"))
     }
 
+
+    @Test
+    fun levelCrossingIsSuppressedOnFastRoads() {
+        val motorway = way(
+            "way/motorway-crossing",
+            "motorway",
+            listOf(1L, 2L, 3L),
+            listOf(35.0 to 139.0, 35.0 to 139.001, 35.0 to 139.002)
+        )
+        val crossing = RoadWarningMark(
+            id = "node/2/crossing",
+            kind = RoadWarningKind.LEVEL_CROSSING,
+            lat = 35.0,
+            lon = 139.001,
+            node = 2L
+        )
+
+        val result = RoadWarningSigns.evaluate(
+            RoadWarningSnapshot(listOf(crossing), listOf(motorway)),
+            lat = 35.0,
+            lon = 139.0005,
+            heading = 90.0,
+            previousRoadId = null
+        )
+
+        assertTrue(result.visible.none { it.kind == RoadWarningKind.LEVEL_CROSSING })
+    }
+
+    @Test
+    fun stopSignUsesShortApproachRangeOnOrdinaryRoads() {
+        val road = way(
+            "way/residential-stop",
+            "residential",
+            listOf(1L, 2L, 3L, 4L),
+            listOf(35.0 to 139.0, 35.0 to 139.001, 35.0 to 139.002, 35.0 to 139.003)
+        )
+        val stop = RoadWarningMark(
+            id = "node/2/stop",
+            kind = RoadWarningKind.STOP,
+            lat = 35.0,
+            lon = 139.0015,
+            node = 2L
+        )
+
+        val withinRange = RoadWarningSigns.evaluate(
+            RoadWarningSnapshot(listOf(stop), listOf(road)),
+            lat = 35.0,
+            lon = 139.0005,
+            heading = 90.0,
+            previousRoadId = null
+        )
+        assertEquals(RoadWarningKind.STOP, withinRange.visible.single().kind)
+
+        val beyondRange = RoadWarningSigns.evaluate(
+            RoadWarningSnapshot(listOf(stop), listOf(road)),
+            lat = 35.0,
+            lon = 139.0,
+            heading = 90.0,
+            previousRoadId = null
+        )
+        assertTrue(beyondRange.visible.none { it.kind == RoadWarningKind.STOP })
+    }
+
+    @Test
+    fun mergeWarningUsesLongerFastRoadRangeAndExcludesMinorRoads() {
+        val fastRoad = way(
+            "way/motorway-merge",
+            "motorway",
+            listOf(1L, 2L, 3L, 4L),
+            listOf(35.0 to 139.0, 35.0 to 139.001, 35.0 to 139.003, 35.0 to 139.004)
+        )
+        val merge = RoadWarningMark(
+            id = "node/3/merge",
+            kind = RoadWarningKind.MERGE,
+            lat = 35.0,
+            lon = 139.003,
+            node = 3L
+        )
+        val fastResult = RoadWarningSigns.evaluate(
+            RoadWarningSnapshot(listOf(merge), listOf(fastRoad)),
+            lat = 35.0,
+            lon = 139.0005,
+            heading = 90.0,
+            previousRoadId = null
+        )
+        assertEquals(RoadWarningKind.MERGE, fastResult.visible.single().kind)
+
+        val minorRoad = way(
+            "way/tertiary-merge",
+            "tertiary",
+            fastRoad.nodes,
+            fastRoad.points
+        )
+        val minorResult = RoadWarningSigns.evaluate(
+            RoadWarningSnapshot(listOf(merge), listOf(minorRoad)),
+            lat = 35.0,
+            lon = 139.0005,
+            heading = 90.0,
+            previousRoadId = null
+        )
+        assertTrue(minorResult.visible.isEmpty())
+    }
+
 }
