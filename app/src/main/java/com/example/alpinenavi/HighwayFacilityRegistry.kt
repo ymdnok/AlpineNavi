@@ -154,9 +154,13 @@ class HighwayFacilityRegistry(
         }
 
         fun matchesRouteNativeStop(candidate: HighwayFacility, routeStop: HighwayFacility): Boolean {
-            if (!areSameHighwayRestAreas(candidate, routeStop, maxCoordinateDelta = 0.001)) {
-                return false
-            }
+            if (!areSameHighwayRestAreas(candidate, routeStop, maxCoordinateDelta = 0.001) &&
+                !areSameHighwayRestAreasWhenNameMissing(
+                    candidate,
+                    routeStop,
+                    maxCoordinateDelta = 0.001
+                )
+            ) return false
             val candidateProgress = candidate.routeProgressMeters ?: return false
             val routeStopProgress = routeStop.routeProgressMeters ?: return false
             return kotlin.math.abs(candidateProgress - routeStopProgress) <= 120.0
