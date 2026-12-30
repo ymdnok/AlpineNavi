@@ -84,4 +84,51 @@ class HighwayRouteProgressTest {
         assertEquals(listOf(100.0..250.0), route.highwayProgressRanges(includeRamps = false))
         assertEquals(listOf(100.0..400.0), route.highwayProgressRanges(includeRamps = true))
     }
+
+    @Test
+    fun osmSamplingIncludesBothEndsOfEverySeparateHighwaySection() {
+        val sampleRoute = Route(
+            pts = listOf(
+                Point.fromLngLat(139.0, 35.0),
+                Point.fromLngLat(139.02, 35.0),
+                Point.fromLngLat(139.03, 35.0),
+                Point.fromLngLat(139.06, 35.0)
+            ),
+            sec = 600.0,
+            meters = 6000.0,
+            steps = listOf(
+                step(0.0, highway = true),
+                step(2000.0, highway = false),
+                step(3000.0, highway = true)
+            ),
+            dest = "",
+            cum = listOf(0.0, 2000.0, 3000.0, 6000.0)
+        )
+
+        val samples = sampleHighwayRoutePoints(sampleRoute, sampleRoute.cum)
+
+        assertEquals(4, samples.size)
+        assertEquals(139.0, samples.first().longitude(), 0.000001)
+        assertEquals(139.02, samples[1].longitude(), 0.000001)
+        assertEquals(139.03, samples[2].longitude(), 0.000001)
+        assertEquals(139.06, samples.last().longitude(), 0.000001)
+    }
+
+    @Test
+    fun osmSamplingRejectsMalformedCumulativeProgress() {
+        val sampleRoute = Route(
+            pts = listOf(
+                Point.fromLngLat(139.0, 35.0),
+                Point.fromLngLat(139.01, 35.0)
+            ),
+            sec = 60.0,
+            meters = 900.0,
+            steps = listOf(step(0.0, highway = true)),
+            dest = "",
+            cum = listOf(0.0, 900.0)
+        )
+
+        assertTrue(sampleHighwayRoutePoints(sampleRoute, listOf(0.0, Double.NaN)).isEmpty())
+        assertTrue(sampleHighwayRoutePoints(sampleRoute, listOf(900.0, 0.0)).isEmpty())
+    }
 }
