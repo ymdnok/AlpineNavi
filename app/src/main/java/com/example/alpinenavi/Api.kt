@@ -602,6 +602,11 @@ private suspend fun fetchRouteRaw(
     from: Point, to: Point, name: String, token: String, bq: String,
     vias: List<Pair<Point, String>>, exclude: String?
 ): Route? {
+    if (token.isBlank() ||
+        !isValidGeographicCoordinate(from.latitude(), from.longitude()) ||
+        !isValidGeographicCoordinate(to.latitude(), to.longitude()) ||
+        vias.any { !isValidGeographicCoordinate(it.first.latitude(), it.first.longitude()) }
+    ) return null
     val mid = vias.joinToString("") { "${it.first.longitude()},${it.first.latitude()};" }
     val ex = if (exclude != null) "&exclude=$exclude" else ""
     val response = getRouteResponse("https://api.mapbox.com/directions/v5/mapbox/driving/" +
@@ -816,8 +821,14 @@ suspend fun fetchRoute(
     from: Point, to: Point, name: String, token: String, bearing: Double? = null,
     vias: List<Pair<Point, String>> = emptyList(), exclude: String? = null
 ): Route? {
-    if (bearing != null) {
-        val b = (((bearing % 360) + 360) % 360).toInt()
+    if (token.isBlank() ||
+        !isValidGeographicCoordinate(from.latitude(), from.longitude()) ||
+        !isValidGeographicCoordinate(to.latitude(), to.longitude()) ||
+        vias.any { !isValidGeographicCoordinate(it.first.latitude(), it.first.longitude()) }
+    ) return null
+    val validBearing = bearing?.takeIf { it.isFinite() }
+    if (validBearing != null) {
+        val b = (((validBearing % 360) + 360) % 360).toInt()
         val r = runCatching { fetchRouteRaw(from, to, name, token, "&bearings=$b,50;", vias, exclude) }.getOrNull()
         if (r != null) return r
     }
@@ -853,7 +864,10 @@ fun routePointAtProgress(route: Route, progressMeters: Double): Pair<Point, Int>
 }
 
 private fun routeProgressForPoint(route: Route, point: Point): Double? {
-    if (route.pts.size < 2) return null
+    if (route.pts.size < 2 ||
+        !isValidGeographicCoordinate(point.latitude(), point.longitude()) ||
+        route.pts.any { !isValidGeographicCoordinate(it.latitude(), it.longitude()) }
+    ) return null
     val cumulative = if (
         isValidRouteCumulativeDistances(route.cum, route.pts.size) &&
         route.pts.all { isValidGeographicCoordinate(it.latitude(), it.longitude()) }
