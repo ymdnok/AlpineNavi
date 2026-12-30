@@ -14,6 +14,30 @@ class RoadWarningSignsTest {
     ) = RoadWarningWay(id, highway, nodes, points, emptyMap())
 
     @Test
+    fun roadProjectionUsesCachedCumulativeDistanceForSegmentProgress() {
+        val road = way(
+            "way/projection",
+            "primary",
+            listOf(1L, 2L, 3L, 4L),
+            listOf(
+                35.0 to 139.0,
+                35.0 to 139.001,
+                35.0 to 139.002,
+                35.0 to 139.003
+            )
+        )
+        val cumulative = road.cumulative()
+        val projection = road.project(35.0, 139.0015)
+
+        assertTrue(projection != null)
+        assertEquals(
+            cumulative[1] + (cumulative[2] - cumulative[1]) * 0.5,
+            projection!!.along,
+            1.0
+        )
+    }
+
+    @Test
     fun laneReductionIsShownOnMajorRoadsWithinRoadSpecificRange() {
         val road = way(
             "way/primary",
