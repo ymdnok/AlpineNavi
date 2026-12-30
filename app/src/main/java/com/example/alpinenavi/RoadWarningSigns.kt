@@ -245,12 +245,38 @@ object RoadWarningSigns {
             val forwardSign = isMerge(main.tags["traffic_sign:forward"])
             val backwardSign = isMerge(main.tags["traffic_sign:backward"])
             val generalSign = isMerge(main.tags["traffic_sign"])
-            if (!hazardMerge && !forwardSign && !backwardSign && !generalSign) continue
-            if (forwardSign && !backwardSign && !forward) continue
-            if (backwardSign && !forwardSign && forward) continue
-            val next = nextMergeAhead(main, here.along, forward, s.roads) ?: continue
-            val limit = if (main.fast) 300.0 else 150.0
-            if (next.first <= limit) visible += RoadWarningDisplay("${main.id}/merge/${next.second}", next.third, next.first)
+            if (hazardMerge || forwardSign || backwardSign || generalSign) {
+                if (!(forwardSign && !backwardSign && !forward) &&
+                    !(backwardSign && !forwardSign && forward)
+                ) {
+                    val next = nextMergeAhead(main, here.along, forward, s.roads)
+                    val limit = if (main.fast) 300.0 else 150.0
+                    if (next != null && next.first <= limit) {
+                        visible += RoadWarningDisplay("${main.id}/merge/${next.second}", next.third, next.first)
+                    }
+                }
+            }
+
+            // JP:211 may be attached to the affected road way rather than a physical
+            // node. Use its next mapped lane-convergence point, if one exists.
+            val forwardLaneSign = isLaneReduction(main.tags["traffic_sign:forward"])
+            val backwardLaneSign = isLaneReduction(main.tags["traffic_sign:backward"])
+            val generalLaneSign = isLaneReduction(main.tags["traffic_sign"])
+            if (forwardLaneSign || backwardLaneSign || generalLaneSign) {
+                if (!(forwardLaneSign && !backwardLaneSign && !forward) &&
+                    !(backwardLaneSign && !forwardLaneSign && forward)
+                ) {
+                    val laneEnd = nextMergeAhead(main, here.along, forward, s.roads)
+                    val limit = if (main.fast) 300.0 else 150.0
+                    if (laneEnd != null && laneEnd.first <= limit) {
+                        visible += RoadWarningDisplay(
+                            "${main.id}/lane-reduction/${laneEnd.second}",
+                            RoadWarningKind.LANE_REDUCTION,
+                            laneEnd.first
+                        )
+                    }
+                }
+            }
         }
         return RoadWarningEvaluation(visible.distinctBy { it.kind }.sortedBy { it.distanceMeters }.take(4), road.id)
     }
