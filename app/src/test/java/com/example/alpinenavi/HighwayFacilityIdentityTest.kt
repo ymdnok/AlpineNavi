@@ -295,4 +295,51 @@ class HighwayFacilityIdentityTest {
         assertTrue(areSameHighwayFacilityForSelection(selected, refreshed))
     }
 
+
+    @Test
+    fun selectionSurvivesRestAreaClassificationChangingToGenericType() {
+        val selectedOsm = facility(
+            id = "OSM:ebina",
+            source = "OpenStreetMap",
+            name = "海老名SA",
+            direction = "",
+            progress = 5000.0,
+            type = HighwayFacilityType.REST_AREA
+        )
+        val refreshedMapbox = facility(
+            id = "DIRECTIONS:ebina",
+            source = "Mapbox Directions",
+            name = "海老名SA",
+            direction = "",
+            progress = 5050.0,
+            type = HighwayFacilityType.SA
+        )
+
+        assertTrue(areSameHighwayRestAreas(selectedOsm, refreshedMapbox))
+        assertTrue(areSameHighwayFacilityForSelection(selectedOsm, refreshedMapbox))
+    }
+
+    @Test
+    fun ambiguousGenericRestAreaDoesNotMergeWithSaOrPa() {
+        val ambiguous = facility(
+            id = "OSM:ambiguous",
+            source = "OpenStreetMap",
+            name = "海老名SA/PA",
+            direction = "",
+            progress = 5000.0,
+            type = HighwayFacilityType.REST_AREA
+        )
+        val serviceArea = facility(
+            id = "DIRECTIONS:sa",
+            source = "Mapbox Directions",
+            name = "海老名SA",
+            direction = "",
+            progress = 5050.0,
+            type = HighwayFacilityType.SA
+        )
+
+        assertFalse(areSameHighwayRestAreas(ambiguous, serviceArea))
+        assertFalse(areSameHighwayFacilityForSelection(ambiguous, serviceArea))
+    }
+
 }

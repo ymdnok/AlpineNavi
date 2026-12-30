@@ -164,9 +164,9 @@ fun areSameHighwayFacilityForSelection(
             maxRouteProgressDeltaMeters
         )
     }
-    if (first.type == second.type &&
-        first.type in setOf(HighwayFacilityType.SA, HighwayFacilityType.PA)
-    ) {
+    val firstRestAreaType = resolvedHighwayRestAreaType(first)
+    val secondRestAreaType = resolvedHighwayRestAreaType(second)
+    if (firstRestAreaType != null && firstRestAreaType == secondRestAreaType) {
         return areSameHighwayRestAreas(first, second, maxCoordinateDelta)
     }
     return false
@@ -254,6 +254,15 @@ fun normalizeHighwayRestAreaNameForMatch(value: String): String {
         .lowercase(java.util.Locale.ROOT)
 }
 
+private fun resolvedHighwayRestAreaType(facility: HighwayFacility): HighwayFacilityType? =
+    when (facility.type) {
+        HighwayFacilityType.SA, HighwayFacilityType.PA -> facility.type
+        // OSM sometimes keeps the generic REST_AREA type even when the facility
+        // name explicitly identifies SA or PA. Trust only an unambiguous suffix.
+        HighwayFacilityType.REST_AREA -> highwayRestAreaTypeFromName(facility.name)
+        else -> null
+    }
+
 /** Same SA/PA only when name, verified direction, type and physical location agree. */
 fun areSameHighwayRestAreas(
     first: HighwayFacility,
@@ -261,9 +270,9 @@ fun areSameHighwayRestAreas(
     maxCoordinateDelta: Double = 0.001
 ): Boolean {
     if (!maxCoordinateDelta.isFinite() || maxCoordinateDelta < 0.0) return false
-    if (first.type !in setOf(HighwayFacilityType.SA, HighwayFacilityType.PA) ||
-        second.type != first.type
-    ) return false
+    val firstType = resolvedHighwayRestAreaType(first) ?: return false
+    val secondType = resolvedHighwayRestAreaType(second) ?: return false
+    if (firstType != secondType) return false
 
     val firstName = normalizeHighwayRestAreaNameForMatch(first.name)
     if (firstName.isBlank() || firstName != normalizeHighwayRestAreaNameForMatch(second.name)) {
