@@ -413,7 +413,12 @@ class OpenStreetMapHighwayProvider(
                 }
                 append(");out center tags;")
             }
-            val array = postQuery(query).optJSONArray("elements") ?: continue
+            val array = postQuery(
+                query = query,
+                useMirrors = false,
+                connectTimeoutMs = 2_500,
+                readTimeoutMs = 6_500
+            ).optJSONArray("elements") ?: continue
             currentCoroutineContext().ensureActive()
             for (i in 0 until array.length()) {
                 val element = array.optJSONObject(i) ?: continue
@@ -512,23 +517,28 @@ class OpenStreetMapHighwayProvider(
         return earthRadius * 2.0 * kotlin.math.atan2(kotlin.math.sqrt(a), kotlin.math.sqrt(1.0 - a))
     }
 
-    private fun postQuery(query: String): JSONObject {
+    private fun postQuery(
+        query: String,
+        useMirrors: Boolean = true,
+        connectTimeoutMs: Int = 7000,
+        readTimeoutMs: Int = 15000
+    ): JSONObject {
         var lastError: Exception? = null
-        // Public Overpass instances are rate-limited independently. Retry the same
-        // read-only query against mirrors when the primary instance is unavailable.
-        // Keep the worst-case retry budget below the route lookup's 45-second
-        // timeout. Local MLIT/HighwayOrderedDS data is already available meanwhile.
-        val endpoints = listOf(
-            endpoint,
-            "https://overpass.kumi.systems/api/interpreter"
-        ).distinct()
+        // Public Overpass instances are rate-limited independently. Route facility
+        // batches retry mirrors; optional nearby-amenity queries use one short attempt
+        // so they cannot stall the authoritative matched-facility list.
+        val endpoints = if (useMirrors) {
+            listOf(endpoint, "https://overpass.kumi.systems/api/interpreter").distinct()
+        } else {
+            listOf(endpoint)
+        }
         for (target in endpoints) {
             var connection: HttpURLConnection? = null
             try {
                 connection = (URL(target).openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
-                    connectTimeout = 7000
-                    readTimeout = 15000
+                    connectTimeout = connectTimeoutMs
+                    readTimeout = readTimeoutMs
                     doOutput = true
                     setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
                     setRequestProperty("User-Agent", "AlpineNavi/0.1 (Android highway facility lookup)")
