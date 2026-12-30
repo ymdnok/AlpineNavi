@@ -244,7 +244,8 @@ fun HighwayFacilityPanel(
                                 facility = facility,
                                 currentProgressMeters = currentProgressMeters,
                                 onInfoClick = { infoFacility = facility },
-                                compactLayout = compactLayout
+                                compactLayout = compactLayout,
+                                ultraCompactLayout = ultraCompactLayout
                             )
                             if (index < page.lastIndex) {
                                 Row(
