@@ -148,6 +148,30 @@ class HighwayFacilityLabelTest {
         assertFalse(isUsableOpenStreetMapFeature(null, "yes", null))
         assertFalse(isUsableOpenStreetMapFeature(null, null, "yes"))
         assertTrue(isUsableOpenStreetMapFeature("yes", "no", "no"))
+        assertTrue(
+            isUsableOpenStreetMapFeature(
+                access = "private",
+                disused = null,
+                abandoned = null,
+                motorcar = "yes"
+            )
+        )
+        assertFalse(
+            isUsableOpenStreetMapFeature(
+                access = "yes",
+                disused = null,
+                abandoned = null,
+                motorVehicle = "no"
+            )
+        )
+        assertFalse(
+            isUsableOpenStreetMapFeature(
+                access = "yes",
+                disused = null,
+                abandoned = null,
+                motorcar = "private"
+            )
+        )
     }
 
     @Test
