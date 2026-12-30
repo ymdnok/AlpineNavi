@@ -614,6 +614,20 @@ internal class RoutePointIndex(private val pts: List<Point>) {
     }
 }
 
+/**
+ * Catch ordinary request failures without converting coroutine cancellation
+ * into an empty result. A cancelled search/route request must stop immediately.
+ */
+internal suspend fun <T> runSuspendCatching(
+    block: suspend () -> T
+): Result<T> = try {
+    Result.success(block())
+} catch (cancelled: kotlinx.coroutines.CancellationException) {
+    throw cancelled
+} catch (error: Exception) {
+    Result.failure(error)
+}
+
 /** Validate Mapbox Directions summary metrics before using them for route guidance. */
 internal fun isValidDirectionsRouteMetrics(distanceMeters: Double, durationSeconds: Double): Boolean =
     distanceMeters.isFinite() && distanceMeters > 0.0 &&
@@ -921,7 +935,7 @@ suspend fun fetchRoute(
     val validBearing = bearing?.takeIf { it.isFinite() }
     if (validBearing != null) {
         val b = (((validBearing % 360) + 360) % 360).toInt()
-        val r = runCatching { fetchRouteRaw(from, to, name, token, "&bearings=$b,50;", vias, exclude) }.getOrNull()
+        val r = runSuspendCatching { fetchRouteRaw(from, to, name, token, "&bearings=$b,50;", vias, exclude) }.getOrNull()
         if (r != null) return r
     }
     return fetchRouteRaw(from, to, name, token, "", vias, exclude)
@@ -1135,8 +1149,8 @@ suspend fun fetchRouteOptions(
     from: Point, to: Point, name: String, token: String,
     vias: List<Pair<Point, String>> = emptyList()
 ): List<Route> {
-    val rec = runCatching { fetchRoute(from, to, name, token, vias = vias) }.getOrNull()
-    val gen = runCatching { fetchRoute(from, to, name, token, vias = vias, exclude = "motorway") }.getOrNull()
+    val rec = runSuspendCatching { fetchRoute(from, to, name, token, vias = vias) }.getOrNull()
+    val gen = runSuspendCatching { fetchRoute(from, to, name, token, vias = vias, exclude = "motorway") }.getOrNull()
     val out = ArrayList<Route>()
     if (rec != null) out.add(rec.copy(kind = "推奨"))
     if (gen != null && (rec == null || gen.meters != rec.meters)) out.add(gen.copy(kind = "一般道"))

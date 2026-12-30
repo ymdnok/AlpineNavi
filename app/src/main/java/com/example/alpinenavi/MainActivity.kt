@@ -1001,11 +1001,11 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 currentAddress = cleanCurrentLocationAddress(cachedAddress)
                 currentRoadName = prefs.getString("reverse_geocode_road", "") ?: ""
             } else {
-                val raw = runCatching { reverseGeocode(p, token) }.getOrNull()
+                val raw = runSuspendCatching { reverseGeocode(p, token) }.getOrNull()
                 if (raw != null) {
                     val cleaned = cleanCurrentLocationAddress(raw)
                     currentAddress = cleaned
-                    val road = runCatching { reverseGeocodeRoadName(p, token) }.getOrNull().orEmpty()
+                    val road = runSuspendCatching { reverseGeocodeRoadName(p, token) }.getOrNull().orEmpty()
                     currentRoadName = road
                     prefs.edit()
                         .putString("reverse_geocode_address", cleaned)
@@ -1255,7 +1255,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
         val requestId = ++routeRequestGeneration
         routeOptionsLoading = false
         scope.launch {
-            val result = runCatching { fetchRoute(from, dest, name, token, null, vias) }.getOrNull()
+            val result = runSuspendCatching { fetchRoute(from, dest, name, token, null, vias) }.getOrNull()
             if (requestId != routeRequestGeneration) return@launch
             if (result == null) { Toast.makeText(ctx, "ルートが見つかりません", Toast.LENGTH_SHORT).show(); return@launch }
             route = result
@@ -1312,7 +1312,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
         scope.launch {
             try {
                 prefs.edit().putString("route_debug_stage", "推奨ルート・一般道ルート取得中").commit()
-                val rawOptions = runCatching { fetchRouteOptions(from, dest, name, token, vias) }
+                val rawOptions = runSuspendCatching { fetchRouteOptions(from, dest, name, token, vias) }
                     .onFailure { error ->
                         Log.e("RouteDebug", "Route options failed for $name", error)
                         prefs.edit().putString("route_debug_stage", "ルート取得例外: ${error.javaClass.simpleName}: ${error.message}").commit()
@@ -1366,7 +1366,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
         val requestId = ++routeRequestGeneration
         routeOptionsLoading = false
         scope.launch {
-            val updatedRoute = runCatching {
+            val updatedRoute = runSuspendCatching {
                 fetchRoute(from, r.pts.last(), r.dest, token, null, remain + (vp to vname))
             }.getOrNull()
             if (requestId != routeRequestGeneration || route !== r) return@launch
@@ -1585,7 +1585,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 val idxL = stepIdx
                 val loc = cur.loc
                 scope.launch {
-                    val landmark = runCatching { nearbyLandmark(loc, token) }.getOrNull()
+                    val landmark = runSuspendCatching { nearbyLandmark(loc, token) }.getOrNull()
                     if (route === r && landmark != null) landmarks[idxL] = landmark
                 }
             }
@@ -1736,7 +1736,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 val rerouteRequestId = ++routeRequestGeneration
                 routeOptionsLoading = false
                 scope.launch {
-                    val updatedRoute = runCatching {
+                    val updatedRoute = runSuspendCatching {
                         fetchRoute(p, goal, gname, token, hd, remainVias)
                     }.getOrNull()
                     if (rerouteRequestId == routeRequestGeneration && route === r && updatedRoute != null) {
@@ -3365,7 +3365,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                     floatingNotice = "入口ICまで一般道のルートを検索しています"
                     scope.launch {
                         try {
-                            val combined = runCatching {
+                            val combined = runSuspendCatching {
                                 fetchRouteViaEntranceIc(
                                     me ?: activeRoute.pts.first(),
                                     entryPoint,
@@ -3522,7 +3522,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                                 .putString("map_saved_place_${count}_category", "特別")
                                 .putInt("map_saved_place_count", count + 1).apply()
                             scope.launch {
-                                val address = runCatching { reverseGeocode(p, token) }.getOrNull()?.let { cleanAddress(it) }.orEmpty()
+                                val address = runSuspendCatching { reverseGeocode(p, token) }.getOrNull()?.let { cleanAddress(it) }.orEmpty()
                                 if (address.isNotBlank()) prefs.edit()
                                     .putString("map_saved_place_${count}_name", address)
                                     .putString("map_saved_place_${count}_address", address).apply()
@@ -3549,7 +3549,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                                 .putString("map_saved_place_${count}_category", "その他")
                                 .putInt("map_saved_place_count", count + 1).apply()
                             scope.launch {
-                                val address = runCatching { reverseGeocode(p, token) }.getOrNull()?.let { cleanAddress(it) }.orEmpty()
+                                val address = runSuspendCatching { reverseGeocode(p, token) }.getOrNull()?.let { cleanAddress(it) }.orEmpty()
                                 if (address.isNotBlank()) prefs.edit()
                                     .putString("map_saved_place_${count}_name", address)
                                     .putString("map_saved_place_${count}_address", address).apply()
@@ -3738,7 +3738,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                                 scope.launch {
                                     kenwoodNameBusy = true
                                     kenwoodNameSearchReady = false
-                                    val found = runCatching { searchDestinations(term, me, token) }
+                                    val found = runSuspendCatching { searchDestinations(term, me, token) }
                                         .onFailure { Log.e("KenwoodNameSearch", "Search failed", it) }
                                         .getOrDefault(emptyList())
                                         .sortedBy { candidate -> me?.let { dm(it, candidate.point) } ?: 0.0 }
@@ -3911,7 +3911,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                                         kenwoodNameOrigin = origin
                                         scope.launch {
                                             kenwoodNameBusy = true
-                                            val found = runCatching {
+                                            val found = runSuspendCatching {
                                                 searchNearbyDestinations(category, origin, token)
                                             }.getOrDefault(emptyList())
                                             kenwoodNameResults = found.sortedBy {
@@ -6830,7 +6830,7 @@ private fun AlpineSearchPanel(
         }
         val facilities = results
         parkingLookupBusy = true
-        val parking = runCatching { searchOsmParkingNearFacilities(facilities) }
+        val parking = runSuspendCatching { searchOsmParkingNearFacilities(facilities) }
             .onFailure { android.util.Log.e("DestinationSearch", "Nearby parking lookup failed", it) }
             .getOrDefault(emptyList())
         parkingByFacility = facilities.associate { facility ->
@@ -6889,7 +6889,7 @@ private fun AlpineSearchPanel(
         scope.launch {
             busy = true
             message = "検索中…"
-            results = runCatching { searchDestinations(text, me, token) }
+            results = runSuspendCatching { searchDestinations(text, me, token) }
                 .onFailure { android.util.Log.e("DestinationSearch", "Search failed", it) }
                 .getOrDefault(emptyList()).sortedBy { c -> me?.let { dm(it, c.point) } ?: 0.0 }
             // 名称・住所・電話番号など、検索方法に関係なく全結果を地図へピン表示する。
@@ -6909,7 +6909,7 @@ private fun AlpineSearchPanel(
         scope.launch {
             busy = true
             message = "検索中…"
-            val found = runCatching { searchDestinations(text, me, token) }
+            val found = runSuspendCatching { searchDestinations(text, me, token) }
                 .onFailure { android.util.Log.e("DestinationSearch", "Name preview search failed", it) }
                 .getOrDefault(emptyList())
                 .sortedBy { candidate -> me?.let { dm(it, candidate.point) } ?: 0.0 }
@@ -6991,7 +6991,7 @@ private fun AlpineSearchPanel(
         val origin = nearbyCenter ?: return@LaunchedEffect
         busy = true
         message = "周辺500mの施設を検索中…"
-        val attempt = runCatching { searchNearbyDestinations(nearbyCategoryId, origin, token) }
+        val attempt = runSuspendCatching { searchNearbyDestinations(nearbyCategoryId, origin, token) }
         val failure = attempt.exceptionOrNull()
         if (failure != null) {
             android.util.Log.e("DestinationSearch", "Nearby search failed category=$nearbyCategoryId center=${origin.latitude()},${origin.longitude()}", failure)
