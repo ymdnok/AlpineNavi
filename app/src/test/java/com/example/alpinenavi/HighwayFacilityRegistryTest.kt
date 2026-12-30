@@ -232,4 +232,32 @@ class HighwayFacilityRegistryTest {
         )
     }
 
+
+    @Test
+    fun providerCancellationPropagatesToRouteLookupCaller() = runBlocking {
+        val cancellingProvider = object : HighwayFacilityProvider {
+            override suspend fun findAlongRoute(route: Route): HighwayFacilityLookup {
+                throw kotlinx.coroutines.CancellationException("route changed")
+            }
+        }
+        val registry = HighwayFacilityRegistry(listOf(cancellingProvider))
+        var cancellationPropagated = false
+
+        try {
+            registry.findAlongRoute(route)
+        } catch (_: kotlinx.coroutines.CancellationException) {
+            cancellationPropagated = true
+        }
+
+        assertTrue(cancellationPropagated)
+    }
+
+    @Test
+    fun noConfiguredProvidersReturnsNotConfigured() = runBlocking {
+        val result = HighwayFacilityRegistry(emptyList()).findAlongRoute(route)
+
+        assertEquals(FacilityLookupStatus.NOT_CONFIGURED, result.status)
+        assertTrue(result.facilities.isEmpty())
+    }
+
 }
