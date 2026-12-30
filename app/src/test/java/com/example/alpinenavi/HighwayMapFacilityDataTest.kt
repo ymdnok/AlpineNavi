@@ -1,6 +1,7 @@
 package com.example.alpinenavi
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -164,6 +165,44 @@ class HighwayMapFacilityDataTest {
 
         assertEquals(2, merged.size)
         assertEquals(setOf("上り", "下り"), merged.map { it.direction }.toSet())
+    }
+
+
+    @Test
+    fun oneRouteFacilityPromotesOnlyTheNearestStaticRecord() {
+        val firstStatic = facility(
+            id = "HODS:ebina-up",
+            source = "HighwayOrderedDS",
+            progress = null,
+            longitude = 139.0500,
+            name = "海老名SA",
+            type = HighwayFacilityType.SA
+        )
+        val secondStatic = facility(
+            id = "HODS:ebina-down",
+            source = "HighwayOrderedDS",
+            progress = null,
+            longitude = 139.0505,
+            name = "海老名SA",
+            type = HighwayFacilityType.SA
+        )
+        val routeFacility = facility(
+            id = "OSM:ebina",
+            source = "OpenStreetMap",
+            progress = 5000.0,
+            longitude = 139.0501,
+            name = "海老名SA",
+            type = HighwayFacilityType.SA
+        )
+
+        val merged = mergeRouteMatchedMapHighwayFacilities(
+            staticFacilities = listOf(firstStatic, secondStatic),
+            routeFacilities = listOf(routeFacility)
+        )
+
+        assertEquals(2, merged.size)
+        assertEquals(5000.0, merged[0].routeProgressMeters!!, 0.0)
+        assertNull(merged[1].routeProgressMeters)
     }
 
 }

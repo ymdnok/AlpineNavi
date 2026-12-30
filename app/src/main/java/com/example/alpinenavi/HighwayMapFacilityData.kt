@@ -133,16 +133,35 @@ fun mergeRouteMatchedMapHighwayFacilities(
             areSameHighwayRestAreas(staticFacility, routeFacility)
         }
 
-    val mergedStatic = staticFacilities.map { staticFacility ->
-        val matchingRouteFacility = routeFacilities.asSequence()
-            .filter { matches(staticFacility, it) }
-            .minByOrNull { routeFacility ->
-                val latDelta = (staticFacility.latitude ?: 0.0) - (routeFacility.latitude ?: 0.0)
-                val lonDelta = (staticFacility.longitude ?: 0.0) - (routeFacility.longitude ?: 0.0)
-                latDelta * latDelta + lonDelta * lonDelta
+    // One route-resolved point may be close to two static records on opposite
+    // carriageways. Assign it only to the nearest static record so its route
+    // progress cannot promote multiple labels as if both were on the route.
+    val progressByStaticId = HashMap<Pair<String, String>, Pair<Double, Double>>()
+    for (routeFacility in routeFacilities) {
+        val progress = routeFacility.routeProgressMeters
+            ?.takeIf { it.isFinite() && it >= 0.0 } ?: continue
+        val nearestStatic = staticFacilities.asSequence()
+            .filter { matches(it, routeFacility) }
+            .mapNotNull { staticFacility ->
+                val staticLat = staticFacility.latitude ?: return@mapNotNull null
+                val staticLon = staticFacility.longitude ?: return@mapNotNull null
+                val routeLat = routeFacility.latitude ?: return@mapNotNull null
+                val routeLon = routeFacility.longitude ?: return@mapNotNull null
+                val latDelta = staticLat - routeLat
+                val lonDelta = staticLon - routeLon
+                val distanceSquared = latDelta * latDelta + lonDelta * lonDelta
+                (staticFacility.sourceName to staticFacility.facilityId) to distanceSquared
             }
-        val routeProgress = matchingRouteFacility?.routeProgressMeters
-            ?.takeIf { it.isFinite() && it >= 0.0 }
+            .minByOrNull { it.second } ?: continue
+        val current = progressByStaticId[nearestStatic.first]
+        if (current == null || nearestStatic.second < current.first) {
+            progressByStaticId[nearestStatic.first] = nearestStatic.second to progress
+        }
+    }
+
+    val mergedStatic = staticFacilities.map { staticFacility ->
+        val key = staticFacility.sourceName to staticFacility.facilityId
+        val routeProgress = progressByStaticId[key]?.second
         if (routeProgress != null) staticFacility.copy(routeProgressMeters = routeProgress)
         else staticFacility
     }
