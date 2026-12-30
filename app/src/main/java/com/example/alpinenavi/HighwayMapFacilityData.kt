@@ -15,17 +15,23 @@ fun loadNationwideMapHighwayFacilities(context: Context): List<HighwayFacility> 
     val result = LinkedHashMap<String, HighwayFacility>()
 
     fun readAsset(fileName: String, sourceName: String, parse: (JSONObject) -> HighwayFacility?) {
-        val root = JSONObject(
-            context.applicationContext.assets.open(fileName)
-                .bufferedReader(Charsets.UTF_8).use { it.readText() }
-        )
-        val entries = root.optJSONArray("entries") ?: return
-        for (index in 0 until entries.length()) {
-            val item = entries.optJSONObject(index) ?: continue
-            val facility = runCatching { parse(item) }.getOrNull() ?: continue
-            if (facility.sourceName == sourceName) {
-                result[facility.sourceName + ":" + facility.facilityId] = facility
+        // Each nationwide dataset is optional and independent. A missing or malformed
+        // supplement must not erase valid facilities already loaded from the other file.
+        runCatching {
+            val root = JSONObject(
+                context.applicationContext.assets.open(fileName)
+                    .bufferedReader(Charsets.UTF_8).use { it.readText() }
+            )
+            val entries = root.optJSONArray("entries") ?: return@runCatching
+            for (index in 0 until entries.length()) {
+                val item = entries.optJSONObject(index) ?: continue
+                val facility = runCatching { parse(item) }.getOrNull() ?: continue
+                if (facility.sourceName == sourceName) {
+                    result[facility.sourceName + ":" + facility.facilityId] = facility
+                }
             }
+        }.onFailure { error ->
+            android.util.Log.w("HighwayMapLabels", "Failed to load $fileName; keeping other facility datasets", error)
         }
     }
 
@@ -94,9 +100,9 @@ fun filterMapHighwayFacilitiesToViewport(
     zoom: Double,
     widthPixels: Int,
     heightPixels: Int,
-    maxResults: Int = 100
+    maxResults: Int = 200
 ): List<HighwayFacility> {
-    if (widthPixels <= 0 || heightPixels <= 0 || zoom < 10.5 ||
+    if (widthPixels <= 0 || heightPixels <= 0 || maxResults <= 0 || zoom < 10.5 ||
         !centerLongitude.isFinite() || !centerLatitude.isFinite() || !zoom.isFinite()
     ) return emptyList()
 
@@ -123,13 +129,20 @@ fun filterMapHighwayFacilitiesToViewport(
             val lon = facility.longitude ?: return@filter false
             lat in minLatitude..maxLatitude && lon in minLongitude..maxLongitude
         }
-        .sortedBy { facility ->
-            val lat = facility.latitude ?: 0.0
-            val lon = facility.longitude ?: 0.0
-            val dx = (lon - centerLongitude) * cos(Math.toRadians(centerLatitude))
-            val dy = lat - centerLatitude
-            dx * dx + dy * dy
-        }
+        // Route-matched records are the most relevant during active navigation.
+        // Keep them ahead of nearby nationwide labels so a dense viewport cannot
+        // crowd an upcoming route facility out of the marker limit.
+        .sortedWith(
+            compareByDescending<HighwayFacility> {
+                it.routeProgressMeters?.isFinite() == true
+            }.thenBy { facility ->
+                val lat = facility.latitude ?: 0.0
+                val lon = facility.longitude ?: 0.0
+                val dx = (lon - centerLongitude) * cos(Math.toRadians(centerLatitude))
+                val dy = lat - centerLatitude
+                dx * dx + dy * dy
+            }
+        )
         .take(maxResults)
         .toList()
 }
