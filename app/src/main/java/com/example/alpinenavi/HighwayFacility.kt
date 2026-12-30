@@ -95,6 +95,16 @@ fun hasConflictingHighwayRestAreaNames(names: Iterable<String>): Boolean {
     return explicitTypes.size > 1 || (hasAmbiguousLabel && explicitTypes.isNotEmpty())
 }
 
+/** Resolve all OSM aliases together so contradictory names never become SA or PA. */
+fun resolveHighwayRestAreaTypeFromNames(names: Iterable<String>): HighwayFacilityType {
+    val candidates = names.toList()
+    if (hasConflictingHighwayRestAreaNames(candidates)) {
+        return HighwayFacilityType.REST_AREA
+    }
+    return candidates.mapNotNull(::highwayRestAreaTypeFromName).distinct().singleOrNull()
+        ?: HighwayFacilityType.REST_AREA
+}
+
 /** Remove the SA/PA suffix but keep the direction visible in the facility list. */
 fun displayHighwayFacilityName(name: String, direction: String? = null): String {
     val resolvedDirection = normalizeHighwayFacilityDirection(direction)
