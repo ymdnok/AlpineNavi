@@ -560,7 +560,7 @@ fun HighwayFacility.isHighwayMapLabelFacility(): Boolean =
  */
 fun HighwayFacility.isUpcomingHighwayIc(
     currentProgressMeters: Double?,
-    passedToleranceMeters: Double = 30.0
+    passedToleranceMeters: Double = 5.0
 ): Boolean {
     if (type !in setOf(HighwayFacilityType.IC, HighwayFacilityType.SMART_IC) ||
         !passedToleranceMeters.isFinite() || passedToleranceMeters < 0.0

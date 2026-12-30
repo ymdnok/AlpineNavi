@@ -43,10 +43,10 @@ class HighwayFacilityPanelProgressTest {
             "upcoming", "MLIT N06", "川越IC", HighwayFacilityType.IC, 1000.0
         )
         val nearPassed = facility(
-            "near", "MLIT N06", "三芳SIC", HighwayFacilityType.SMART_IC, 480.0
+            "near", "MLIT N06", "三芳SIC", HighwayFacilityType.SMART_IC, 498.0
         )
         val passed = facility(
-            "passed", "MLIT N06", "所沢IC", HighwayFacilityType.IC, 400.0
+            "passed", "MLIT N06", "所沢IC", HighwayFacilityType.IC, 490.0
         )
         val jct = facility(
             "jct", "MLIT N06", "鶴ヶ島JCT", HighwayFacilityType.JCT, 1000.0
