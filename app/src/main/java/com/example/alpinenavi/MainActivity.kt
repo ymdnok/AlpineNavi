@@ -1345,6 +1345,10 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     }
     fun cancel() {
         route = null
+        icRoutePreview = false
+        selectedEntryIc = null
+        selectedExitIc = null
+        verifiedEntranceIcName = null
         pendingVias = emptyList()
         resetRouteState()
         inTunnel = false
@@ -1393,6 +1397,12 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
 
     LaunchedEffect(route) {
         val selected = route
+        // Keep the IC pair while an IC-based preview route is being composed,
+        // but never carry a prior route's selected entrance/exit into a new route.
+        if (!icRoutePreview || selected == null) {
+            selectedEntryIc = null
+            selectedExitIc = null
+        }
         highwayFacilityLookup = null
         highwayFacilityLoading = false
         selectedHighwayFacilityIndex = 0
