@@ -5,6 +5,7 @@ Some SA/PA coordinates are estimated from kilometre posts where direct
 coordinates are unavailable. Keep this source attribution with the asset.
 """
 import json
+import math
 import re
 import urllib.request
 import unicodedata
@@ -40,6 +41,20 @@ def normalize_direction(value):
         return "下り"
     return None
 
+def parse_coordinates(coords):
+    if not isinstance(coords, (list, tuple)) or len(coords) < 2:
+        return None
+    try:
+        lon, lat = float(coords[0]), float(coords[1])
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if not math.isfinite(lon) or not math.isfinite(lat):
+        return None
+    if not (-180 <= lon <= 180 and -90 <= lat <= 90):
+        return None
+    return lon, lat
+
+
 def classify(name):
     normalized = unicodedata.normalize(
         "NFKC", re.sub(r"\s+", "", strip_direction(name))
@@ -70,12 +85,12 @@ def main():
             continue
         name = str(props.get("name") or "").strip()
         geometry = feature.get("geometry") or {}
-        coords = geometry.get("coordinates") or []
-        if not name or len(coords) < 2:
+        if not name:
             continue
-        lon, lat = float(coords[0]), float(coords[1])
-        if not (-180 <= lon <= 180 and -90 <= lat <= 90):
+        coordinates = parse_coordinates(geometry.get("coordinates"))
+        if coordinates is None:
             continue
+        lon, lat = coordinates
         facility_type = classify(name)
         direction = normalize_direction(props.get("direction") or props.get("direction_ja")) or infer_direction(name)
         key = (name, direction, round(lon, 7), round(lat, 7))
