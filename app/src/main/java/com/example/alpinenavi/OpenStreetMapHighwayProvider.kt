@@ -180,7 +180,7 @@ class OpenStreetMapHighwayProvider(
                             record(HighwayAmenity.GAS_STATION, FacilityPresence.PRESENT)
                         } else yesNoTag(HighwayAmenity.GAS_STATION, "fuel")
 
-                        if (amenityTag in setOf("restaurant", "fast_food", "cafe", "food_court")) {
+                        if (isOpenStreetMapFoodAmenity(amenityTag)) {
                             record(HighwayAmenity.RESTAURANT, FacilityPresence.PRESENT)
                         } else yesNoTag(HighwayAmenity.RESTAURANT, "restaurant")
 
@@ -353,7 +353,7 @@ class OpenStreetMapHighwayProvider(
                 val amenity = when {
                     amenityTag == "fuel" || tags.optString("fuel") == "yes" ->
                         HighwayAmenity.GAS_STATION
-                    amenityTag in setOf("restaurant", "fast_food", "cafe", "food_court") ->
+                    isOpenStreetMapFoodAmenity(amenityTag) ->
                         HighwayAmenity.RESTAURANT
                     amenityTag == "toilets" || tags.optString("toilets") == "yes" ->
                         HighwayAmenity.RESTROOM
