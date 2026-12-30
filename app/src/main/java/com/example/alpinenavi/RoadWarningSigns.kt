@@ -300,7 +300,10 @@ object RoadWarningSigns {
                 }
             }
         }
-        return RoadWarningEvaluation(visible.distinctBy { it.kind }.sortedBy { it.distanceMeters }.take(4), road.id)
+        // Sort first so duplicate signs of the same kind retain the nearest
+        // upcoming warning, independent of the order returned by Overpass.
+        val nearestByKind = visible.sortedBy { it.distanceMeters }.distinctBy { it.kind }.take(4)
+        return RoadWarningEvaluation(nearestByKind, road.id)
     }
 
     private fun inferMergeSide(main: RoadWarningWay, at: Double, forward: Boolean, roads: List<RoadWarningWay>): RoadWarningKind? {

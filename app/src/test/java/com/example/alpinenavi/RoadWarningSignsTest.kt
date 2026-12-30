@@ -322,4 +322,37 @@ class RoadWarningSignsTest {
         )
     }
 
+    @Test
+    fun nearestWarningOfEachKindWinsRegardlessOfDataSourceOrder() {
+        val road = way(
+            "way/residential",
+            "residential",
+            listOf(1L, 2L, 3L, 4L),
+            listOf(35.0 to 139.0, 35.0 to 139.001, 35.0 to 139.002, 35.0 to 139.003)
+        )
+        val farther = RoadWarningMark(
+            id = "node/far-stop",
+            kind = RoadWarningKind.STOP,
+            lat = 35.0,
+            lon = 139.002,
+            node = 3L
+        )
+        val nearer = RoadWarningMark(
+            id = "node/near-stop",
+            kind = RoadWarningKind.STOP,
+            lat = 35.0,
+            lon = 139.0008,
+            node = 2L
+        )
+        val result = RoadWarningSigns.evaluate(
+            RoadWarningSnapshot(listOf(farther, nearer), listOf(road)),
+            lat = 35.0,
+            lon = 139.0005,
+            heading = 90.0,
+            previousRoadId = null
+        )
+
+        assertEquals("node/near-stop", result.visible.single().id)
+    }
+
 }
