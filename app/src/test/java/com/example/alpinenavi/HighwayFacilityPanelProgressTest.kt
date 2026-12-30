@@ -38,6 +38,29 @@ class HighwayFacilityPanelProgressTest {
     )
 
     @Test
+    fun entranceIcSelectionRejectsPassedFacilitiesButAllowsSmallGpsTolerance() {
+        val upcoming = facility(
+            "upcoming", "MLIT N06", "川越IC", HighwayFacilityType.IC, 1000.0
+        )
+        val nearPassed = facility(
+            "near", "MLIT N06", "三芳SIC", HighwayFacilityType.SMART_IC, 480.0
+        )
+        val passed = facility(
+            "passed", "MLIT N06", "所沢IC", HighwayFacilityType.IC, 400.0
+        )
+        val jct = facility(
+            "jct", "MLIT N06", "鶴ヶ島JCT", HighwayFacilityType.JCT, 1000.0
+        )
+
+        assertEquals(true, upcoming.isUpcomingHighwayIc(500.0))
+        assertEquals(true, nearPassed.isUpcomingHighwayIc(500.0))
+        assertEquals(false, passed.isUpcomingHighwayIc(500.0))
+        assertEquals(false, jct.isUpcomingHighwayIc(500.0))
+        assertEquals(true, upcoming.isUpcomingHighwayIc(null))
+        assertEquals(false, upcoming.isUpcomingHighwayIc(500.0, Double.NaN))
+    }
+
+    @Test
     fun refreshedSelectionIsPreservedAcrossProviderIdentityChange() {
         val previous = facility(
             "HODS:sayama", "HighwayOrderedDS", "狭山SA",

@@ -555,6 +555,22 @@ fun HighwayFacility.isHighwayMapLabelFacility(): Boolean =
     }
 
 /**
+ * An IC can be selected as an entrance only while it is still ahead of the
+ * current route position. Keep a small tolerance for GPS/projection jitter.
+ */
+fun HighwayFacility.isUpcomingHighwayIc(
+    currentProgressMeters: Double?,
+    passedToleranceMeters: Double = 30.0
+): Boolean {
+    if (type !in setOf(HighwayFacilityType.IC, HighwayFacilityType.SMART_IC) ||
+        !passedToleranceMeters.isFinite() || passedToleranceMeters < 0.0
+    ) return false
+    val progress = normalizeHighwayPanelProgress(routeProgressMeters) ?: return false
+    val current = normalizeHighwayPanelProgress(currentProgressMeters) ?: return true
+    return progress >= current - passedToleranceMeters
+}
+
+/**
  * Resolve the selected panel/map facility after an asynchronous provider refresh.
  * Preserve the selected physical facility across source-ID changes; otherwise
  * select the nearest displayable facility still ahead. Return -1 when none remain.

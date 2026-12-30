@@ -3310,7 +3310,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     }
     if (showIcSettings) {
         val routeIcList = orderFacilitiesAlongRoute(highwayFacilityLookup?.facilities.orEmpty())
-            .filter { it.type in setOf(HighwayFacilityType.IC, HighwayFacilityType.SMART_IC) }
+            .filter { it.isUpcomingHighwayIc(myAlong) }
         IcSelectionScreen(
             facilities = routeIcList,
             pattern = icPattern,
@@ -3339,8 +3339,8 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                     floatingNotice = "ルート情報を取得できません"
                 } else if (entry == null || entryPoint == null) {
                     floatingNotice = "入口ICを選択してください"
-                } else if (entry.routeProgressMeters == null ||
-                    routePointAtProgress(activeRoute, entry.routeProgressMeters) == null
+                } else if (!entry.isUpcomingHighwayIc(myAlong) ||
+                    entry.routeProgressMeters?.let { routePointAtProgress(activeRoute, it) } == null
                 ) {
                     floatingNotice = "選択した入口ICの進行方向を確認できません。ICを選び直してください"
                 } else if (exitFacility != null && (
