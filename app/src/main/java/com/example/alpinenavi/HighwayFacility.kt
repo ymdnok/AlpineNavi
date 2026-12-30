@@ -171,7 +171,7 @@ fun displayHighwayFacilityName(name: String, direction: String? = null): String 
         ?: inferHighwayFacilityDirection(name)
     val withoutDirection = stripHighwayFacilityDirection(name)
     val base = withoutDirection.replace(
-        Regex("(?i)\\s*(?:パーキングエリア|サービスエリア|PA|SA|ＰＡ|ＳＡ)\\s*$"),
+        Regex("(?i)\\s*(?:(?:SA|PA)(?:\\s*[/／]\\s*(?:SA|PA))+|パーキングエリア|サービスエリア|PA|SA|ＰＡ|ＳＡ)\\s*$"),
         ""
     ).trim()
     val displayBase = base.ifBlank { withoutDirection.ifBlank { name.trim() } }
