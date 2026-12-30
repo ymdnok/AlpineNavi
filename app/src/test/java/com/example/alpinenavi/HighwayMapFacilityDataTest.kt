@@ -10,11 +10,12 @@ class HighwayMapFacilityDataTest {
         source: String,
         progress: Double? = null,
         longitude: Double = 139.0,
-        latitude: Double = 35.0
+        latitude: Double = 35.0,
+        name: String = id
     ) = HighwayFacility(
         facilityId = id,
         sourceName = source,
-        name = id,
+        name = name,
         type = HighwayFacilityType.IC,
         latitude = latitude,
         longitude = longitude,
@@ -66,14 +67,16 @@ class HighwayMapFacilityDataTest {
             id = "N06:kawagoe",
             source = "MLIT N06",
             longitude = 139.0,
-            latitude = 35.0
+            latitude = 35.0,
+            name = "川越IC"
         )
         val routeFacility = facility(
             id = "OSM:kawagoe",
             source = "OpenStreetMap",
             progress = 4200.0,
             longitude = 139.0001,
-            latitude = 35.0001
+            latitude = 35.0001,
+            name = "川越IC"
         )
 
         val merged = mergeRouteMatchedMapHighwayFacilities(
