@@ -1441,6 +1441,11 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 }
                 // A superseded route lookup must never publish into the new route's state.
                 if (route != selected) return@LaunchedEffect
+                selectedHighwayFacilityIndex = resolveHighwayFacilitySelectionIndex(
+                    facilities = localLookup.facilities,
+                    previouslySelected = null,
+                    currentProgressMeters = myAlong
+                )
                 highwayFacilityLookup = localLookup
 
                 // OSMの応答が遅くても、ローカル施設一覧を消したりパネル表示を待たせたりしない。
