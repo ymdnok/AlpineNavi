@@ -77,9 +77,23 @@ fun highwayRestAreaTypeFromName(name: String): HighwayFacilityType? {
     }
 }
 
-/** True when OSM name variants explicitly disagree on SA versus PA classification. */
-fun hasConflictingHighwayRestAreaNames(names: Iterable<String>): Boolean =
-    names.mapNotNull(::highwayRestAreaTypeFromName).distinct().size > 1
+/** True when OSM name variants explicitly disagree or include an ambiguous SA/PA label. */
+fun hasConflictingHighwayRestAreaNames(names: Iterable<String>): Boolean {
+    val candidates = names.toList()
+    val explicitTypes = candidates.mapNotNull(::highwayRestAreaTypeFromName).distinct()
+    val hasAmbiguousLabel = candidates.any { name ->
+        val normalized = java.text.Normalizer.normalize(
+            stripHighwayFacilityDirection(name),
+            java.text.Normalizer.Form.NFKC
+        ).replace(Regex("[\\s　]+"), "")
+        val hasSa = normalized.contains("サービスエリア") ||
+            Regex("(?i)(?<![A-Z])SA(?![A-Z])").containsMatchIn(normalized)
+        val hasPa = normalized.contains("パーキングエリア") ||
+            Regex("(?i)(?<![A-Z])PA(?![A-Z])").containsMatchIn(normalized)
+        hasSa && hasPa
+    }
+    return explicitTypes.size > 1 || (hasAmbiguousLabel && explicitTypes.isNotEmpty())
+}
 
 /** Remove the SA/PA suffix but keep the direction visible in the facility list. */
 fun displayHighwayFacilityName(name: String, direction: String? = null): String {
