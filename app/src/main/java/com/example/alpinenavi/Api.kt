@@ -521,8 +521,14 @@ private class Ix(
     val restStopName: String? = null
 )
 
-private class RoutePointIndex(private val pts: List<Point>) {
+internal class RoutePointIndex(private val pts: List<Point>) {
     private val cellSize = 0.002
+    private companion object {
+        // Step/intersection points should lie close to the driving geometry.
+        // A corrupt but geographically valid point must not trigger an unbounded ring scan.
+        const val MAX_SEARCH_RINGS = 32
+        const val MAX_SNAP_DISTANCE_METERS = 2_000.0
+    }
     private val buckets = HashMap<Long, MutableList<Int>>()
     private var minX = 0
     private var maxX = 0
@@ -546,8 +552,10 @@ private class RoutePointIndex(private val pts: List<Point>) {
 
     // 近傍セルだけを探索し、探索範囲の外側が現在の最短距離より遠くなった時点で終了する。
     // 長距離ルートでも、案内地点ごとに全ルート座標を走査しない。
-    fun nearest(p: Point): Int {
-        if (pts.isEmpty()) return 0
+    fun nearest(p: Point): Int? {
+        if (pts.isEmpty() || !isValidGeographicCoordinate(p.latitude(), p.longitude()) ||
+            pts.any { !isValidGeographicCoordinate(it.latitude(), it.longitude()) }
+        ) return null
         val qx = p.longitude()
         val qy = p.latitude()
         val cx = cellX(qx)
@@ -555,10 +563,14 @@ private class RoutePointIndex(private val pts: List<Point>) {
         val cosLat = kotlin.math.cos(Math.toRadians(qy)).coerceAtLeast(0.01)
         var best = 0
         var bestD2 = Double.POSITIVE_INFINITY
-        val maxRing = maxOf(
-            kotlin.math.abs(minX - cx), kotlin.math.abs(maxX - cx),
-            kotlin.math.abs(minY - cy), kotlin.math.abs(maxY - cy)
+        val maxRing = minOf(
+            maxOf(
+                kotlin.math.abs(minX - cx), kotlin.math.abs(maxX - cx),
+                kotlin.math.abs(minY - cy), kotlin.math.abs(maxY - cy)
+            ),
+            MAX_SEARCH_RINGS
         )
+        val maximumDistanceSquared = MAX_SNAP_DISTANCE_METERS * MAX_SNAP_DISTANCE_METERS
         for (ring in 0..maxRing) {
             fun inspect(x: Int, y: Int) {
                 buckets[key(x, y)]?.forEach { i ->
@@ -591,10 +603,12 @@ private class RoutePointIndex(private val pts: List<Point>) {
                 val bottomGap = (qy - ((cy - ring) * cellSize - 90.0)).coerceAtLeast(0.0) * 110540.0
                 val topGap = (((cy + ring + 1) * cellSize - 90.0) - qy).coerceAtLeast(0.0) * 110540.0
                 val outsideD2 = minOf(leftGap * leftGap, rightGap * rightGap, bottomGap * bottomGap, topGap * topGap)
-                if (bestD2 <= outsideD2) return best
+                if (bestD2 <= outsideD2) {
+                    return best.takeIf { bestD2 <= maximumDistanceSquared }
+                }
             }
         }
-        return best
+        return best.takeIf { bestD2.isFinite() && bestD2 <= maximumDistanceSquared }
     }
 }
 
@@ -792,6 +806,7 @@ private suspend fun fetchRouteRaw(
             )
         ) { "Invalid maneuver coordinate at step $i" }
         val maneuverPoint = Point.fromLngLat(location.getDouble(0), location.getDouble(1))
+        val maneuverPointIndex = pointIndex.nearest(maneuverPoint) ?: return@withContext null
         val prevAll = if (i > 0) ixs[i - 1].drop(1).filterNotNull() else emptyList()
         val prevCorners = prevAll.filter { it.hasCrossRoad }
         val turnIntersection = ixs[i].firstOrNull()
@@ -828,10 +843,16 @@ private suspend fun fetchRouteRaw(
             leg = leg,
             label = so.optString("destinations").ifEmpty { so.optString("name") },
             exits = so.optString("exits"),
-            along = cum[pointIndex.nearest(maneuverPoint)],
-            interAlongs = prevCorners.map { cum[pointIndex.nearest(it.loc)] },
-            signalAlongs = prevAll.filter { it.signal }.map { cum[pointIndex.nearest(it.loc)] },
-            cornerAlongs = prevCorners.map { cum[pointIndex.nearest(it.loc)] },
+            along = cum[maneuverPointIndex],
+            interAlongs = prevCorners.mapNotNull { mark ->
+                pointIndex.nearest(mark.loc)?.let { cum[it] }
+            },
+            signalAlongs = prevAll.filter { it.signal }.mapNotNull { mark ->
+                pointIndex.nearest(mark.loc)?.let { cum[it] }
+            },
+            cornerAlongs = prevCorners.mapNotNull { mark ->
+                pointIndex.nearest(mark.loc)?.let { cum[it] }
+            },
             laneGuidance = turnLaneGuidance,
             intersectionArmCount = turnIntersection?.armCount ?: previousTurnIntersection?.armCount ?: 0,
             motorwayLink = m.optString("type") == "on ramp" ||
@@ -845,7 +866,7 @@ private suspend fun fetchRouteRaw(
     var start = -1
     for (list in ixs) for (x in list) {
         if (x == null) continue
-        val idx = pointIndex.nearest(x.loc)
+        val idx = pointIndex.nearest(x.loc) ?: continue
         if (x.tunnel && start < 0) start = idx
         else if (!x.tunnel && start >= 0) { if (idx > start) tunnels.add(start..idx); start = -1 }
     }
