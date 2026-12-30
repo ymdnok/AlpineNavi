@@ -2128,7 +2128,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             val mapFacilitiesForDisplay = remember(mapHighwayFacilities, routeFacilitiesForMap) {
                 mergeRouteMatchedMapHighwayFacilities(mapHighwayFacilities, routeFacilitiesForMap)
             }
-            val visibleMapFacilities = remember(mapFacilitiesForDisplay, camTick, mapStyleTick, mv, me) {
+            val visibleMapFacilities = remember(mapFacilitiesForDisplay, camTick, mapStyleTick, mv) {
                 val view = mv
                 val cameraState = runCatching { view?.mapboxMap?.cameraState }.getOrNull()
                 if (view == null || cameraState == null) emptyList()
