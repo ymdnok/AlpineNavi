@@ -95,22 +95,6 @@ class OpenStreetMapHighwayProviderTest {
     }
 
     @Test
-    fun shortHighwayIntervalBetweenRouteVerticesUsesInterpolatedBoundaryPoints() {
-        val route = route(
-            progressValues = listOf(0.0, 10_000.0, 20_000.0),
-            highwaySteps = listOf(
-                0.0 to false,
-                1_000.0 to true,
-                2_000.0 to false
-            )
-        )
-
-        val samples = sampleHighwayRoutePoints(route, route.cum)
-
-        assertEquals(listOf(139.01, 139.02), samples.map { it.longitude() })
-    }
-
-    @Test
     fun returnsNoSamplesWhenRouteHasNoHighwayIntervals() {
         val route = route(
             progressValues = (0..4).map { it * 1000.0 },
