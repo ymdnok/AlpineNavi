@@ -3339,7 +3339,9 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                     floatingNotice = "ルート情報を取得できません"
                 } else if (entry == null || entryPoint == null) {
                     floatingNotice = "入口ICを選択してください"
-                } else if (entry.routeProgressMeters == null) {
+                } else if (entry.routeProgressMeters == null ||
+                    routePointAtProgress(activeRoute, entry.routeProgressMeters) == null
+                ) {
                     floatingNotice = "選択した入口ICの進行方向を確認できません。ICを選び直してください"
                 } else if (exitFacility != null && (
                     exitFacility.routeProgressMeters == null ||

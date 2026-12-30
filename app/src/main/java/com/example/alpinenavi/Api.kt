@@ -916,18 +916,43 @@ suspend fun fetchRouteViaEntranceIc(
     token: String,
     remainingVias: List<Pair<Point, String>> = emptyList()
 ): Route? {
+    // Reject malformed route or facility inputs before deriving ramp positions.
+    if (!isValidGeographicCoordinate(from.latitude(), from.longitude()) ||
+        !isValidGeographicCoordinate(entrance.latitude(), entrance.longitude()) ||
+        token.isBlank() || entranceName.isBlank() ||
+        baseRoute.pts.size < 2 ||
+        baseRoute.pts.any { !isValidGeographicCoordinate(it.latitude(), it.longitude()) } ||
+        !baseRoute.meters.isFinite() || baseRoute.meters <= 0.0 ||
+        !baseRoute.sec.isFinite() || baseRoute.sec < 0.0 ||
+        !entranceProgressMeters.isFinite() || entranceProgressMeters < 0.0 ||
+        remainingVias.any { !isValidGeographicCoordinate(it.first.latitude(), it.first.longitude()) }
+    ) return null
+    val cumulative = if (isValidRouteCumulativeDistances(baseRoute.cum, baseRoute.pts.size)) {
+        baseRoute.cum
+    } else {
+        buildList {
+            add(0.0)
+            for (i in 1 until baseRoute.pts.size) add(last() + dm(baseRoute.pts[i - 1], baseRoute.pts[i]))
+        }
+    }
+    val routeEnd = cumulative.lastOrNull()?.takeIf { it.isFinite() } ?: return null
+    if (entranceProgressMeters > routeEnd + 0.5) return null
+
     // IC施設の代表座標ではなく、選択方向の元ルート上にある「入口ランプ」開始点へ接続する。
     // 施設代表点を目的地にすると、反対側車線や次のICで折り返す経路になり得る。
-    val facilityProgress = entranceProgressMeters.coerceIn(0.0, baseRoute.cum.lastOrNull() ?: baseRoute.meters)
+    val facilityProgress = entranceProgressMeters
     val rampStep = baseRoute.steps
-        .filter { it.type == "on ramp" && it.along <= facilityProgress + 100.0 }
+        .filter {
+            it.type == "on ramp" && it.along.isFinite() &&
+                it.along in 0.0..routeEnd && it.along <= facilityProgress + 100.0
+        }
         .filter { facilityProgress - it.along <= 5000.0 }
         .minByOrNull { kotlin.math.abs(facilityProgress - it.along) }
         ?: run {
             android.util.Log.e("RouteDebug", "No matching on-ramp maneuver found near selected entrance IC")
             return null
         }
-    val progress = rampStep.along.coerceIn(0.0, baseRoute.cum.lastOrNull() ?: baseRoute.meters)
+    val progress = rampStep.along
     val routeStart = routePointAtProgress(baseRoute, progress) ?: return null
     val entrancePoint = routeStart.first
     // ランプ開始点へ一般道だけで直接接続。選択ICの先のICを経由する経路は採用しない。
@@ -938,10 +963,6 @@ suspend fun fetchRouteViaEntranceIc(
         return null
     }
 
-    val cumulative = if (baseRoute.cum.size == baseRoute.pts.size) baseRoute.cum else buildList {
-        add(0.0)
-        for (i in 1 until baseRoute.pts.size) add(last() + dm(baseRoute.pts[i - 1], baseRoute.pts[i]))
-    }
     val segment = routeStart.second
     val suffixPoints = listOf(entrancePoint) + baseRoute.pts.drop(segment + 1)
     if (suffixPoints.size < 2) return null
