@@ -552,7 +552,7 @@ private fun normalizeRelativeRoadSignDirection(value: String?): String? =
         ?.takeIf { it == "forward" || it == "backward" }
 
 /** Absolute compass direction faced by a separately mapped roadside sign. */
-private fun parseRoadSignFacingBearing(value: String?): Double? {
+internal fun parseRoadSignFacingBearing(value: String?): Double? {
     val normalized = value?.trim()?.lowercase(java.util.Locale.ROOT) ?: return null
     val compass = when (normalized) {
         "n", "north" -> 0.0
@@ -565,7 +565,8 @@ private fun parseRoadSignFacingBearing(value: String?): Double? {
         "nw", "north_west", "northwest" -> 315.0
         else -> null
     }
-    val bearing = compass ?: normalized.toDoubleOrNull()?.takeIf { it.isFinite() } ?: return null
+    val numeric = normalized.toDoubleOrNull()?.takeIf { it.isFinite() && it in 0.0..360.0 }
+    val bearing = compass ?: numeric ?: return null
     return roadWarningNorm(bearing)
 }
 

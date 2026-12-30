@@ -638,6 +638,16 @@ class RoadWarningSignsTest {
     }
 
     @Test
+    fun standaloneSignBearingRejectsOutOfRangeNumbers() {
+        assertEquals(0.0, parseRoadSignFacingBearing("360")!!, 0.0)
+        assertEquals(0.0, parseRoadSignFacingBearing("north")!!, 0.0)
+        assertEquals(90.0, parseRoadSignFacingBearing("east")!!, 0.0)
+        assertEquals(null, parseRoadSignFacingBearing("450"))
+        assertEquals(null, parseRoadSignFacingBearing("-90"))
+        assertEquals(null, parseRoadSignFacingBearing("NaN"))
+    }
+
+    @Test
     fun headingAt360DegreesIsTreatedAsNorth() {
         val road = way(
             "way/northbound",
