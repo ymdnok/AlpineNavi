@@ -55,6 +55,13 @@ fun highwayRestAreaTypeFromName(name: String): HighwayFacilityType? {
         stripHighwayFacilityDirection(name),
         java.text.Normalizer.Form.NFKC
     ).replace(Regex("[\\s　]+"), "")
+    // Some source names literally say "SA/PA". That does not identify either
+    // facility type, so keep it unknown instead of arbitrarily choosing PA.
+    val hasSa = normalized.contains("サービスエリア") ||
+        Regex("(?i)(?<![A-Z])SA(?![A-Z])").containsMatchIn(normalized)
+    val hasPa = normalized.contains("パーキングエリア") ||
+        Regex("(?i)(?<![A-Z])PA(?![A-Z])").containsMatchIn(normalized)
+    if (hasSa && hasPa) return null
     return when {
         normalized.endsWith("PA", ignoreCase = true) || normalized.endsWith("パーキングエリア") ->
             HighwayFacilityType.PA
