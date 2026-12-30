@@ -116,9 +116,12 @@ fun Route.isHighwayAtProgress(progressMeters: Double): Boolean {
     // Step lists can contain duplicate or out-of-order along values after route
     // refreshes. Resolve the road class from the greatest valid progress instead
     // of depending on the provider's original list order.
-    val activeStep = steps.asSequence()
-        .filter { it.along.isFinite() && it.along >= 0.0 && it.along <= progressMeters }
-        .maxByOrNull { it.along }
+    val activeStep = steps.withIndex().asSequence()
+        .filter { (_, step) ->
+            step.along.isFinite() && step.along >= 0.0 && step.along <= progressMeters
+        }
+        .maxWithOrNull(compareBy<IndexedValue<Step>>({ it.value.along }, { it.index }))
+        ?.value
     return activeStep?.highway == true
 }
 

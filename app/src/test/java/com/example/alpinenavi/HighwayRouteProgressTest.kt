@@ -58,6 +58,20 @@ class HighwayRouteProgressTest {
     }
 
     @Test
+    fun duplicateStepProgressUsesLastProviderEntryConsistently() {
+        val route = route(
+            listOf(
+                step(100.0, highway = false),
+                step(100.0, highway = true),
+                step(300.0, highway = false)
+            )
+        )
+
+        assertTrue(route.isHighwayAtProgress(100.0))
+        assertEquals(listOf(100.0..300.0), route.highwayProgressRanges())
+    }
+
+    @Test
     fun excludingRampsLeavesOnlyMainlineIntervals() {
         val route = route(
             listOf(
