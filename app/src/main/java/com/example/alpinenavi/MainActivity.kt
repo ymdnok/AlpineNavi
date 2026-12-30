@@ -2080,7 +2080,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 val map = mv?.mapboxMap
                 var lastOverlayUpdateMs = 0L
                 val subscription = map?.subscribeCameraChanged(CameraChangedCallback {
-                    val nowMs = System.currentTimeMillis()
+                    val nowMs = android.os.SystemClock.elapsedRealtime()
                     if (nowMs - lastOverlayUpdateMs >= 40L) {
                         lastOverlayUpdateMs = nowMs
                         camTick++
