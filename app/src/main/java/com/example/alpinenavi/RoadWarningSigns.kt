@@ -85,6 +85,7 @@ object RoadWarningSigns {
             [out:json][timeout:25];
             (
               node(around:$RADIUS,$lat,$lon)["highway"="stop"];
+              node(around:$RADIUS,$lat,$lon)["traffic_sign"="stop"];
               node(around:$RADIUS,$lat,$lon)["railway"="level_crossing"];
               node(around:$RADIUS,$lat,$lon)["traffic_sign"~"JP:(210|211)"];
               node(around:$RADIUS,$lat,$lon)["traffic_sign:forward"~"JP:(210|211)"];
@@ -126,7 +127,8 @@ object RoadWarningSigns {
                         tags["traffic_sign:backward"]
                     )
                     val kind = when {
-                        tags["highway"] == "stop" -> RoadWarningKind.STOP
+                        tags["highway"] == "stop" || isStopSign(tags["traffic_sign"]) ->
+                            RoadWarningKind.STOP
                         tags["railway"] == "level_crossing" -> RoadWarningKind.LEVEL_CROSSING
                         signValues.any(::isMerge) -> RoadWarningKind.MERGE
                         signValues.any(::isLaneReduction) -> RoadWarningKind.LANE_REDUCTION
@@ -343,6 +345,9 @@ object RoadWarningSigns {
 
     private fun signCodes(value: String?): List<String> =
         value.orEmpty().split(';').map { it.trim() }.filter { it.isNotEmpty() }
+
+    private fun isStopSign(value: String?): Boolean =
+        signCodes(value).any { it.equals("stop", ignoreCase = true) }
 
     private fun isWarningSign(value: String?): Boolean =
         signCodes(value).any { it == "JP:210" || it == "JP:211" }

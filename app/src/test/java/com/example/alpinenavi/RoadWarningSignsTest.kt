@@ -231,4 +231,33 @@ class RoadWarningSignsTest {
         assertEquals(RoadWarningKind.MERGE, result.visible.single().kind)
     }
 
+    @Test
+    fun standaloneStopSignIsSupportedOnlyWhenFacingDirectionCanBeMatched() {
+        // Standalone physical signs are converted into a facing-bearing mark by
+        // the OSM parser. The evaluator then associates them with the road.
+        val road = way(
+            "way/residential",
+            "residential",
+            listOf(1L, 2L, 3L),
+            listOf(35.0 to 139.0, 35.0 to 139.001, 35.0 to 139.002)
+        )
+        val standaloneStop = RoadWarningMark(
+            id = "node/stop-sign",
+            kind = RoadWarningKind.STOP,
+            lat = 35.0,
+            lon = 139.001,
+            node = null,
+            facingBearing = 270.0
+        )
+        val result = RoadWarningSigns.evaluate(
+            RoadWarningSnapshot(listOf(standaloneStop), listOf(road)),
+            lat = 35.0,
+            lon = 139.0005,
+            heading = 90.0,
+            previousRoadId = null
+        )
+
+        assertEquals(RoadWarningKind.STOP, result.visible.single().kind)
+    }
+
 }
