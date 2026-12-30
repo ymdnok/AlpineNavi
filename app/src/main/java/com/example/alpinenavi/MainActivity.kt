@@ -1466,18 +1466,18 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                     // match exists, resume at the nearest facility still ahead of the car.
                     val nextUpcomingIndex = completeLookup.facilities.withIndex()
                         .filter { (_, facility) ->
-                            facility.routeProgressMeters?.let {
-                                it.isFinite() && it >= myAlong - 30.0
-                            } == true
+                            facility.isHighwayMapLabelFacility() &&
+                                facility.routeProgressMeters?.let {
+                                    it.isFinite() && it >= myAlong - 30.0
+                                } == true
                         }
                         .minByOrNull { it.value.routeProgressMeters ?: Double.MAX_VALUE }
                         ?.index
-                    val resolvedSelectionIndex = replacementIndex ?: nextUpcomingIndex ?: 0
+                    // -1 means every confirmed facility is already behind us. Do not
+                    // briefly highlight the first passed SA/PA while the panel catches up.
+                    val resolvedSelectionIndex = replacementIndex ?: nextUpcomingIndex ?: -1
                     highwayFacilityLookup = completeLookup
-                    selectedHighwayFacilityIndex = resolvedSelectionIndex.coerceIn(
-                        0,
-                        (completeLookup.facilities.size - 1).coerceAtLeast(0)
-                    )
+                    selectedHighwayFacilityIndex = resolvedSelectionIndex
                 } else {
                     // Preserve the local provider's actual status and data. An AVAILABLE
                     // lookup with zero facilities is valid; an optional OSM timeout must
