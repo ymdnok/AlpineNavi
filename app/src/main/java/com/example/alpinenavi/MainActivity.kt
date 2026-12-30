@@ -1442,7 +1442,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 // OSMの応答が遅くても、ローカル施設一覧を消したりパネル表示を待たせたりしない。
                 val completeLookup = withContext(Dispatchers.IO) {
                     kotlinx.coroutines.withTimeoutOrNull(45_000L) {
-                        createHighwayFacilityProvider(ctx).findAlongRoute(selected)
+                        createHighwayFacilityProvider(ctx, localLookup).findAlongRoute(selected)
                     }
                 }
                 if (completeLookup != null) {

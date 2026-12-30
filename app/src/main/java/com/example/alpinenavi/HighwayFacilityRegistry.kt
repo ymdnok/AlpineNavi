@@ -190,12 +190,27 @@ class HighwayFacilityRegistry(
  * Expressway-company feeds remain disabled until public API availability and
  * reuse permissions are verified.
  */
-fun createHighwayFacilityProvider(context: android.content.Context): HighwayFacilityProvider =
-    HighwayFacilityRegistry(
-        providers = listOf(
+fun createHighwayFacilityProvider(
+    context: android.content.Context,
+    preloadedLocalLookup: HighwayFacilityLookup? = null
+): HighwayFacilityProvider {
+    val providers = if (preloadedLocalLookup == null) {
+        listOf(
             MapboxRouteRestStopProvider(),
             MlItHighwayJointProvider(context),
             HighwayOrderedSapaProvider(context),
             OpenStreetMapHighwayProvider()
         )
-    )
+    } else {
+        // MainActivity already ran the fast on-device providers and displayed their
+        // results. Reuse that exact lookup and spend the remaining network budget
+        // only on OSM enrichment instead of matching national data a second time.
+        listOf(
+            object : HighwayFacilityProvider {
+                override suspend fun findAlongRoute(route: Route) = preloadedLocalLookup
+            },
+            OpenStreetMapHighwayProvider()
+        )
+    }
+    return HighwayFacilityRegistry(providers)
+}
