@@ -160,7 +160,8 @@ fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
             val evaluated = RoadWarningSigns.evaluate(
                 roadWarningSnapshot, current.latitude, current.longitude, course, roadWarningRoadId
             )
-            roadWarningRoadId = evaluated.currentRoadId
+            // Keep the last matched road through a brief GPS/heading gap while turning.
+            roadWarningRoadId = evaluated.currentRoadId ?: roadWarningRoadId
             roadWarningDisplays = evaluated.visible
         }
     }

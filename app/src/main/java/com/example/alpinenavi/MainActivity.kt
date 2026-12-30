@@ -724,7 +724,8 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 heading,
                 roadWarningRoadId
             )
-            roadWarningRoadId = evaluated.currentRoadId
+            // Keep the last matched road through a brief GPS/heading gap while turning.
+            roadWarningRoadId = evaluated.currentRoadId ?: roadWarningRoadId
             roadWarningDisplays = evaluated.visible
         }
     }
