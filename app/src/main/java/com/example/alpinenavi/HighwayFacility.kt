@@ -63,13 +63,18 @@ fun highwayRestAreaTypeFromName(name: String): HighwayFacilityType? {
     ).trim()
     // Match ASCII abbreviations as complete trailing tokens. A name such as
     // "MUSA" or "KAMPA" is not a service/parking-area suffix.
+    val hasSaToken = normalized.contains("サービスエリア") ||
+        Regex("(?i)(?<![A-Z])SA(?![A-Z])").containsMatchIn(normalized)
+    val hasPaToken = normalized.contains("パーキングエリア") ||
+        Regex("(?i)(?<![A-Z])PA(?![A-Z])").containsMatchIn(normalized)
+    // Some source names literally say "SA/PA". That does not identify either
+    // facility type, so keep it unknown instead of arbitrarily choosing PA.
+    if (hasSaToken && hasPaToken) return null
+
     val hasSaSuffix = normalized.endsWith("サービスエリア") ||
         Regex("(?i)(?<![A-Z])SA$").containsMatchIn(normalized)
     val hasPaSuffix = normalized.endsWith("パーキングエリア") ||
         Regex("(?i)(?<![A-Z])PA$").containsMatchIn(normalized)
-    // Some source names literally say "SA/PA". That does not identify either
-    // facility type, so keep it unknown instead of arbitrarily choosing PA.
-    if (hasSaSuffix && hasPaSuffix) return null
     return when {
         hasPaSuffix -> HighwayFacilityType.PA
         hasSaSuffix -> HighwayFacilityType.SA
@@ -85,7 +90,7 @@ fun hasConflictingHighwayRestAreaNames(names: Iterable<String>): Boolean {
         val normalized = java.text.Normalizer.normalize(
             stripHighwayFacilityDirection(name),
             java.text.Normalizer.Form.NFKC
-        ).replace(Regex("[\\s　]+"), "")
+        ).trim()
         val hasSa = normalized.contains("サービスエリア") ||
             Regex("(?i)(?<![A-Z])SA(?![A-Z])").containsMatchIn(normalized)
         val hasPa = normalized.contains("パーキングエリア") ||
