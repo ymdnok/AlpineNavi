@@ -162,7 +162,14 @@ object RoadWarningSigns {
         val visible = mutableListOf<RoadWarningDisplay>()
         for (mark in s.marks) {
             val approach = s.roads.firstOrNull { r ->
-                r.id == road.id && ((mark.node != null && mark.node in r.nodes) || (r.project(mark.lat, mark.lon)?.cross ?: Double.MAX_VALUE) <= SIGN_MATCH)
+                if (r.id != road.id) {
+                    false
+                } else {
+                    val attachedToRoad = mark.node != null && mark.node in r.nodes
+                    val separatelyDirected = mark.direction != null &&
+                        (r.project(mark.lat, mark.lon)?.cross ?: Double.MAX_VALUE) <= SIGN_MATCH
+                    attachedToRoad || separatelyDirected
+                }
             } ?: continue
             if (mark.direction == "forward" && !forward || mark.direction == "backward" && forward) continue
             val target = approach.project(mark.lat, mark.lon) ?: continue
