@@ -1513,7 +1513,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
         }
     }
 
-    LaunchedEffect(me, demoMode) {
+    LaunchedEffect(me, demoMode, route) {
         val r = route ?: return@LaunchedEffect
         val p = me ?: return@LaunchedEffect
         // スマホ版の既存挙動は維持。車版は曲がり後の次案内を遅らせないため待機しない。
