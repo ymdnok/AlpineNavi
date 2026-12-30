@@ -85,4 +85,71 @@ class HighwayFacilityIdentityTest {
 
         assertFalse(areSameHighwayFacilityForSelection(local, other))
     }
+
+    @Test
+    fun deduplicatesSameIcAcrossMlitAndOsmSources() {
+        val mlit = facility(
+            id = "N06:sayama",
+            source = "MLIT N06",
+            name = "狭山IC",
+            direction = "",
+            progress = 12000.0,
+            type = HighwayFacilityType.IC
+        )
+        val osm = facility(
+            id = "OSM:sayama",
+            source = "OpenStreetMap",
+            name = "狭山インターチェンジ",
+            direction = "",
+            progress = 12080.0,
+            type = HighwayFacilityType.IC
+        )
+
+        assertTrue(areSameHighwayJunctions(mlit, osm))
+    }
+
+    @Test
+    fun deduplicatesSmartIcWhenOsmOmitsSmartIcType() {
+        val mlit = facility(
+            id = "N06:miyoshi-smart",
+            source = "MLIT N06",
+            name = "三芳スマートIC",
+            direction = "",
+            progress = 12000.0,
+            type = HighwayFacilityType.SMART_IC
+        )
+        val osm = facility(
+            id = "OSM:miyoshi",
+            source = "OpenStreetMap",
+            name = "三芳スマートIC",
+            direction = "",
+            progress = 12050.0,
+            type = HighwayFacilityType.IC
+        )
+
+        assertTrue(areSameHighwayJunctions(mlit, osm))
+    }
+
+    @Test
+    fun keepsDifferentJunctionsOnTheSameRoadSeparate() {
+        val first = facility(
+            id = "N06:first",
+            source = "MLIT N06",
+            name = "川越IC",
+            direction = "",
+            progress = 4000.0,
+            type = HighwayFacilityType.IC
+        )
+        val second = facility(
+            id = "OSM:second",
+            source = "OpenStreetMap",
+            name = "川越IC",
+            direction = "",
+            progress = 4300.0,
+            type = HighwayFacilityType.IC
+        )
+
+        assertFalse(areSameHighwayJunctions(first, second))
+    }
+
 }

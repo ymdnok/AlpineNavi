@@ -129,6 +129,41 @@ class HighwayFacilityRegistry(
             }
             .sortedBy { it.routeProgressMeters }
 
+        // OSM motorway_junction points and MLIT N06 junction points often describe
+        // the same IC/JCT. Keep one route item when the independent sources agree
+        // on name, direction, coordinates and route progress; prefer MLIT's type
+        // (so SMART_IC remains distinguishable) while retaining OSM road-name data.
+        val deduplicated = ArrayList<HighwayFacility>(unique.size)
+        for (facility in unique) {
+            val isJunction = facility.type in setOf(
+                HighwayFacilityType.IC,
+                HighwayFacilityType.SMART_IC,
+                HighwayFacilityType.JCT
+            )
+            if (!isJunction) {
+                deduplicated += facility
+                continue
+            }
+            val duplicateIndex = deduplicated.indexOfFirst { existing ->
+                areSameHighwayJunctions(existing, facility)
+            }
+            if (duplicateIndex < 0) {
+                deduplicated += facility
+            } else {
+                val existing = deduplicated[duplicateIndex]
+                val preferred = when {
+                    facility.sourceName == "MLIT N06" -> facility
+                    existing.sourceName == "MLIT N06" -> existing
+                    else -> existing
+                }
+                val other = if (preferred === facility) existing else facility
+                deduplicated[duplicateIndex] = preferred.copy(
+                    roadName = preferred.roadName?.takeIf { it.isNotBlank() }
+                        ?: other.roadName?.takeIf { it.isNotBlank() }
+                )
+            }
+        }
+
         val message = buildList {
             add("取得元: ${successes.joinToString(", ")}")
             if (failures.isNotEmpty()) add("一部取得失敗: ${failures.joinToString(" / ")}")
@@ -141,7 +176,7 @@ class HighwayFacilityRegistry(
 
         return HighwayFacilityLookup(
             status = FacilityLookupStatus.AVAILABLE,
-            facilities = unique,
+            facilities = deduplicated,
             message = message
         )
     }

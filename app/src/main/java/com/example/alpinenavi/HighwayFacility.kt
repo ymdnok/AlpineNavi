@@ -167,6 +167,66 @@ fun areSameHighwayFacilityForSelection(
     return firstName.isNotBlank() && firstName == normalizedLabel(second)
 }
 
+/**
+ * Match IC / smart IC / JCT records from separate providers without conflating
+ * a nearby junction or two similarly named ramps. Smart IC classification may
+ * be missing from OSM, so SMART_IC and IC are compatible only after the name,
+ * direction, coordinates and selected-route progress all agree.
+ */
+fun areSameHighwayJunctions(
+    first: HighwayFacility,
+    second: HighwayFacility,
+    maxCoordinateDelta: Double = 0.001,
+    maxRouteProgressDeltaMeters: Double = 150.0
+): Boolean {
+    val firstIsIc = first.type == HighwayFacilityType.IC || first.type == HighwayFacilityType.SMART_IC
+    val secondIsIc = second.type == HighwayFacilityType.IC || second.type == HighwayFacilityType.SMART_IC
+    val compatibleTypes = (firstIsIc && secondIsIc) ||
+        (first.type == HighwayFacilityType.JCT && second.type == HighwayFacilityType.JCT)
+    if (!compatibleTypes || !maxCoordinateDelta.isFinite() || maxCoordinateDelta < 0.0 ||
+        !maxRouteProgressDeltaMeters.isFinite() || maxRouteProgressDeltaMeters < 0.0
+    ) return false
+
+    val firstLat = first.latitude ?: return false
+    val firstLon = first.longitude ?: return false
+    val secondLat = second.latitude ?: return false
+    val secondLon = second.longitude ?: return false
+    if (kotlin.math.abs(firstLat - secondLat) > maxCoordinateDelta ||
+        kotlin.math.abs(firstLon - secondLon) > maxCoordinateDelta
+    ) return false
+
+    val firstProgress = first.routeProgressMeters ?: return false
+    val secondProgress = second.routeProgressMeters ?: return false
+    if (!firstProgress.isFinite() || !secondProgress.isFinite() ||
+        kotlin.math.abs(firstProgress - secondProgress) > maxRouteProgressDeltaMeters
+    ) return false
+
+    val firstDirection = normalizeHighwayFacilityDirection(first.direction)
+        ?: inferHighwayFacilityDirection(first.name)
+    val secondDirection = normalizeHighwayFacilityDirection(second.direction)
+        ?: inferHighwayFacilityDirection(second.name)
+    if (firstDirection != secondDirection) return false
+
+    fun normalizedName(facility: HighwayFacility): String {
+        var name = java.text.Normalizer.normalize(facility.name, java.text.Normalizer.Form.NFKC)
+        name = name.replace(Regex("(?i)\\s*(?:SMART\\s*I\\s*C|I\\s*C|J\\s*C\\s*T)$"), "")
+            .replace(Regex("(?:スマートインターチェンジ|インターチェンジ|ジャンクション)$"), "")
+            .replace(Regex("[\\s　・（）()【】\\[\\]]+"), "")
+            .lowercase(java.util.Locale.ROOT)
+        // Some OSM records classify a smart IC as a regular IC but retain
+        // "スマート" in the base name; remove it only for IC-family comparison.
+        if (facility.type == HighwayFacilityType.SMART_IC ||
+            facility.name.contains("スマート") || facility.name.contains("SMART", ignoreCase = true)
+        ) {
+            name = name.removeSuffix("スマート").removeSuffix("smart")
+        }
+        return name
+    }
+
+    val firstName = normalizedName(first)
+    return firstName.isNotBlank() && firstName == normalizedName(second)
+}
+
 fun normalizeHighwayRestAreaNameForMatch(value: String): String {
     val withoutDirection = stripHighwayFacilityDirection(value)
     return java.text.Normalizer.normalize(withoutDirection, java.text.Normalizer.Form.NFKC)
