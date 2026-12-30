@@ -205,4 +205,34 @@ class HighwayMapFacilityDataTest {
         assertNull(merged[1].routeProgressMeters)
     }
 
+
+    @Test
+    fun ambiguousRestAreaDoesNotCrowdKnownSaOutOfViewportLimit() {
+        val ambiguous = facility(
+            id = "unknown",
+            source = "OpenStreetMap",
+            name = "海老名SA/PA",
+            type = HighwayFacilityType.REST_AREA
+        )
+        val knownSa = facility(
+            id = "known-sa",
+            source = "HighwayOrderedDS",
+            name = "海老名SA",
+            type = HighwayFacilityType.SA,
+            longitude = 139.0002
+        )
+
+        val visible = filterMapHighwayFacilitiesToViewport(
+            facilities = listOf(ambiguous, knownSa),
+            centerLongitude = 139.0,
+            centerLatitude = 35.0,
+            zoom = 15.0,
+            widthPixels = 1000,
+            heightPixels = 800,
+            maxResults = 1
+        )
+
+        assertEquals(listOf("known-sa"), visible.map { it.facilityId })
+    }
+
 }
