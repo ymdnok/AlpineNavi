@@ -151,9 +151,13 @@ fun isUsableOpenStreetMapFeature(
 }
 
 /** OSM food outlets that should appear under the highway-panel restaurant icon. */
-fun isOpenStreetMapFoodAmenity(value: String?): Boolean =
+fun isOpenStreetMapFoodAmenity(
+    value: String?,
+    restaurantTag: String? = null
+): Boolean =
     value?.trim()?.lowercase(java.util.Locale.ROOT) in
-        setOf("restaurant", "fast_food", "cafe", "food_court")
+        setOf("restaurant", "fast_food", "cafe", "food_court") ||
+        restaurantTag?.trim()?.equals("yes", ignoreCase = true) == true
 
 /** Convert a direct OSM amenity=* tag into the highway-panel amenity category. */
 fun openStreetMapAmenityFromTag(value: String?): HighwayAmenity? =
