@@ -85,4 +85,33 @@ class HighwayFacilityRouteMatchingTest {
         assertTrue(!HighwayFacilityType.PA.isHighwayJunctionType())
     }
 
+    @Test
+    fun routeMatchingRejectsInvalidFacilityCoordinates() {
+        val invalid = listOf(
+            facility("nan-lat", 139.005, Double.NaN),
+            facility("infinite-lon", Double.POSITIVE_INFINITY),
+            facility("out-of-range-lat", 139.005, 91.0),
+            facility("out-of-range-lon", 181.0)
+        )
+
+        assertTrue(matchFacilitiesToRoute(invalid, route).isEmpty())
+    }
+
+    @Test
+    fun routeMatchingRejectsRouteWithInvalidCoordinates() {
+        val invalidRoute = route.copy(
+            pts = listOf(
+                Point.fromLngLat(139.0, 35.0),
+                Point.fromLngLat(Double.NaN, 35.0)
+            )
+        )
+
+        assertTrue(
+            matchFacilitiesToRoute(
+                listOf(facility("near", 139.005)),
+                invalidRoute
+            ).isEmpty()
+        )
+    }
+
 }
