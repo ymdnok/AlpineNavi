@@ -131,12 +131,20 @@ fun resolveOpenStreetMapHighwayFacilityName(
 fun isUsableOpenStreetMapFeature(
     access: String?,
     disused: String?,
-    abandoned: String?
+    abandoned: String?,
+    vehicle: String? = null,
+    motorVehicle: String? = null,
+    motorcar: String? = null
 ): Boolean {
-    val normalizedAccess = access?.trim()?.lowercase(java.util.Locale.ROOT)
+    // Follow OSM access hierarchy: the most specific motorcar tag overrides
+    // motor_vehicle, vehicle and the general access value.
+    val effectiveAccess = sequenceOf(motorcar, motorVehicle, vehicle, access)
+        .mapNotNull { it?.trim()?.takeIf(String::isNotEmpty) }
+        .firstOrNull()
+        ?.lowercase(java.util.Locale.ROOT)
     val isDisused = disused?.trim()?.equals("yes", ignoreCase = true) == true
     val isAbandoned = abandoned?.trim()?.equals("yes", ignoreCase = true) == true
-    return normalizedAccess !in setOf("no", "private") && !isDisused && !isAbandoned
+    return effectiveAccess !in setOf("no", "private") && !isDisused && !isAbandoned
 }
 
 /** OSM food outlets that should appear under the highway-panel restaurant icon. */
