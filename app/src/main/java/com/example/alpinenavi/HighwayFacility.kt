@@ -152,6 +152,19 @@ fun isOpenStreetMapFoodAmenity(value: String?): Boolean =
     value?.trim()?.lowercase(java.util.Locale.ROOT) in
         setOf("restaurant", "fast_food", "cafe", "food_court")
 
+/** Convert a direct OSM amenity=* tag into the highway-panel amenity category. */
+fun openStreetMapAmenityFromTag(value: String?): HighwayAmenity? =
+    when (value?.trim()?.lowercase(java.util.Locale.ROOT)) {
+        "fuel" -> HighwayAmenity.GAS_STATION
+        "restaurant", "fast_food", "cafe", "food_court" -> HighwayAmenity.RESTAURANT
+        "toilets" -> HighwayAmenity.RESTROOM
+        "shower" -> HighwayAmenity.SHOWER
+        "drinking_water" -> HighwayAmenity.DRINKING_WATER
+        "atm" -> HighwayAmenity.ATM
+        "vending_machine" -> HighwayAmenity.VENDING_MACHINE
+        else -> null
+    }
+
 /** Remove the SA/PA suffix but keep the direction visible in the facility list. */
 fun displayHighwayFacilityName(name: String, direction: String? = null): String {
     val resolvedDirection = normalizeHighwayFacilityDirection(direction)
