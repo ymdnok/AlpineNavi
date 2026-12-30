@@ -161,6 +161,15 @@ class OpenStreetMapHighwayProviderTest {
     }
 
     @Test
+    fun smartIcClassifierAcceptsAsciiAliasesWithDirectionSuffix() {
+        assertTrue(isSmartHighwayIcName("三芳SIC（上り）"))
+        assertTrue(isSmartHighwayIcName("三芳 SMART IC 下り方向"))
+        assertTrue(isSmartHighwayIcName("三芳スマートIC（下り）"))
+        assertTrue(!isSmartHighwayIcName("MUSIC（上り）"))
+        assertTrue(!isSmartHighwayIcName("BASIC（下り）"))
+    }
+
+    @Test
     fun rejectsMalformedCumulativeDistances() {
         val route = route(
             progressValues = listOf(0.0, 1000.0, 2000.0),

@@ -619,8 +619,10 @@ class OpenStreetMapHighwayProvider(
  * keep the generic type instead of assuming every services polygon is an SA.
  */
 internal fun isSmartHighwayIcName(name: String): Boolean {
-    val normalized = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFKC)
-        .replace(Regex("[\\s　]+"), "")
+    val normalized = java.text.Normalizer.normalize(
+        stripHighwayFacilityDirection(name),
+        java.text.Normalizer.Form.NFKC
+    ).replace(Regex("[\\s　]+"), "")
     return normalized.contains("スマートIC") ||
         normalized.contains("スマートインターチェンジ") ||
         Regex("(?<![A-Z])(?:S\\s*I\\s*C|SMART\\s*I\\s*C)(?![A-Z])", RegexOption.IGNORE_CASE)
