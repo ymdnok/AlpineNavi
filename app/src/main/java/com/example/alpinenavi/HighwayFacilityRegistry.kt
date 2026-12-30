@@ -194,7 +194,7 @@ fun createHighwayFacilityProvider(
     context: android.content.Context,
     preloadedLocalLookup: HighwayFacilityLookup? = null
 ): HighwayFacilityProvider {
-    val providers = if (preloadedLocalLookup == null) {
+    val providers: List<HighwayFacilityProvider> = if (preloadedLocalLookup == null) {
         listOf(
             MapboxRouteRestStopProvider(),
             MlItHighwayJointProvider(context),
