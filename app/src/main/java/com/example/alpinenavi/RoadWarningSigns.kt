@@ -159,7 +159,10 @@ object RoadWarningSigns {
                     if (!isUsableOpenStreetMapFeature(
                             access = tags["access"],
                             disused = tags["disused"],
-                            abandoned = tags["abandoned"]
+                            abandoned = tags["abandoned"],
+                            vehicle = tags["vehicle"],
+                            motorVehicle = tags["motor_vehicle"],
+                            motorcar = tags["motorcar"]
                         )
                     ) continue
                     val h = tags["highway"].orEmpty()
