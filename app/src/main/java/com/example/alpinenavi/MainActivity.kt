@@ -105,6 +105,7 @@ import com.mapbox.geojson.Feature
 import com.mapbox.geojson.FeatureCollection
 import com.mapbox.geojson.LineString
 import com.mapbox.geojson.Point
+import com.mapbox.maps.CameraChangedCallback
 import com.mapbox.maps.CameraOptions
 import com.mapbox.maps.EdgeInsets
 import com.mapbox.maps.ImageHolder
@@ -2056,6 +2057,16 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                     }
                     // 地図ドラッグ中のCompose再描画を間引き、操作レスポンスを確保する。
                     var lastMapOverlayUpdateMs = 0L
+                    // Facility labels use Mapbox screen coordinates. Keep them aligned
+                    // during pinch zoom, rotation and programmatic camera animations too,
+                    // not only while the user pans the map.
+                    m.mapboxMap.subscribeCameraChanged(CameraChangedCallback {
+                        val nowMs = System.currentTimeMillis()
+                        if (nowMs - lastMapOverlayUpdateMs >= 40L) {
+                            lastMapOverlayUpdateMs = nowMs
+                            camTick++
+                        }
+                    })
                     m.gestures.addOnMoveListener(object : OnMoveListener {
                         override fun onMoveBegin(d: MoveGestureDetector) {
                             follow = false
