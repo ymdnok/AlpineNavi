@@ -81,15 +81,12 @@ private fun loadNationwideMapHighwayFacilitiesUncached(context: Context): List<H
 
     readAsset("highway_sapa.json", "HighwayOrderedDS") { item ->
         val name = item.optString("name").trim()
-        val sourceType = item.optString("type").trim()
         val roadName = item.optString("road_name").trim()
         val lon = item.optDouble("lon", Double.NaN)
         val lat = item.optDouble("lat", Double.NaN)
-        val type = when (sourceType) {
-            "SA" -> HighwayFacilityType.SA
-            "PA" -> HighwayFacilityType.PA
-            else -> highwayRestAreaTypeFromName(name) ?: HighwayFacilityType.REST_AREA
-        }
+        // Resolve type from the original label, not a preclassified supplement
+        // field: legacy importer versions could turn an ambiguous "SA/PA" into PA.
+        val type = highwayRestAreaTypeFromName(name) ?: HighwayFacilityType.REST_AREA
         val direction = normalizeHighwayFacilityDirection(item.optString("direction"))
             ?: inferHighwayFacilityDirection(name)
         if (name.isBlank() || !lon.isFinite() || !lat.isFinite() ||
