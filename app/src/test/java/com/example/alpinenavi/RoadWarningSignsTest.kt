@@ -286,4 +286,40 @@ class RoadWarningSignsTest {
         assertTrue(eastbound.visible.none { it.kind == RoadWarningKind.STOP })
     }
 
+    @Test
+    fun nodeWithMergeAndLaneReductionSignsKeepsBothWarnings() {
+        val road = way(
+            "way/primary",
+            "primary",
+            listOf(1L, 2L, 3L),
+            listOf(35.0 to 139.0, 35.0 to 139.001, 35.0 to 139.002)
+        )
+        val merge = RoadWarningMark(
+            id = "node/2/MERGE",
+            kind = RoadWarningKind.MERGE,
+            lat = 35.0,
+            lon = 139.001,
+            node = 2L
+        )
+        val lane = RoadWarningMark(
+            id = "node/2/LANE_REDUCTION",
+            kind = RoadWarningKind.LANE_REDUCTION,
+            lat = 35.0,
+            lon = 139.001,
+            node = 2L
+        )
+        val result = RoadWarningSigns.evaluate(
+            RoadWarningSnapshot(listOf(merge, lane), listOf(road)),
+            lat = 35.0,
+            lon = 139.0005,
+            heading = 90.0,
+            previousRoadId = null
+        )
+
+        assertEquals(
+            setOf(RoadWarningKind.MERGE, RoadWarningKind.LANE_REDUCTION),
+            result.visible.map { it.kind }.toSet()
+        )
+    }
+
 }

@@ -126,14 +126,17 @@ object RoadWarningSigns {
                         tags["traffic_sign:forward"],
                         tags["traffic_sign:backward"]
                     )
-                    val kind = when {
-                        tags["highway"] == "stop" || isStopSign(tags["traffic_sign"]) ->
-                            RoadWarningKind.STOP
-                        tags["railway"] == "level_crossing" -> RoadWarningKind.LEVEL_CROSSING
-                        signValues.any(::isMerge) -> RoadWarningKind.MERGE
-                        signValues.any(::isLaneReduction) -> RoadWarningKind.LANE_REDUCTION
-                        else -> null
-                    } ?: continue
+                    val kinds = buildList {
+                        if (tags["highway"] == "stop" || isStopSign(tags["traffic_sign"])) {
+                            add(RoadWarningKind.STOP)
+                        }
+                        if (tags["railway"] == "level_crossing") {
+                            add(RoadWarningKind.LEVEL_CROSSING)
+                        }
+                        if (signValues.any(::isMerge)) add(RoadWarningKind.MERGE)
+                        if (signValues.any(::isLaneReduction)) add(RoadWarningKind.LANE_REDUCTION)
+                    }
+                    if (kinds.isEmpty()) continue
                     // traffic_sign:direction and traffic_sign:forward/backward describe
                     // affected highway direction. direction=* on a standalone node
                     // instead describes the compass bearing faced by the sign.
@@ -147,15 +150,17 @@ object RoadWarningSigns {
                     val facingBearing = if (relativeDirection == null) {
                         parseRoadSignFacingBearing(tags["direction"])
                     } else null
-                    marks += RoadWarningMark(
-                        id = "node/$id/${kind.name}",
-                        kind = kind,
-                        lat = a,
-                        lon = b,
-                        node = id,
-                        direction = relativeDirection,
-                        facingBearing = facingBearing
-                    )
+                    kinds.forEach { kind ->
+                        marks += RoadWarningMark(
+                            id = "node/$id/${kind.name}",
+                            kind = kind,
+                            lat = a,
+                            lon = b,
+                            node = id,
+                            direction = relativeDirection,
+                            facingBearing = facingBearing
+                        )
+                    }
 
                 }
             }
