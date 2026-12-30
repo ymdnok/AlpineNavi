@@ -93,15 +93,19 @@ data class RoadWarningWay(val id: String, val highway: String, val nodes: List<L
         if (points.size < 2) return null
         val cosLat = cos(Math.toRadians(lat))
         fun xy(p: Pair<Double, Double>) = Math.toRadians(p.second - lon) * cosLat * 6371000.0 to Math.toRadians(p.first - lat) * 6371000.0
-        var along = 0.0; var best = Double.MAX_VALUE; var bestAlong = 0.0; var bearing = 0.0
+        val cumulative = cumulativeDistances
+        var best = Double.MAX_VALUE; var bestAlong = 0.0; var bearing = 0.0
         for (i in 0 until points.lastIndex) {
             val a = xy(points[i]); val b = xy(points[i + 1]); val dx = b.first - a.first; val dy = b.second - a.second
             val len2 = dx * dx + dy * dy
             if (len2 < 0.000001) continue
             val len = sqrt(len2); val t = ((-a.first * dx - a.second * dy) / len2).coerceIn(0.0, 1.0)
             val d = hypot(a.first + dx * t, a.second + dy * t)
-            if (d < best) { best = d; bestAlong = along + len * t; bearing = roadWarningNorm(Math.toDegrees(atan2(dx, dy))) }
-            along += len
+            if (d < best) {
+                best = d
+                bestAlong = cumulative[i] + len * t
+                bearing = roadWarningNorm(Math.toDegrees(atan2(dx, dy)))
+            }
         }
         return if (best == Double.MAX_VALUE) null else RoadProjection(best, bestAlong, bearing)
     }
