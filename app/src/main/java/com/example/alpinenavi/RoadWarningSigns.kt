@@ -267,21 +267,15 @@ object RoadWarningSigns {
             angle(previousTravelBearing, currentTravelBearing) >= ROAD_ENTRY_TURN_DEGREES
         val visible = mutableListOf<RoadWarningDisplay>()
         for (mark in s.marks) {
-            val approach = s.roads.firstOrNull { r ->
-                if (r.id != road.id) {
-                    false
-                } else {
-                    val attachedToRoad = mark.node != null && mark.node in r.nodes
-                    val separatelyDirected = mark.facingBearing != null &&
-                        (r.project(mark.lat, mark.lon)?.cross ?: Double.MAX_VALUE) <= SIGN_MATCH
-                    attachedToRoad || separatelyDirected
-                }
-            } ?: continue
-            val attachedToRoad = mark.node != null && mark.node in approach.nodes
+            // The selected road is already known. Project the sign once and use
+            // the way's cached node set rather than rescanning every road per mark.
+            val target = road.project(mark.lat, mark.lon) ?: continue
+            val attachedToRoad = mark.node != null && mark.node in road.nodeSet
+            val separatelyDirected = mark.facingBearing != null && target.cross <= SIGN_MATCH
+            if (!attachedToRoad && !separatelyDirected) continue
             if (attachedToRoad &&
                 (mark.direction == "forward" && !forward || mark.direction == "backward" && forward)
             ) continue
-            val target = approach.project(mark.lat, mark.lon) ?: continue
             if (target.cross > SIGN_MATCH) continue
             val travelBearing = if (forward) target.bearing else norm(target.bearing + 180.0)
             // When an absolute facing bearing is available, apply it to both
@@ -294,26 +288,26 @@ object RoadWarningSigns {
             val ahead = if (forward) target.along - here.along else here.along - target.along
             if (ahead < -12.0) continue
             when (mark.kind) {
-                RoadWarningKind.LEVEL_CROSSING -> if (approach.general && (ahead <= 150.0 || (entered && ahead <= 300.0))) {
+                RoadWarningKind.LEVEL_CROSSING -> if (road.general && (ahead <= 150.0 || (entered && ahead <= 300.0))) {
                     visible += RoadWarningDisplay(mark.id, mark.kind, ahead.coerceAtLeast(0.0))
                 }
-                RoadWarningKind.STOP -> if (approach.general && (ahead < 100.0 || (entered && ahead <= 150.0))) {
+                RoadWarningKind.STOP -> if (road.general && (ahead < 100.0 || (entered && ahead <= 150.0))) {
                     visible += RoadWarningDisplay(mark.id, mark.kind, ahead.coerceAtLeast(0.0))
                 }
                 RoadWarningKind.MERGE -> {
                     // The sign itself is authoritative even if the local road graph
                     // does not contain the joining branch. Show a generic warning rather
                     // than suppressing it or guessing left/right.
-                    val side = inferMergeSide(approach, target.along, forward, s.roads)
+                    val side = inferMergeSide(road, target.along, forward, s.roads)
                         ?: RoadWarningKind.MERGE
-                    val limit = if (approach.fast) 300.0 else 150.0
-                    if (approach.major && ahead <= limit) {
+                    val limit = if (road.fast) 300.0 else 150.0
+                    if (road.major && ahead <= limit) {
                         visible += RoadWarningDisplay(mark.id, side, ahead.coerceAtLeast(0.0))
                     }
                 }
                 RoadWarningKind.LANE_REDUCTION -> {
-                    val limit = if (approach.fast) 300.0 else 150.0
-                    if (approach.major && ahead <= limit) {
+                    val limit = if (road.fast) 300.0 else 150.0
+                    if (road.major && ahead <= limit) {
                         visible += RoadWarningDisplay(mark.id, mark.kind, ahead.coerceAtLeast(0.0))
                     }
                 }
