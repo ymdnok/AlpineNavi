@@ -1455,27 +1455,11 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                     // rather than reusing an index that may now point at a different facility.
                     val previouslySelected = highwayFacilityLookup?.facilities
                         ?.getOrNull(selectedHighwayFacilityIndex)
-                    val replacementIndex = previouslySelected?.let { selectedFacility ->
-                        completeLookup.facilities.indexOfFirst { candidate ->
-                            (candidate.sourceName == selectedFacility.sourceName &&
-                                candidate.facilityId == selectedFacility.facilityId) ||
-                                areSameHighwayFacilityForSelection(selectedFacility, candidate)
-                        }.takeIf { it >= 0 }
-                    }
-                    // If the provider switched the record identity and no conservative
-                    // match exists, resume at the nearest facility still ahead of the car.
-                    val nextUpcomingIndex = completeLookup.facilities.withIndex()
-                        .filter { (_, facility) ->
-                            facility.isHighwayMapLabelFacility() &&
-                                facility.routeProgressMeters?.let {
-                                    it.isFinite() && it >= myAlong - 30.0
-                                } == true
-                        }
-                        .minByOrNull { it.value.routeProgressMeters ?: Double.MAX_VALUE }
-                        ?.index
-                    // -1 means every confirmed facility is already behind us. Do not
-                    // briefly highlight the first passed SA/PA while the panel catches up.
-                    val resolvedSelectionIndex = replacementIndex ?: nextUpcomingIndex ?: -1
+                    val resolvedSelectionIndex = resolveHighwayFacilitySelectionIndex(
+                        facilities = completeLookup.facilities,
+                        previouslySelected = previouslySelected,
+                        currentProgressMeters = myAlong
+                    )
                     highwayFacilityLookup = completeLookup
                     selectedHighwayFacilityIndex = resolvedSelectionIndex
                 } else {
