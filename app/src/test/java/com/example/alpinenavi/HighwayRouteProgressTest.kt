@@ -102,6 +102,17 @@ class HighwayRouteProgressTest {
     }
 
     @Test
+    fun directionsRouteMetricsRejectNonFiniteAndNegativeValues() {
+        assertTrue(isValidDirectionsRouteMetrics(100.0, 20.0))
+        assertTrue(isValidDirectionsRouteMetrics(0.1, 0.0))
+        assertTrue(!isValidDirectionsRouteMetrics(0.0, 20.0))
+        assertTrue(!isValidDirectionsRouteMetrics(-1.0, 20.0))
+        assertTrue(!isValidDirectionsRouteMetrics(Double.NaN, 20.0))
+        assertTrue(!isValidDirectionsRouteMetrics(100.0, Double.POSITIVE_INFINITY))
+        assertTrue(!isValidDirectionsRouteMetrics(100.0, -1.0))
+    }
+
+    @Test
     fun routePointAtProgressRejectsInvalidDistanceAndCoordinates() {
         val validRoute = Route(
             pts = listOf(

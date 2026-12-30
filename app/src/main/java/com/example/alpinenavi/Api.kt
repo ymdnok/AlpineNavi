@@ -598,6 +598,11 @@ private class RoutePointIndex(private val pts: List<Point>) {
     }
 }
 
+/** Validate Mapbox Directions summary metrics before using them for route guidance. */
+internal fun isValidDirectionsRouteMetrics(distanceMeters: Double, durationSeconds: Double): Boolean =
+    distanceMeters.isFinite() && distanceMeters > 0.0 &&
+        durationSeconds.isFinite() && durationSeconds >= 0.0
+
 private suspend fun fetchRouteRaw(
     from: Point, to: Point, name: String, token: String, bq: String,
     vias: List<Pair<Point, String>>, exclude: String?
@@ -620,6 +625,12 @@ private suspend fun fetchRouteRaw(
         android.util.Log.e("RouteDebug", "Mapbox returned no routes: ${j.optString("message", "unknown error")}")
         return@withContext null
     }
+    val totalDistance = r.optDouble("distance", Double.NaN)
+    val totalDuration = r.optDouble("duration", Double.NaN)
+    if (!isValidDirectionsRouteMetrics(totalDistance, totalDuration)) {
+        android.util.Log.e("RouteDebug", "Rejected route with invalid distance or duration")
+        return@withContext null
+    }
     val co = r.getJSONObject("geometry").getJSONArray("coordinates")
     // ルート選択画面へ渡す前に、空・不正なGeometryを除外する。
     if (co.length() < 2) {
@@ -637,11 +648,25 @@ private suspend fun fetchRouteRaw(
     }
     val pointIndex = RoutePointIndex(pts)
     val legs = r.getJSONArray("legs")
+    if (legs.length() == 0) return@withContext null
+    val legMeters = (0 until legs.length()).map {
+        legs.getJSONObject(it).optDouble("distance", Double.NaN)
+    }
+    val legSec = (0 until legs.length()).map {
+        legs.getJSONObject(it).optDouble("duration", Double.NaN)
+    }
+    if (legMeters.any { !it.isFinite() || it < 0.0 } ||
+        legSec.any { !it.isFinite() || it < 0.0 }
+    ) {
+        android.util.Log.e("RouteDebug", "Rejected route with invalid leg metrics")
+        return@withContext null
+    }
     val stepObjs = ArrayList<Pair<Int, JSONObject>>()
     for (lg in 0 until legs.length()) {
         val arr = legs.getJSONObject(lg).getJSONArray("steps")
         for (k in 0 until arr.length()) stepObjs.add(lg to arr.getJSONObject(k))
     }
+    if (stepObjs.isEmpty()) return@withContext null
 
     // 各ステップの交差点(信号・トンネル情報)
     // Intersection records are supplemental; skip a malformed location rather than
@@ -813,8 +838,6 @@ private suspend fun fetchRouteRaw(
     }
     if (start >= 0) tunnels.add(start..pts.lastIndex)
 
-    val legMeters = (0 until legs.length()).map { legs.getJSONObject(it).getDouble("distance") }
-    val legSec = (0 until legs.length()).map { legs.getJSONObject(it).getDouble("duration") }
     val routeRestStops = ixs.asSequence()
         .flatten()
         .mapNotNull { intersection ->
