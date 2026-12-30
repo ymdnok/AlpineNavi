@@ -273,4 +273,26 @@ class HighwayFacilityIdentityTest {
         assertTrue(areSameHighwayJunctions(mlit, osm))
     }
 
+    @Test
+    fun selectionIsPreservedWhenSmartIcClassificationChangesBetweenProviders() {
+        val selected = facility(
+            id = "N06:miyoshi-smart",
+            source = "MLIT N06",
+            name = "三芳スマートIC",
+            direction = "",
+            progress = 12000.0,
+            type = HighwayFacilityType.SMART_IC
+        )
+        val refreshed = facility(
+            id = "OSM:miyoshi",
+            source = "OpenStreetMap",
+            name = "三芳スマートIC",
+            direction = "",
+            progress = 12040.0,
+            type = HighwayFacilityType.IC
+        )
+
+        assertTrue(areSameHighwayFacilityForSelection(selected, refreshed))
+    }
+
 }

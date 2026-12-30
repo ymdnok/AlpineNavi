@@ -128,16 +128,7 @@ fun areSameHighwayFacilityForSelection(
         return true
     }
     if (!maxCoordinateDelta.isFinite() || maxCoordinateDelta < 0.0 ||
-        !maxRouteProgressDeltaMeters.isFinite() || maxRouteProgressDeltaMeters < 0.0 ||
-        first.type != second.type || first.type == HighwayFacilityType.REST_AREA
-    ) return false
-
-    val firstLatitude = first.latitude ?: return false
-    val firstLongitude = first.longitude ?: return false
-    val secondLatitude = second.latitude ?: return false
-    val secondLongitude = second.longitude ?: return false
-    if (kotlin.math.abs(firstLatitude - secondLatitude) > maxCoordinateDelta ||
-        kotlin.math.abs(firstLongitude - secondLongitude) > maxCoordinateDelta
+        !maxRouteProgressDeltaMeters.isFinite() || maxRouteProgressDeltaMeters < 0.0
     ) return false
 
     val firstProgress = first.routeProgressMeters ?: return false
@@ -146,25 +137,32 @@ fun areSameHighwayFacilityForSelection(
         kotlin.math.abs(firstProgress - secondProgress) > maxRouteProgressDeltaMeters
     ) return false
 
-    val firstDirection = normalizeHighwayFacilityDirection(first.direction)
-        ?: inferHighwayFacilityDirection(first.name)
-    val secondDirection = normalizeHighwayFacilityDirection(second.direction)
-        ?: inferHighwayFacilityDirection(second.name)
-    if (firstDirection != secondDirection) return false
-
-    if (first.type == HighwayFacilityType.SA || first.type == HighwayFacilityType.PA) {
+    val firstIsIcFamily = first.type == HighwayFacilityType.IC ||
+        first.type == HighwayFacilityType.SMART_IC
+    val secondIsIcFamily = second.type == HighwayFacilityType.IC ||
+        second.type == HighwayFacilityType.SMART_IC
+    if (firstIsIcFamily && secondIsIcFamily) {
+        return areSameHighwayJunctions(
+            first,
+            second,
+            maxCoordinateDelta,
+            maxRouteProgressDeltaMeters
+        )
+    }
+    if (first.type == HighwayFacilityType.JCT && second.type == HighwayFacilityType.JCT) {
+        return areSameHighwayJunctions(
+            first,
+            second,
+            maxCoordinateDelta,
+            maxRouteProgressDeltaMeters
+        )
+    }
+    if (first.type == second.type &&
+        first.type in setOf(HighwayFacilityType.SA, HighwayFacilityType.PA)
+    ) {
         return areSameHighwayRestAreas(first, second, maxCoordinateDelta)
     }
-
-    fun normalizedLabel(facility: HighwayFacility): String =
-        java.text.Normalizer.normalize(
-            displayHighwayFacilityLabelName(facility.name, facility.type, facility.direction),
-            java.text.Normalizer.Form.NFKC
-        ).filterNot { it.isWhitespace() || it in "・（）()【】[]「」『』" }
-            .lowercase(java.util.Locale.ROOT)
-
-    val firstName = normalizedLabel(first)
-    return firstName.isNotBlank() && firstName == normalizedLabel(second)
+    return false
 }
 
 /**
