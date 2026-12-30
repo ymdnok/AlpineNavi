@@ -44,8 +44,8 @@ class OpenStreetMapHighwayProviderTest {
         )
 
         assertEquals(
-            listOf(1, 3, 5),
-            sampleHighwayRouteIndices(route, route.cum, sampleSpacingMeters = 2000.0)
+            listOf(139.01, 139.03, 139.05),
+            sampleHighwayRoutePoints(route, route.cum, sampleSpacingMeters = 2000.0).map { it.longitude() }
         )
     }
 
@@ -63,8 +63,8 @@ class OpenStreetMapHighwayProviderTest {
         )
 
         assertEquals(
-            listOf(1, 3, 5, 8),
-            sampleHighwayRouteIndices(route, route.cum, sampleSpacingMeters = 3000.0)
+            listOf(139.01, 139.03, 139.05, 139.08),
+            sampleHighwayRoutePoints(route, route.cum, sampleSpacingMeters = 3000.0).map { it.longitude() }
         )
     }
 
@@ -75,7 +75,23 @@ class OpenStreetMapHighwayProviderTest {
             highwaySteps = listOf(0.0 to true)
         )
 
-        assertEquals(listOf(0, 5, 10), sampleHighwayRouteIndices(route, route.cum))
+        assertEquals(listOf(139.0, 139.05, 139.1), sampleHighwayRoutePoints(route, route.cum).map { it.longitude() })
+    }
+
+    @Test
+    fun shortHighwayIntervalBetweenRouteVerticesUsesInterpolatedBoundaryPoints() {
+        val route = route(
+            progressValues = listOf(0.0, 10_000.0, 20_000.0),
+            highwaySteps = listOf(
+                0.0 to false,
+                1_000.0 to true,
+                2_000.0 to false
+            )
+        )
+
+        val samples = sampleHighwayRoutePoints(route, route.cum)
+
+        assertEquals(listOf(139.01, 139.02), samples.map { it.longitude() })
     }
 
     @Test
@@ -85,7 +101,7 @@ class OpenStreetMapHighwayProviderTest {
             highwaySteps = listOf(0.0 to false, 4000.0 to false)
         )
 
-        assertTrue(sampleHighwayRouteIndices(route, route.cum).isEmpty())
+        assertTrue(sampleHighwayRoutePoints(route, route.cum).isEmpty())
     }
 
     @Test
@@ -107,10 +123,10 @@ class OpenStreetMapHighwayProviderTest {
         )
 
         assertTrue(
-            sampleHighwayRouteIndices(route, listOf(0.0, Double.NaN, 2000.0)).isEmpty()
+            sampleHighwayRoutePoints(route, listOf(0.0, Double.NaN, 2000.0)).isEmpty()
         )
         assertTrue(
-            sampleHighwayRouteIndices(route, listOf(0.0, 2000.0, 1000.0)).isEmpty()
+            sampleHighwayRoutePoints(route, listOf(0.0, 2000.0, 1000.0)).isEmpty()
         )
     }
 }
