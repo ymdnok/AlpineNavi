@@ -36,7 +36,9 @@ class HighwayOrderedSapaImportTest(unittest.TestCase):
 
     def test_normalizes_fullwidth_whitespace_and_direction_aliases(self):
         self.assertEqual("上り", IMPORTER.normalize_direction(" 上り　方向 "))
+        self.assertEqual("上り", IMPORTER.normalize_direction("上り 方向"))
         self.assertEqual("下り", IMPORTER.normalize_direction(" 下り　線 "))
+        self.assertEqual("下り", IMPORTER.normalize_direction("下り 線 "))
         self.assertEqual("上り", IMPORTER.normalize_direction("UP"))
         self.assertEqual("下り", IMPORTER.normalize_direction("descending"))
 
