@@ -140,9 +140,13 @@ fun Route.highwayProgressRanges(
 ): List<ClosedFloatingPointRange<Double>> {
     if (!expandMeters.isFinite() || expandMeters < 0.0) return emptyList()
     val validSteps = steps.filter { it.along.isFinite() && it.along >= 0.0 }
+    val cumulativeRouteEnd = if (
+        isValidRouteCumulativeDistances(cum, pts.size) &&
+        pts.all { isValidGeographicCoordinate(it.latitude(), it.longitude()) }
+    ) cum.last() else 0.0
     val routeEnd = maxOf(
         meters.takeIf { it.isFinite() && it > 0.0 } ?: 0.0,
-        cum.filter { it.isFinite() && it > 0.0 }.maxOrNull() ?: 0.0,
+        cumulativeRouteEnd,
         validSteps.maxOfOrNull { it.along } ?: 0.0
     )
     if (routeEnd <= 0.0) return emptyList()

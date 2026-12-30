@@ -51,10 +51,35 @@ class HighwayRouteProgressTest {
                 step(300.0, highway = false)
             ),
             meters = 0.0,
-            cum = listOf(200.0, 900.0, 400.0)
+            cum = listOf(0.0, 400.0, 900.0)
+        ).copy(
+            pts = listOf(
+                Point.fromLngLat(139.0, 35.0),
+                Point.fromLngLat(139.004, 35.0),
+                Point.fromLngLat(139.009, 35.0)
+            )
         )
 
         assertEquals(listOf(100.0..300.0, 500.0..900.0), route.highwayProgressRanges())
+    }
+
+    @Test
+    fun malformedCumulativeDistancesCannotExtendHighwayRangeEnd() {
+        val malformedRoute = route(
+            listOf(
+                step(100.0, highway = true),
+                step(300.0, highway = false)
+            ),
+            meters = 0.0,
+            cum = listOf(5000.0, 8000.0)
+        ).copy(
+            pts = listOf(
+                Point.fromLngLat(139.0, 35.0),
+                Point.fromLngLat(139.01, 35.0)
+            )
+        )
+
+        assertEquals(listOf(100.0..300.0), malformedRoute.highwayProgressRanges())
     }
 
     @Test
