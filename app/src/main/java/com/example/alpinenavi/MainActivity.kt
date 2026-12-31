@@ -2717,12 +2717,9 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                                 plannedSecondsPerMeter = r.meters.takeIf { it.isFinite() && it > 0.0 }
                                     ?.let { r.sec / it },
                                 lookupMessage = highwayFacilityLookup?.message,
-                                junctionStep = nextStep?.takeIf { step ->
-                                    highwayModeActive &&
-                                        dNext in 1..3500 &&
-                                        step.type in setOf("off ramp", "on ramp", "fork") &&
-                                        step.junctionArms.size >= 3
-                                },
+                                // Homemade OSM road sketches are not Yahoo!/AgentNavi branch guidance.
+                                // Keep the slot disabled until licensed junction illustration data is integrated.
+                                junctionStep = null,
                                 junctionDistanceMeters = dNext.takeIf { it in 1..3500 }
                             )
                         } else {
