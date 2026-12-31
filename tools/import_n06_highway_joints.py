@@ -69,19 +69,17 @@ def normalize_n06_code(value):
 
 
 def select_joint_source(paths):
-    """Prefer UTF-8 GML to avoid legacy DBF text encoding; never pick metadata first."""
-    priority = {".gml": 0, ".shp": 1, ".xml": 2}
-    candidates = [
-        Path(path) for path in paths
-        if Path(path).is_file()
-        and "joint" in Path(path).stem.lower()
-        and Path(path).suffix.lower() in priority
-    ]
-    return min(
-        candidates,
-        key=lambda path: (priority[path.suffix.lower()], path.as_posix().casefold()),
-        default=None,
-    )
+    """Match the archive-order selection used by the last successful production importer."""
+    for candidate in paths:
+        path = Path(candidate)
+        if (
+            path.is_file()
+            and "joint" in path.stem.lower()
+            and path.suffix.lower() in (".shp", ".gml", ".xml")
+        ):
+            return path
+    return None
+
 
 def decode_n06_geojson(raw):
     """Decode OGR output from UTF-8 or the CP932 encoding used by MLIT GIS data."""
@@ -188,7 +186,16 @@ def main():
         unpack.mkdir()
         download_archive(archive)
         extract_n06_archive_safely(archive, unpack)
-        source = select_joint_source(unpack.rglob("*"))
+        candidates = [
+            path for path in unpack.rglob("*")
+            if path.is_file()
+            and "joint" in path.stem.lower()
+            and path.suffix.lower() in (".shp", ".gml", ".xml")
+        ]
+        print("N06 Joint candidates in archive order:", [
+            str(path.relative_to(unpack)) for path in candidates
+        ])
+        source = select_joint_source(candidates)
         if source is None:
             inventory = [str(path.relative_to(unpack)) for path in unpack.rglob("*") if path.is_file()]
             raise RuntimeError("Joint point layer was not found. Archive files: " + ", ".join(inventory[:100]))

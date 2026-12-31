@@ -16,39 +16,28 @@ SPEC.loader.exec_module(IMPORTER)
 
 
 class N06JointSourceSelectionTest(unittest.TestCase):
-    def test_prefers_gml_over_shapefile_and_xml_metadata(self):
+    def test_preserves_archive_order_for_joint_layer_selection(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            metadata = root / "N06-25_Joint.xml"
+            shapefile = root / "Shift-JIS" / "N06-25_Joint.shp"
+            xml = root / "N06-25_Joint.xml"
             gml = root / "N06-25_Joint.gml"
-            shape = root / "N06-25_Joint.shp"
-            unrelated = root / "N06-25_Railway.shp"
-            for path in (metadata, gml, shape, unrelated):
+            for path in (shapefile, xml, gml):
+                path.parent.mkdir(parents=True, exist_ok=True)
                 path.touch()
 
-            self.assertEqual(gml, IMPORTER.select_joint_source(
-                [metadata, unrelated, shape, gml]
-            ))
+            self.assertEqual(xml, IMPORTER.select_joint_source([xml, shapefile, gml]))
+            self.assertEqual(shapefile, IMPORTER.select_joint_source([shapefile, xml, gml]))
 
-    def test_uses_shapefile_when_no_gml_is_available(self):
+    def test_ignores_non_joint_files(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
+            unrelated = root / "N06-25_Railway.shp"
             metadata = root / "N06-25_Joint.xml"
-            gml = root / "N06-25_Joint.gml"
+            unrelated.touch()
             metadata.touch()
-            gml.touch()
 
-            self.assertEqual(metadata, IMPORTER.select_joint_source([metadata]))
-
-    def test_falls_back_to_shapefile_when_gml_is_missing(self):
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            metadata = root / "N06-25_Joint.xml"
-            shape = root / "N06-25_Joint.shp"
-            metadata.touch()
-            shape.touch()
-
-            self.assertEqual(shape, IMPORTER.select_joint_source([metadata, shape]))
+            self.assertEqual(metadata, IMPORTER.select_joint_source([unrelated, metadata]))
 
     def test_normalizes_numeric_codes_from_integer_and_float_gis_fields(self):
         self.assertEqual("9999", IMPORTER.normalize_n06_code(9999))
