@@ -105,12 +105,12 @@ def escape_invalid_json_backslashes(text):
     valid_simple_escapes = {'"', "\\", "/", "b", "f", "n", "r", "t"}
     while index < len(text):
         char = text[index]
-        if char == '"' and (index == 0 or text[index - 1] != "\\\\"):
+        if char == '"':
             in_string = not in_string
             result.append(char)
             index += 1
             continue
-        if in_string and char == "\\\\":
+        if in_string and char == "\\":
             next_char = text[index + 1] if index + 1 < len(text) else ""
             if next_char in valid_simple_escapes:
                 result.extend((char, next_char))
@@ -124,7 +124,7 @@ def escape_invalid_json_backslashes(text):
                 result.append(text[index:index + 6])
                 index += 6
                 continue
-            result.append("\\\\\\\\")
+            result.append("\\\\")
             repaired += 1
             index += 1
             continue
