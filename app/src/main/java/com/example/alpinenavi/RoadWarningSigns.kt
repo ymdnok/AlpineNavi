@@ -407,8 +407,6 @@ object RoadWarningSigns {
      */
     private fun resolveDirectionSign(road: RoadWarningWay, forward: Boolean): RoadDirectionSign? {
         if (!road.general || road.rank < 2) return null
-        val direction = if (forward) "forward" else "backward"
-
         fun firstValues(vararg keys: String): List<String> {
             val raw = keys.asSequence()
                 .mapNotNull { key -> road.tags[key]?.trim()?.takeIf { it.isNotEmpty() } }

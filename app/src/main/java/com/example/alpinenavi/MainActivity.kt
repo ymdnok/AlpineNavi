@@ -5744,16 +5744,63 @@ private fun colorize(st: Style, night: Boolean) {
     val schoolAndLanduse = """["match",$landuseKind,"school","$building","kindergarten","$building","college","$building","education","$building", "$land"]"""
     val landuseOpacity = """["match",["get","class"],"residential",0,"commercial",0,"industrial",0,1]"""
 
-    val roadColor = if (night) {
-        """["match",["get","class"],"motorway","#36B86A","trunk","#D85C78","primary","#A8873D","secondary","#A8873D","tertiary","#60758B","street","#60758B","street_limited","#60758B","service","#60758B","#60758B"]"""
+    // Yahoo!カーナビの公開デザイン記事にある「縮尺ごとの道路階層」の考え方を参考にする。
+    // 広域では高速道路を常に強調し、主要道路を次に見せ、細街路は抑える。
+    // 詳細図では交差点形状が読めるよう、一般道も明るく見せる。KENWOOD配色には適用しない。
+    fun roadPalette(
+        motorway: String,
+        trunk: String,
+        primary: String,
+        secondary: String,
+        tertiary: String,
+        street: String,
+        fallback: String
+    ): String = """["match",["get","class"],
+        "motorway","$motorway",
+        "trunk","$trunk",
+        "primary","$primary",
+        "secondary","$secondary",
+        "tertiary","$tertiary",
+        "street","$street",
+        "street_limited","$street",
+        "service","$street",
+        "$fallback"]"""
+
+    // 高速道路は昼夜とも青看板を連想する緑系を維持し、広域でも色を落とさない。
+    // 低倍率の細街路は彩度・明度を落とし、広域案内の情報ノイズを減らす。
+    val roadColorWide = if (night) {
+        roadPalette("#32947B", "#806B5B", "#897767", "#68737B", "#56636D", "#46535E", "#46535E")
     } else {
-        """["match",["get","class"],"motorway","#42B96B","trunk","#F28F83","primary","#F5E7A0","secondary","#F5E7A0","tertiary","#FFFFFF","street","#FFFFFF","street_limited","#FFFFFF","service","#FFFFFF","#FFFFFF"]"""
+        roadPalette("#44A586", "#9B7B63", "#9B8068", "#827D78", "#737D84", "#65717A", "#65717A")
     }
-    val roadCasing = if (night) {
-        """["match",["get","class"],"motorway","#1B7543","trunk","#913B55","primary","#75602F","secondary","#75602F","#405367"]"""
+    val roadColorMid = if (night) {
+        roadPalette("#379D83", "#A88970", "#A98D74", "#85847F", "#697782", "#586873", "#586873")
     } else {
-        """["match",["get","class"],"motorway","#267A49","trunk","#C86F68","primary","#C8B96F","secondary","#C8B96F","#C8CDD2"]"""
+        roadPalette("#44A586", "#B18A69", "#BA9674", "#A99987", "#A0A9AD", "#89959B", "#89959B")
     }
+    val roadColorDetail = if (night) {
+        roadPalette("#3EA88D", "#B38F73", "#B69B82", "#9FA09D", "#85939A", "#74838C", "#74838C")
+    } else {
+        roadPalette("#44A586", "#C59B78", "#CFAC8C", "#D6C4B1", "#E9EEED", "#F4F5F3", "#F4F5F3")
+    }
+    val roadColor = """["step",["zoom"],$roadColorWide,11.5,$roadColorMid,14.0,$roadColorDetail]"""
+
+    val casingWide = if (night) {
+        roadPalette("#1F6958", "#514538", "#5C4B3F", "#424A50", "#38444D", "#303C45", "#303C45")
+    } else {
+        roadPalette("#287A64", "#6F5945", "#705A45", "#625D58", "#59636A", "#505B62", "#505B62")
+    }
+    val casingMid = if (night) {
+        roadPalette("#246E5B", "#6A5443", "#6C5745", "#555651", "#45525A", "#3B4851", "#3B4851")
+    } else {
+        roadPalette("#2C856D", "#8F6D50", "#987757", "#8D7F70", "#838E92", "#747F85", "#747F85")
+    }
+    val casingDetail = if (night) {
+        roadPalette("#2B7B66", "#81664F", "#8B755F", "#73746F", "#5C6A71", "#4D5C65", "#4D5C65")
+    } else {
+        roadPalette("#2E8A71", "#A27B5D", "#AC8A6B", "#B6A48E", "#C6CDCF", "#D2D8DA", "#D2D8DA")
+    }
+    val roadCasing = """["step",["zoom"],$casingWide,11.5,$casingMid,14.0,$casingDetail]"""
 
     for (layer in st.styleLayers) {
         val id = layer.id

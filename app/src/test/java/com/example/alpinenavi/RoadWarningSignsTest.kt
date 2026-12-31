@@ -717,6 +717,33 @@ class RoadWarningSignsTest {
     }
 
     @Test
+    fun genericDestinationAndLaneTagsAreNotBorrowedForTheReverseDirection() {
+        val road = RoadWarningWay(
+            id = "way/generic-tags", highway = "primary",
+            nodes = listOf(1L, 2L),
+            points = listOf(35.0 to 139.0, 35.0 to 139.002),
+            tags = mapOf(
+                "destination" to "さいたま新都心",
+                "destination:ref" to "国道17号",
+                "turn:lanes" to "through|left"
+            )
+        )
+        val forward = RoadWarningSigns.evaluate(
+            RoadWarningSnapshot(emptyList(), listOf(road)),
+            lat = 35.0, lon = 139.001, heading = 90.0, previousRoadId = null
+        ).directionSign
+        assertEquals(listOf("さいたま新都心"), forward?.destinations)
+        assertEquals(listOf("国道17号"), forward?.roadReferences)
+        assertEquals(listOf("↑", "←"), forward?.arrows)
+
+        val reverse = RoadWarningSigns.evaluate(
+            RoadWarningSnapshot(emptyList(), listOf(road)),
+            lat = 35.0, lon = 139.001, heading = 270.0, previousRoadId = null
+        ).directionSign
+        assertTrue(reverse == null)
+    }
+
+    @Test
     fun directionSignDoesNotInventDestinationsWhenTheRoadHasNoSignTags() {
         val road = way(
             "way/no-sign", "primary", listOf(1L, 2L),
