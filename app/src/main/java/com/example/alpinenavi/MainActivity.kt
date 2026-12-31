@@ -625,6 +625,9 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     var pendingVias by remember { mutableStateOf<List<Pair<Point, String>>>(emptyList()) }
     var camTick by remember { mutableIntStateOf(0) }
     var mapStyleTick by remember { mutableIntStateOf(0) }
+    var trafficOverlayVisible by remember {
+        mutableStateOf(prefs.getBoolean("traffic_overlay_visible", true))
+    }
     var mapOrientationMode by remember { mutableIntStateOf(0) } // 0:2D進行方向 1:3D進行方向 2:2D北向き
     var hwPage by remember { mutableIntStateOf(0) }
     var mapHighwayFacilities by remember { mutableStateOf<List<HighwayFacility>>(emptyList()) }
@@ -1040,6 +1043,11 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             }
             // KENWOODではカテゴリ設定でMapbox POIを間引かず、Mapbox標準のランドマークを残す。
             labelsAndLandmarks(style, if (kenwoodProfile || lmSet.size == LM.size) null else lmSet)
+        }
+    }
+    LaunchedEffect(trafficOverlayVisible, mapStyleTick) {
+        mv?.mapboxMap?.style?.let { style ->
+            setYahooStyleTrafficOverlayVisible(style, trafficOverlayVisible)
         }
     }
     // 案内ルートはKENWOOD選択時だけ一般道・高速道路を別色で描画する。
@@ -3886,7 +3894,12 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                                 Sfx.play(Sfx.CLICK)
                             },
                             onNearby = { kenwoodNameShowNearbyChooser = true },
-                            onTraffic = { floatingNotice = "渋滞情報は現在利用できません"; Sfx.play(Sfx.CLICK) },
+                            onTraffic = {
+                                trafficOverlayVisible = !trafficOverlayVisible
+                                prefs.edit().putBoolean("traffic_overlay_visible", trafficOverlayVisible).apply()
+                                floatingNotice = if (trafficOverlayVisible) "交通情報 ON" else "交通情報 OFF"
+                                Sfx.play(Sfx.CLICK)
+                            },
                             onClose = { kenwoodNamePage = "map"; Sfx.play(Sfx.CLICK) }
                         )
                     }
@@ -4758,11 +4771,150 @@ fun HomeIcon(modifier: Modifier = Modifier) {
 
 // 地図のスタイルとルート線を先に用意してから、onReady で現在地マークなどを有効にする
 /**
- * Mapbox Traffic v1 renders confirmed traffic slowdowns over the existing Streets
- * geometry. Only moderate/heavy/severe segments are drawn; normal-flow roads stay
- * in the base map palette and the overlay never replaces the selected route.
+ * Traffic display follows Yahoo's visual grammar: solid lines for the map-provider
+ * traffic feed, with separate solid JARTIC and dashed probe sources ready for a
+ * formally licensed feed. Yahoo's private probe service is not accessed.
+ *
+ * Mapbox Traffic v1 is the active fallback data source until JARTIC licensing is
+ * arranged. It includes low/moderate/heavy/severe congestion classes.
  */
-private fun addLiveTrafficOverlay(style: Style) {
+private fun addYahooStyleTrafficOverlays(style: Style) {
+    if (style.styleSourceExists("alpine-live-traffic-source")) return
+
+    style.addSource(
+        vectorSource("alpine-live-traffic-source") {
+            url("mapbox://mapbox.mapbox-traffic-v1")
+        }
+    )
+
+    // Keep empty source slots for licensed JARTIC (solid) and probe (dotted)
+    // segments. No fabricated or Yahoo-private data is inserted into these slots.
+    style.addSource(geoJsonSource("alpine-jartic-traffic-source") {})
+    style.addSource(geoJsonSource("alpine-probe-traffic-source") {})
+
+    val firstSymbolLayerId = style.styleLayers.firstOrNull { it.type == "symbol" }?.id
+
+    val trafficCasing = lineLayer(
+        "alpine-live-traffic-casing",
+        "alpine-live-traffic-source"
+    ) {
+        sourceLayer("traffic")
+        lineColor("#24313A")
+        lineWidth(7.0)
+        lineOpacity(0.90)
+        lineCap(LineCap.ROUND)
+        lineJoin(LineJoin.ROUND)
+        lineOffset(1.0)
+        minZoom(6.0)
+        maxZoom(22.0)
+    }
+
+    val trafficLine = lineLayer(
+        "alpine-live-traffic-line",
+        "alpine-live-traffic-source"
+    ) {
+        sourceLayer("traffic")
+        lineColor("#27A96B")
+        lineWidth(4.6)
+        lineOpacity(1.0)
+        lineCap(LineCap.ROUND)
+        lineJoin(LineJoin.ROUND)
+        lineOffset(1.0)
+        minZoom(6.0)
+        maxZoom(22.0)
+    }
+
+    val jarticLine = lineLayer(
+        "alpine-jartic-traffic-line",
+        "alpine-jartic-traffic-source"
+    ) {
+        lineColor("#E34A42")
+        lineWidth(4.4)
+        lineOpacity(1.0)
+        lineCap(LineCap.ROUND)
+        lineJoin(LineJoin.ROUND)
+        minZoom(6.0)
+        maxZoom(22.0)
+    }
+
+    val probeLine = lineLayer(
+        "alpine-probe-traffic-line",
+        "alpine-probe-traffic-source"
+    ) {
+        lineColor("#E34A42")
+        lineWidth(4.4)
+        lineOpacity(1.0)
+        lineCap(LineCap.ROUND)
+        lineJoin(LineJoin.ROUND)
+        minZoom(6.0)
+        maxZoom(22.0)
+    }
+
+    if (firstSymbolLayerId != null) {
+        style.addLayerBelow(trafficCasing, firstSymbolLayerId)
+        style.addLayerBelow(trafficLine, "alpine-live-traffic-casing")
+        style.addLayerBelow(jarticLine, "alpine-live-traffic-casing")
+        style.addLayerBelow(probeLine, "alpine-live-traffic-casing")
+    } else {
+        style.addLayer(trafficCasing)
+        style.addLayer(trafficLine)
+        style.addLayer(jarticLine)
+        style.addLayer(probeLine)
+    }
+
+    // Yahoo-style line distinction: JARTIC solid, user-probe dashed.
+    runCatching {
+        Value.fromJson("[2.0, 2.0]")?.let {
+            style.setStyleLayerProperty("alpine-probe-traffic-line", "line-dasharray", it)
+        }
+    }.onFailure {
+        Log.w("MapboxTraffic", "Could not set dotted probe line pattern", it)
+    }
+
+    // Do not filter to congested segments only: green free-flow lines make it
+    // obvious whether traffic data is present, as in Yahoo!カーナビ.
+    runCatching {
+        Value.fromJson(
+            """["match",["get","congestion"],
+                "low","#27A96B",
+                "moderate","#F0C83E",
+                "heavy","#F18A32",
+                "severe","#D93636",
+                "#8B969C"]"""
+        )?.let {
+            style.setStyleLayerProperty("alpine-live-traffic-line", "line-color", it)
+        }
+    }.onFailure {
+        Log.w("MapboxTraffic", "Could not apply Yahoo-style traffic colors", it)
+    }
+    runCatching {
+        Value.fromJson(
+            """["match",["get","closed"],
+                "yes","#A91F2B",
+                "#24313A"]"""
+        )?.let {
+            style.setStyleLayerProperty("alpine-live-traffic-casing", "line-color", it)
+        }
+    }.onFailure {
+        Log.w("MapboxTraffic", "Could not apply road-closure casing", it)
+    }
+
+    setYahooStyleTrafficOverlayVisible(style, true)
+}
+
+private fun setYahooStyleTrafficOverlayVisible(style: Style, visible: Boolean) {
+    val value = Value.valueOf(if (visible) "visible" else "none")
+    listOf(
+        "alpine-live-traffic-casing",
+        "alpine-live-traffic-line",
+        "alpine-jartic-traffic-line",
+        "alpine-probe-traffic-line"
+    ).forEach { id ->
+        runCatching { style.setStyleLayerProperty(id, "visibility", value) }
+            .onFailure { Log.w("MapboxTraffic", "Could not change visibility for $id", it) }
+    }
+}
+
     if (style.styleSourceExists("alpine-live-traffic-source")) return
 
     style.addSource(
@@ -4831,9 +4983,8 @@ private fun applyStyle(m: MapView, night: Boolean, pts: List<Point>, lm: Set<Str
             BRAND_LOGOS.forEach { logo -> loadBrandLogo(m, logo) }
         }
         labelsAndLandmarks(st, if (kenwoodProfile || lm?.size == LM.size) null else lm)
-        // The traffic overlay sits above road strokes, below road labels, route lines,
-        // current-position graphics and destination markers on both ALPINE/KENWOOD maps.
-        addLiveTrafficOverlay(st)
+        // Traffic segments sit above road strokes and below road labels and route graphics.
+        addYahooStyleTrafficOverlays(st)
         if (hideTextLabels) {
             st.styleLayers.filter { it.type == "symbol" }.forEach { layer ->
                 st.setStyleLayerProperty(layer.id, "text-opacity", Value(0.0))
@@ -8129,7 +8280,12 @@ private fun AlpineSearchPanel(
                             onDetails = { showCandidateDetails = true; Sfx.play(Sfx.CLICK) },
                             onRegister = { saveCandidatePlace() },
                             onNearby = { nearbyCategory = ""; navigateTo("nearby"); Sfx.play(Sfx.CLICK) },
-                            onTraffic = { message = "渋滞情報は現在利用できません"; Sfx.play(Sfx.CLICK) },
+                            onTraffic = {
+                                trafficOverlayVisible = !trafficOverlayVisible
+                                prefs.edit().putBoolean("traffic_overlay_visible", trafficOverlayVisible).apply()
+                                message = if (trafficOverlayVisible) "交通情報 ON" else "交通情報 OFF"
+                                Sfx.play(Sfx.CLICK)
+                            },
                             onClose = { navigateTo("candidate_map"); Sfx.play(Sfx.CLICK) }
                         )
                     }
