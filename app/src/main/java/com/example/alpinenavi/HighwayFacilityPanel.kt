@@ -71,7 +71,9 @@ fun HighwayFacilityPanel(
     currentProgressMeters: Double? = null,
     currentSpeedMetersPerSecond: Double? = null,
     plannedSecondsPerMeter: Double? = null,
-    lookupMessage: String? = null
+    lookupMessage: String? = null,
+    junctionStep: Step? = null,
+    junctionDistanceMeters: Int? = null
 ) {
     val effectiveProgressMeters = normalizeHighwayPanelProgress(currentProgressMeters)
     val ordered = orderFacilitiesAlongRoute(facilities)
@@ -149,6 +151,11 @@ fun HighwayFacilityPanel(
             compactLayout -> 14.dp
             else -> 22.dp
         }
+        val junctionDiagramHeight = when {
+            ultraCompactLayout -> 52.dp
+            compactLayout -> 70.dp
+            else -> 92.dp
+        }
 
         Column(
         modifier = Modifier.fillMaxSize()
@@ -181,6 +188,13 @@ fun HighwayFacilityPanel(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(if (compactLayout) 3.dp else 5.dp)
         ) {
+        if (junctionStep != null && junctionStep.junctionArms.size >= 3) {
+            HighwayJunctionDiagram(
+                step = junctionStep,
+                distanceMeters = junctionDistanceMeters,
+                modifier = Modifier.fillMaxWidth().height(junctionDiagramHeight)
+            )
+        }
         // 白枠の上向き矢印。押すたび次の3施設へ進み、最後のページから先頭へ戻る。
         Box(
             modifier = Modifier

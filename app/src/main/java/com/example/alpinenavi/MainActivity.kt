@@ -2705,7 +2705,14 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                                 currentSpeedMetersPerSecond = speedMps.toDouble(),
                                 plannedSecondsPerMeter = r.meters.takeIf { it.isFinite() && it > 0.0 }
                                     ?.let { r.sec / it },
-                                lookupMessage = highwayFacilityLookup?.message
+                                lookupMessage = highwayFacilityLookup?.message,
+                                junctionStep = nextStep?.takeIf { step ->
+                                    highwayModeActive &&
+                                        dNext in 1..3500 &&
+                                        step.type in setOf("off ramp", "on ramp", "fork") &&
+                                        step.junctionArms.size >= 3
+                                },
+                                junctionDistanceMeters = dNext.takeIf { it in 1..3500 }
                             )
                         } else {
                             val turnStep = panelStepForDisplay ?: nextStep

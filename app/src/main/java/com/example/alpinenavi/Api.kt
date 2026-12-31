@@ -21,8 +21,40 @@ data class Step(
     // KENWOODの曲がり地点表示で、十字交差点とT字路を区別する。
     val intersectionArmCount: Int = 0,
     // 高速道路の本線と接続ランプを分け、SA/PAの誤スナップを防ぐ。
-    val motorwayLink: Boolean = false
+    val motorwayLink: Boolean = false,
+    // Directions intersectionsのbearings/entry/in/outから作る分岐イラスト用。
+    val junctionArms: List<RouteJunctionArm> = emptyList()
 )
+
+data class RouteJunctionArm(
+    val bearingDegrees: Int,
+    val entryAllowed: Boolean?,
+    val isApproach: Boolean,
+    val isRoute: Boolean
+)
+
+/** Keep Mapbox's original bearings indexes intact; invalid or incomplete topology is not guessed. */
+internal fun buildRouteJunctionArms(
+    bearings: List<Int>,
+    entries: List<Boolean?>,
+    inIndex: Int,
+    outIndex: Int
+): List<RouteJunctionArm> {
+    if (bearings.size !in 3..12) return emptyList()
+    if (bearings.any { it !in 0..359 }) return emptyList()
+    if (entries.isNotEmpty() && entries.size != bearings.size) return emptyList()
+    if (inIndex !in bearings.indices || outIndex !in bearings.indices || inIndex == outIndex) {
+        return emptyList()
+    }
+    return bearings.mapIndexed { index, bearing ->
+        RouteJunctionArm(
+            bearingDegrees = bearing,
+            entryAllowed = entries.getOrNull(index),
+            isApproach = index == inIndex,
+            isRoute = index == outIndex
+        )
+    }
+}
 
 data class RouteLane(
     val indications: List<String>,
@@ -518,7 +550,8 @@ private class Ix(
     val laneGuidance: List<RouteLane> = emptyList(),
     val roadClass: String? = null,
     val restStopType: String? = null,
-    val restStopName: String? = null
+    val restStopName: String? = null,
+    val junctionArms: List<RouteJunctionArm> = emptyList()
 )
 
 internal class RoutePointIndex(private val pts: List<Point>) {
@@ -796,7 +829,19 @@ private suspend fun fetchRouteRaw(
                             )
                         }
                     }
-                    val armCount = o.optJSONArray("bearings")?.length() ?: 0
+                    val bearingsArray = o.optJSONArray("bearings")
+                    val bearingValues = bearingsArray?.let { array ->
+                        List(array.length()) { index -> array.optInt(index, -1) }
+                    }.orEmpty()
+                    val entryValues = entry?.let { array ->
+                        List(array.length()) { index ->
+                            if (array.isNull(index)) null else array.optBoolean(index)
+                        }
+                    }.orEmpty()
+                    val junctionArms = buildRouteJunctionArms(
+                        bearingValues, entryValues, inIndex, outIndex
+                    )
+                    val armCount = bearingsArray?.length() ?: 0
                     add(
                         Ix(
                             Point.fromLngLat(lon, lat),
@@ -809,7 +854,8 @@ private suspend fun fetchRouteRaw(
                             laneGuidance,
                             roadClass,
                             restStopType,
-                            restStopName
+                            restStopName,
+                            junctionArms
                         )
                     )
                 }
@@ -888,6 +934,8 @@ private suspend fun fetchRouteRaw(
             },
             laneGuidance = turnLaneGuidance,
             intersectionArmCount = turnIntersection?.armCount ?: previousTurnIntersection?.armCount ?: 0,
+            junctionArms = turnIntersection?.junctionArms.orEmpty()
+                .ifEmpty { previousTurnIntersection?.junctionArms.orEmpty() },
             motorwayLink = m.optString("type") == "on ramp" ||
                 m.optString("type") == "off ramp" ||
                 turnIntersection?.roadClass?.equals("motorway_link", ignoreCase = true) == true
