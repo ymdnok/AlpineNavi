@@ -420,15 +420,25 @@ object RoadWarningSigns {
                 .take(3)
         }
 
-        val destinations = firstValues(
-            "destination:$direction", "destination",
-            "destination:street:$direction", "destination:street"
-        )
-        val references = firstValues(
-            "destination:ref:$direction", "destination:ref", "ref"
-        )
-        val laneValue = listOf("turn:lanes:$direction", "turn:lanes")
-            .firstNotNullOfOrNull { road.tags[it]?.takeIf(String::isNotBlank) }
+        val destinations = if (forward) {
+            firstValues(
+                "destination:forward", "destination",
+                "destination:street:forward", "destination:street"
+            )
+        } else {
+            firstValues("destination:backward", "destination:street:backward")
+        }
+        val references = if (forward) {
+            firstValues("destination:ref:forward", "destination:ref")
+        } else {
+            firstValues("destination:ref:backward")
+        }
+        val laneValue = if (forward) {
+            road.tags["turn:lanes:forward"]?.takeIf(String::isNotBlank)
+                ?: road.tags["turn:lanes"]?.takeIf(String::isNotBlank)
+        } else {
+            road.tags["turn:lanes:backward"]?.takeIf(String::isNotBlank)
+        }
         val arrows = laneValue.orEmpty()
             .split('|')
             .flatMap { it.split(';') }
@@ -447,7 +457,6 @@ object RoadWarningSigns {
             }
             .distinct()
             .take(4)
-            .ifEmpty { listOf("↑") }
 
         if (destinations.isEmpty() && references.isEmpty()) return null
         return RoadDirectionSign(

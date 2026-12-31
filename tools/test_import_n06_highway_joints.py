@@ -77,6 +77,19 @@ class N06JointSourceSelectionTest(unittest.TestCase):
         data = IMPORTER.load_n06_geojson(source.encode("utf-8"))
         self.assertEqual("line\nnext", data["name"])
 
+    def test_ogr_conversion_selects_only_fields_consumed_by_the_app(self):
+        command = IMPORTER.n06_ogr2ogr_command(
+            Path("/tmp/joint.geojson"), Path("/tmp/N06-25_Joint.shp")
+        )
+        self.assertEqual(
+            [
+                "ogr2ogr", "-f", "GeoJSON",
+                "-select", "N06_014,N06_018,N06_019",
+                "/tmp/joint.geojson", "/tmp/N06-25_Joint.shp"
+            ],
+            command
+        )
+
     def test_rejects_invalid_n06_coordinates_without_raising(self):
         self.assertEqual((139.0, 35.0), IMPORTER.parse_n06_coordinates([139, 35]))
         self.assertIsNone(IMPORTER.parse_n06_coordinates(None))

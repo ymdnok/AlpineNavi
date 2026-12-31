@@ -178,6 +178,20 @@ def extract_n06_archive_safely(archive, destination):
         zf.extractall(root)
 
 
+def n06_ogr2ogr_command(output, source):
+    """Convert only the three attributes consumed by the app.
+
+    The national layer contains many unused text attributes. Limiting OGR output
+    prevents malformed legacy strings in unrelated columns from breaking JSON
+    parsing while retaining full geometry and all fields used by the app.
+    """
+    return [
+        "ogr2ogr", "-f", "GeoJSON",
+        "-select", "N06_014,N06_018,N06_019",
+        str(output), str(source)
+    ]
+
+
 def main():
     OUT.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as temp:
@@ -201,7 +215,7 @@ def main():
             raise RuntimeError("Joint point layer was not found. Archive files: " + ", ".join(inventory[:100]))
         print("Using N06 Joint source:", source.relative_to(unpack))
         geojson = Path(temp) / "joint.geojson"
-        subprocess.run(["ogr2ogr", "-f", "GeoJSON", str(geojson), str(source)], check=True)
+        subprocess.run(n06_ogr2ogr_command(geojson, source), check=True)
         data = load_n06_geojson(geojson.read_bytes())
         entries = {}
         for feature in data.get("features", []):

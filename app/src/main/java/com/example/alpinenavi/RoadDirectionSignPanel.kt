@@ -30,15 +30,17 @@ fun RoadDirectionSignPanel(sign: RoadDirectionSign, modifier: Modifier = Modifie
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            sign.arrows.forEach { arrow ->
-                Text(
-                    text = arrow,
-                    color = Color.White,
-                    fontSize = 22.sp,
-                    lineHeight = 22.sp,
-                    fontWeight = FontWeight.Black
-                )
+        if (sign.arrows.isNotEmpty()) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                sign.arrows.forEach { arrow ->
+                    Text(
+                        text = arrow,
+                        color = Color.White,
+                        fontSize = 22.sp,
+                        lineHeight = 22.sp,
+                        fontWeight = FontWeight.Black
+                    )
+                }
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
