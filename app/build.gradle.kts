@@ -8,7 +8,8 @@ val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 // GitHub Actions run numbers were reset below the installed 0.1.479 build.
 // Keep the user-facing version monotonic and use a high Android versionCode for safe upgrades.
 // The paired ALPICar versionCode bump is committed on this same branch before the final rebuild.
-val appVersionNumber = buildNumber + 247
+val appVersionNumber = System.getenv("ALPINENAVI_VERSION_BASE")?.toIntOrNull()
+    ?.let { it + buildNumber } ?: (buildNumber + 247)
 
 android {
     namespace = "com.example.alpinenavi"

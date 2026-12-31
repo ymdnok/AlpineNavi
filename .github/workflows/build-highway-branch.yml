@@ -68,6 +68,7 @@ jobs:
           keytool -list -storetype PKCS12 -keystore app/release-keystore.jks -storepass "$SIGNING_STORE_PASSWORD" -alias "$SIGNING_KEY_ALIAS" >/dev/null
       - name: Build phone APK
         env:
+          ALPINENAVI_VERSION_BASE: "927"
           SIGNING_STORE_FILE: release-keystore.jks
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
@@ -129,6 +130,7 @@ jobs:
       - name: Build ALPICar APK
         working-directory: car
         env:
+          ALPICAR_VERSION_BASE: "470"
           SIGNING_STORE_FILE: stable.jks
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}

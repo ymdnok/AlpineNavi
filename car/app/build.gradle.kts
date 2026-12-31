@@ -6,7 +6,9 @@ plugins {
 
 // The one place for the version (scripts\release.ps1 reads it); the code follows it: 1.2.3 -> 10203
 val appVersion = "0.4.14"
-val carBuildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 415
+val carBuildNumber = System.getenv("ALPICAR_VERSION_BASE")?.toIntOrNull()
+    ?.let { it + (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1) }
+    ?: (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 415)
 // Keep Android's versionCode above both older 100xxx builds and locally built fallback versions.
 val carVersionCode = 1_000_000 + carBuildNumber
 
