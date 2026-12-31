@@ -196,13 +196,13 @@ def ogr_feature_to_record(feature):
 def load_n06_shapefile(source):
     """Read the N06 Point shapefile directly via GDAL; avoid fragile GeoJSON escaping."""
     try:
-        from osgeo import ogr
+        from osgeo import gdal, ogr
     except ImportError as exc:
         raise RuntimeError("GDAL Python bindings (python3-gdal) are required") from exc
 
     # The official 2025 archive includes a Shift-JIS DBF; force its documented
     # encoding so names are decoded by GDAL before Python receives the values.
-    ogr.SetConfigOption("SHAPE_ENCODING", "CP932")
+    gdal.SetConfigOption("SHAPE_ENCODING", "CP932")
     ogr.UseExceptions()
     dataset = ogr.Open(str(source), 0)
     if dataset is None:
