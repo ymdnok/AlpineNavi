@@ -2190,20 +2190,14 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                     mv = mv,
                     facility = facility,
                     selected = selectedMapFacility?.let { selected ->
-                        (selected.sourceName == facility.sourceName &&
-                            selected.facilityId == facility.facilityId) ||
-                            areSameHighwayRestAreas(selected, facility) ||
-                            areSameHighwayJunctionLocations(selected, facility)
+                        areSameHighwayFacilitiesForMapSelection(selected, facility)
                     } == true,
                     tick = camTick,
                     gpsPoint = me,
                     onClick = {
                         val index = highwayFacilityLookup?.facilities
                             ?.indexOfFirst { candidate ->
-                                (candidate.sourceName == facility.sourceName &&
-                                    candidate.facilityId == facility.facilityId) ||
-                                    areSameHighwayRestAreas(candidate, facility) ||
-                                    areSameHighwayJunctionLocations(candidate, facility)
+                                areSameHighwayFacilitiesForMapSelection(candidate, facility)
                             } ?: -1
                         if (index >= 0) {
                             Sfx.play(Sfx.CLICK)

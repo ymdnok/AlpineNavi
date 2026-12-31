@@ -397,4 +397,83 @@ class HighwayMapFacilityDataTest {
         assertEquals(listOf("known-sa"), visible.map { it.facilityId })
     }
 
+    @Test
+    fun unnamedRouteRestStopCanBeSelectedThroughItsPromotedNamedMapLabel() {
+        val namedMapLabel = facility(
+            id = "HODS:ebina-up",
+            source = "HighwayOrderedDS",
+            progress = 5000.0,
+            longitude = 139.0501,
+            latitude = 35.4001,
+            name = "海老名SA",
+            direction = "上り",
+            type = HighwayFacilityType.SA
+        )
+        val unnamedRouteStop = facility(
+            id = "DIRECTIONS:ebina",
+            source = "Mapbox Directions",
+            progress = 5050.0,
+            longitude = 139.0501,
+            latitude = 35.4001,
+            name = "名称未登録",
+            direction = "上り",
+            type = HighwayFacilityType.SA
+        )
+
+        assertTrue(areSameHighwayFacilitiesForMapSelection(unnamedRouteStop, namedMapLabel))
+    }
+
+    @Test
+    fun unnamedRouteRestStopCannotSelectARecordFarAwayAlongTheRoute() {
+        val namedMapLabel = facility(
+            id = "HODS:ebina-up",
+            source = "HighwayOrderedDS",
+            progress = 5000.0,
+            longitude = 139.0501,
+            latitude = 35.4001,
+            name = "海老名SA",
+            direction = "上り",
+            type = HighwayFacilityType.SA
+        )
+        val unnamedRouteStop = facility(
+            id = "DIRECTIONS:ebina-next",
+            source = "Mapbox Directions",
+            progress = 5300.0,
+            longitude = 139.0501,
+            latitude = 35.4001,
+            name = "名称未登録",
+            direction = "上り",
+            type = HighwayFacilityType.SA
+        )
+
+        assertTrue(!areSameHighwayFacilitiesForMapSelection(unnamedRouteStop, namedMapLabel))
+    }
+
+    @Test
+    fun unnamedRouteRestStopDoesNotSelectTheOppositeCarriageway() {
+        val namedMapLabel = facility(
+            id = "HODS:ebina-up",
+            source = "HighwayOrderedDS",
+            progress = 5000.0,
+            longitude = 139.0501,
+            latitude = 35.4001,
+            name = "海老名SA",
+            direction = "上り",
+            type = HighwayFacilityType.SA
+        )
+        val unnamedRouteStop = facility(
+            id = "DIRECTIONS:ebina-down",
+            source = "Mapbox Directions",
+            progress = 5000.0,
+            longitude = 139.0501,
+            latitude = 35.4001,
+            name = "名称未登録",
+            direction = "下り",
+            type = HighwayFacilityType.SA
+        )
+
+        assertTrue(!areSameHighwayFacilitiesForMapSelection(unnamedRouteStop, namedMapLabel))
+    }
+
+
 }

@@ -471,6 +471,35 @@ fun areSameHighwayRestAreasWhenNameMissing(
         kotlin.math.abs(firstLon - secondLon) <= tolerance
 }
 
+/**
+ * Match a route result to the map label that represents it.
+ *
+ * A nameless Mapbox rest stop may be promoted onto a named nationwide label.
+ * That fallback is safe for selection only when both records still refer to
+ * the same route progress; coordinate/name fallback alone could select a
+ * different facility with the same type on another section of the route.
+ */
+fun areSameHighwayFacilitiesForMapSelection(
+    first: HighwayFacility,
+    second: HighwayFacility,
+    maxRouteProgressDeltaMeters: Double = 120.0
+): Boolean {
+    if (first.sourceName == second.sourceName && first.facilityId == second.facilityId) {
+        return true
+    }
+    if (areSameHighwayRestAreas(first, second) ||
+        areSameHighwayJunctionLocations(first, second)
+    ) return true
+
+    if (!maxRouteProgressDeltaMeters.isFinite() || maxRouteProgressDeltaMeters < 0.0) {
+        return false
+    }
+    val firstProgress = normalizeHighwayPanelProgress(first.routeProgressMeters) ?: return false
+    val secondProgress = normalizeHighwayPanelProgress(second.routeProgressMeters) ?: return false
+    return kotlin.math.abs(firstProgress - secondProgress) <= maxRouteProgressDeltaMeters &&
+        areSameHighwayRestAreasWhenNameMissing(first, second)
+}
+
 enum class HighwayAmenity {
     GAS_STATION,
     RESTAURANT,
