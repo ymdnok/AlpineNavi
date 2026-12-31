@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Regression tests for selecting the N06 Joint GIS layer from its archive."""
 import importlib.util
+import json
 import tempfile
 import unittest
 import zipfile
@@ -53,6 +54,19 @@ class N06JointSourceSelectionTest(unittest.TestCase):
             unrelated.touch()
 
             self.assertIsNone(IMPORTER.select_joint_source([unrelated]))
+
+    def test_decodes_utf8_and_cp932_ogr_geojson(self):
+        utf8 = '{"features":[{"properties":{"name":"東名高速"}}]}'.encode("utf-8")
+        cp932 = '{"features":[{"properties":{"name":"東名高速"}}]}'.encode("cp932")
+
+        self.assertEqual(
+            "東名高速",
+            json.loads(IMPORTER.decode_n06_geojson(utf8))["features"][0]["properties"]["name"],
+        )
+        self.assertEqual(
+            "東名高速",
+            json.loads(IMPORTER.decode_n06_geojson(cp932))["features"][0]["properties"]["name"],
+        )
 
     def test_rejects_invalid_n06_coordinates_without_raising(self):
         self.assertEqual((139.0, 35.0), IMPORTER.parse_n06_coordinates([139, 35]))

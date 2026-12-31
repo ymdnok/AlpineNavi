@@ -83,6 +83,19 @@ def select_joint_source(paths):
         default=None,
     )
 
+def decode_n06_geojson(raw):
+    """Decode OGR output from UTF-8 or the CP932 encoding used by MLIT GIS data."""
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        try:
+            return raw.decode("cp932")
+        except UnicodeDecodeError as exc:
+            raise RuntimeError(
+                "OGR GeoJSON output is neither valid UTF-8 nor CP932"
+            ) from exc
+
+
 def parse_n06_coordinates(coords):
     """Return a finite, in-range GeoJSON [longitude, latitude] pair."""
     if not isinstance(coords, (list, tuple)) or len(coords) < 2:
@@ -130,7 +143,7 @@ def main():
             raise RuntimeError("Joint point layer was not found. Archive files: " + ", ".join(inventory[:100]))
         geojson = Path(temp) / "joint.geojson"
         subprocess.run(["ogr2ogr", "-f", "GeoJSON", str(geojson), str(source)], check=True)
-        data = json.loads(geojson.read_text(encoding="utf-8"))
+        data = json.loads(decode_n06_geojson(geojson.read_bytes()))
         entries = {}
         for feature in data.get("features", []):
             props = feature.get("properties") or {}
