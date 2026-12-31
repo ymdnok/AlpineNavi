@@ -69,8 +69,8 @@ def normalize_n06_code(value):
 
 
 def select_joint_source(paths):
-    """Prefer a concrete GIS geometry layer over XML metadata sidecars."""
-    priority = {".shp": 0, ".gml": 1, ".xml": 2}
+    """Prefer UTF-8 GML to avoid legacy DBF text encoding; never pick metadata first."""
+    priority = {".gml": 0, ".shp": 1, ".xml": 2}
     candidates = [
         Path(path) for path in paths
         if Path(path).is_file()
@@ -192,6 +192,7 @@ def main():
         if source is None:
             inventory = [str(path.relative_to(unpack)) for path in unpack.rglob("*") if path.is_file()]
             raise RuntimeError("Joint point layer was not found. Archive files: " + ", ".join(inventory[:100]))
+        print("Using N06 Joint source:", source.relative_to(unpack))
         geojson = Path(temp) / "joint.geojson"
         subprocess.run(["ogr2ogr", "-f", "GeoJSON", str(geojson), str(source)], check=True)
         data = load_n06_geojson(geojson.read_bytes())
