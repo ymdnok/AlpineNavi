@@ -2022,7 +2022,8 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                         isNight,
                         route?.pts ?: emptyList(),
                         if (lmSet.size == LM.size) null else lmSet,
-                        kenwoodProfile = effectSoundProfile == "KENWOOD"
+                        kenwoodProfile = effectSoundProfile == "KENWOOD",
+                        trafficOverlayVisible = trafficOverlayVisible
                     ) {
                         // 画面サイズや表示先のDPIに左右されず、スマホと同じ100dp=約200mを基準にする。
                         val initialLat = Math.toRadians(35.68)
@@ -4900,7 +4901,7 @@ private fun addYahooStyleTrafficOverlays(style: Style) {
         Log.w("MapboxTraffic", "Could not apply road-closure casing", it)
     }
 
-    setYahooStyleTrafficOverlayVisible(style, true)
+    setYahooStyleTrafficOverlayVisible(style, trafficOverlayVisible)
 }
 
 private fun setYahooStyleTrafficOverlayVisible(style: Style, visible: Boolean) {
@@ -4968,7 +4969,16 @@ private fun setYahooStyleTrafficOverlayVisible(style: Style, visible: Boolean) {
     }
 }
 
-private fun applyStyle(m: MapView, night: Boolean, pts: List<Point>, lm: Set<String>? = null, hideTextLabels: Boolean = false, kenwoodProfile: Boolean = false, onReady: () -> Unit = {}) {
+private fun applyStyle(
+    m: MapView,
+    night: Boolean,
+    pts: List<Point>,
+    lm: Set<String>? = null,
+    hideTextLabels: Boolean = false,
+    kenwoodProfile: Boolean = false,
+    trafficOverlayVisible: Boolean = true,
+    onReady: () -> Unit = {}
+) {
     // スタイル再読込後にもMapbox標準コンパスを表示させない。
     m.compass.enabled = false
     commonsBrandLogosEnabled = !kenwoodProfile

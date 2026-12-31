@@ -104,7 +104,7 @@ class HighwayJunctionDiagramTest {
         )
         assertNull(
             buildHighwayJunctionIllustration(
-                centerLat, centerLon, 30.0, 225.0, threeWays
+                centerLat, centerLon, 310.0, 210.0, threeWays
             )
         )
     }
