@@ -96,6 +96,57 @@ def decode_n06_geojson(raw):
             ) from exc
 
 
+def escape_invalid_json_backslashes(text):
+    """Escape only invalid backslashes inside JSON strings; preserve valid JSON escapes."""
+    result = []
+    index = 0
+    in_string = False
+    repaired = 0
+    valid_simple_escapes = {'"', "\\", "/", "b", "f", "n", "r", "t"}
+    while index < len(text):
+        char = text[index]
+        if char == '"' and (index == 0 or text[index - 1] != "\\\\"):
+            in_string = not in_string
+            result.append(char)
+            index += 1
+            continue
+        if in_string and char == "\\\\":
+            next_char = text[index + 1] if index + 1 < len(text) else ""
+            if next_char in valid_simple_escapes:
+                result.extend((char, next_char))
+                index += 2
+                continue
+            if (
+                next_char == "u"
+                and index + 5 < len(text)
+                and all(ch in "0123456789abcdefABCDEF" for ch in text[index + 2:index + 6])
+            ):
+                result.append(text[index:index + 6])
+                index += 6
+                continue
+            result.append("\\\\\\\\")
+            repaired += 1
+            index += 1
+            continue
+        result.append(char)
+        index += 1
+    return "".join(result), repaired
+
+
+def load_n06_geojson(raw):
+    """Parse OGR JSON, repairing literal backslashes found in legacy GIS strings."""
+    content = decode_n06_geojson(raw)
+    try:
+        return json.loads(content)
+    except json.JSONDecodeError:
+        repaired_content, repaired_count = escape_invalid_json_backslashes(content)
+        if repaired_count == 0:
+            raise
+        data = json.loads(repaired_content)
+        print("Escaped", repaired_count, "unescaped backslash character(s) in N06 attributes")
+        return data
+
+
 def parse_n06_coordinates(coords):
     """Return a finite, in-range GeoJSON [longitude, latitude] pair."""
     if not isinstance(coords, (list, tuple)) or len(coords) < 2:
@@ -143,7 +194,7 @@ def main():
             raise RuntimeError("Joint point layer was not found. Archive files: " + ", ".join(inventory[:100]))
         geojson = Path(temp) / "joint.geojson"
         subprocess.run(["ogr2ogr", "-f", "GeoJSON", str(geojson), str(source)], check=True)
-        data = json.loads(decode_n06_geojson(geojson.read_bytes()))
+        data = load_n06_geojson(geojson.read_bytes())
         entries = {}
         for feature in data.get("features", []):
             props = feature.get("properties") or {}

@@ -68,6 +68,16 @@ class N06JointSourceSelectionTest(unittest.TestCase):
             json.loads(IMPORTER.decode_n06_geojson(cp932))["features"][0]["properties"]["name"],
         )
 
+    def test_loads_cp932_geojson_with_literal_backslash_in_name(self):
+        source = r'{"features":[{"properties":{"name":"東名\\枝"}}]}'
+        data = IMPORTER.load_n06_geojson(source.encode("cp932"))
+        self.assertEqual(r"東名\\枝", data["features"][0]["properties"]["name"])
+
+    def test_preserves_valid_json_backslash_escapes(self):
+        source = r'{"name":"line\\nnext"}'
+        data = IMPORTER.load_n06_geojson(source.encode("utf-8"))
+        self.assertEqual("line\nnext", data["name"])
+
     def test_rejects_invalid_n06_coordinates_without_raising(self):
         self.assertEqual((139.0, 35.0), IMPORTER.parse_n06_coordinates([139, 35]))
         self.assertIsNone(IMPORTER.parse_n06_coordinates(None))
