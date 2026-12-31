@@ -20,7 +20,23 @@ data class RoadWarningDisplay(
     /** Stable physical-event key for speech cooldown across node/way source changes. */
     val eventKey: String = id
 )
-data class RoadWarningEvaluation(val visible: List<RoadWarningDisplay>, val currentRoadId: String?)
+data class RoadDirectionSign(
+    val destinations: List<String>,
+    val roadReferences: List<String>,
+    val arrows: List<String>,
+    val sourceWayId: String
+) {
+    init {
+        require(destinations.isNotEmpty() || roadReferences.isNotEmpty())
+        require(sourceWayId.isNotBlank())
+    }
+}
+
+data class RoadWarningEvaluation(
+    val visible: List<RoadWarningDisplay>,
+    val currentRoadId: String?,
+    val directionSign: RoadDirectionSign? = null
+)
 data class RoadWarningSnapshot(val marks: List<RoadWarningMark>, val roads: List<RoadWarningWay>) {
     companion object { val EMPTY = RoadWarningSnapshot(emptyList(), emptyList()) }
 }
@@ -378,7 +394,68 @@ object RoadWarningSigns {
                 }
             }
         }
-        return RoadWarningEvaluation(prioritizeRoadWarningDisplays(visible), road.id)
+        return RoadWarningEvaluation(
+            visible = prioritizeRoadWarningDisplays(visible),
+            currentRoadId = road.id,
+            directionSign = resolveDirectionSign(road, forward)
+        )
+    }
+
+    /**
+     * Resolve only explicit direction-board metadata from the currently matched way.
+     * Opposite-carriageway tags are never used as a fallback.
+     */
+    private fun resolveDirectionSign(road: RoadWarningWay, forward: Boolean): RoadDirectionSign? {
+        if (!road.general || road.rank < 2) return null
+        val direction = if (forward) "forward" else "backward"
+
+        fun firstValues(vararg keys: String): List<String> {
+            val raw = keys.asSequence()
+                .mapNotNull { key -> road.tags[key]?.trim()?.takeIf { it.isNotEmpty() } }
+                .firstOrNull() ?: return emptyList()
+            return raw.split(';', '|')
+                .map { it.trim().replace(Regex("\\s+"), " ") }
+                .filter { it.isNotEmpty() }
+                .distinct()
+                .take(3)
+        }
+
+        val destinations = firstValues(
+            "destination:$direction", "destination",
+            "destination:street:$direction", "destination:street"
+        )
+        val references = firstValues(
+            "destination:ref:$direction", "destination:ref", "ref"
+        )
+        val laneValue = listOf("turn:lanes:$direction", "turn:lanes")
+            .firstNotNullOfOrNull { road.tags[it]?.takeIf(String::isNotBlank) }
+        val arrows = laneValue.orEmpty()
+            .split('|')
+            .flatMap { it.split(';') }
+            .mapNotNull { token ->
+                when (token.trim().lowercase()) {
+                    "through", "straight" -> "↑"
+                    "left", "slight_left" -> "←"
+                    "sharp_left" -> "↙"
+                    "right", "slight_right" -> "→"
+                    "sharp_right" -> "↘"
+                    "reverse", "uturn" -> "↶"
+                    "merge_to_left" -> "↖"
+                    "merge_to_right" -> "↗"
+                    else -> null
+                }
+            }
+            .distinct()
+            .take(4)
+            .ifEmpty { listOf("↑") }
+
+        if (destinations.isEmpty() && references.isEmpty()) return null
+        return RoadDirectionSign(
+            destinations = destinations,
+            roadReferences = references,
+            arrows = arrows,
+            sourceWayId = road.id
+        )
     }
 
     private fun inferMergeSide(main: RoadWarningWay, at: Double, forward: Boolean, roads: List<RoadWarningWay>): RoadWarningKind? {

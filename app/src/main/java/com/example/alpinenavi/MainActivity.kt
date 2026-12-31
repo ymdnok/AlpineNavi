@@ -679,6 +679,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     var voiceOn by remember { mutableStateOf(prefs.getBoolean("voice", true)) }
     var roadWarningSnapshot by remember { mutableStateOf(RoadWarningSnapshot.EMPTY) }
     var roadWarningDisplays by remember { mutableStateOf<List<RoadWarningDisplay>>(emptyList()) }
+    var roadDirectionSign by remember { mutableStateOf<RoadDirectionSign?>(null) }
     var roadWarningRoadId by remember { mutableStateOf<String?>(null) }
     var roadWarningRoadIdMatchedAtMs by remember { mutableStateOf(0L) }
     val roadWarningSpokenAt = remember { mutableMapOf<String, Long>() }
@@ -725,6 +726,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
         }
         if (position == null || heading < 0.0) {
             roadWarningDisplays = emptyList()
+            roadDirectionSign = null
             if (previousRoadId == null) {
                 roadWarningRoadId = null
                 roadWarningRoadIdMatchedAtMs = 0L
@@ -747,6 +749,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 roadWarningRoadIdMatchedAtMs = 0L
             }
             roadWarningDisplays = evaluated.visible
+            roadDirectionSign = evaluated.directionSign
         }
     }
     var navigationVolume by remember { mutableFloatStateOf(prefs.getFloat("navigation_volume", 0.85f)) }
@@ -2399,6 +2402,13 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                         }
                     }
                 }
+            }
+
+            roadDirectionSign?.takeIf { roadWarningCanShow }?.let { sign ->
+                RoadDirectionSignPanel(
+                    sign = sign,
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 10.dp)
+                )
             }
 
             if (mapBrowseMode && !showSearch && !showFacilityList && !showRouteOptions) {

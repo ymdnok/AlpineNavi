@@ -686,4 +686,62 @@ class RoadWarningSignsTest {
         assertEquals(listOf("valid"), result.map { it.id })
     }
 
+
+    @Test
+    fun directionSignUsesOnlyTheCurrentTravelDirectionTags() {
+        val road = RoadWarningWay(
+            id = "way/blue-sign",
+            highway = "primary",
+            nodes = listOf(1L, 2L, 3L),
+            points = listOf(35.0 to 139.0, 35.0 to 139.002, 35.0 to 139.004),
+            tags = mapOf(
+                "destination:forward" to "大宮;熊谷",
+                "destination:backward" to "川越",
+                "destination:ref:forward" to "国道17号",
+                "turn:lanes:forward" to "through|left"
+            )
+        )
+        val forward = RoadWarningSigns.evaluate(
+            RoadWarningSnapshot(emptyList(), listOf(road)),
+            lat = 35.0, lon = 139.001, heading = 90.0, previousRoadId = null
+        ).directionSign
+        assertEquals(listOf("大宮", "熊谷"), forward?.destinations)
+        assertEquals(listOf("国道17号"), forward?.roadReferences)
+        assertEquals(listOf("↑", "←"), forward?.arrows)
+
+        val backward = RoadWarningSigns.evaluate(
+            RoadWarningSnapshot(emptyList(), listOf(road)),
+            lat = 35.0, lon = 139.003, heading = 270.0, previousRoadId = null
+        ).directionSign
+        assertEquals(listOf("川越"), backward?.destinations)
+    }
+
+    @Test
+    fun directionSignDoesNotInventDestinationsWhenTheRoadHasNoSignTags() {
+        val road = way(
+            "way/no-sign", "primary", listOf(1L, 2L),
+            listOf(35.0 to 139.0, 35.0 to 139.002)
+        )
+        val result = RoadWarningSigns.evaluate(
+            RoadWarningSnapshot(emptyList(), listOf(road)),
+            lat = 35.0, lon = 139.001, heading = 90.0, previousRoadId = null
+        )
+        assertTrue(result.directionSign == null)
+    }
+
+    @Test
+    fun motorwayDoesNotShowOrdinaryBlueDirectionSigns() {
+        val motorway = RoadWarningWay(
+            id = "way/motorway-sign", highway = "motorway",
+            nodes = listOf(1L, 2L),
+            points = listOf(35.0 to 139.0, 35.0 to 139.002),
+            tags = mapOf("destination:forward" to "東京")
+        )
+        val result = RoadWarningSigns.evaluate(
+            RoadWarningSnapshot(emptyList(), listOf(motorway)),
+            lat = 35.0, lon = 139.001, heading = 90.0, previousRoadId = null
+        )
+        assertTrue(result.directionSign == null)
+    }
+
 }
