@@ -3,6 +3,7 @@
 import importlib.util
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("import_n06_highway_joints.py")
@@ -52,6 +53,29 @@ class N06JointSourceSelectionTest(unittest.TestCase):
             unrelated.touch()
 
             self.assertIsNone(IMPORTER.select_joint_source([unrelated]))
+
+    def test_rejects_invalid_n06_coordinates_without_raising(self):
+        self.assertEqual((139.0, 35.0), IMPORTER.parse_n06_coordinates([139, 35]))
+        self.assertIsNone(IMPORTER.parse_n06_coordinates(None))
+        self.assertIsNone(IMPORTER.parse_n06_coordinates([139]))
+        self.assertIsNone(IMPORTER.parse_n06_coordinates(["bad", 35]))
+        self.assertIsNone(IMPORTER.parse_n06_coordinates([float("nan"), 35]))
+        self.assertIsNone(IMPORTER.parse_n06_coordinates([139, float("inf")]))
+        self.assertIsNone(IMPORTER.parse_n06_coordinates([181, 35]))
+        self.assertIsNone(IMPORTER.parse_n06_coordinates([139, 91]))
+
+    def test_rejects_zip_members_that_escape_the_extraction_root(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            archive = root / "malicious.zip"
+            destination = root / "unpacked"
+            with zipfile.ZipFile(archive, "w") as zf:
+                zf.writestr("../outside.txt", "must not be extracted")
+
+            with self.assertRaises(RuntimeError):
+                IMPORTER.extract_n06_archive_safely(archive, destination)
+
+            self.assertFalse((root / "outside.txt").exists())
 
 
 if __name__ == "__main__":

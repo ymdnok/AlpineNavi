@@ -2,6 +2,7 @@
 """Build the current N06 national IC point asset from MLIT's official 2025 archive."""
 import html.parser
 import json
+import math
 import os
 import re
 import subprocess
@@ -82,6 +83,38 @@ def select_joint_source(paths):
         default=None,
     )
 
+def parse_n06_coordinates(coords):
+    """Return a finite, in-range GeoJSON [longitude, latitude] pair."""
+    if not isinstance(coords, (list, tuple)) or len(coords) < 2:
+        return None
+    try:
+        lon, lat = float(coords[0]), float(coords[1])
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if not math.isfinite(lon) or not math.isfinite(lat):
+        return None
+    if not (-180.0 <= lon <= 180.0 and -90.0 <= lat <= 90.0):
+        return None
+    return lon, lat
+
+
+def extract_n06_archive_safely(archive, destination):
+    """Reject ZIP members that resolve outside the temporary extraction root."""
+    destination = Path(destination)
+    destination.mkdir(parents=True, exist_ok=True)
+    root = destination.resolve()
+    with zipfile.ZipFile(archive) as zf:
+        for member in zf.infolist():
+            target = (root / member.filename).resolve()
+            try:
+                target.relative_to(root)
+            except ValueError as exc:
+                raise RuntimeError(
+                    "N06 archive contains a path outside the extraction directory: "
+                    + member.filename
+                ) from exc
+        zf.extractall(root)
+
 
 def main():
     OUT.parent.mkdir(parents=True, exist_ok=True)
@@ -90,8 +123,7 @@ def main():
         unpack = Path(temp) / "unpacked"
         unpack.mkdir()
         download_archive(archive)
-        with zipfile.ZipFile(archive) as zf:
-            zf.extractall(unpack)
+        extract_n06_archive_safely(archive, unpack)
         source = select_joint_source(unpack.rglob("*"))
         if source is None:
             inventory = [str(path.relative_to(unpack)) for path in unpack.rglob("*") if path.is_file()]
@@ -107,8 +139,8 @@ def main():
                 continue
             name = str(props.get("N06_018") or props.get("地点名") or "").strip()
             geom = feature.get("geometry") or {}
-            coords = geom.get("coordinates") or []
-            if not name or len(coords) < 2:
+            coordinates = parse_n06_coordinates(geom.get("coordinates"))
+            if not name or coordinates is None:
                 continue
             kind = normalize_n06_code(props.get("N06_019"))
             if kind:
@@ -122,9 +154,7 @@ def main():
                     facility_type = "IC"
                 else:
                     continue
-            lon, lat = float(coords[0]), float(coords[1])
-            if not (-180 <= lon <= 180 and -90 <= lat <= 90):
-                continue
+            lon, lat = coordinates
             entries[(facility_type, name, round(lon, 7), round(lat, 7))] = {
                 "name": name, "type": facility_type, "lon": lon, "lat": lat
             }
