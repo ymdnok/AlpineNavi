@@ -63,21 +63,21 @@ fun highwayRestAreaTypeFromName(name: String): HighwayFacilityType? {
     ).trim()
     // Match ASCII abbreviations as complete trailing tokens. A name such as
     // "MUSA" or "KAMPA" is not a service/parking-area suffix.
-    val hasSaToken = normalized.contains("サービスエリア") ||
-        Regex("(?i)(?<![A-Z])SA(?![A-Z])").containsMatchIn(normalized)
-    val hasPaToken = normalized.contains("パーキングエリア") ||
-        Regex("(?i)(?<![A-Z])PA(?![A-Z])").containsMatchIn(normalized)
+    // The source appends linked IC / bus-stop markers to some genuine
+    // SA/PA names (PA/SIC, SA/BS/SIC, PA[8]). Accept the SA/PA token only
+    // when it is a terminal type token or starts a recognized suffix chain.
+    val hasSaToken = normalized.endsWith("サービスエリア") ||
+        Regex("(?i)(?<![A-Z])SA(?=$|\\s*[/／]|\\s*\\[\\d+\\])")
+            .containsMatchIn(normalized)
+    val hasPaToken = normalized.endsWith("パーキングエリア") ||
+        Regex("(?i)(?<![A-Z])PA(?=$|\\s*[/／]|\\s*\\[\\d+\\])")
+            .containsMatchIn(normalized)
     // Some source names literally say "SA/PA". That does not identify either
-    // facility type, so keep it unknown instead of arbitrarily choosing PA.
+    // facility type, so keep it unknown instead of arbitrarily choosing one.
     if (hasSaToken && hasPaToken) return null
-
-    val hasSaSuffix = normalized.endsWith("サービスエリア") ||
-        Regex("(?i)(?<![A-Z])SA$").containsMatchIn(normalized)
-    val hasPaSuffix = normalized.endsWith("パーキングエリア") ||
-        Regex("(?i)(?<![A-Z])PA$").containsMatchIn(normalized)
     return when {
-        hasPaSuffix -> HighwayFacilityType.PA
-        hasSaSuffix -> HighwayFacilityType.SA
+        hasPaToken -> HighwayFacilityType.PA
+        hasSaToken -> HighwayFacilityType.SA
         else -> null
     }
 }
@@ -182,10 +182,7 @@ fun displayHighwayFacilityName(name: String, direction: String? = null): String 
     val resolvedDirection = normalizeHighwayFacilityDirection(direction)
         ?: inferHighwayFacilityDirection(name)
     val withoutDirection = stripHighwayFacilityDirection(name)
-    val base = withoutDirection.replace(
-        Regex("(?i)(?:(?<![A-Z])(?:SA|PA|ＰＡ|ＳＡ)(?:\\s*[/／]\\s*(?:SA|PA|ＰＡ|ＳＡ))+|パーキングエリア|サービスエリア|(?<![A-Z])(?:PA|SA|ＰＡ|ＳＡ))\\s*$"),
-        ""
-    ).trim()
+    val base = stripHighwayRestAreaTypeSuffix(withoutDirection)
     val displayBase = base.ifBlank { withoutDirection.ifBlank { name.trim() } }
     return if (resolvedDirection != null) "$displayBase（$resolvedDirection）" else displayBase
 }
@@ -363,13 +360,25 @@ fun areSameHighwayJunctions(
         kotlin.math.abs(firstProgress - secondProgress) <= maxRouteProgressDeltaMeters
 }
 
+private fun stripHighwayRestAreaTypeSuffix(value: String): String {
+    val normalized = java.text.Normalizer.normalize(
+        value,
+        java.text.Normalizer.Form.NFKC
+    )
+    // Keep this tied to a real SA/PA token so ordinary names such as MUSA
+    // are not shortened. Trailing SIC / BS / footnote markers are metadata.
+    return normalized.replace(
+        Regex(
+            "(?i)(?:(?<![A-Z])(?:SA|PA)(?:\\s*/\\s*(?:SA|PA|SIC|BS))*(?:\\s*\\[\\d+\\])?|サービスエリア|パーキングエリア)\\s*$"
+        ),
+        ""
+    ).trim()
+}
+
 fun normalizeHighwayRestAreaNameForMatch(value: String): String {
     val withoutDirection = stripHighwayFacilityDirection(value)
-    return java.text.Normalizer.normalize(withoutDirection, java.text.Normalizer.Form.NFKC)
-        .replace("サービスエリア", "")
-        .replace("パーキングエリア", "")
-        .replace(Regex("(?i)(?<![A-Z])(?:SA|PA)$"), "")
-        .replace(Regex("[\\s　・（）()【】\\[\\]]+"), "")
+    return stripHighwayRestAreaTypeSuffix(withoutDirection)
+        .replace(Regex("[\\s　・（）()【】\\[\\]/／]+"), "")
         .lowercase(java.util.Locale.ROOT)
 }
 

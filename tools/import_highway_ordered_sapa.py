@@ -66,15 +66,12 @@ def classify(name):
     # A shared label such as "SA/PA" does not identify either facility type.
     if has_sa and has_pa:
         return "REST_AREA"
-    has_sa_suffix = normalized.endswith("サービスエリア") or re.search(
-        r"(?<![A-Z])SA$", normalized
-    )
-    has_pa_suffix = normalized.endswith("パーキングエリア") or re.search(
-        r"(?<![A-Z])PA$", normalized
-    )
-    if has_pa_suffix:
+    # The source appends linked interchange / bus-stop markers to many
+    # real service areas (e.g. "PA/SIC", "SA/BS/SIC"). The standalone
+    # SA/PA token is still authoritative unless both kinds are present.
+    if has_pa:
         return "PA"
-    if has_sa_suffix:
+    if has_sa:
         return "SA"
     return "REST_AREA"
 def main():

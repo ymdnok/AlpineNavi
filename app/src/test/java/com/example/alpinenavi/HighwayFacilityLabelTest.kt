@@ -69,6 +69,21 @@ class HighwayFacilityLabelTest {
     }
 
     @Test
+    fun linkedInterchangeAndBusStopSuffixesKeepTheirSaPaTypeAndCleanLabel() {
+        assertEquals(HighwayFacilityType.PA, highwayRestAreaTypeFromName("佐久平PA/SIC"))
+        assertEquals(HighwayFacilityType.SA, highwayRestAreaTypeFromName("多賀SA/BS/SIC"))
+        assertEquals(HighwayFacilityType.PA, highwayRestAreaTypeFromName("釈迦内PA[8]"))
+        assertEquals("佐久平", displayHighwayFacilityLabelName("佐久平PA/SIC", HighwayFacilityType.PA))
+        assertEquals("多賀", displayHighwayFacilityLabelName("多賀SA/BS/SIC", HighwayFacilityType.SA))
+        assertEquals("釈迦内", displayHighwayFacilityLabelName("釈迦内PA[8]", HighwayFacilityType.PA))
+        assertEquals(
+            normalizeHighwayRestAreaNameForMatch("佐久平パーキングエリア"),
+            normalizeHighwayRestAreaNameForMatch("佐久平PA/SIC")
+        )
+        assertNull(highwayRestAreaTypeFromName("海老名SA/PA/SIC"))
+    }
+
+    @Test
     fun genericRestAreaIsMapLabelEligibleOnlyWithUnambiguousSaOrPaName() {
         val knownSa = HighwayFacility(
             facilityId = "OSM:known-sa",
