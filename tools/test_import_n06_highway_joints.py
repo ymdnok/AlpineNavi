@@ -38,6 +38,13 @@ class N06JointSourceSelectionTest(unittest.TestCase):
 
             self.assertEqual(gml, IMPORTER.select_joint_source([metadata, gml]))
 
+    def test_normalizes_numeric_codes_from_integer_and_float_gis_fields(self):
+        self.assertEqual("9999", IMPORTER.normalize_n06_code(9999))
+        self.assertEqual("9999", IMPORTER.normalize_n06_code(9999.0))
+        self.assertEqual("2", IMPORTER.normalize_n06_code("2.0"))
+        self.assertEqual("SMART_IC", IMPORTER.normalize_n06_code("SMART_IC"))
+        self.assertEqual("", IMPORTER.normalize_n06_code(None))
+
     def test_returns_none_without_joint_geometry(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

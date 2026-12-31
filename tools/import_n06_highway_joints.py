@@ -51,6 +51,22 @@ def download_archive(dest):
             errors.append(url + " (" + str(exc) + ")")
     raise RuntimeError("Could not download official N06 archive: " + "; ".join(errors))
 
+def normalize_n06_code(value):
+    """Normalize numeric GIS codes consistently across OGR integer/float output."""
+    if value is None:
+        return ""
+    text = str(value).strip()
+    if not text:
+        return ""
+    try:
+        number = float(text)
+        if number.is_integer():
+            return str(int(number))
+    except (TypeError, ValueError, OverflowError):
+        pass
+    return text
+
+
 def select_joint_source(paths):
     """Prefer a concrete GIS geometry layer over XML metadata sidecars."""
     priority = {".shp": 0, ".gml": 1, ".xml": 2}
@@ -86,7 +102,7 @@ def main():
         entries = {}
         for feature in data.get("features", []):
             props = feature.get("properties") or {}
-            end_year = str(props.get("N06_014") or "").strip()
+            end_year = normalize_n06_code(props.get("N06_014"))
             if end_year != "9999":
                 continue
             name = str(props.get("N06_018") or props.get("地点名") or "").strip()
@@ -94,7 +110,7 @@ def main():
             coords = geom.get("coordinates") or []
             if not name or len(coords) < 2:
                 continue
-            kind = str(props.get("N06_019") or "").strip()
+            kind = normalize_n06_code(props.get("N06_019"))
             if kind:
                 if kind not in ("1", "2", "3"):
                     continue
