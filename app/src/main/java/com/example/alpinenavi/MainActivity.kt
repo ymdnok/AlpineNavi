@@ -4851,10 +4851,11 @@ private fun addYahooStyleTrafficOverlays(style: Style) {
     }
 
     if (firstSymbolLayerId != null) {
-        style.addLayerBelow(trafficCasing, firstSymbolLayerId)
-        style.addLayerBelow(trafficLine, "alpine-live-traffic-casing")
-        style.addLayerBelow(jarticLine, "alpine-live-traffic-casing")
-        style.addLayerBelow(probeLine, "alpine-live-traffic-casing")
+        // Draw order from bottom to top: casing, live solid line, future JARTIC/probe.
+        style.addLayerBelow(trafficLine, firstSymbolLayerId)
+        style.addLayerBelow(trafficCasing, "alpine-live-traffic-line")
+        style.addLayerBelow(jarticLine, firstSymbolLayerId)
+        style.addLayerBelow(probeLine, firstSymbolLayerId)
     } else {
         style.addLayer(trafficCasing)
         style.addLayer(trafficLine)
@@ -4864,7 +4865,7 @@ private fun addYahooStyleTrafficOverlays(style: Style) {
 
     // Yahoo-style line distinction: JARTIC solid, user-probe dashed.
     runCatching {
-        Value.fromJson("[2.0, 2.0]")?.let {
+        Value.fromJson("[2.0, 2.0]").value?.let {
             style.setStyleLayerProperty("alpine-probe-traffic-line", "line-dasharray", it)
         }
     }.onFailure {
@@ -4881,7 +4882,7 @@ private fun addYahooStyleTrafficOverlays(style: Style) {
                 "heavy","#F18A32",
                 "severe","#D93636",
                 "#8B969C"]"""
-        )?.let {
+        ).value?.let {
             style.setStyleLayerProperty("alpine-live-traffic-line", "line-color", it)
         }
     }.onFailure {
@@ -4892,7 +4893,7 @@ private fun addYahooStyleTrafficOverlays(style: Style) {
             """["match",["get","closed"],
                 "yes","#A91F2B",
                 "#24313A"]"""
-        )?.let {
+        ).value?.let {
             style.setStyleLayerProperty("alpine-live-traffic-casing", "line-color", it)
         }
     }.onFailure {
