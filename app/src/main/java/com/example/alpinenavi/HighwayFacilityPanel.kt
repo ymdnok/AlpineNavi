@@ -249,20 +249,7 @@ fun HighwayFacilityPanel(
                                 ultraCompactLayout = ultraCompactLayout
                             )
                             if (index < page.lastIndex) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().height(connectorHeight),
-                                    horizontalArrangement = Arrangement.Center,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    facility.visibleAmenities().forEach { amenity ->
-                                        Text(
-                                            amenity.icon(),
-                                            color = HighwayWhite,
-                                            fontSize = if (ultraCompactLayout) 10.sp else if (compactLayout) 12.sp else 16.sp,
-                                            modifier = Modifier.padding(horizontal = 5.dp)
-                                        )
-                                    }
-                                }
+                                Spacer(Modifier.height(connectorHeight))
                             }
                         }
                     }
@@ -458,12 +445,12 @@ private fun HighwayFacilityRow(
             )
         }
         Spacer(Modifier.width(if (ultraCompactLayout) 5.dp else if (compactLayout) 8.dp else 16.dp))
-        Box(
+        Column(
             modifier = Modifier
                 .weight(1f)
                 .height(if (ultraCompactLayout) 30.dp else if (compactLayout) 40.dp else 54.dp)
                 .padding(horizontal = if (ultraCompactLayout) 1.dp else if (compactLayout) 2.dp else 4.dp),
-            contentAlignment = Alignment.CenterStart
+            verticalArrangement = Arrangement.Center
         ) {
             Text(
                 displayName,
@@ -473,6 +460,23 @@ private fun HighwayFacilityRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            val amenities = if (isRest) facility.visibleAmenities() else emptyList()
+            if (amenities.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(if (ultraCompactLayout) 5.dp else 7.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    amenities.forEach { amenity ->
+                        Text(
+                            amenity.icon(),
+                            color = HighwayWhite,
+                            fontSize = if (ultraCompactLayout) 9.sp else if (compactLayout) 11.sp else 14.sp,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
         }
         if (isRest) {
             Spacer(Modifier.width(3.dp))
