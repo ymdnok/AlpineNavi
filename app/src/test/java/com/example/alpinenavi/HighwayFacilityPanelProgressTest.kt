@@ -25,7 +25,7 @@ class HighwayFacilityPanelProgressTest {
         source: String,
         name: String,
         type: HighwayFacilityType,
-        progress: Double,
+        progress: Double?,
         longitude: Double = 139.0
     ) = HighwayFacility(
         facilityId = id,
@@ -157,17 +157,16 @@ class HighwayFacilityPanelProgressTest {
     }
 
     @Test
-    fun routeOrderingDropsNanInfiniteAndNegativeFacilityProgress() {
+    fun routeOrderingDropsFacilitiesWithoutMatchedProgress() {
         val valid = facility("valid", "HighwayOrderedDS", "狭山SA", HighwayFacilityType.SA, 120.0)
-        val invalid = listOf(
-            facility("nan", "OpenStreetMap", "休憩施設", HighwayFacilityType.REST_AREA, Double.NaN),
-            facility("infinite", "OpenStreetMap", "休憩施設", HighwayFacilityType.REST_AREA, Double.POSITIVE_INFINITY),
-            facility("negative", "OpenStreetMap", "休憩施設", HighwayFacilityType.REST_AREA, -1.0)
+        val unmatched = listOf(
+            facility("unknown-a", "OpenStreetMap", "休憩施設", HighwayFacilityType.REST_AREA, null),
+            facility("unknown-b", "OpenStreetMap", "休憩施設", HighwayFacilityType.REST_AREA, null)
         )
 
         assertEquals(
             listOf("valid"),
-            orderFacilitiesAlongRoute(invalid + valid).map { it.facilityId }
+            orderFacilitiesAlongRoute(unmatched + valid).map { it.facilityId }
         )
     }
 

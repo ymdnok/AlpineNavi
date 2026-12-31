@@ -224,7 +224,7 @@ fun openStreetMapAmenitiesFromPoiTags(
         null, "", "no" -> Unit
         else -> add(HighwayAmenity.SHOP)
     }
-}.distinct()
+}.distinct().sortedBy { it.ordinal }
 
 /** Remove the SA/PA suffix but keep the direction visible in the facility list. */
 fun displayHighwayFacilityName(name: String, direction: String? = null): String {

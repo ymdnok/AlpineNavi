@@ -394,8 +394,19 @@ object RoadWarningSigns {
                 }
             }
         }
+        val nearestByKind = visible
+            .filter { it.distanceMeters.isFinite() && it.distanceMeters >= 0.0 }
+            .sortedBy { it.distanceMeters }
+            .distinctBy { warning ->
+                when (warning.kind) {
+                    RoadWarningKind.MERGE,
+                    RoadWarningKind.MERGE_LEFT,
+                    RoadWarningKind.MERGE_RIGHT -> "MERGE"
+                    else -> warning.kind.name
+                }
+            }
         return RoadWarningEvaluation(
-            visible = prioritizeRoadWarningDisplays(visible),
+            visible = prioritizeRoadWarningDisplays(nearestByKind),
             currentRoadId = road.id,
             directionSign = resolveDirectionSign(road, forward)
         )

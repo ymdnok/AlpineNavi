@@ -12,8 +12,23 @@ internal fun deduplicateSameSourceHighwayRestAreas(
     if (!maxRouteProgressDeltaMeters.isFinite() || maxRouteProgressDeltaMeters < 0.0) {
         return facilities
     }
+    val orderedFacilities = facilities.withIndex()
+        .sortedWith(
+            compareBy<IndexedValue<HighwayFacility>>(
+                { entry ->
+                    val facility = entry.value
+                    val hasDirection =
+                        normalizeHighwayFacilityDirection(facility.direction) != null ||
+                            inferHighwayFacilityDirection(facility.name) != null
+                    if (hasDirection) 0 else 1
+                },
+                { it.value.routeProgressMeters ?: Double.MAX_VALUE },
+                { it.index }
+            )
+        )
+        .map { it.value }
     val result = ArrayList<HighwayFacility>(facilities.size)
-    for (facility in facilities) {
+    for (facility in orderedFacilities) {
         if (facility.sourceName != "OpenStreetMap" ||
             facility.type !in setOf(
                 HighwayFacilityType.SA,
@@ -29,7 +44,8 @@ internal fun deduplicateSameSourceHighwayRestAreas(
             result += facility
             continue
         }
-        val duplicateIndex = result.indexOfFirst { existing ->
+        val duplicateIndexes = result.indices.filter { index ->
+            val existing = result[index]
             existing.sourceName == "OpenStreetMap" &&
                 existing.type in setOf(
                     HighwayFacilityType.SA,
@@ -40,6 +56,28 @@ internal fun deduplicateSameSourceHighwayRestAreas(
                     kotlin.math.abs(it - progress) <= maxRouteProgressDeltaMeters
                 } == true &&
                 areSameHighwayRestAreas(existing, facility, maxCoordinateDelta = 0.001)
+        }
+        val nodeDuplicateIndexes = duplicateIndexes.filter {
+            result[it].facilityId.startsWith("node/")
+        }
+        val candidateIndexes = if (nodeDuplicateIndexes.isNotEmpty()) {
+            nodeDuplicateIndexes
+        } else {
+            duplicateIndexes
+        }
+        val candidateDirections = candidateIndexes.map { index ->
+            val candidate = result[index]
+            normalizeHighwayFacilityDirection(candidate.direction)
+                ?: inferHighwayFacilityDirection(candidate.name)
+        }.distinct()
+        // If multiple side-specific anchors disagree, preserve the directionless
+        // record instead of attaching its amenities to the wrong carriageway.
+        val duplicateIndex = if (candidateDirections.size > 1) {
+            -1
+        } else {
+            candidateIndexes.minByOrNull { index ->
+                kotlin.math.abs((result[index].routeProgressMeters ?: progress) - progress)
+            } ?: -1
         }
         if (duplicateIndex < 0) {
             result += facility
@@ -75,7 +113,7 @@ internal fun deduplicateSameSourceHighwayRestAreas(
                 ?: facility.roadName?.takeIf { it.isNotBlank() }
         )
     }
-    return result
+    return result.sortedBy { it.routeProgressMeters ?: Double.MAX_VALUE }
 }
 
 /**

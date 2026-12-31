@@ -26,9 +26,11 @@ class SuspendRequestCatchingTest {
     }
 
     @Test(expected = CancellationException::class)
-    fun propagatesCoroutineCancellationInsteadOfReturningFailure() = runBlocking {
-        runSuspendCatching<String> {
-            throw CancellationException("route request superseded")
+    fun propagatesCoroutineCancellationInsteadOfReturningFailure() {
+        runBlocking {
+            runSuspendCatching<String> {
+                throw CancellationException("route request superseded")
+            }
         }
     }
 }
