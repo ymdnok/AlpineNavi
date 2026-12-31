@@ -114,6 +114,7 @@ import com.mapbox.maps.MapView
 import com.mapbox.maps.Style
 import com.mapbox.maps.plugin.compass.compass
 import com.mapbox.maps.extension.style.layers.addLayer
+import com.mapbox.maps.extension.style.layers.addLayerBelow
 import com.mapbox.maps.extension.style.layers.generated.circleLayer
 import com.mapbox.maps.extension.style.layers.generated.lineLayer
 import com.mapbox.maps.extension.style.layers.properties.generated.LineCap
@@ -121,6 +122,7 @@ import com.mapbox.maps.extension.style.layers.properties.generated.LineJoin
 import com.mapbox.maps.extension.style.sources.addSource
 import com.mapbox.maps.extension.style.sources.generated.GeoJsonSource
 import com.mapbox.maps.extension.style.sources.generated.geoJsonSource
+import com.mapbox.maps.extension.style.sources.generated.vectorSource
 import com.mapbox.maps.extension.style.sources.getSourceAs
 import com.mapbox.maps.plugin.LocationPuck2D
 import com.mapbox.maps.plugin.PuckBearing
@@ -4755,6 +4757,64 @@ fun HomeIcon(modifier: Modifier = Modifier) {
 }
 
 // 地図のスタイルとルート線を先に用意してから、onReady で現在地マークなどを有効にする
+/**
+ * Mapbox Traffic v1 renders confirmed traffic slowdowns over the existing Streets
+ * geometry. Only moderate/heavy/severe segments are drawn; normal-flow roads stay
+ * in the base map palette and the overlay never replaces the selected route.
+ */
+private fun addLiveTrafficOverlay(style: Style) {
+    if (style.styleSourceExists("alpine-live-traffic-source")) return
+
+    style.addSource(
+        vectorSource("alpine-live-traffic-source") {
+            url("mapbox://mapbox.mapbox-traffic-v1")
+        }
+    )
+
+    val trafficLayer = lineLayer(
+        "alpine-live-traffic-line",
+        "alpine-live-traffic-source"
+    ) {
+        sourceLayer("traffic")
+        lineColor("#F2A900")
+        lineWidth(2.8)
+        lineOpacity(0.92)
+        lineCap(LineCap.ROUND)
+        lineJoin(LineJoin.ROUND)
+        // Mapbox Traffic v1 reverses direction geometry for left-hand traffic,
+        // allowing a small offset to keep opposing flows visually distinguishable.
+        lineOffset(1.0)
+        minZoom(8.0)
+        maxZoom(16.0)
+    }
+
+    val firstSymbolLayerId = style.styleLayers.firstOrNull { it.type == "symbol" }?.id
+    if (firstSymbolLayerId != null) {
+        style.addLayerBelow(trafficLayer, firstSymbolLayerId)
+    } else {
+        style.addLayer(trafficLayer)
+    }
+
+    runCatching {
+        Value.fromJson(
+            """["in",["get","congestion"],["literal",["moderate","heavy","severe"]]]"""
+        ).value?.let { style.setStyleLayerProperty("alpine-live-traffic-line", "filter", it) }
+    }.onFailure {
+        Log.w("MapboxTraffic", "Could not apply congestion filter", it)
+    }
+    runCatching {
+        Value.fromJson(
+            """["match",["get","congestion"],
+                "moderate","#F6D64A",
+                "heavy","#F18A38",
+                "severe","#E34242",
+                "#E34242"]"""
+        ).value?.let { style.setStyleLayerProperty("alpine-live-traffic-line", "line-color", it) }
+    }.onFailure {
+        Log.w("MapboxTraffic", "Could not apply congestion colors", it)
+    }
+}
+
 private fun applyStyle(m: MapView, night: Boolean, pts: List<Point>, lm: Set<String>? = null, hideTextLabels: Boolean = false, kenwoodProfile: Boolean = false, onReady: () -> Unit = {}) {
     // スタイル再読込後にもMapbox標準コンパスを表示させない。
     m.compass.enabled = false
@@ -4771,6 +4831,9 @@ private fun applyStyle(m: MapView, night: Boolean, pts: List<Point>, lm: Set<Str
             BRAND_LOGOS.forEach { logo -> loadBrandLogo(m, logo) }
         }
         labelsAndLandmarks(st, if (kenwoodProfile || lm?.size == LM.size) null else lm)
+        // The traffic overlay sits above road strokes, below road labels, route lines,
+        // current-position graphics and destination markers on both ALPINE/KENWOOD maps.
+        addLiveTrafficOverlay(st)
         if (hideTextLabels) {
             st.styleLayers.filter { it.type == "symbol" }.forEach { layer ->
                 st.setStyleLayerProperty(layer.id, "text-opacity", Value(0.0))
