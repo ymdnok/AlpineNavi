@@ -412,7 +412,7 @@ class OpenStreetMapHighwayProvider(
             val id: String,
             val latitude: Double,
             val longitude: Double,
-            val amenity: HighwayAmenity
+            val amenities: List<HighwayAmenity>
         )
 
         val pois = LinkedHashMap<String, PoiAmenity>()
@@ -467,38 +467,26 @@ class OpenStreetMapHighwayProvider(
                         motorcar = tags.optString("motorcar")
                     )
                 ) continue
-                val amenityTag = tags.optString("amenity")
-                val shopTag = tags.optString("shop")
-                val amenity = when {
-                    amenityTag == "fuel" || tags.optString("fuel") == "yes" ->
-                        HighwayAmenity.GAS_STATION
-                    isOpenStreetMapFoodAmenity(amenityTag, tags.optString("restaurant")) ->
-                        HighwayAmenity.RESTAURANT
-                    amenityTag == "toilets" || tags.optString("toilets") == "yes" ->
-                        HighwayAmenity.RESTROOM
-                    amenityTag == "atm" || tags.optString("atm") == "yes" ->
-                        HighwayAmenity.ATM
-                    amenityTag == "vending_machine" ->
-                        HighwayAmenity.VENDING_MACHINE
-                    amenityTag == "drinking_water" || tags.optString("drinking_water") == "yes" ->
-                        HighwayAmenity.DRINKING_WATER
-                    amenityTag == "shower" || tags.optString("shower") == "yes" ->
-                        HighwayAmenity.SHOWER
-                    tags.optString("picnic_table") == "yes" ->
-                        HighwayAmenity.PARK_AND_REST
-                    shopTag == "convenience" ->
-                        HighwayAmenity.CONVENIENCE_STORE
-                    shopTag.isNotBlank() && shopTag != "no" ->
-                        HighwayAmenity.SHOP
-                    else -> null
-                } ?: continue
+                val amenities = openStreetMapAmenitiesFromPoiTags(
+                    amenityTag = tags.optString("amenity"),
+                    shopTag = tags.optString("shop"),
+                    fuelTag = tags.optString("fuel"),
+                    restaurantTag = tags.optString("restaurant"),
+                    toiletsTag = tags.optString("toilets"),
+                    atmTag = tags.optString("atm"),
+                    vendingMachineTag = tags.optString("vending_machine"),
+                    drinkingWaterTag = tags.optString("drinking_water"),
+                    showerTag = tags.optString("shower"),
+                    picnicTableTag = tags.optString("picnic_table")
+                )
+                if (amenities.isEmpty()) continue
                 val center = element.optJSONObject("center")
                 val lat = if (element.has("lat")) element.optDouble("lat", Double.NaN)
                     else center?.optDouble("lat", Double.NaN) ?: Double.NaN
                 val lon = if (element.has("lon")) element.optDouble("lon", Double.NaN)
                     else center?.optDouble("lon", Double.NaN) ?: Double.NaN
                 if (id.endsWith("/-1") || !isValidGeographicCoordinate(lat, lon)) continue
-                pois[id] = PoiAmenity(id, lat, lon, amenity)
+                pois[id] = PoiAmenity(id, lat, lon, amenities)
             }
         }
 
@@ -514,12 +502,14 @@ class OpenStreetMapHighwayProvider(
             if (nearest.second > 300.0) continue
             // If another SA/PA is almost equally close, do not guess which site owns it.
             if (ranked.getOrNull(1)?.let { it.second - nearest.second < 60.0 } == true) continue
-            additions[nearest.first] += HighwayAmenityInfo(
-                amenity = poi.amenity,
-                presence = FacilityPresence.PRESENT,
-                sourceName = "OpenStreetMap",
-                sourceUrl = "https://www.openstreetmap.org/${poi.id}"
-            )
+            poi.amenities.forEach { amenity ->
+                additions[nearest.first] += HighwayAmenityInfo(
+                    amenity = amenity,
+                    presence = FacilityPresence.PRESENT,
+                    sourceName = "OpenStreetMap",
+                    sourceUrl = "https://www.openstreetmap.org/${poi.id}"
+                )
+            }
         }
 
         return facilities.mapIndexed { index, facility ->

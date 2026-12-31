@@ -150,6 +150,36 @@ class OpenStreetMapHighwayProviderTest {
     }
 
     @Test
+    fun nearbyPoiRetainsMultipleExplicitAmenityTags() {
+        assertEquals(
+            listOf(HighwayAmenity.GAS_STATION, HighwayAmenity.CONVENIENCE_STORE, HighwayAmenity.RESTROOM),
+            openStreetMapAmenitiesFromPoiTags(
+                amenityTag = "fuel",
+                shopTag = "convenience",
+                fuelTag = "yes",
+                toiletsTag = "yes"
+            )
+        )
+        assertEquals(
+            listOf(HighwayAmenity.RESTAURANT, HighwayAmenity.ATM, HighwayAmenity.VENDING_MACHINE),
+            openStreetMapAmenitiesFromPoiTags(
+                amenityTag = "cafe",
+                shopTag = "no",
+                atmTag = "yes",
+                vendingMachineTag = "yes"
+            )
+        )
+        assertTrue(
+            openStreetMapAmenitiesFromPoiTags(
+                amenityTag = null,
+                shopTag = "no",
+                fuelTag = "no",
+                toiletsTag = "no"
+            ).isEmpty()
+        )
+    }
+
+    @Test
     fun smartIcClassifierAcceptsExplicitAliasesButNotOrdinaryWords() {
         assertTrue(isSmartHighwayIcName("三芳スマートIC"))
         assertTrue(isSmartHighwayIcName("三芳SIC"))

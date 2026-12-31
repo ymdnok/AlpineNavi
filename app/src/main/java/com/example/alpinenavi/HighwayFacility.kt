@@ -177,6 +177,55 @@ fun openStreetMapAmenityFromTag(value: String?): HighwayAmenity? =
         else -> null
     }
 
+/**
+ * Extract every explicitly tagged amenity from a nearby OSM POI.
+ * One OSM element may describe several services (for example fuel + a shop +
+ * toilets); do not collapse it to whichever tag happens to be checked first.
+ */
+fun openStreetMapAmenitiesFromPoiTags(
+    amenityTag: String?,
+    shopTag: String?,
+    fuelTag: String? = null,
+    restaurantTag: String? = null,
+    toiletsTag: String? = null,
+    atmTag: String? = null,
+    vendingMachineTag: String? = null,
+    drinkingWaterTag: String? = null,
+    showerTag: String? = null,
+    picnicTableTag: String? = null
+): List<HighwayAmenity> = buildList {
+    openStreetMapAmenityFromTag(amenityTag)?.let(::add)
+    if (fuelTag?.trim()?.equals("yes", ignoreCase = true) == true) {
+        add(HighwayAmenity.GAS_STATION)
+    }
+    if (isOpenStreetMapFoodAmenity(amenityTag, restaurantTag)) {
+        add(HighwayAmenity.RESTAURANT)
+    }
+    if (toiletsTag?.trim()?.equals("yes", ignoreCase = true) == true) {
+        add(HighwayAmenity.RESTROOM)
+    }
+    if (atmTag?.trim()?.equals("yes", ignoreCase = true) == true) {
+        add(HighwayAmenity.ATM)
+    }
+    if (vendingMachineTag?.trim()?.equals("yes", ignoreCase = true) == true) {
+        add(HighwayAmenity.VENDING_MACHINE)
+    }
+    if (drinkingWaterTag?.trim()?.equals("yes", ignoreCase = true) == true) {
+        add(HighwayAmenity.DRINKING_WATER)
+    }
+    if (showerTag?.trim()?.equals("yes", ignoreCase = true) == true) {
+        add(HighwayAmenity.SHOWER)
+    }
+    if (picnicTableTag?.trim()?.equals("yes", ignoreCase = true) == true) {
+        add(HighwayAmenity.PARK_AND_REST)
+    }
+    when (shopTag?.trim()?.lowercase(java.util.Locale.ROOT)) {
+        "convenience" -> add(HighwayAmenity.CONVENIENCE_STORE)
+        null, "", "no" -> Unit
+        else -> add(HighwayAmenity.SHOP)
+    }
+}.distinct()
+
 /** Remove the SA/PA suffix but keep the direction visible in the facility list. */
 fun displayHighwayFacilityName(name: String, direction: String? = null): String {
     val resolvedDirection = normalizeHighwayFacilityDirection(direction)
