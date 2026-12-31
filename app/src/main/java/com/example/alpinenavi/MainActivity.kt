@@ -4794,19 +4794,8 @@ private fun addYahooStyleTrafficOverlays(style: Style, trafficOverlayVisible: Bo
     }
 
     val firstSymbolLayerId = style.styleLayers.firstOrNull { it.type == "symbol" }?.id
-    fun addTrafficLayerIfMissing(id: String, layer: LineLayer) {
-        if (style.styleLayers.none { it.id == id }) {
-            if (firstSymbolLayerId != null) style.addLayerBelow(layer, firstSymbolLayerId)
-            else style.addLayer(layer)
-        }
-    }
-
-    // Mapbox Traffic v1 uses source-layer "traffic" and the congestion field
-    // (low/moderate/heavy/severe). Keep a dark casing so colors remain visible
-    // over both light and dark map palettes.
-    addTrafficLayerIfMissing(
-        "alpine-live-traffic-casing",
-        lineLayer("alpine-live-traffic-casing", "alpine-live-traffic-source") {
+    if (style.styleLayers.none { it.id == "alpine-live-traffic-casing" }) {
+        val layer = lineLayer("alpine-live-traffic-casing", "alpine-live-traffic-source") {
             sourceLayer("traffic")
             lineColor("#24313A")
             lineWidth(7.0)
@@ -4817,10 +4806,10 @@ private fun addYahooStyleTrafficOverlays(style: Style, trafficOverlayVisible: Bo
             minZoom(6.0)
             maxZoom(22.0)
         }
-    )
-    addTrafficLayerIfMissing(
-        "alpine-live-traffic-line",
-        lineLayer("alpine-live-traffic-line", "alpine-live-traffic-source") {
+        if (firstSymbolLayerId != null) style.addLayerBelow(layer, firstSymbolLayerId) else style.addLayer(layer)
+    }
+    if (style.styleLayers.none { it.id == "alpine-live-traffic-line" }) {
+        val layer = lineLayer("alpine-live-traffic-line", "alpine-live-traffic-source") {
             sourceLayer("traffic")
             lineColor("#27A96B")
             lineWidth(4.8)
@@ -4831,10 +4820,10 @@ private fun addYahooStyleTrafficOverlays(style: Style, trafficOverlayVisible: Bo
             minZoom(6.0)
             maxZoom(22.0)
         }
-    )
-    addTrafficLayerIfMissing(
-        "alpine-jartic-traffic-line",
-        lineLayer("alpine-jartic-traffic-line", "alpine-jartic-traffic-source") {
+        if (firstSymbolLayerId != null) style.addLayerBelow(layer, firstSymbolLayerId) else style.addLayer(layer)
+    }
+    if (style.styleLayers.none { it.id == "alpine-jartic-traffic-line" }) {
+        val layer = lineLayer("alpine-jartic-traffic-line", "alpine-jartic-traffic-source") {
             lineColor("#E34A42")
             lineWidth(4.6)
             lineOpacity(1.0)
@@ -4843,10 +4832,10 @@ private fun addYahooStyleTrafficOverlays(style: Style, trafficOverlayVisible: Bo
             minZoom(6.0)
             maxZoom(22.0)
         }
-    )
-    addTrafficLayerIfMissing(
-        "alpine-probe-traffic-line",
-        lineLayer("alpine-probe-traffic-line", "alpine-probe-traffic-source") {
+        if (firstSymbolLayerId != null) style.addLayerBelow(layer, firstSymbolLayerId) else style.addLayer(layer)
+    }
+    if (style.styleLayers.none { it.id == "alpine-probe-traffic-line" }) {
+        val layer = lineLayer("alpine-probe-traffic-line", "alpine-probe-traffic-source") {
             lineColor("#E34A42")
             lineWidth(4.6)
             lineOpacity(1.0)
@@ -4855,8 +4844,8 @@ private fun addYahooStyleTrafficOverlays(style: Style, trafficOverlayVisible: Bo
             minZoom(6.0)
             maxZoom(22.0)
         }
-    )
-
+        if (firstSymbolLayerId != null) style.addLayerBelow(layer, firstSymbolLayerId) else style.addLayer(layer)
+    }
     // Keep the visual language consistent with Yahoo-style congestion colors.
     runCatching {
         Value.fromJson(
