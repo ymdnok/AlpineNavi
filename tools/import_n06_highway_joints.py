@@ -5,7 +5,6 @@ import json
 import math
 import os
 import re
-import subprocess
 import tempfile
 import urllib.request
 import urllib.parse
@@ -178,18 +177,44 @@ def extract_n06_archive_safely(archive, destination):
         zf.extractall(root)
 
 
-def n06_ogr2ogr_command(output, source):
-    """Convert only the three attributes consumed by the app.
+def ogr_feature_to_record(feature):
+    """Read only the three N06 attributes and point geometry from an OGR feature."""
+    properties = {
+        field: feature.GetField(field)
+        for field in ("N06_014", "N06_018", "N06_019")
+    }
+    ogr_geometry = feature.GetGeometryRef()
+    geometry = None
+    if ogr_geometry is not None and ogr_geometry.GetGeometryName().upper().startswith("POINT"):
+        geometry = {
+            "type": "Point",
+            "coordinates": [ogr_geometry.GetX(), ogr_geometry.GetY()]
+        }
+    return {"type": "Feature", "properties": properties, "geometry": geometry}
 
-    The national layer contains many unused text attributes. Limiting OGR output
-    prevents malformed legacy strings in unrelated columns from breaking JSON
-    parsing while retaining full geometry and all fields used by the app.
-    """
-    return [
-        "ogr2ogr", "-f", "GeoJSON",
-        "-select", "N06_014,N06_018,N06_019",
-        str(output), str(source)
-    ]
+
+def load_n06_shapefile(source):
+    """Read the N06 Point shapefile directly via GDAL; avoid fragile GeoJSON escaping."""
+    try:
+        from osgeo import ogr
+    except ImportError as exc:
+        raise RuntimeError("GDAL Python bindings (python3-gdal) are required") from exc
+
+    # The official 2025 archive includes a Shift-JIS DBF; force its documented
+    # encoding so names are decoded by GDAL before Python receives the values.
+    ogr.SetConfigOption("SHAPE_ENCODING", "CP932")
+    ogr.UseExceptions()
+    dataset = ogr.Open(str(source), 0)
+    if dataset is None:
+        raise RuntimeError("GDAL could not open N06 Joint shapefile: " + str(source))
+    layer = dataset.GetLayer(0)
+    if layer is None:
+        raise RuntimeError("N06 Joint shapefile contains no readable layer")
+    features = [ogr_feature_to_record(feature) for feature in layer]
+    dataset = None
+    if not features:
+        raise RuntimeError("N06 Joint shapefile contains no features")
+    return {"type": "FeatureCollection", "features": features}
 
 
 def main():
@@ -214,9 +239,7 @@ def main():
             inventory = [str(path.relative_to(unpack)) for path in unpack.rglob("*") if path.is_file()]
             raise RuntimeError("Joint point layer was not found. Archive files: " + ", ".join(inventory[:100]))
         print("Using N06 Joint source:", source.relative_to(unpack))
-        geojson = Path(temp) / "joint.geojson"
-        subprocess.run(n06_ogr2ogr_command(geojson, source), check=True)
-        data = load_n06_geojson(geojson.read_bytes())
+        data = load_n06_shapefile(source)
         entries = {}
         for feature in data.get("features", []):
             props = feature.get("properties") or {}

@@ -77,18 +77,55 @@ class N06JointSourceSelectionTest(unittest.TestCase):
         data = IMPORTER.load_n06_geojson(source.encode("utf-8"))
         self.assertEqual("line\nnext", data["name"])
 
-    def test_ogr_conversion_selects_only_fields_consumed_by_the_app(self):
-        command = IMPORTER.n06_ogr2ogr_command(
-            Path("/tmp/joint.geojson"), Path("/tmp/N06-25_Joint.shp")
+    def test_ogr_feature_reader_keeps_only_required_fields_and_point_geometry(self):
+        class FakePoint:
+            def GetGeometryName(self):
+                return "POINT"
+
+            def GetX(self):
+                return 139.123456
+
+            def GetY(self):
+                return 35.654321
+
+        class FakeFeature:
+            values = {
+                "N06_014": 9999,
+                "N06_018": "東名高速 東京IC",
+                "N06_019": 1,
+                "UNUSED_BROKEN_TEXT": r"legacy \\ malformed \" string"
+            }
+
+            def GetField(self, name):
+                return self.values.get(name)
+
+            def GetGeometryRef(self):
+                return FakePoint()
+
+        record = IMPORTER.ogr_feature_to_record(FakeFeature())
+        self.assertEqual(
+            {"N06_014": 9999, "N06_018": "東名高速 東京IC", "N06_019": 1},
+            record["properties"]
         )
         self.assertEqual(
-            [
-                "ogr2ogr", "-f", "GeoJSON",
-                "-select", "N06_014,N06_018,N06_019",
-                "/tmp/joint.geojson", "/tmp/N06-25_Joint.shp"
-            ],
-            command
+            {"type": "Point", "coordinates": [139.123456, 35.654321]},
+            record["geometry"]
         )
+
+    def test_ogr_feature_reader_rejects_non_point_geometry(self):
+        class FakeGeometry:
+            def GetGeometryName(self):
+                return "POLYGON"
+
+        class FakeFeature:
+            def GetField(self, name):
+                return None
+
+            def GetGeometryRef(self):
+                return FakeGeometry()
+
+        record = IMPORTER.ogr_feature_to_record(FakeFeature())
+        self.assertIsNone(record["geometry"])
 
     def test_rejects_invalid_n06_coordinates_without_raising(self):
         self.assertEqual((139.0, 35.0), IMPORTER.parse_n06_coordinates([139, 35]))
