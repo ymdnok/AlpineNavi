@@ -4779,7 +4779,7 @@ fun HomeIcon(modifier: Modifier = Modifier) {
  * Mapbox Traffic v1 is the active fallback data source until JARTIC licensing is
  * arranged. It includes low/moderate/heavy/severe congestion classes.
  */
-private fun addYahooStyleTrafficOverlays(style: Style) {
+private fun addYahooStyleTrafficOverlays(style: Style, trafficOverlayVisible: Boolean) {
     if (style.styleSourceExists("alpine-live-traffic-source")) return
 
     style.addSource(
@@ -4943,7 +4943,7 @@ private fun applyStyle(
         }
         labelsAndLandmarks(st, if (kenwoodProfile || lm?.size == LM.size) null else lm)
         // Traffic segments sit above road strokes and below road labels and route graphics.
-        addYahooStyleTrafficOverlays(st)
+        addYahooStyleTrafficOverlays(st, trafficOverlayVisible)
         if (hideTextLabels) {
             st.styleLayers.filter { it.type == "symbol" }.forEach { layer ->
                 st.setStyleLayerProperty(layer.id, "text-opacity", Value(0.0))
@@ -8240,9 +8240,7 @@ private fun AlpineSearchPanel(
                             onRegister = { saveCandidatePlace() },
                             onNearby = { nearbyCategory = ""; navigateTo("nearby"); Sfx.play(Sfx.CLICK) },
                             onTraffic = {
-                                trafficOverlayVisible = !trafficOverlayVisible
-                                prefs.edit().putBoolean("traffic_overlay_visible", trafficOverlayVisible).apply()
-                                message = if (trafficOverlayVisible) "交通情報 ON" else "交通情報 OFF"
+                                message = "交通情報の切替は地図画面で行えます"
                                 Sfx.play(Sfx.CLICK)
                             },
                             onClose = { navigateTo("candidate_map"); Sfx.play(Sfx.CLICK) }
