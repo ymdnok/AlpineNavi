@@ -4917,58 +4917,6 @@ private fun setYahooStyleTrafficOverlayVisible(style: Style, visible: Boolean) {
     }
 }
 
-    if (style.styleSourceExists("alpine-live-traffic-source")) return
-
-    style.addSource(
-        vectorSource("alpine-live-traffic-source") {
-            url("mapbox://mapbox.mapbox-traffic-v1")
-        }
-    )
-
-    val trafficLayer = lineLayer(
-        "alpine-live-traffic-line",
-        "alpine-live-traffic-source"
-    ) {
-        sourceLayer("traffic")
-        lineColor("#F2A900")
-        lineWidth(2.8)
-        lineOpacity(0.92)
-        lineCap(LineCap.ROUND)
-        lineJoin(LineJoin.ROUND)
-        // Mapbox Traffic v1 reverses direction geometry for left-hand traffic,
-        // allowing a small offset to keep opposing flows visually distinguishable.
-        lineOffset(1.0)
-        minZoom(8.0)
-        maxZoom(16.0)
-    }
-
-    val firstSymbolLayerId = style.styleLayers.firstOrNull { it.type == "symbol" }?.id
-    if (firstSymbolLayerId != null) {
-        style.addLayerBelow(trafficLayer, firstSymbolLayerId)
-    } else {
-        style.addLayer(trafficLayer)
-    }
-
-    runCatching {
-        Value.fromJson(
-            """["in",["get","congestion"],["literal",["moderate","heavy","severe"]]]"""
-        ).value?.let { style.setStyleLayerProperty("alpine-live-traffic-line", "filter", it) }
-    }.onFailure {
-        Log.w("MapboxTraffic", "Could not apply congestion filter", it)
-    }
-    runCatching {
-        Value.fromJson(
-            """["match",["get","congestion"],
-                "moderate","#F6D64A",
-                "heavy","#F18A38",
-                "severe","#E34242",
-                "#E34242"]"""
-        ).value?.let { style.setStyleLayerProperty("alpine-live-traffic-line", "line-color", it) }
-    }.onFailure {
-        Log.w("MapboxTraffic", "Could not apply congestion colors", it)
-    }
-}
-
 private fun applyStyle(
     m: MapView,
     night: Boolean,
