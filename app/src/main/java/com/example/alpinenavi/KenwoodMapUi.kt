@@ -687,6 +687,7 @@ private fun KenwoodVehicleRadar(
         RoadWarningKind.LEVEL_CROSSING -> "この先、踏切があります"
         RoadWarningKind.STOP -> "この先、一時停止です"
         RoadWarningKind.MERGE_LEFT, RoadWarningKind.MERGE_RIGHT, RoadWarningKind.MERGE -> "この先、合流があります"
+        RoadWarningKind.LANE_REDUCTION -> "この先、車線が減少します"
         null -> ""
     }
     val warningIcon = when (warning?.kind) {
@@ -694,6 +695,7 @@ private fun KenwoodVehicleRadar(
         RoadWarningKind.STOP -> R.drawable.road_sign_stop
         RoadWarningKind.MERGE_LEFT -> R.drawable.road_sign_merge_left
         RoadWarningKind.MERGE_RIGHT, RoadWarningKind.MERGE -> R.drawable.road_sign_merge_right
+        RoadWarningKind.LANE_REDUCTION -> R.drawable.road_sign_lane_reduction
         null -> R.drawable.road_sign_stop
     }
     Column(
