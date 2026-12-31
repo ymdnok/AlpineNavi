@@ -58,10 +58,10 @@ def parse_coordinates(coords):
 def classify(name):
     normalized = unicodedata.normalize("NFKC", strip_direction(name)).strip().upper()
     has_sa = normalized.endswith("サービスエリア") or re.search(
-        r"(?<![A-Z])SA(?=$|\\s*[/／]|\\s*\\[\\d+\\])", normalized
+        r"(?<![A-Z])SA(?=$|\s*[/／]|\s*\[\d+\])", normalized
     )
     has_pa = normalized.endswith("パーキングエリア") or re.search(
-        r"(?<![A-Z])PA(?=$|\\s*[/／]|\\s*\\[\\d+\\])", normalized
+        r"(?<![A-Z])PA(?=$|\s*[/／]|\s*\[\d+\])", normalized
     )
     # A shared label such as "SA/PA" does not identify either facility type.
     if has_sa and has_pa:
