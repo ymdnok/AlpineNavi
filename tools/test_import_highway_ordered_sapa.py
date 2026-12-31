@@ -37,7 +37,7 @@ class HighwayOrderedSapaImportTest(unittest.TestCase):
         self.assertEqual("REST_AREA", IMPORTER.classify("MUSA"))
         self.assertEqual("REST_AREA", IMPORTER.classify("KAMPA"))
         self.assertEqual("REST_AREA", IMPORTER.classify("PA access road"))
-        self.assertEqual("REST_AREA", IMPORTER.classify("service road near SA"))
+        self.assertEqual("REST_AREA", IMPORTER.classify("SA access road"))
 
     def test_classifies_sa_pa_with_linked_sic_bs_and_footnote_suffixes(self):
         self.assertEqual("PA", IMPORTER.classify("佐久平PA/SIC"))
