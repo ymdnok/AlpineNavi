@@ -4777,101 +4777,87 @@ fun HomeIcon(modifier: Modifier = Modifier) {
  * arranged. It includes low/moderate/heavy/severe congestion classes.
  */
 private fun addYahooStyleTrafficOverlays(style: Style, trafficOverlayVisible: Boolean) {
-    if (style.styleSourceExists("alpine-live-traffic-source")) return
+    // Add each source independently. A previously-added source must not prevent
+    // missing layers from being repaired after a partial style initialization.
+    if (!style.styleSourceExists("alpine-live-traffic-source")) {
+        style.addSource(
+            vectorSource("alpine-live-traffic-source") {
+                url("mapbox://mapbox.mapbox-traffic-v1")
+            }
+        )
+    }
+    if (!style.styleSourceExists("alpine-jartic-traffic-source")) {
+        style.addSource(geoJsonSource("alpine-jartic-traffic-source") {})
+    }
+    if (!style.styleSourceExists("alpine-probe-traffic-source")) {
+        style.addSource(geoJsonSource("alpine-probe-traffic-source") {})
+    }
 
-    style.addSource(
-        vectorSource("alpine-live-traffic-source") {
-            url("mapbox://mapbox.mapbox-traffic-v1")
+    val firstSymbolLayerId = style.styleLayers.firstOrNull { it.type == "symbol" }?.id
+    fun addTrafficLayerIfMissing(id: String, layer: LineLayer) {
+        if (style.styleLayers.none { it.id == id }) {
+            if (firstSymbolLayerId != null) style.addLayerBelow(layer, firstSymbolLayerId)
+            else style.addLayer(layer)
+        }
+    }
+
+    // Mapbox Traffic v1 uses source-layer "traffic" and the congestion field
+    // (low/moderate/heavy/severe). Keep a dark casing so colors remain visible
+    // over both light and dark map palettes.
+    addTrafficLayerIfMissing(
+        "alpine-live-traffic-casing",
+        lineLayer("alpine-live-traffic-casing", "alpine-live-traffic-source") {
+            sourceLayer("traffic")
+            lineColor("#24313A")
+            lineWidth(7.0)
+            lineOpacity(0.94)
+            lineCap(LineCap.ROUND)
+            lineJoin(LineJoin.ROUND)
+            lineOffset(1.0)
+            minZoom(6.0)
+            maxZoom(22.0)
+        }
+    )
+    addTrafficLayerIfMissing(
+        "alpine-live-traffic-line",
+        lineLayer("alpine-live-traffic-line", "alpine-live-traffic-source") {
+            sourceLayer("traffic")
+            lineColor("#27A96B")
+            lineWidth(4.8)
+            lineOpacity(1.0)
+            lineCap(LineCap.ROUND)
+            lineJoin(LineJoin.ROUND)
+            lineOffset(1.0)
+            minZoom(6.0)
+            maxZoom(22.0)
+        }
+    )
+    addTrafficLayerIfMissing(
+        "alpine-jartic-traffic-line",
+        lineLayer("alpine-jartic-traffic-line", "alpine-jartic-traffic-source") {
+            lineColor("#E34A42")
+            lineWidth(4.6)
+            lineOpacity(1.0)
+            lineCap(LineCap.ROUND)
+            lineJoin(LineJoin.ROUND)
+            minZoom(6.0)
+            maxZoom(22.0)
+        }
+    )
+    addTrafficLayerIfMissing(
+        "alpine-probe-traffic-line",
+        lineLayer("alpine-probe-traffic-line", "alpine-probe-traffic-source") {
+            lineColor("#E34A42")
+            lineWidth(4.6)
+            lineOpacity(1.0)
+            lineCap(LineCap.ROUND)
+            lineJoin(LineJoin.ROUND)
+            minZoom(6.0)
+            maxZoom(22.0)
         }
     )
 
-    // Keep empty source slots for licensed JARTIC (solid) and probe (dotted)
-    // segments. No fabricated or Yahoo-private data is inserted into these slots.
-    style.addSource(geoJsonSource("alpine-jartic-traffic-source") {})
-    style.addSource(geoJsonSource("alpine-probe-traffic-source") {})
-
-    val firstSymbolLayerId = style.styleLayers.firstOrNull { it.type == "symbol" }?.id
-
-    val trafficCasing = lineLayer(
-        "alpine-live-traffic-casing",
-        "alpine-live-traffic-source"
-    ) {
-        sourceLayer("traffic")
-        lineColor("#24313A")
-        lineWidth(7.0)
-        lineOpacity(0.90)
-        lineCap(LineCap.ROUND)
-        lineJoin(LineJoin.ROUND)
-        lineOffset(1.0)
-        minZoom(6.0)
-        maxZoom(22.0)
-    }
-
-    val trafficLine = lineLayer(
-        "alpine-live-traffic-line",
-        "alpine-live-traffic-source"
-    ) {
-        sourceLayer("traffic")
-        lineColor("#27A96B")
-        lineWidth(4.6)
-        lineOpacity(1.0)
-        lineCap(LineCap.ROUND)
-        lineJoin(LineJoin.ROUND)
-        lineOffset(1.0)
-        minZoom(6.0)
-        maxZoom(22.0)
-    }
-
-    val jarticLine = lineLayer(
-        "alpine-jartic-traffic-line",
-        "alpine-jartic-traffic-source"
-    ) {
-        lineColor("#E34A42")
-        lineWidth(4.4)
-        lineOpacity(1.0)
-        lineCap(LineCap.ROUND)
-        lineJoin(LineJoin.ROUND)
-        minZoom(6.0)
-        maxZoom(22.0)
-    }
-
-    val probeLine = lineLayer(
-        "alpine-probe-traffic-line",
-        "alpine-probe-traffic-source"
-    ) {
-        lineColor("#E34A42")
-        lineWidth(4.4)
-        lineOpacity(1.0)
-        lineCap(LineCap.ROUND)
-        lineJoin(LineJoin.ROUND)
-        minZoom(6.0)
-        maxZoom(22.0)
-    }
-
-    if (firstSymbolLayerId != null) {
-        // Draw order from bottom to top: casing, live solid line, future JARTIC/probe.
-        style.addLayerBelow(trafficLine, firstSymbolLayerId)
-        style.addLayerBelow(trafficCasing, "alpine-live-traffic-line")
-        style.addLayerBelow(jarticLine, firstSymbolLayerId)
-        style.addLayerBelow(probeLine, firstSymbolLayerId)
-    } else {
-        style.addLayer(trafficCasing)
-        style.addLayer(trafficLine)
-        style.addLayer(jarticLine)
-        style.addLayer(probeLine)
-    }
-
-    // Yahoo-style line distinction: JARTIC solid, user-probe dashed.
-    runCatching {
-        Value.fromJson("[2.0, 2.0]").value?.let {
-            style.setStyleLayerProperty("alpine-probe-traffic-line", "line-dasharray", it)
-        }
-    }.onFailure {
-        Log.w("MapboxTraffic", "Could not set dotted probe line pattern", it)
-    }
-
-    // Do not filter to congested segments only: green free-flow lines make it
-    // obvious whether traffic data is present, as in Yahoo!カーナビ.
+    // Keep the visual language consistent with Yahoo-style congestion colors.
     runCatching {
         Value.fromJson(
             """["match",["get","congestion"],
@@ -4884,7 +4870,7 @@ private fun addYahooStyleTrafficOverlays(style: Style, trafficOverlayVisible: Bo
             style.setStyleLayerProperty("alpine-live-traffic-line", "line-color", it)
         }
     }.onFailure {
-        Log.w("MapboxTraffic", "Could not apply Yahoo-style traffic colors", it)
+        Log.w("MapboxTraffic", "Could not apply congestion colors", it)
     }
     runCatching {
         Value.fromJson(
@@ -4895,9 +4881,15 @@ private fun addYahooStyleTrafficOverlays(style: Style, trafficOverlayVisible: Bo
             style.setStyleLayerProperty("alpine-live-traffic-casing", "line-color", it)
         }
     }.onFailure {
-        Log.w("MapboxTraffic", "Could not apply road-closure casing", it)
+        Log.w("MapboxTraffic", "Could not apply closure casing", it)
     }
 
+    Log.d(
+        "MapboxTraffic",
+        "Traffic overlay ready: source=${style.styleSourceExists("alpine-live-traffic-source")}, " +
+            "line=${style.styleLayers.any { it.id == "alpine-live-traffic-line" }}, " +
+            "visible=$trafficOverlayVisible, zoomRange=6..22"
+    )
     setYahooStyleTrafficOverlayVisible(style, trafficOverlayVisible)
 }
 
@@ -4909,8 +4901,10 @@ private fun setYahooStyleTrafficOverlayVisible(style: Style, visible: Boolean) {
         "alpine-jartic-traffic-line",
         "alpine-probe-traffic-line"
     ).forEach { id ->
-        runCatching { style.setStyleLayerProperty(id, "visibility", value) }
-            .onFailure { Log.w("MapboxTraffic", "Could not change visibility for $id", it) }
+        if (style.styleLayers.any { it.id == id }) {
+            runCatching { style.setStyleLayerProperty(id, "visibility", value) }
+                .onFailure { Log.w("MapboxTraffic", "Could not change visibility for $id", it) }
+        }
     }
 }
 
