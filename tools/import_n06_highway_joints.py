@@ -51,6 +51,22 @@ def download_archive(dest):
             errors.append(url + " (" + str(exc) + ")")
     raise RuntimeError("Could not download official N06 archive: " + "; ".join(errors))
 
+def select_joint_source(paths):
+    """Prefer a concrete GIS geometry layer over XML metadata sidecars."""
+    priority = {".shp": 0, ".gml": 1, ".xml": 2}
+    candidates = [
+        Path(path) for path in paths
+        if Path(path).is_file()
+        and "joint" in Path(path).stem.lower()
+        and Path(path).suffix.lower() in priority
+    ]
+    return min(
+        candidates,
+        key=lambda path: (priority[path.suffix.lower()], path.as_posix().casefold()),
+        default=None,
+    )
+
+
 def main():
     OUT.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as temp:
@@ -60,13 +76,10 @@ def main():
         download_archive(archive)
         with zipfile.ZipFile(archive) as zf:
             zf.extractall(unpack)
-        sources = [path for path in unpack.rglob("*")
-                   if path.is_file() and "joint" in path.stem.lower()
-                   and path.suffix.lower() in (".shp", ".gml", ".xml")]
-        if not sources:
+        source = select_joint_source(unpack.rglob("*"))
+        if source is None:
             inventory = [str(path.relative_to(unpack)) for path in unpack.rglob("*") if path.is_file()]
             raise RuntimeError("Joint point layer was not found. Archive files: " + ", ".join(inventory[:100]))
-        source = sources[0]
         geojson = Path(temp) / "joint.geojson"
         subprocess.run(["ogr2ogr", "-f", "GeoJSON", str(geojson), str(source)], check=True)
         data = json.loads(geojson.read_text(encoding="utf-8"))
