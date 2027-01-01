@@ -29,6 +29,18 @@ class N06JointSourceSelectionTest(unittest.TestCase):
             self.assertEqual(xml, IMPORTER.select_joint_source([xml, shapefile, gml]))
             self.assertEqual(shapefile, IMPORTER.select_joint_source([shapefile, xml, gml]))
 
+    def test_prefers_utf8_n06_joint_source_over_shift_jis(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            shift_jis = root / "N06-25_GML" / "Shift-JIS" / "N06-25_Joint.shp"
+            utf8 = root / "N06-25_GML" / "UTF-8" / "N06-25_Joint.shp"
+            for path in (shift_jis, utf8):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.touch()
+            self.assertEqual(utf8, IMPORTER.select_joint_source([shift_jis, utf8]))
+            self.assertEqual("CP932", IMPORTER.n06_shapefile_encoding(shift_jis))
+            self.assertEqual("UTF-8", IMPORTER.n06_shapefile_encoding(utf8))
+
     def test_ignores_non_joint_files(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

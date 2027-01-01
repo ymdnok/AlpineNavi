@@ -86,18 +86,38 @@ def normalize_n06_code(value):
     return text
 
 
-def select_joint_source(paths):
-    """Match the archive-order selection used by the last successful production importer."""
-    for candidate in paths:
-        path = Path(candidate)
-        if (
-            path.is_file()
-            and "joint" in path.stem.lower()
-            and path.suffix.lower() in (".shp", ".gml", ".xml")
-        ):
-            return path
+def n06_shapefile_encoding(source):
+    """Choose the encoding that matches the archive's explicit subdirectory or .cpg."""
+    normalized = [part.lower().replace("_", "-") for part in Path(source).parts]
+    if any("utf-8" in part or "utf8" in part for part in normalized):
+        return "UTF-8"
+    if any("shift-jis" in part or "shiftjis" in part for part in normalized):
+        return "CP932"
+    cpg_path = Path(source).with_suffix(".cpg")
+    if cpg_path.is_file():
+        declared = cpg_path.read_text(encoding="ascii", errors="replace").strip()
+        if declared:
+            return declared
     return None
 
+
+def select_joint_source(paths):
+    """Prefer the UTF-8 distribution; otherwise respect the source list order."""
+    candidates = [
+        Path(candidate) for candidate in paths
+        if Path(candidate).is_file()
+        and "joint" in Path(candidate).stem.lower()
+        and Path(candidate).suffix.lower() in (".shp", ".gml", ".xml")
+    ]
+    if not candidates:
+        return None
+
+    def encoding_priority(path):
+        encoding = n06_shapefile_encoding(path)
+        return 0 if encoding == "UTF-8" else 1 if encoding == "CP932" else 2
+
+    # Stable sort retains archive order among files with the same encoding priority.
+    return min(enumerate(candidates), key=lambda item: (encoding_priority(item[1]), item[0]))[1]
 
 def decode_n06_geojson(raw):
     """Decode OGR output from UTF-8 or the CP932 encoding used by MLIT GIS data."""
@@ -219,17 +239,12 @@ def load_n06_shapefile(source):
     except ImportError as exc:
         raise RuntimeError("GDAL Python bindings (python3-gdal) are required") from exc
 
-    # Respect the .cpg / DBF encoding declared by this exact archive. Forcing
-    # CP932 globally corrupts UTF-8 names into text such as "螟ｧ豕雨JCT".
-    gdal.SetConfigOption("SHAPE_ENCODING", None)
-    cpg_path = source.with_suffix(".cpg")
-    if cpg_path.is_file():
-        declared_encoding = cpg_path.read_text(encoding="ascii", errors="replace").strip()
-        if declared_encoding:
-            gdal.SetConfigOption("SHAPE_ENCODING", declared_encoding)
-            print("N06 shapefile encoding from .cpg:", declared_encoding)
-    else:
-        print("N06 shapefile encoding: GDAL default detection")
+    # The official archive distributes both Shift-JIS and UTF-8 variants.
+    # Select the encoding from that distribution folder instead of relying on
+    # GDAL's ambiguous DBF auto-detection (which can yield invalid surrogates).
+    encoding = n06_shapefile_encoding(source)
+    gdal.SetConfigOption("SHAPE_ENCODING", encoding)
+    print("N06 shapefile encoding:", encoding or "GDAL default detection")
     ogr.UseExceptions()
     dataset = ogr.Open(str(source), 0)
     if dataset is None:
