@@ -102,8 +102,8 @@ class HighwayRouteProgressTest {
     }
 
     @Test
-    fun demoTurnStepAdvancesOnlyAfterPassingManeuverAlong() {
-        assertTrue(isDemoTurnStepReached(103.0, 100.0))
+    fun demoRouteStepAdvancesOnlyAfterPassingManeuverAlong() {
+        assertTrue(isDemoRouteStepReached(103.0, 100.0))
         assertTrue(isDemoTurnStepReached(101.0, 100.0, passedMeters = 1.0))
         assertFalse(isDemoTurnStepReached(102.9, 100.0))
         assertFalse(isDemoTurnStepReached(100.0, 100.0))

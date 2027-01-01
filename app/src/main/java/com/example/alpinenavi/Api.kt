@@ -147,7 +147,7 @@ fun normalizeMapboxRestStopName(value: String?): String =
  * The first-to-last-highway range incorrectly kept highway mode active across
  * ordinary-road gaps between separate motorway sections.
  */
-internal fun isDemoTurnStepReached(
+internal fun isDemoRouteStepReached(
     progressMeters: Double,
     maneuverAlongMeters: Double,
     passedMeters: Double = 3.0

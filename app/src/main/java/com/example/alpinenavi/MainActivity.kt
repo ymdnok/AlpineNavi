@@ -1578,11 +1578,11 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
             val dd = dist(p, s.loc)
             if (dd < minD) minD = dd
             val stepReached = if (
-                demoMode && carPackageCountdownUi && isTurn(s) && s.type != "arrive"
+                demoMode && carPackageCountdownUi && s.type !in setOf("depart", "arrive")
             ) {
                 // デモ位置はルート上を進むため、端末の方位センサーに依存せず
                 // マヌーバ地点を通過したら次の案内ステップへ進める。
-                isDemoTurnStepReached(myAlong, s.along)
+                isDemoRouteStepReached(myAlong, s.along)
             } else if (carPackageCountdownUi && !s.highway && isTurn(s)) {
                 // 実GPSではマヌーバ地点を通過し、曲がった先の方位が合った最初の測位で進む。
                 // maneuver地点からの直線距離(dd)は、カーブで離れるほど増えるため完了条件に使わない。
