@@ -8,7 +8,8 @@ import android.content.Context
  * so a conservative route-distance match is used.
  */
 class HighwayOrderedSapaProvider(
-    context: Context
+    context: Context,
+    private val includeMotorwayLinkAccess: Boolean = false
 ) : HighwayFacilityProvider {
     private val appContext = context.applicationContext
 
@@ -30,7 +31,7 @@ class HighwayOrderedSapaProvider(
             facilities,
             route,
             MAX_ROUTE_DISTANCE_METERS,
-            route.highwayProgressRanges(includeRamps = true)
+            route.highwayProgressRanges(includeRamps = includeMotorwayLinkAccess)
         )
         return HighwayFacilityLookup(
             status = FacilityLookupStatus.AVAILABLE,

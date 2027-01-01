@@ -1464,7 +1464,10 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                         providers = listOf(
                             MapboxRouteRestStopProvider(),
                             MlItHighwayJointProvider(ctx),
-                            HighwayOrderedSapaProvider(ctx)
+                            HighwayOrderedSapaProvider(
+                                ctx,
+                                includeMotorwayLinkAccess = carPackageCountdownUi
+                            )
                         )
                     ).findAlongRoute(selected)
                 }
@@ -1841,7 +1844,8 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
         demoLocationProvider.update(pos, heading.takeIf { it >= 0.0 })
         me = pos
         while (demoMode) {
-            val demoHighway = r.steps.getOrNull(currentDemoStepIndex.value)?.highway == true
+            val activeDemoStepIndex = if (carPackageCountdownUi) currentDemoStepIndex.value else stepIdx
+            val demoHighway = r.steps.getOrNull(activeDemoStepIndex)?.highway == true
             // 100km/hでも1フレームで1mを超えない刻み。進捗は整数mに同期する。
             val frameMillis = if (demoHighway) 30L else 80L
             delay(frameMillis)
