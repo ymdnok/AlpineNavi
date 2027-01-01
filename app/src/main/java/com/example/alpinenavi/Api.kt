@@ -147,6 +147,18 @@ fun normalizeMapboxRestStopName(value: String?): String =
  * The first-to-last-highway range incorrectly kept highway mode active across
  * ordinary-road gaps between separate motorway sections.
  */
+internal fun isDemoTurnStepReached(
+    progressMeters: Double,
+    maneuverAlongMeters: Double,
+    passedMeters: Double = 3.0
+): Boolean {
+    if (!progressMeters.isFinite() || progressMeters < 0.0 ||
+        !maneuverAlongMeters.isFinite() || maneuverAlongMeters < 0.0 ||
+        !passedMeters.isFinite() || passedMeters < 0.0
+    ) return false
+    return progressMeters >= maneuverAlongMeters + passedMeters
+}
+
 fun Route.isHighwayAtProgress(progressMeters: Double): Boolean {
     if (!progressMeters.isFinite() || progressMeters < 0.0) return false
     val validCumulativeEnd = if (

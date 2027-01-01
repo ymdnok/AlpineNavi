@@ -41,6 +41,7 @@ class HighwayOrderedSapaImportTest(unittest.TestCase):
 
     def test_classifies_sa_pa_with_linked_sic_bs_and_footnote_suffixes(self):
         self.assertEqual("PA", IMPORTER.classify("佐久平PA/SIC"))
+        self.assertEqual("PA", IMPORTER.classify("三芳PA/SIC"))
         self.assertEqual("SA", IMPORTER.classify("多賀SA/BS/SIC"))
         self.assertEqual("PA", IMPORTER.classify("釈迦内PA[8]"))
         self.assertEqual("REST_AREA", IMPORTER.classify("海老名SA/PA/SIC"))

@@ -23,13 +23,14 @@ class HighwayOrderedSapaProvider(
         val facilities = loadNationwideMapHighwayFacilities(appContext)
             .filter { it.sourceName == "HighwayOrderedDS" }
 
-        // SA/PA補助点は、選択ルートの高速道路区間に沿う場合だけ採用する。
-        // 一般道を挟むルートや近接する別道路への誤スナップを防ぐ。
+        // SA/PA can sit on a motorway-link access segment (for example 三芳PA/SIC).
+        // Keep ramp intervals in the route corridor; the coordinate-distance guard
+        // still rejects unrelated stops near a separate road or interchange.
         val matched = matchFacilitiesToRoute(
             facilities,
             route,
             MAX_ROUTE_DISTANCE_METERS,
-            route.highwayProgressRanges(includeRamps = false)
+            route.highwayProgressRanges(includeRamps = true)
         )
         return HighwayFacilityLookup(
             status = FacilityLookupStatus.AVAILABLE,

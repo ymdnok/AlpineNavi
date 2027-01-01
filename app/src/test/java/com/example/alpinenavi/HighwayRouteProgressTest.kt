@@ -102,6 +102,59 @@ class HighwayRouteProgressTest {
     }
 
     @Test
+    fun demoTurnStepAdvancesOnlyAfterPassingManeuverAlong() {
+        assertTrue(isDemoTurnStepReached(103.0, 100.0))
+        assertTrue(isDemoTurnStepReached(101.0, 100.0, passedMeters = 1.0))
+        assertFalse(isDemoTurnStepReached(102.9, 100.0))
+        assertFalse(isDemoTurnStepReached(100.0, 100.0))
+        assertFalse(isDemoTurnStepReached(Double.NaN, 100.0))
+        assertFalse(isDemoTurnStepReached(120.0, Double.NaN))
+    }
+
+    @Test
+    fun rampConnectedServiceAreaCanMatchItsSelectedHighwayRoute() {
+        val rampRoute = Route(
+            pts = listOf(
+                Point.fromLngLat(139.000, 35.000),
+                Point.fromLngLat(139.010, 35.000),
+                Point.fromLngLat(139.020, 35.000),
+                Point.fromLngLat(139.030, 35.000)
+            ),
+            sec = 240.0,
+            meters = 2730.0,
+            steps = listOf(
+                step(0.0, highway = true),
+                step(910.0, highway = true, link = true),
+                step(1820.0, highway = false)
+            ),
+            dest = "三芳PA",
+            cum = listOf(0.0, 910.0, 1820.0, 2730.0)
+        )
+        val pa = HighwayFacility(
+            facilityId = "HODS:三芳PA/SIC",
+            sourceName = "HighwayOrderedDS",
+            name = "三芳PA/SIC",
+            type = HighwayFacilityType.PA,
+            latitude = 35.000,
+            longitude = 139.015
+        )
+        val matchedWithRamp = matchFacilitiesToRoute(
+            facilities = listOf(pa),
+            route = rampRoute,
+            maxDistanceMeters = 200.0,
+            allowedProgressRanges = rampRoute.highwayProgressRanges(includeRamps = true)
+        )
+        val matchedWithoutRamp = matchFacilitiesToRoute(
+            facilities = listOf(pa),
+            route = rampRoute,
+            maxDistanceMeters = 200.0,
+            allowedProgressRanges = rampRoute.highwayProgressRanges(includeRamps = false)
+        )
+        assertEquals(listOf(pa.facilityId), matchedWithRamp.map { it.facilityId })
+        assertTrue(matchedWithoutRamp.isEmpty())
+    }
+
+    @Test
     fun turnProgressFallbackIsLimitedToLowSpeedAndSufficientProgress() {
         assertTrue(isLowSpeedTurnProgressFallback(0.5f, 1014.0, 1000.0, 8.0))
         assertTrue(!isLowSpeedTurnProgressFallback(1.2f, 1014.0, 1000.0, 8.0))

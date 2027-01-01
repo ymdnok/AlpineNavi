@@ -71,6 +71,8 @@ class HighwayFacilityLabelTest {
     @Test
     fun linkedInterchangeAndBusStopSuffixesKeepTheirSaPaTypeAndCleanLabel() {
         assertEquals(HighwayFacilityType.PA, highwayRestAreaTypeFromName("佐久平PA/SIC"))
+        assertEquals(HighwayFacilityType.PA, highwayRestAreaTypeFromName("三芳PA/SIC"))
+        assertEquals("三芳", displayHighwayFacilityLabelName("三芳PA/SIC", HighwayFacilityType.PA))
         assertEquals(HighwayFacilityType.SA, highwayRestAreaTypeFromName("多賀SA/BS/SIC"))
         assertEquals(HighwayFacilityType.PA, highwayRestAreaTypeFromName("釈迦内PA[8]"))
         assertEquals("佐久平", displayHighwayFacilityLabelName("佐久平PA/SIC", HighwayFacilityType.PA))

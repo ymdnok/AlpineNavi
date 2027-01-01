@@ -850,6 +850,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     var lastReroute by remember { mutableLongStateOf(0L) }
     var demoMode by remember { mutableStateOf(false) }
     val currentDemoMode by rememberUpdatedState(demoMode)
+    val currentDemoStepIndex = rememberUpdatedState(stepIdx)
     val demoModeState = rememberUpdatedState(demoMode)
     val currentKenwoodUiMode = rememberUpdatedState(useKenwoodMapUi && kenwoodWidgetsVisible)
     val clock = remember { SimpleDateFormat("H:mm", Locale.JAPAN) }
@@ -1573,8 +1574,14 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
         if (s != null) {
             val dd = dist(p, s.loc)
             if (dd < minD) minD = dd
-            val stepReached = if (carPackageCountdownUi && !s.highway && isTurn(s)) {
-                // 車版は曲がり地点を通過し、曲がった先の方位が合った最初の測位で次案内へ進む。
+            val stepReached = if (
+                demoMode && carPackageCountdownUi && isTurn(s) && s.type != "arrive"
+            ) {
+                // デモ位置はルート上を進むため、端末の方位センサーに依存せず
+                // マヌーバ地点を通過したら次の案内ステップへ進める。
+                isDemoTurnStepReached(myAlong, s.along)
+            } else if (carPackageCountdownUi && !s.highway && isTurn(s)) {
+                // 実GPSではマヌーバ地点を通過し、曲がった先の方位が合った最初の測位で進む。
                 // maneuver地点からの直線距離(dd)は、カーブで離れるほど増えるため完了条件に使わない。
                 val passedManeuver = myAlong >= s.along + 3.0
                 val expectedAlong = (s.along + 8.0).coerceAtMost(r.cum.lastOrNull() ?: (s.along + 8.0))
@@ -1834,7 +1841,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
         demoLocationProvider.update(pos, heading.takeIf { it >= 0.0 })
         me = pos
         while (demoMode) {
-            val demoHighway = r.steps.getOrNull(stepIdx)?.highway == true
+            val demoHighway = r.steps.getOrNull(currentDemoStepIndex.value)?.highway == true
             // 100km/hでも1フレームで1mを超えない刻み。進捗は整数mに同期する。
             val frameMillis = if (demoHighway) 30L else 80L
             delay(frameMillis)
