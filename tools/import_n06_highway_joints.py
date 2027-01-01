@@ -114,7 +114,7 @@ def select_joint_source(paths):
 
     def encoding_priority(path):
         encoding = n06_shapefile_encoding(path)
-        return 0 if encoding == "UTF-8" else 1 if encoding == "CP932" else 2
+        return 0 if encoding == "UTF-8" else 1
 
     # Stable sort retains archive order among files with the same encoding priority.
     return min(enumerate(candidates), key=lambda item: (encoding_priority(item[1]), item[0]))[1]
