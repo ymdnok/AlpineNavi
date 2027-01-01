@@ -51,6 +51,25 @@ def download_archive(dest):
             errors.append(url + " (" + str(exc) + ")")
     raise RuntimeError("Could not download official N06 archive: " + "; ".join(errors))
 
+def repair_n06_mojibake_name(value):
+    """Repair UTF-8 bytes that were incorrectly decoded as CP932 in N06 names."""
+    text = str(value or "").strip()
+    # Example: 大泉JCT/IC -> 螟ｧ豕雨CT/IC when UTF-8 is decoded as CP932.
+    if not text or not re.search(r"[\uFF61-\uFF9F]|[螟蜈繧縺譁鮓蟲]", text):
+        return text
+    try:
+        repaired = text.encode("cp932").decode("utf-8")
+    except (UnicodeEncodeError, UnicodeDecodeError):
+        return text
+    if not repaired or repaired == text:
+        return text
+    if re.search(r"[\uFFFD\uFF61-\uFF9F]", repaired):
+        return text
+    if not re.search(r"[\u3040-\u30FF\u3400-\u9FFF]", repaired):
+        return text
+    return repaired
+
+
 def normalize_n06_code(value):
     """Normalize numeric GIS codes consistently across OGR integer/float output."""
     if value is None:
@@ -200,9 +219,17 @@ def load_n06_shapefile(source):
     except ImportError as exc:
         raise RuntimeError("GDAL Python bindings (python3-gdal) are required") from exc
 
-    # The official 2025 archive includes a Shift-JIS DBF; force its documented
-    # encoding so names are decoded by GDAL before Python receives the values.
-    gdal.SetConfigOption("SHAPE_ENCODING", "CP932")
+    # Respect the .cpg / DBF encoding declared by this exact archive. Forcing
+    # CP932 globally corrupts UTF-8 names into text such as "螟ｧ豕雨JCT".
+    gdal.SetConfigOption("SHAPE_ENCODING", None)
+    cpg_path = source.with_suffix(".cpg")
+    if cpg_path.is_file():
+        declared_encoding = cpg_path.read_text(encoding="ascii", errors="replace").strip()
+        if declared_encoding:
+            gdal.SetConfigOption("SHAPE_ENCODING", declared_encoding)
+            print("N06 shapefile encoding from .cpg:", declared_encoding)
+    else:
+        print("N06 shapefile encoding: GDAL default detection")
     ogr.UseExceptions()
     dataset = ogr.Open(str(source), 0)
     if dataset is None:
@@ -246,7 +273,9 @@ def main():
             end_year = normalize_n06_code(props.get("N06_014"))
             if end_year != "9999":
                 continue
-            name = str(props.get("N06_018") or props.get("地点名") or "").strip()
+            name = repair_n06_mojibake_name(
+                props.get("N06_018") or props.get("地点名") or ""
+            )
             geom = feature.get("geometry") or {}
             coordinates = parse_n06_coordinates(geom.get("coordinates"))
             if not name or coordinates is None:

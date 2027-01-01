@@ -39,6 +39,12 @@ class N06JointSourceSelectionTest(unittest.TestCase):
 
             self.assertEqual(metadata, IMPORTER.select_joint_source([unrelated, metadata]))
 
+    def test_repairs_utf8_names_misdecoded_as_cp932(self):
+        self.assertEqual("大泉JCT/IC", IMPORTER.repair_n06_mojibake_name("螟ｧ豕雨CT/IC"))
+        self.assertEqual("鶴ヶ島JCT", IMPORTER.repair_n06_mojibake_name("鮓ｴ繝ｶ蟲ｶJCT"))
+        self.assertEqual("大泉JCT/IC", IMPORTER.repair_n06_mojibake_name("大泉JCT/IC"))
+        self.assertEqual("東京IC", IMPORTER.repair_n06_mojibake_name("東京IC"))
+
     def test_normalizes_numeric_codes_from_integer_and_float_gis_fields(self):
         self.assertEqual("9999", IMPORTER.normalize_n06_code(9999))
         self.assertEqual("9999", IMPORTER.normalize_n06_code(9999.0))

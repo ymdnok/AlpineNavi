@@ -4769,12 +4769,9 @@ fun HomeIcon(modifier: Modifier = Modifier) {
 
 // 地図のスタイルとルート線を先に用意してから、onReady で現在地マークなどを有効にする
 /**
- * Traffic display follows Yahoo's visual grammar: solid lines for the map-provider
- * traffic feed, with separate solid JARTIC and dashed probe sources ready for a
- * formally licensed feed. Yahoo's private probe service is not accessed.
- *
- * Mapbox Traffic v1 is the active fallback data source until JARTIC licensing is
- * arranged. It includes low/moderate/heavy/severe congestion classes.
+ * Show only meaningful congestion (moderate/heavy/severe) and closures.
+ * Low/normal traffic is deliberately hidden so dense urban roads are not painted
+ * green when there is no congestion. Yahoo's private endpoints are not accessed.
  */
 private fun addYahooStyleTrafficOverlays(style: Style, trafficOverlayVisible: Boolean) {
     // Add each source independently. A previously-added source must not prevent
@@ -4798,12 +4795,11 @@ private fun addYahooStyleTrafficOverlays(style: Style, trafficOverlayVisible: Bo
         val layer = lineLayer("alpine-live-traffic-casing", "alpine-live-traffic-source") {
             sourceLayer("traffic")
             lineColor("#24313A")
-            lineWidth(7.0)
-            lineOpacity(0.94)
+            lineWidth(3.8)
+            lineOpacity(0.78)
             lineCap(LineCap.ROUND)
             lineJoin(LineJoin.ROUND)
-            lineOffset(1.0)
-            minZoom(6.0)
+            minZoom(9.5)
             maxZoom(22.0)
         }
         if (firstSymbolLayerId != null) style.addLayerBelow(layer, firstSymbolLayerId) else style.addLayer(layer)
@@ -4811,13 +4807,12 @@ private fun addYahooStyleTrafficOverlays(style: Style, trafficOverlayVisible: Bo
     if (style.styleLayers.none { it.id == "alpine-live-traffic-line" }) {
         val layer = lineLayer("alpine-live-traffic-line", "alpine-live-traffic-source") {
             sourceLayer("traffic")
-            lineColor("#27A96B")
-            lineWidth(4.8)
-            lineOpacity(1.0)
+            lineColor("#F3D44A")
+            lineWidth(2.4)
+            lineOpacity(0.98)
             lineCap(LineCap.ROUND)
             lineJoin(LineJoin.ROUND)
-            lineOffset(1.0)
-            minZoom(6.0)
+            minZoom(9.5)
             maxZoom(22.0)
         }
         if (firstSymbolLayerId != null) style.addLayerBelow(layer, firstSymbolLayerId) else style.addLayer(layer)
@@ -4846,15 +4841,56 @@ private fun addYahooStyleTrafficOverlays(style: Style, trafficOverlayVisible: Bo
         }
         if (firstSymbolLayerId != null) style.addLayerBelow(layer, firstSymbolLayerId) else style.addLayer(layer)
     }
-    // Keep the visual language consistent with Yahoo-style congestion colors.
+    // Low/normal traffic is not a congestion warning. Only draw moderate,
+    // heavy, severe and closed segments; otherwise dense urban maps become green
+    // carpets even when there is no congestion.
+    runCatching {
+        val filter = Value.fromJson(
+            """["any",
+                ["==",["get","closed"],"yes"],
+                ["in",["get","congestion"],["literal",["moderate","heavy","severe"]]]
+            ]"""
+        ).value ?: return@runCatching
+        listOf("alpine-live-traffic-casing", "alpine-live-traffic-line").forEach { id ->
+            style.setStyleLayerProperty(id, "filter", filter)
+        }
+    }.onFailure {
+        Log.w("MapboxTraffic", "Could not apply congestion-only filter", it)
+    }
+    // Thin, zoom-responsive strokes prevent the traffic overlay from masking the
+    // actual road geometry and junction markings.
     runCatching {
         Value.fromJson(
-            """["match",["get","congestion"],
-                "low","#27A96B",
-                "moderate","#F0C83E",
-                "heavy","#F18A32",
-                "severe","#D93636",
-                "#8B969C"]"""
+            """["interpolate",["linear"],["zoom"],
+                9.5,1.25,12.0,1.9,15.0,2.8,18.0,3.6]"""
+        ).value?.let {
+            style.setStyleLayerProperty("alpine-live-traffic-line", "line-width", it)
+        }
+    }.onFailure {
+        Log.w("MapboxTraffic", "Could not apply traffic line width", it)
+    }
+    runCatching {
+        Value.fromJson(
+            """["interpolate",["linear"],["zoom"],
+                9.5,2.4,12.0,3.1,15.0,4.0,18.0,4.9]"""
+        ).value?.let {
+            style.setStyleLayerProperty("alpine-live-traffic-casing", "line-width", it)
+        }
+    }.onFailure {
+        Log.w("MapboxTraffic", "Could not apply traffic casing width", it)
+    }
+    // Japanese navigation-map palette: yellow = moderate, orange = heavy, red = severe.
+    runCatching {
+        Value.fromJson(
+            """["case",
+                ["==",["get","closed"],"yes"],"#C51F35",
+                ["match",["get","congestion"],
+                    "moderate","#F3D44A",
+                    "heavy","#F28A32",
+                    "severe","#D93636",
+                    "#F3D44A"
+                ]
+            ]"""
         ).value?.let {
             style.setStyleLayerProperty("alpine-live-traffic-line", "line-color", it)
         }
@@ -4922,7 +4958,7 @@ private fun applyStyle(
             BRAND_LOGOS.forEach { logo -> loadBrandLogo(m, logo) }
         }
         labelsAndLandmarks(st, if (kenwoodProfile || lm?.size == LM.size) null else lm)
-        // Traffic segments sit above road strokes and below road labels and route graphics.
+        // Congested road segments sit above road strokes and below road labels and route graphics.
         addYahooStyleTrafficOverlays(st, trafficOverlayVisible)
         if (hideTextLabels) {
             st.styleLayers.filter { it.type == "symbol" }.forEach { layer ->
