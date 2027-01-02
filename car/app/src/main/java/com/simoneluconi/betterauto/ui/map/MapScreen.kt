@@ -98,7 +98,7 @@ fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
     val mirrorFrame by MirrorLinkCapture.frame.collectAsStateWithLifecycle()
     val mirrorPhase by MirrorLinkCapture.phase.collectAsStateWithLifecycle()
     val mirrorVisible by MirrorLinkCapture.contentVisible.collectAsStateWithLifecycle()
-    val mirrorMode = mirrorPhase == "requesting" || mirrorPhase == "waiting_for_user" || mirrorPhase == "active"
+    val mirrorMode = mirrorPhase == "requesting" || mirrorPhase == "waiting_for_user" || mirrorPhase == "permission_prompt" || mirrorPhase == "active"
     val orientation by settings.mapOrientation.collectAsStateWithLifecycle()
     val zoom by settings.mapZoom.collectAsStateWithLifecycle()
     val autoZoom by settings.mapAutoZoom.collectAsStateWithLifecycle()
@@ -240,6 +240,7 @@ fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
                 CarLabel(
                     when (mirrorPhase) {
                         "waiting_for_user" -> "スマホの通知「moviLinkをBetterAutoの地図に表示」をタップしてください"
+                        "permission_prompt" -> "スマホ側のAndroid画面共有画面でmoviLinkを選択してください"
                         "active" -> "moviLinkの画面を取得しています"
                         else -> "スマホでmoviLinkを起動しています"
                     },
