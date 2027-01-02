@@ -218,7 +218,7 @@
             </intent-filter>
         </activity>
 
-        <!-- ALPICar's separate preview launcher was removed; BetterAuto remains the app entry point. -->
+        <!-- BetterAuto is the sole launcher entry point. -->
 
         <!-- Notification access lets us read and control the phone's media sessions -->
 

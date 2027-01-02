@@ -39,7 +39,7 @@ class AlpiCarUpdateWorker(context: android.content.Context, params: WorkerParame
             .url(RELEASE_API)
             .header("Accept", "application/vnd.github+json")
             .header("X-GitHub-Api-Version", "2022-11-28")
-            .header("User-Agent", "ALPICar-Updater")
+            .header("User-Agent", "BetterAuto-Updater")
             .build()
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) error("GitHub release check failed: " + response.code)
@@ -68,7 +68,7 @@ class AlpiCarUpdateWorker(context: android.content.Context, params: WorkerParame
             if (cachedVersion != latestVersionCode) {
                 val download = Request.Builder()
                     .url(asset.getString("browser_download_url"))
-                    .header("User-Agent", "ALPICar-Updater")
+                    .header("User-Agent", "BetterAuto-Updater")
                     .build()
                 client.newCall(download).execute().use { downloaded ->
                     if (!downloaded.isSuccessful) error("APK download failed: " + downloaded.code)
@@ -102,7 +102,7 @@ class AlpiCarUpdateWorker(context: android.content.Context, params: WorkerParame
         val manager = applicationContext.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) {
             manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "ALPICar updates", NotificationManager.IMPORTANCE_DEFAULT)
+                NotificationChannel(CHANNEL_ID, "BetterAuto updates", NotificationManager.IMPORTANCE_DEFAULT)
             )
         }
         val pendingIntent = android.app.PendingIntent.getActivity(
@@ -113,7 +113,7 @@ class AlpiCarUpdateWorker(context: android.content.Context, params: WorkerParame
         )
         val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
-            .setContentTitle("ALPICarの更新があります")
+            .setContentTitle("BetterAutoの更新があります")
             .setContentText("更新ファイルを準備しました。タップしてインストールしてください。")
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)
@@ -124,11 +124,11 @@ class AlpiCarUpdateWorker(context: android.content.Context, params: WorkerParame
 
     companion object {
         private const val RELEASE_API = "https://api.github.com/repos/ymdnok/AlpineNavi/releases?per_page=100"
-        private const val APK_NAME = "ALPICar.apk"
-        private const val CHANNEL_ID = "alpicar_updates"
+        private const val APK_NAME = "BetterAuto.apk"
+        private const val CHANNEL_ID = "betterauto_updates"
         private const val NOTIFICATION_ID = 7402
-        private const val PERIODIC_NAME = "alpicar_daily_update_check"
-        private const val IMMEDIATE_NAME = "alpicar_initial_update_check"
+        private const val PERIODIC_NAME = "betterauto_daily_update_check"
+        private const val IMMEDIATE_NAME = "betterauto_initial_update_check"
 
         fun schedule(context: android.content.Context) {
             val constraints = Constraints.Builder()
