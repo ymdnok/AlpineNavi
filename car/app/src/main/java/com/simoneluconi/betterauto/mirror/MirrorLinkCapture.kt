@@ -25,6 +25,7 @@ import android.os.HandlerThread
 import android.os.IBinder
 import android.os.Looper
 import android.util.DisplayMetrics
+import android.view.Display
 import android.view.WindowManager
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -72,23 +73,29 @@ object MirrorLinkCapture {
         selectedLabel = label
         _targetLabel.value = label
         _phase.value = "requesting"
-        val intent = Intent(context, MirrorLinkPermissionActivity::class.java).apply {
+        // This UI is launched from BetterAuto's car-side Presentation. Build the capture-permission
+        // activity from the process application context and explicitly target the phone's default
+        // display, not the secondary Android Auto display.
+        val appContext = context.applicationContext
+        val intent = Intent(appContext, MirrorLinkPermissionActivity::class.java).apply {
             putExtra(EXTRA_PACKAGE, packageName)
             putExtra(EXTRA_LABEL, label)
         }
-        val appContext = context.applicationContext
         try {
             // Android's app selector is populated from recent tasks. Open the requested app first so
-            // it is offered as a capture target. Keep the consent launch tied to this user action:
-            // after moviLink comes forward, BetterAuto is backgrounded and a normal startActivity()
-            // can be rejected by Android 14+ background-activity launch rules.
+            // it is offered as a capture target. Keep the consent launch tied to this user action.
+            // Android 16 (API 36) also requires an explicit, preferably visible-only BAL opt-in.
+            val startMode = if (Build.VERSION.SDK_INT >= 36) {
+                ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE
+            } else {
+                ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+            }
             val creatorOptions = ActivityOptions.makeBasic().apply {
-                setPendingIntentCreatorBackgroundActivityStartMode(
-                    ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
-                )
+                setLaunchDisplayId(Display.DEFAULT_DISPLAY)
+                setPendingIntentCreatorBackgroundActivityStartMode(startMode)
             }
             val permissionPendingIntent = PendingIntent.getActivity(
-                context,
+                appContext,
                 PERMISSION_PENDING_INTENT,
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
@@ -99,9 +106,8 @@ object MirrorLinkCapture {
             )
             Handler(Looper.getMainLooper()).postDelayed({
                 val senderOptions = ActivityOptions.makeBasic().apply {
-                    setPendingIntentBackgroundActivityStartMode(
-                        ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
-                    )
+                    setLaunchDisplayId(Display.DEFAULT_DISPLAY)
+                    setPendingIntentBackgroundActivityStartMode(startMode)
                 }
                 try {
                     permissionPendingIntent.send(
@@ -113,7 +119,7 @@ object MirrorLinkCapture {
                         "アプリ単体共有の許可画面を開けませんでした", android.widget.Toast.LENGTH_LONG).show()
                     android.util.Log.e("MoviLinkAppCapture", "Failed to launch app-only consent", error)
                 }
-            }, 850L)
+            }, 1200L)
         } catch (error: Exception) {
             _phase.value = "stopped"
             android.widget.Toast.makeText(appContext,
