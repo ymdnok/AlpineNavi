@@ -301,7 +301,8 @@ class PlaybackAudioCaptureService : Service() {
     }
 
     override fun onDestroy() {
-        CarAudio.setPlaybackProjection(null)
+        // A newer app-only projection may already have replaced this audio token.
+        CarAudio.clearPlaybackProjection(projection)
         projection?.let { runCatching { it.stop() } }
         projection = null
         super.onDestroy()
@@ -324,5 +325,14 @@ class PlaybackAudioCaptureService : Service() {
         private const val ACTION_STOP = "com.simoneluconi.betterauto.audio.STOP_PLAYBACK_CAPTURE"
         private const val CHANNEL_ID = "car_playback_capture_active"
         private const val NOTIFICATION_ID = 4817
+
+        /** Stop the audio-only projection before requesting the app-only screen projection. */
+        fun stopForScreenShare(context: Context) {
+            runCatching {
+                context.startService(
+                    Intent(context, PlaybackAudioCaptureService::class.java).setAction(ACTION_STOP)
+                )
+            }.onFailure { EventLog.log("Car audio: could not stop the old projection for screen sharing: $it") }
+        }
     }
 }
