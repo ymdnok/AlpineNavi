@@ -85,7 +85,7 @@ import com.simoneluconi.betterauto.settings.SettingsCategory
 import com.simoneluconi.betterauto.ui.theme.CarTheme
 import com.simoneluconi.betterauto.ui.theme.LocalCarColors
 
-/** The app on the phone: connection status, a setup checklist, the car UI preview and the protocol log. */
+/** BetterAuto phone settings, connection status, setup checklist and protocol diagnostics. */
 class MainActivity : ComponentActivity() {
     /** A page asked for by whoever opened the app (the smart-home sign-in coming back). */
     private val openRequest = mutableStateOf<String?>(null)
