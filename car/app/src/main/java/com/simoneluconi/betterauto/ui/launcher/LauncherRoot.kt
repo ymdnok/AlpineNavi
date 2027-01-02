@@ -431,7 +431,7 @@ private fun LauncherContent(focus: LauncherFocus?, insets: PaddingValues, onExit
                     if (event.key != Key.Back && event.key != Key.Escape) return@onKeyEvent false
                     if (event.type == KeyEventType.KeyUp) {
                         if (onExit != null) {
-                            // In ALPICar AUDIO, Back always returns to the AUDIO source panel.
+                            // A host preview may handle Back with its own callback.
                             onExit()
                         } else if (section != Section.HOME) {
                             // The notifications are a detour: back to where the driver came from; elsewhere, home
