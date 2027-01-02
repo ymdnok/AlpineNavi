@@ -43,7 +43,7 @@ fun AppsScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(Modifier.weight(1f).fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            AudioHubTile("Mirror Link", CarIcons.Smartphone, 0xFF36DCCB, Modifier.weight(1f), true) {
+            AudioHubTile("moviLink共有", CarIcons.Smartphone, 0xFF36DCCB, Modifier.weight(1f), true) {
                 settings.setSection(Section.MIRROR)
                 MirrorLinkCapture.request(context)
             }
