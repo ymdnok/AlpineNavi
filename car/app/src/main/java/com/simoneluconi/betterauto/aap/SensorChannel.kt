@@ -63,6 +63,15 @@ class SensorChannel(
             if (CarState.nightMode.value != it.nightMode) EventLog.log("Night mode from car: ${it.nightMode}")
             CarState.nightMode.value = it.nightMode
         }
+        // Some head units report the light switch separately from Android Auto's night-mode
+        // sensor. Prefer this explicit headlight state when it is present, so changing the
+        // physical light position switches the projected theme immediately.
+        batch.lightDataList.lastOrNull()?.takeIf { it.hasHeadLightState() }?.let { lights ->
+            val night = lights.headLightState == HeadLightState.HEAD_LIGHT_STATE_ON ||
+                lights.headLightState == HeadLightState.HEAD_LIGHT_STATE_HIGH
+            if (CarState.nightMode.value != night) EventLog.log("Night mode from headlight position: $night")
+            CarState.nightMode.value = night
+        }
         // Everything else becomes canonical vehicle fields, published once per batch
         val out = ArrayList<FieldValue<*>>()
         batch.fuelDataList.lastOrNull()?.let { d ->
