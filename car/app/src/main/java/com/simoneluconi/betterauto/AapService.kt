@@ -450,6 +450,7 @@ class AapService : Service() {
         if (session !== ended) return
         session = null
         PlaybackCapturePermission.dismiss(this)
+        PlaybackCapturePermission.finishScreenShareHandoff()
         // The app-only video projection is car-session scoped; never leave it running after disconnect.
         MirrorLinkCapture.stop(this)
         stopService(Intent(this, PlaybackAudioCaptureService::class.java))
