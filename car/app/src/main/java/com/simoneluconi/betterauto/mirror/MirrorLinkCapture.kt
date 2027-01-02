@@ -86,6 +86,7 @@ object MirrorLinkCapture {
         // Reserve the screen-share consent flow, but keep the existing audio projection alive
         // until the user actually approves the replacement capture session.
         PlaybackCapturePermission.pauseForScreenShare(appContext)
+        CarAudio.reserveProjectionHandoff()
         val intent = Intent(appContext, MirrorLinkPermissionActivity::class.java).apply {
             putExtra(EXTRA_PACKAGE, packageName)
             putExtra(EXTRA_LABEL, label)
@@ -164,6 +165,15 @@ object MirrorLinkCapture {
                         manager.notify(MIVILINK_SHARE_PERMISSION_NOTIFICATION_ID, notification)
                         _phase.value = "waiting_for_user"
                         EventLog.log("moviLink: posted a phone notification; waiting for user tap to open Android's native capture picker")
+                        Handler(Looper.getMainLooper()).postDelayed({
+                            if (_phase.value == "waiting_for_user") {
+                                manager.cancel(MIVILINK_SHARE_PERMISSION_NOTIFICATION_ID)
+                                PlaybackCapturePermission.finishScreenShareHandoff()
+                                CarAudio.finishProjectionHandoff()
+                                _phase.value = "stopped"
+                                EventLog.log("moviLink: screen-share notification expired; restored the normal audio-consent flow")
+                            }
+                        }, 180_000L)
                     } else {
                         permissionPendingIntent.send(appContext, 0, null, null, null, null, senderOptions.toBundle())
                         EventLog.log("moviLink: notification unavailable; tried delegated consent launch as fallback")
@@ -188,9 +198,16 @@ object MirrorLinkCapture {
         }
     }
 
+    internal fun permissionPromptStarted() { _phase.value = "permission_prompt" }
     internal fun active() { _phase.value = "active"; _contentVisible.value = true }
     fun stop(context: Context) {
+        runCatching {
+            context.getSystemService(NotificationManager::class.java).cancel(MIVILINK_SHARE_PERMISSION_NOTIFICATION_ID)
+        }
+        PlaybackCapturePermission.finishScreenShareHandoff()
+        CarAudio.finishProjectionHandoff()
         context.startService(Intent(context, MirrorLinkCaptureService::class.java).setAction(MirrorLinkCaptureService.ACTION_STOP))
+        if (_phase.value != "active") stopped()
     }
     internal fun stopped() { _phase.value = "stopped"; _frame.value = null; _contentVisible.value = false }
     internal fun setContentVisible(visible: Boolean) { _contentVisible.value = visible }
@@ -207,6 +224,7 @@ class MirrorLinkPermissionActivity : Activity() {
         super.onCreate(savedInstanceState)
         targetPackage = intent.getStringExtra(MirrorLinkCapture.packageExtra()) ?: MirrorLinkCapture.MOVILINK_PACKAGE
         targetLabel = intent.getStringExtra(MirrorLinkCapture.labelExtra()) ?: "moviLink"
+        MirrorLinkCapture.permissionPromptStarted()
         EventLog.log("moviLink: displaying Android's native app-only capture permission on the phone")
         launchProjectionConsent()
     }
@@ -270,6 +288,7 @@ class MirrorLinkPermissionActivity : Activity() {
             EventLog.log("moviLink: native screen-share permission declined")
             getSystemService(NotificationManager::class.java).cancel(MIVILINK_SHARE_PERMISSION_NOTIFICATION_ID)
             PlaybackCapturePermission.finishScreenShareHandoff()
+            CarAudio.finishProjectionHandoff()
             MirrorLinkCapture.stopped()
         }
         finish()
