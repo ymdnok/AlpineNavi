@@ -864,7 +864,7 @@
     <string name="apps_native">In BetterAuto</string>
     <string name="apps_phone">From the phone</string>
     <string name="apps_phone_none">Choose the phone apps to open in the car in Settings › Apps.</string>
-    <string name="apps_phone_needs_shizuku">Phone apps open in the car with Shizuku running on the phone (Android 14 or later).</string>
+    <string name="apps_phone_needs_shizuku">Phone apps are shared one at a time using Android's app-only sharing permission. Full-screen phone sharing is not used.</string>
     <string name="app_from_phone">%1$s, from the phone</string>
     <string name="phone_app_parked_title">Available when the car stands</string>
     <string name="phone_app_parked_desc">Phone apps pause while driving and go on when you stop. You can change this in Settings › Apps.</string>
@@ -890,18 +890,18 @@
     <string name="phone_app_back_in_app">Back in the app</string>
     <string name="settings_cat_apps">Apps</string>
     <string name="settings_phone_apps">Phone apps</string>
-    <string name="settings_phone_apps_desc">Phone apps to open in the car, inside BetterAuto, also with the phone locked. Needs Shizuku and Android 14 or later.</string>
+    <string name="settings_phone_apps_desc">Choose phone apps that BetterAuto can show one at a time on the car display. Android 14 or later is required. Android asks you to approve each app-only sharing session; the whole phone screen is never shared.</string>
     <string name="settings_phone_apps_note">Apps that protect what they show (Netflix, banking) stay black in the car. With the knob, apps that can\'t be used with a keyboard may not respond: hold the knob\'s press on the app and choose Use a pointer.</string>
-    <string name="settings_phone_apps_needs_shizuku">Shizuku isn\'t running or doesn\'t allow BetterAuto: phone apps don\'t show in the car.</string>
+    <string name="settings_phone_apps_needs_shizuku">App-only sharing requires Android 14 or later. Choose the app in Android\'s sharing confirmation; full-screen sharing is not used.</string>
     <string name="settings_phone_apps_needs_android">This phone can\'t show its apps in the car: it needs Android 14 or later.</string>
     <string name="settings_phone_apps_moving">Phone apps while driving</string>
     <string name="settings_phone_apps_moving_desc">Only when the car stands: the app pauses as the car moves off and goes on when it stops. Always: also while driving.</string>
     <string name="settings_phone_app_fullscreen">Phone apps on the whole screen</string>
-    <string name="settings_phone_app_fullscreen_desc">How phone apps open: with the bar and the status bar, or on the car\'s whole screen. When chosen: only after Full screen in the app\'s panel (hold the knob\'s press, or tap the tab at the top). Per app: as you last chose in its panel. Always: every app. Back or the panel brings the bar back.</string>
+    <string name="settings_phone_app_fullscreen_desc">Phone apps are captured as app-only content. Full-screen phone sharing is not available.</string>
     <string name="option_fullscreen_when_chosen">When chosen</string>
     <string name="option_fullscreen_per_app">Per app</string>
     <string name="settings_phone_app_size">Phone apps\' size</string>
-    <string name="settings_phone_app_size_desc">How big phone apps are drawn in the car. Auto: about as on a phone held sideways, for this car\'s screen. Bigger shows less of the app at once.</string>
+    <string name="settings_phone_app_size_desc">The captured app keeps its own window aspect ratio and is fitted to the car display.</string>
     <string name="option_parked_only">Only when standing</string>
     <string name="option_always">Always</string>
 </resources>

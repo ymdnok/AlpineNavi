@@ -532,38 +532,9 @@ object SettingsCatalog {
             note = R.string.settings_phone_apps_note,
             // Without these nothing shows in the car, and nothing else would say why
             unavailable = { context ->
-                when {
-                    Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> R.string.settings_phone_apps_needs_android
-                    !PhoneAppDisplay.supported(context) -> R.string.settings_phone_apps_needs_shizuku
-                    else -> null
-                }
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) R.string.settings_phone_apps_needs_android else null
             },
         ),
-        ChoiceSetting(
-            "phone_apps_moving", SettingsCategory.APPS, R.string.settings_phone_apps_moving, R.string.settings_phone_apps_moving_desc,
-            listOf(SettingOption(false, R.string.option_parked_only), SettingOption(true, R.string.option_always)),
-            { it.phoneAppsWhileMoving }, LauncherSettings::setPhoneAppsWhileMoving,
-        ),
-        ChoiceSetting(
-            "phone_app_size", SettingsCategory.APPS, R.string.settings_phone_app_size, R.string.settings_phone_app_size_desc,
-            listOf(
-                SettingOption(UiSize.SMALLER, R.string.option_size_smaller),
-                SettingOption(UiSize.AUTO, R.string.option_auto),
-                SettingOption(UiSize.LARGER, R.string.option_size_larger),
-                SettingOption(UiSize.LARGEST, R.string.option_size_largest),
-            ),
-            { it.phoneAppSize }, LauncherSettings::setPhoneAppSize,
-        ),
-        ChoiceSetting(
-            "phone_app_fullscreen", SettingsCategory.APPS, R.string.settings_phone_app_fullscreen, R.string.settings_phone_app_fullscreen_desc,
-            listOf(
-                SettingOption(AppFullscreenMode.WHEN_CHOSEN, R.string.option_fullscreen_when_chosen),
-                SettingOption(AppFullscreenMode.PER_APP, R.string.option_fullscreen_per_app),
-                SettingOption(AppFullscreenMode.ALWAYS, R.string.option_always),
-            ),
-            { it.phoneAppFullscreen }, LauncherSettings::setPhoneAppFullscreen,
-        ),
-
         // Advanced
         ChoiceSetting(
             "unknown_audio", SettingsCategory.ADVANCED, R.string.settings_unknown_audio, R.string.settings_unknown_audio_desc, onOff,
