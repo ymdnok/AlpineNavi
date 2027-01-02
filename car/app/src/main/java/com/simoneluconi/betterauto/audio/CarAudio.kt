@@ -63,6 +63,8 @@ object CarAudio {
     private var shizukuGuidance: ShizukuCapture? = null
     private var playbackCapture: PlaybackCapture? = null
     private var playbackProjection: MediaProjection? = null
+    /** A video-share projection is replacing the audio-only projection; do not request another token mid-handoff. */
+    private var projectionHandoff = false
     private var prompts: NavPrompts? = null
     /** Shizuku failed during this car connection: use playback capture until the next one. */
     private var shizukuFailed = false
@@ -235,12 +237,49 @@ object CarAudio {
     private const val PLAYBACK_CAPTURE_RETRY_BASE_MS = 700L
 
 
-    /** The dedicated audio-only MediaProjection token used by Android playback capture. */
+    /**
+     * Prepare for the app-only moviLink projection. Android permits only one active MediaProjection
+     * session per device, so the old audio-only token must be released before the new consent flow.
+     * Audio restarts from the new projection once the video session is established.
+     */
+    @Synchronized
+    fun prepareForScreenShare() {
+        projectionHandoff = true
+        playbackCaptureRetryJob?.cancel()
+        playbackCaptureRetryJob = null
+        playbackCaptureHealthyJob?.cancel()
+        playbackCaptureHealthyJob = null
+        playbackCapture?.stop()
+        playbackCapture = null
+        playbackProjection = null
+        PhoneSpeakerMute.release(appContext)
+        EventLog.log("Car audio: pausing audio projection for the app-only screen-share handoff")
+    }
+
+    /** A single shared MediaProjection is used for both the selected app's video and car audio. */
     @Synchronized
     fun setPlaybackProjection(value: MediaProjection?) {
         if (playbackProjection === value) return
         playbackProjection = value
+        if (value != null) projectionHandoff = false
         if (sink != null && shizuku == null) restart()
+    }
+
+    /** A stopped service may clear only the projection instance it created, never a newer replacement. */
+    @Synchronized
+    fun clearPlaybackProjection(expected: MediaProjection?) {
+        if (expected == null || playbackProjection !== expected) return
+        playbackProjection = null
+        projectionHandoff = false
+        if (sink != null && shizuku == null) restart()
+    }
+
+    /** Resume the normal audio-only permission flow when the app-share permission was declined or failed. */
+    @Synchronized
+    fun finishProjectionHandoff() {
+        if (!projectionHandoff) return
+        projectionHandoff = false
+        if (sink != null && playbackProjection == null && shizuku == null) restart()
     }
 
     @Synchronized
@@ -402,6 +441,10 @@ object CarAudio {
         val projection = playbackProjection
         if (projection == null) {
             PhoneSpeakerMute.release(appContext)
+            if (projectionHandoff) {
+                EventLog.log("Car audio: waiting for the shared screen/audio projection")
+                return
+            }
             EventLog.log("Car audio: playback-capture permission is not active; asking the phone to approve it")
             onAudioCapturePermissionRequired?.invoke()
             return
