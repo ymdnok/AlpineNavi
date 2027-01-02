@@ -642,6 +642,7 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
     var lmSet by remember { mutableStateOf(loadLm(prefs)) }
     var nowPlaying by remember { mutableStateOf("") }
     var musicIsPlaying by remember { mutableStateOf(false) }
+    var musicLastConfirmedPlayingAt by remember { mutableStateOf(0L) }
     var currentAddress by remember { mutableStateOf(prefs.getString("reverse_geocode_address", "") ?: "") }
     var currentRoadName by remember { mutableStateOf(prefs.getString("reverse_geocode_road", "") ?: "") }
     var showSongOnBar by remember { mutableStateOf(false) }
@@ -959,7 +960,22 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                 ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
             nowPlaying = if (title.isBlank()) "" else if (artist.isBlank()) title else "$title - $artist"
             if (carHeadUnitDisplay) {
-                musicIsPlaying = controller?.playbackState?.state == PlaybackState.STATE_PLAYING
+                val playbackState = controller?.playbackState?.state
+                val nowElapsed = android.os.SystemClock.elapsedRealtime()
+                when (playbackState) {
+                    PlaybackState.STATE_PLAYING -> {
+                        musicLastConfirmedPlayingAt = nowElapsed
+                        musicIsPlaying = true
+                    }
+                    PlaybackState.STATE_BUFFERING,
+                    PlaybackState.STATE_CONNECTING,
+                    null -> {
+                        // Some car head units briefly drop/replace the MediaSession while a track
+                        // changes or a player buffers. Keep the spectrum alive during that gap.
+                        musicIsPlaying = nowElapsed - musicLastConfirmedPlayingAt <= 5_000L
+                    }
+                    else -> musicIsPlaying = false
+                }
             }
             delay(if (carHeadUnitDisplay) 2_000 else 10_000)
         }
@@ -974,10 +990,15 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
         }
     }
     LaunchedEffect(useKenwoodMapUi, musicIsPlaying, kenwoodAudioPermission) {
-        if (useKenwoodMapUi && musicIsPlaying) {
-            KenwoodSpectrum.start(allowOutputMixCapture = kenwoodAudioPermission)
-        } else {
-            KenwoodSpectrum.stop()
+        when {
+            !useKenwoodMapUi -> KenwoodSpectrum.stop()
+            musicIsPlaying -> KenwoodSpectrum.start(allowOutputMixCapture = kenwoodAudioPermission)
+            else -> {
+                // Ignore short MediaSession transitions. A real pause still clears the bars
+                // after a short grace period; changing away from KENWOOD stops immediately.
+                delay(3_000L)
+                if (useKenwoodMapUi && !musicIsPlaying) KenwoodSpectrum.stop()
+            }
         }
     }
     DisposableEffect(Unit) {

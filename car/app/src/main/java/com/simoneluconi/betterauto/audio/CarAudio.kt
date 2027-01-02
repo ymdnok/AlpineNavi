@@ -454,8 +454,7 @@ object CarAudio {
                         playbackCapture = null
                         KenwoodSpectrum.setPcmFeedActive(false)
                         PhoneSpeakerMute.release(appContext)
-                        val currentSink = sink
-                        if (currentSink === mediaSink && playbackProjection != null &&
+                        if (sink != null && playbackProjection != null &&
                             playbackCaptureRetryCount < MAX_PLAYBACK_CAPTURE_RETRIES
                         ) {
                             playbackCaptureRetryCount++
@@ -466,8 +465,8 @@ object CarAudio {
                             playbackCaptureRetryJob = scope.launch {
                                 delay(retryDelay)
                                 synchronized(this@CarAudio) {
-                                    if (sink === currentSink && sink != null &&
-                                        playbackCapture == null && playbackProjection != null
+                                    if (sink != null && playbackCapture == null &&
+                                        playbackProjection != null
                                     ) {
                                         startPlaybackCapture(mediaSink)
                                     }

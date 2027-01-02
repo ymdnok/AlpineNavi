@@ -276,7 +276,7 @@ class PlaybackAudioCaptureService : Service() {
         try {
             val notification = runningNotification()
             if (Build.VERSION.SDK_INT >= 29) {
-                startForeground(notificationId = NOTIFICATION_ID, notification = notification, foregroundServiceType = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+                startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
             } else {
                 startForeground(NOTIFICATION_ID, notification)
             }
