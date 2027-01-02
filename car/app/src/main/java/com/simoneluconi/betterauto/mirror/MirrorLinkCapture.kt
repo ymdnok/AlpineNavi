@@ -1,7 +1,5 @@
 package com.simoneluconi.betterauto.mirror
 
-private const val MIVILINK_SHARE_PERMISSION_NOTIFICATION_ID = 4819
-
 import android.app.Activity
 import android.app.ActivityOptions
 import android.app.PendingIntent
@@ -37,6 +35,8 @@ import com.simoneluconi.betterauto.EventLog
 import com.simoneluconi.betterauto.audio.CarAudio
 import com.simoneluconi.betterauto.audio.PlaybackAudioCaptureService
 import com.simoneluconi.betterauto.audio.PlaybackCapturePermission
+
+private const val MIVILINK_SHARE_PERMISSION_NOTIFICATION_ID = 4819
 
 /**
  * Streams one user-selected app window from the phone to BetterAuto's Android Auto presentation.
@@ -268,7 +268,7 @@ class MirrorLinkPermissionActivity : Activity() {
             }
         } else {
             EventLog.log("moviLink: native screen-share permission declined")
-            getSystemService(NotificationManager::class.java).cancel(SHARE_PERMISSION_NOTIFICATION_ID)
+            getSystemService(NotificationManager::class.java).cancel(MIVILINK_SHARE_PERMISSION_NOTIFICATION_ID)
             PlaybackCapturePermission.finishScreenShareHandoff()
             MirrorLinkCapture.stopped()
         }
