@@ -1,8 +1,10 @@
 package com.simoneluconi.betterauto
 
+import android.app.Activity
 import android.app.ActivityManager
 import android.app.Application
 import android.app.ApplicationExitInfo
+import android.os.Bundle
 import android.os.Build
 import androidx.core.content.edit
 import com.simoneluconi.betterauto.transport.wireless.WirelessResume
@@ -13,10 +15,30 @@ import java.time.format.DateTimeFormatter
 import kotlin.concurrent.thread
 
 /** Starts what every entry point needs before anything logs: the service, the app, the listeners. */
-class BetterAutoApp : Application() {
+class BetterAutoApp : Application(), Application.ActivityLifecycleCallbacks {
+    @Volatile private var startedActivityCount = 0
+    val hasVisibleActivity: Boolean get() = startedActivityCount > 0
+
+    @Synchronized
+    override fun onActivityStarted(activity: Activity) {
+        startedActivityCount++
+        PlaybackCapturePermission.onAppBecameVisible(this)
+    }
+
+    @Synchronized
+    override fun onActivityStopped(activity: Activity) {
+        startedActivityCount = (startedActivityCount - 1).coerceAtLeast(0)
+    }
+
+    override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+    override fun onActivityResumed(activity: Activity) = Unit
+    override fun onActivityPaused(activity: Activity) = Unit
+    override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+    override fun onActivityDestroyed(activity: Activity) = Unit
     override fun onCreate() {
         super.onCreate()
         EventLog.init(this)
+        registerActivityLifecycleCallbacks(this)
         AlpiCarUpdateWorker.schedule(this)
         if (Build.VERSION.SDK_INT >= 30) thread(name = "exit-reason") { logLastExit() }
     }

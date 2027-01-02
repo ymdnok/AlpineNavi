@@ -2,6 +2,7 @@ package com.simoneluconi.betterauto.audio
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -19,70 +20,169 @@ import android.os.IBinder
 import android.os.Looper
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import com.simoneluconi.betterauto.BetterAutoApp
 import com.simoneluconi.betterauto.EventLog
 import com.simoneluconi.betterauto.R
 
-/**
- * Prompts on each confirmed car-audio connection. Android requires fresh MediaProjection approval
- * for every session; the resulting token is used only by AudioPlaybackCaptureConfiguration.
- */
+/** Audio-only MediaProjection consent: no display surface or phone-microphone capture is used. */
 object PlaybackCapturePermission {
-    private const val REQUEST_CHANNEL = "car_playback_capture_request"
+    private const val REQUEST_CHANNEL = "car_playback_capture_popup_v2"
     private const val REQUEST_NOTIFICATION_ID = 4814
     private const val REQUEST_CODE = 4814
 
+    @Volatile private var requestPending = false
+    @Volatile private var activityOpen = false
+
+    @Synchronized
     fun showRequest(context: Context) {
+        requestPending = true
+        if (activityOpen) return
+        if ((context.applicationContext as? BetterAutoApp)?.hasVisibleActivity == true) {
+            launchPermissionActivity(context)
+        } else {
+            postHeadsUpNotification(context)
+        }
+    }
+
+    @Synchronized
+    fun onAppBecameVisible(context: Context) {
+        if (requestPending && !activityOpen) launchPermissionActivity(context)
+    }
+
+    @Synchronized
+    private fun launchPermissionActivity(context: Context) {
+        if (activityOpen || !requestPending) return
+        activityOpen = true
+        cancelNotification(context)
+        try {
+            context.startActivity(
+                Intent(context, PlaybackCapturePermissionActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                }
+            )
+            EventLog.log("Car audio: opened the audio-only consent popup on the phone")
+        } catch (error: Exception) {
+            activityOpen = false
+            EventLog.log("Car audio: direct consent popup was blocked; using heads-up notification: $error")
+            postHeadsUpNotification(context)
+        }
+    }
+
+    @Synchronized
+    fun activityOpened(context: Context) {
+        requestPending = true
+        activityOpen = true
+        cancelNotification(context)
+    }
+
+    @Synchronized
+    fun finishFlow(context: Context) {
+        requestPending = false
+        activityOpen = false
+        cancelNotification(context)
+    }
+
+    @Synchronized
+    fun dismiss(context: Context) = finishFlow(context)
+
+    private fun postHeadsUpNotification(context: Context) {
         if (Build.VERSION.SDK_INT >= 33 &&
-            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
-            EventLog.log("Car audio: notification permission is off; playback-capture request cannot be shown")
+            EventLog.log("Car audio: notification permission is off; consent popup will open when the phone app is brought to the foreground")
             return
         }
         val manager = context.getSystemService(NotificationManager::class.java)
+        if (!manager.areNotificationsEnabled()) {
+            EventLog.log("Car audio: notifications are disabled; consent popup is pending until the phone app is opened")
+            return
+        }
         manager.createNotificationChannel(
             NotificationChannel(
                 REQUEST_CHANNEL,
-                "車載音声出力の許可",
+                "ALPICar 音声出力の許可",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "車載器への接続後、スマホ内部の再生音を送る許可を求めます"
+                description = "車載器への接続時に、スマホ内部の再生音だけを送る許可を求めます"
                 setShowBadge(false)
+                enableVibration(true)
             }
         )
         val open = PendingIntent.getActivity(
-            context,
-            REQUEST_CODE,
+            context, REQUEST_CODE,
             Intent(context, PlaybackCapturePermissionActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val detail = "車載器への接続を確認しました。許可すると、スマホ内部で再生される音声だけを車載器へ送ります。画面映像とスマホのマイク音声は取得しません。"
+        val detail = "許可すると、スマホ内部で再生される音声のみをALPICarへ送ります。画面映像とスマホのマイク音声は取得しません。"
         val notification = Notification.Builder(context, REQUEST_CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(0xFF0B63CE.toInt())
-            .setContentTitle("ALPICar 音声出力の許可")
-            .setContentText("タップしてスマホ内部の再生音だけを車載器へ送る許可をしてください")
+            .setContentTitle("ALPICar：音声のみキャプチャの許可")
+            .setContentText("タップしてスマホ内部の再生音だけを送る許可をしてください")
             .setStyle(Notification.BigTextStyle().bigText(detail))
             .setContentIntent(open)
             .addAction(R.drawable.ic_notification, "音声のみ許可", open)
-            .setCategory(Notification.CATEGORY_SERVICE)
-            .setPriority(Notification.PRIORITY_HIGH)
-            .setOngoing(true)
+            .setCategory(Notification.CATEGORY_EVENT)
+            .setPriority(Notification.PRIORITY_MAX)
+            .setDefaults(Notification.DEFAULT_ALL)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setAutoCancel(true)
             .setOnlyAlertOnce(false)
+            .setTimeoutAfter(120_000L)
             .build()
         manager.notify(REQUEST_NOTIFICATION_ID, notification)
-        EventLog.log("Car audio: requested playback-capture approval from the phone")
+        EventLog.log("Car audio: posted high-priority heads-up request for audio-only capture")
     }
 
-    fun dismiss(context: Context) {
-        context.getSystemService(NotificationManager::class.java).cancel(REQUEST_NOTIFICATION_ID)
+    private fun cancelNotification(context: Context) {
+        runCatching { context.getSystemService(NotificationManager::class.java).cancel(REQUEST_NOTIFICATION_ID) }
     }
 }
 
-/** Opened directly by the phone notification, so consent is requested from a visible Activity. */
+/** Shows an in-app audio-only explanation first, then Android's required consent screens. */
 class PlaybackCapturePermissionActivity : Activity() {
+    private var consentDialog: AlertDialog? = null
+
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         super.onCreate(savedInstanceState)
-        PlaybackCapturePermission.dismiss(this)
+        PlaybackCapturePermission.activityOpened(this)
+        showAudioOnlyPrompt()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (consentDialog?.isShowing != true) showAudioOnlyPrompt()
+    }
+
+    private fun showAudioOnlyPrompt() {
+        if (consentDialog?.isShowing == true) return
+        consentDialog = AlertDialog.Builder(this)
+            .setTitle("ALPICar 音声出力の許可")
+            .setMessage(
+                "車載器への接続を確認しました。許可すると、スマホ内部で再生される音声のみを車載器へ送ります。\n\n" +
+                    "画面映像は取得せず、スマホのマイクも使用しません。続いてAndroidのシステム確認画面が表示されます。"
+            )
+            .setPositiveButton("音声のみ許可") { _, _ -> continueConsentFlow() }
+            .setNegativeButton("今回はしない") { _, _ ->
+                PlaybackCapturePermission.finishFlow(this)
+                finish()
+            }
+            .setOnCancelListener {
+                PlaybackCapturePermission.finishFlow(this)
+                finish()
+            }
+            .create()
+            .also { it.setCanceledOnTouchOutside(false); it.show() }
+    }
+
+    private fun continueConsentFlow() {
+        if (Build.VERSION.SDK_INT < 29) {
+            Toast.makeText(this, "このAndroidバージョンは内部音声キャプチャに対応していません", Toast.LENGTH_LONG).show()
+            PlaybackCapturePermission.finishFlow(this)
+            finish()
+            return
+        }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             launchProjectionConsent()
         } else {
@@ -93,11 +193,10 @@ class PlaybackCapturePermissionActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode != REQUEST_AUDIO_PERMISSION) return
-        if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
-            launchProjectionConsent()
-        } else {
+        if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) launchProjectionConsent()
+        else {
             Toast.makeText(this, "内部音声の取得には音声録音権限が必要です。マイク入力は使用しません。", Toast.LENGTH_LONG).show()
-            PlaybackCapturePermission.showRequest(this)
+            PlaybackCapturePermission.finishFlow(this)
             finish()
         }
     }
@@ -109,8 +208,8 @@ class PlaybackCapturePermissionActivity : Activity() {
             startActivityForResult(manager.createScreenCaptureIntent(), REQUEST_CAPTURE)
         } catch (error: Exception) {
             EventLog.log("Car audio: could not open playback-capture consent: $error")
-            Toast.makeText(this, "音声キャプチャの許可画面を開けませんでした", Toast.LENGTH_LONG).show()
-            PlaybackCapturePermission.showRequest(this)
+            Toast.makeText(this, "音声キャプチャのシステム許可画面を開けませんでした", Toast.LENGTH_LONG).show()
+            PlaybackCapturePermission.finishFlow(this)
             finish()
         }
     }
@@ -131,14 +230,18 @@ class PlaybackCapturePermissionActivity : Activity() {
             } catch (error: Exception) {
                 EventLog.log("Car audio: could not start playback-capture service: $error")
                 Toast.makeText(this, "音声出力を開始できませんでした", Toast.LENGTH_LONG).show()
-                PlaybackCapturePermission.showRequest(this)
             }
         } else {
             EventLog.log("Car audio: playback-capture permission declined")
             Toast.makeText(this, "音声出力には内部音声キャプチャの許可が必要です", Toast.LENGTH_LONG).show()
-            PlaybackCapturePermission.showRequest(this)
         }
+        PlaybackCapturePermission.finishFlow(this)
         finish()
+    }
+
+    override fun onDestroy() {
+        if (isFinishing) PlaybackCapturePermission.finishFlow(this)
+        super.onDestroy()
     }
 
     companion object {
@@ -173,11 +276,7 @@ class PlaybackAudioCaptureService : Service() {
         try {
             val notification = runningNotification()
             if (Build.VERSION.SDK_INT >= 29) {
-                startForeground(
-                    NOTIFICATION_ID,
-                    notification,
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
-                )
+                startForeground(notificationId = NOTIFICATION_ID, notification = notification, foregroundServiceType = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
             } else {
                 startForeground(NOTIFICATION_ID, notification)
             }
@@ -210,12 +309,9 @@ class PlaybackAudioCaptureService : Service() {
 
     private fun runningNotification(): Notification {
         val manager = getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "ALPICar 音声出力", NotificationManager.IMPORTANCE_LOW)
-        )
+        manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, "ALPICar 音声出力", NotificationManager.IMPORTANCE_LOW))
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setColor(0xFF0B63CE.toInt())
             .setContentTitle("ALPICar 音声出力中")
             .setContentText("スマホ内部の再生音だけを車載器へ送信中（画面・マイク不使用）")
             .setOngoing(true)
