@@ -1,128 +1,108 @@
 package com.simoneluconi.betterauto.ui.apps
 
+import android.graphics.Bitmap
+import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
-import com.simoneluconi.betterauto.mirror.MirrorLinkCapture
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.simoneluconi.betterauto.mirror.MirrorLinkCapture
+import com.simoneluconi.betterauto.projection.PhoneAppChoices
 import com.simoneluconi.betterauto.settings.LauncherSettings
 import com.simoneluconi.betterauto.settings.Section
-import com.simoneluconi.betterauto.ui.CarIcon
-import com.simoneluconi.betterauto.ui.CarIcons
 import com.simoneluconi.betterauto.ui.CarLabel
 import com.simoneluconi.betterauto.ui.carClickable
-import com.simoneluconi.betterauto.ui.launcher.contentFocus
 import com.simoneluconi.betterauto.ui.theme.LocalCarColors
 
-/**
- * ALPICar's AUDIO hub. Keep this separate from the phone-app chooser: the six fixed source tiles
- * are the driver's entry points for Mirror Link, Bluetooth audio, SD and phone features.
- */
+private data class CarLaunchApp(val packageName: String, val label: String, val icon: Bitmap)
+
 @Composable
 fun AppsScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
-    val colors = LocalCarColors.current
     val context = LocalContext.current
-    Column(
-        modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Row(Modifier.weight(1f).fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            AudioHubTile("moviLink共有", CarIcons.Smartphone, 0xFF36DCCB, Modifier.weight(1f), true) {
-                settings.setSection(Section.MIRROR)
-                MirrorLinkCapture.request(context)
-            }
-            AudioHubTile("Bluetooth AUDIO", CarIcons.Music, 0xFFCB65E8, Modifier.weight(1f)) {
-                settings.setMusicPanel(false)
-                settings.setSection(Section.MUSIC)
-            }
-            AudioHubTile("SD", CarIcons.Album, 0xFF2685FF, Modifier.weight(1f)) {
-                settings.setSection(Section.SD)
-            }
-        }
-        Row(Modifier.weight(1f).fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            AudioHubTile("電話帳", CarIcons.Phone, 0xFF2CCB75, Modifier.weight(1f)) {
-                settings.setSection(Section.PHONE)
-            }
-            AudioHubTile("開発中", null, 0xFFFF454B, Modifier.weight(1f), enabled = false) {}
-            AudioHubTile("開発中", null, 0xFFE7EAF0, Modifier.weight(1f), enabled = false) {}
-        }
-    }
-}
-
-@Composable
-private fun AudioHubTile(
-    label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector?,
-    accent: Long,
-    modifier: Modifier = Modifier,
-    first: Boolean = false,
-    enabled: Boolean = true,
-    onClick: () -> Unit,
-) {
     val colors = LocalCarColors.current
-    val shape = RoundedCornerShape(18.dp)
+    val apps = remember(context) {
+        PhoneAppChoices.installed(context).mapNotNull { packageName ->
+            runCatching {
+                val info = context.packageManager.getApplicationInfo(packageName, 0)
+                CarLaunchApp(
+                    packageName,
+                    context.packageManager.getApplicationLabel(info).toString(),
+                    context.packageManager.getApplicationIcon(info).toBitmap(128, 128)
+                )
+            }.getOrNull()
+        }.sortedWith(compareBy<CarLaunchApp> { it.packageName != MirrorLinkCapture.MOVILINK_PACKAGE }.thenBy { it.label.lowercase() })
+    }
+
     Column(
-        modifier
-            .contentFocus(first)
-            .clip(shape)
-            .background(colors.surface)
-            .then(if (enabled) Modifier.carClickable(shape, label, onClick = onClick) else Modifier)
-            .padding(12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+        modifier.fillMaxSize().background(colors.bg).padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Box(
-            Modifier
-                .size(76.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(colors.bg),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (icon != null) CarIcon(icon, androidx.compose.ui.graphics.Color(accent), Modifier.size(48.dp))
-        }
-        CarLabel(
-            label, 20.sp,
-            if (enabled) colors.text else colors.text2,
-            weight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-        )
-    }
-}
-
-
-/** Shared icon used by the remaining phone-app surfaces and the app rail. */
-@Composable
-fun AppIcon(icon: ImageBitmap, phone: Boolean, size: Int = 64) {
-    val colors = LocalCarColors.current
-    if (!phone) {
-        Image(icon, contentDescription = null, modifier = Modifier.size(size.dp).clip(RoundedCornerShape((size / 2).dp)))
-        return
-    }
-    Box(Modifier.size(size.dp)) {
-        Image(icon, contentDescription = null, modifier = Modifier.size(size.dp).clip(RoundedCornerShape((size / 4).dp)))
-        Box(
-            Modifier.align(Alignment.BottomEnd).size((size * 0.42f).dp)
-                .background(colors.surface2, RoundedCornerShape(50))
-                .padding((size * 0.08f).dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            CarIcon(CarIcons.Smartphone, colors.text, Modifier.fillMaxSize())
+        CarLabel("スマートフォンのアプリ", 24.sp, colors.text, weight = FontWeight.Bold)
+        CarLabel("選んだアプリの画面だけを車載ディスプレイへ表示します。スマホ全体は共有しません。", 14.sp, colors.text2)
+        if (apps.none { it.packageName == MirrorLinkCapture.MOVILINK_PACKAGE }) {
+            Column(
+                Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).background(colors.surface).padding(18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                CarLabel("moviLinkが未インストールです", 20.sp, colors.text, weight = FontWeight.Bold)
+                CarLabel(
+                    "添付のmoviLink XAPKをスマートフォンにインストールしてから、この一覧を開き直してください。",
+                    15.sp, colors.text2, textAlign = TextAlign.Center
+                )
+            }
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 150.dp),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items(apps, key = { it.packageName }) { app ->
+                    val isMoviLink = app.packageName == MirrorLinkCapture.MOVILINK_PACKAGE
+                    Column(
+                        Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).background(colors.surface)
+                            .carClickable(
+                                shape = RoundedCornerShape(12.dp),
+                                label = if (isMoviLink) "moviLinkを車載画面に表示" else "${app.label}を車載画面に表示",
+                                onClick = {
+                                    settings.setSection(Section.MIRROR)
+                                    MirrorLinkCapture.request(context, app.packageName, app.label)
+                                }
+                            )
+                            .padding(14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        Image(app.icon.asImageBitmap(), contentDescription = app.label,
+                            modifier = Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)))
+                        CarLabel(app.label, 17.sp, colors.text,
+                            weight = if (isMoviLink) FontWeight.Bold else FontWeight.Medium,
+                            textAlign = TextAlign.Center)
+                        if (isMoviLink) CarLabel("おすすめ", 12.sp, colors.accent, weight = FontWeight.Bold)
+                    }
+                }
+            }
         }
     }
 }
