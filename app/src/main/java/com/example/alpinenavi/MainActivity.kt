@@ -972,7 +972,9 @@ fun NaviScreenInner(carProjection: Boolean = false, onMapReady: (() -> Unit)? = 
                     null -> {
                         // Some car head units briefly drop/replace the MediaSession while a track
                         // changes or a player buffers. Keep the spectrum alive during that gap.
-                        musicIsPlaying = nowElapsed - musicLastConfirmedPlayingAt <= 5_000L
+                        musicIsPlaying = isWithinKenwoodPlaybackGracePeriod(
+                            musicLastConfirmedPlayingAt, nowElapsed
+                        )
                     }
                     else -> musicIsPlaying = false
                 }

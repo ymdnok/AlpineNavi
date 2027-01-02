@@ -14,6 +14,15 @@ import kotlin.math.log10
 import kotlin.math.pow
 import kotlin.math.sqrt
 
+/** Keep spectrum capture alive through short MediaSession buffering/disconnect gaps. */
+internal fun isWithinKenwoodPlaybackGracePeriod(
+    lastConfirmedPlayingAtMs: Long,
+    nowMs: Long,
+    gracePeriodMs: Long = 5_000L
+): Boolean =
+    lastConfirmedPlayingAtMs > 0L && nowMs >= lastConfirmedPlayingAtMs &&
+        gracePeriodMs >= 0L && nowMs - lastConfirmedPlayingAtMs <= gracePeriodMs
+
 /** Rejects low-level output-mix noise so it cannot falsely block the captured-PCM fallback. */
 internal fun hasMeaningfulVisualizerSignal(fft: ByteArray): Boolean {
     if (fft.size < 8) return false
