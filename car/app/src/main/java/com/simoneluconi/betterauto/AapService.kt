@@ -31,6 +31,7 @@ import com.simoneluconi.betterauto.car.CarState
 import com.simoneluconi.betterauto.car.VehicleData
 import com.simoneluconi.betterauto.exlap.ExlapSettings
 import com.simoneluconi.betterauto.projection.PhoneAppDisplay
+import com.simoneluconi.betterauto.mirror.MirrorLinkCapture
 import com.simoneluconi.betterauto.projection.Projection
 import com.simoneluconi.betterauto.smarthome.SmartHome
 import com.simoneluconi.betterauto.transport.TcpTransport
@@ -449,6 +450,8 @@ class AapService : Service() {
         if (session !== ended) return
         session = null
         PlaybackCapturePermission.dismiss(this)
+        // The app-only video projection is car-session scoped; never leave it running after disconnect.
+        MirrorLinkCapture.stop(this)
         stopService(Intent(this, PlaybackAudioCaptureService::class.java))
         vitals?.stop()
         vitals = null
