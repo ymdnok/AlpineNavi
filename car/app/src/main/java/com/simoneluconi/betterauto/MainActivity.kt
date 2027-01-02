@@ -219,9 +219,6 @@ private fun PhoneHome(
         SettingsCard(onOpenSettings)
         SmartHomeCard(onOpenSmartHome)
 
-        PillButton(stringResource(R.string.action_preview), primary = true, modifier = Modifier.fillMaxWidth()) {
-            context.startActivity(Intent(context, CarPreviewActivity::class.java))
-        }
         LogCard()
         // Last, quietly: what BetterAuto is built with
         CarLabel(
