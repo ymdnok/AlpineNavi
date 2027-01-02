@@ -100,6 +100,13 @@ object MirrorLinkCapture {
                 setLaunchDisplayId(Display.DEFAULT_DISPLAY)
                 setPendingIntentCreatorBackgroundActivityStartMode(startMode)
             }
+            val targetPendingIntent = PendingIntent.getActivity(
+                appContext,
+                PERMISSION_PENDING_INTENT + 1,
+                launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                creatorOptions.toBundle(),
+            )
             val permissionPendingIntent = PendingIntent.getActivity(
                 appContext,
                 PERMISSION_PENDING_INTENT,
@@ -107,19 +114,18 @@ object MirrorLinkCapture {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 creatorOptions.toBundle(),
             )
-            val targetOptions = ActivityOptions.makeBasic().apply {
+            val senderOptions = ActivityOptions.makeBasic().apply {
                 setLaunchDisplayId(Display.DEFAULT_DISPLAY)
+                setPendingIntentBackgroundActivityStartMode(startMode)
             }
-            appContext.startActivity(
-                launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED),
-                targetOptions.toBundle(),
+            // Both launches originate from this connected-car tap. Use delegated PendingIntents
+            // for both; a plain application-context startActivity can be denied after the phone
+            // app is backgrounded, leaving the native MediaProjection picker never requested.
+            targetPendingIntent.send(
+                appContext, 0, null, null, null, null, senderOptions.toBundle()
             )
-            EventLog.log("moviLink: target app launched on phone; opening app-only projection consent")
+            EventLog.log("moviLink: target app PendingIntent sent to phone display")
             Handler(Looper.getMainLooper()).postDelayed({
-                val senderOptions = ActivityOptions.makeBasic().apply {
-                    setLaunchDisplayId(Display.DEFAULT_DISPLAY)
-                    setPendingIntentBackgroundActivityStartMode(startMode)
-                }
                 try {
                     permissionPendingIntent.send(
                         appContext, 0, null, null, null, null, senderOptions.toBundle()
