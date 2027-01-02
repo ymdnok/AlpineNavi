@@ -8,7 +8,7 @@ enum class RailItem(val section: Section) {
     PHONE(Section.PHONE),
     VEHICLE(Section.VEHICLE),
     NOTIFICATIONS(Section.NOTIFICATIONS),
-    /** Hidden, it still comes when the phone's apps don't all fit in the bar ([RailLayout.phoneAppsRoom]). */
+    /** Opens the app catalogue, including moviLink screen sharing. */
     APPS(Section.APPS),
 }
 
@@ -27,16 +27,18 @@ object RailLayout {
         RailEntry(RailItem.VEHICLE, RailSlot.BAR),
         // The bell in the status bar already opens them
         RailEntry(RailItem.NOTIFICATIONS, RailSlot.HIDDEN),
-        // Comes by itself when needed
-        RailEntry(RailItem.APPS, RailSlot.HIDDEN),
+        // Keep app actions reachable without requiring the driver to customize the bar.
+        RailEntry(RailItem.APPS, RailSlot.BAR),
     )
 
     val Groups = listOf(RailSlot.GROUP_1, RailSlot.GROUP_2)
 
     fun encode(entries: List<RailEntry>) = entries.joinToString(",") { "${it.item.name}:${it.slot.name}" }
 
-    /** Saved layout, with items added in later versions appended in their default place. */
+    /** Saved layout, with the old uncustomized default migrated to the current default. */
     fun decode(saved: String?): List<RailEntry> {
+        val previousDefault = "HOME:BAR,MUSIC:BAR,MAP:BAR,PHONE:BAR,VEHICLE:BAR,NOTIFICATIONS:HIDDEN,APPS:HIDDEN"
+        if (saved == previousDefault) return Default
         val parsed = saved?.split(",")?.mapNotNull { part ->
             val (item, slot) = part.split(":").takeIf { it.size == 2 } ?: return@mapNotNull null
             val railItem = RailItem.entries.firstOrNull { it.name == item } ?: return@mapNotNull null
