@@ -38,6 +38,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.IntSize
@@ -52,6 +54,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -61,6 +64,7 @@ import android.os.SystemClock
 import com.simoneluconi.betterauto.EventLog
 import kotlinx.coroutines.delay
 import com.simoneluconi.betterauto.R
+import com.simoneluconi.betterauto.mirror.MirrorLinkCapture
 import com.simoneluconi.betterauto.map.MapLocation
 import com.simoneluconi.betterauto.map.MapLocationProblem
 import com.simoneluconi.betterauto.map.MapSource
@@ -90,6 +94,11 @@ import com.simoneluconi.betterauto.ui.theme.LocalCarColors
 @Composable
 fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
     val colors = LocalCarColors.current
+    val context = LocalContext.current
+    val mirrorFrame by MirrorLinkCapture.frame.collectAsStateWithLifecycle()
+    val mirrorPhase by MirrorLinkCapture.phase.collectAsStateWithLifecycle()
+    val mirrorVisible by MirrorLinkCapture.contentVisible.collectAsStateWithLifecycle()
+    val mirrorMode = mirrorPhase == "requesting" || mirrorPhase == "waiting_for_user" || mirrorPhase == "active"
     val orientation by settings.mapOrientation.collectAsStateWithLifecycle()
     val zoom by settings.mapZoom.collectAsStateWithLifecycle()
     val autoZoom by settings.mapAutoZoom.collectAsStateWithLifecycle()
@@ -217,8 +226,31 @@ fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
             }
             .focusable(),
     ) {
-        CarMap(state, orientation, interactive = true, Modifier.fillMaxSize(), autoZoom = autoZoom, overview = true)
+        when {
+            mirrorFrame != null && mirrorVisible -> Image(
+                bitmap = mirrorFrame!!.asImageBitmap(),
+                contentDescription = "moviLink map",
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Fit,
+            )
+            mirrorMode -> Box(
+                Modifier.fillMaxSize().background(colors.map.land),
+                contentAlignment = Alignment.Center,
+            ) {
+                CarLabel(
+                    when (mirrorPhase) {
+                        "waiting_for_user" -> "スマホの通知「moviLinkをBetterAutoの地図に表示」をタップしてください"
+                        "active" -> "moviLinkの画面を取得しています"
+                        else -> "スマホでmoviLinkを起動しています"
+                    },
+                    19.sp, colors.text, weight = FontWeight.Bold,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+            }
+            else -> CarMap(state, orientation, interactive = true, Modifier.fillMaxSize(), autoZoom = autoZoom, overview = true)
+        }
 
+        if (!mirrorMode) {
         // The next maneuver while a route is on, the word on the position under it
         Column(Modifier.align(Alignment.TopStart).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // A trip waiting for its route says why where the maneuver goes
@@ -302,37 +334,54 @@ fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
             }
         }
 
+        } else if (mirrorPhase == "active") {
+            Box(
+                Modifier.align(Alignment.TopEnd)
+                    .padding(14.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(colors.surface.copy(alpha = 0.94f))
+                    .carClickable(RoundedCornerShape(18.dp), "moviLink共有を停止") {
+                        MirrorLinkCapture.stop(context)
+                    }
+                    .padding(horizontal = 16.dp, vertical = 9.dp),
+            ) {
+                CarLabel("moviLink共有停止", 17.sp, colors.text, weight = FontWeight.Bold)
+            }
+        }
+
         // The knob's focus on the whole map, drawn inside: the map fills the screen, there is no room around it
         if (focused) {
             Box(Modifier.matchParentSize().border(3.dp, colors.focus, shape))
         }
 
-        if (panelOpen && offer == null) {
-            DestinationPanel(onClose = {
-                panelOpen = false
-                // The knob goes back to the map
-                runCatching { mapFocus.requestFocus() }
-            })
-        }
-        offer?.let { place ->
-            fun done() {
-                Trip.clearOffer()
-                panelOpen = false
-                runCatching { mapFocus.requestFocus() }
+        if (!mirrorMode) {
+            if (panelOpen && offer == null) {
+                DestinationPanel(onClose = {
+                    panelOpen = false
+                    // The knob goes back to the map
+                    runCatching { mapFocus.requestFocus() }
+                })
             }
-            TripChoice(
-                place, places.lastOrNull(),
-                onStop = {
-                    val fix = MapLocation.fix.value
-                    Trip.addStop(place, fix?.latitude, fix?.longitude)
-                    done()
-                },
-                onNewDestination = {
-                    Trip.newDestination(place)
-                    done()
-                },
-                onCancel = { done() },
-            )
+            offer?.let { place ->
+                fun done() {
+                    Trip.clearOffer()
+                    panelOpen = false
+                    runCatching { mapFocus.requestFocus() }
+                }
+                TripChoice(
+                    place, places.lastOrNull(),
+                    onStop = {
+                        val fix = MapLocation.fix.value
+                        Trip.addStop(place, fix?.latitude, fix?.longitude)
+                        done()
+                    },
+                    onNewDestination = {
+                        Trip.newDestination(place)
+                        done()
+                    },
+                    onCancel = { done() },
+                )
+            }
         }
     }
 }
