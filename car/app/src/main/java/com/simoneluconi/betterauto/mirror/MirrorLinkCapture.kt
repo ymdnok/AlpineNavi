@@ -1,6 +1,8 @@
 package com.simoneluconi.betterauto.mirror
 
 import android.app.Activity
+import android.app.ActivityOptions
+import android.app.PendingIntent
 import android.app.AlertDialog
 import android.app.Notification
 import android.app.NotificationChannel
@@ -36,6 +38,7 @@ object MirrorLinkCapture {
     const val MOVILINK_PACKAGE = "jp.co.toyotaconnected.tlbsapp"
     private const val EXTRA_PACKAGE = "mirror_target_package"
     private const val EXTRA_LABEL = "mirror_target_label"
+    private const val PERMISSION_PENDING_INTENT = 4814
 
     private val _phase = MutableStateFlow("idle")
     val phase: StateFlow<String> = _phase
@@ -75,14 +78,35 @@ object MirrorLinkCapture {
         }
         val appContext = context.applicationContext
         try {
-            // Open the requested phone app first, so Android's app-sharing picker can offer
-            // its active window. The car projection remains on BetterAuto's own Presentation.
+            // Android's app selector is populated from recent tasks. Open the requested app first so
+            // it is offered as a capture target. Keep the consent launch tied to this user action:
+            // after moviLink comes forward, BetterAuto is backgrounded and a normal startActivity()
+            // can be rejected by Android 14+ background-activity launch rules.
+            val creatorOptions = ActivityOptions.makeBasic().apply {
+                setPendingIntentCreatorBackgroundActivityStartMode(
+                    ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                )
+            }
+            val permissionPendingIntent = PendingIntent.getActivity(
+                context,
+                PERMISSION_PENDING_INTENT,
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                creatorOptions.toBundle(),
+            )
             appContext.startActivity(
                 launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
             )
             Handler(Looper.getMainLooper()).postDelayed({
+                val senderOptions = ActivityOptions.makeBasic().apply {
+                    setPendingIntentBackgroundActivityStartMode(
+                        ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                    )
+                }
                 try {
-                    appContext.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    permissionPendingIntent.send(
+                        appContext, 0, null, null, null, null, senderOptions.toBundle()
+                    )
                 } catch (error: Exception) {
                     _phase.value = "stopped"
                     android.widget.Toast.makeText(appContext,
@@ -94,7 +118,7 @@ object MirrorLinkCapture {
             _phase.value = "stopped"
             android.widget.Toast.makeText(appContext,
                 "$label をスマートフォンで起動できませんでした", android.widget.Toast.LENGTH_LONG).show()
-            android.util.Log.e("MoviLinkAppCapture", "Failed to launch target app", error)
+            android.util.Log.e("MoviLinkAppCapture", "Failed to launch target app or prepare consent", error)
         }
     }
 
