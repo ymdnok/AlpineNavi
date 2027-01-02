@@ -329,9 +329,7 @@ class PlaybackAudioCaptureService : Service() {
         /** Stop the audio-only projection before requesting the app-only screen projection. */
         fun stopForScreenShare(context: Context) {
             runCatching {
-                context.startService(
-                    Intent(context, PlaybackAudioCaptureService::class.java).setAction(ACTION_STOP)
-                )
+                context.stopService(Intent(context, PlaybackAudioCaptureService::class.java))
             }.onFailure { EventLog.log("Car audio: could not stop the old projection for screen sharing: $it") }
         }
     }
