@@ -8,8 +8,10 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.Manifest
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
@@ -42,6 +44,7 @@ import com.simoneluconi.betterauto.audio.PlaybackCapturePermission
  */
 object MirrorLinkCapture {
     const val MOVILINK_PACKAGE = "jp.co.toyotaconnected.tlbsapp"
+    private const val MIVILINK_SHARE_PERMISSION_NOTIFICATION_ID = 4819
     private const val EXTRA_PACKAGE = "mirror_target_package"
     private const val EXTRA_LABEL = "mirror_target_label"
     private const val PERMISSION_PENDING_INTENT = 4814
@@ -159,7 +162,7 @@ object MirrorLinkCapture {
                             .setOnlyAlertOnce(false)
                             .setTimeoutAfter(180_000L)
                             .build()
-                        manager.notify(SHARE_PERMISSION_NOTIFICATION_ID, notification)
+                        manager.notify(MIVILINK_SHARE_PERMISSION_NOTIFICATION_ID, notification)
                         _phase.value = "waiting_for_user"
                         EventLog.log("moviLink: posted a phone notification; waiting for user tap to open Android's native capture picker")
                     } else {
@@ -174,7 +177,7 @@ object MirrorLinkCapture {
                     EventLog.log("moviLink: could not offer consent notification: $error")
                     android.util.Log.e("MoviLinkAppCapture", "Failed to offer app-only consent", error)
                 }
-
+            }, 900L)
         } catch (error: Exception) {
             PlaybackCapturePermission.finishScreenShareHandoff()
             CarAudio.finishProjectionHandoff()
