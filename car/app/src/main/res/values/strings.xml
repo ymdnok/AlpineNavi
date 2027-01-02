@@ -864,7 +864,7 @@
     <string name="apps_native">In BetterAuto</string>
     <string name="apps_phone">From the phone</string>
     <string name="apps_phone_none">Choose the phone apps to open in the car in Settings › Apps.</string>
-    <string name="apps_phone_needs_shizuku">Phone apps use Android\'s app-sharing prompt. For Android 14–16, select the app only; do not select the whole display. Android 17+ can limit the chooser to apps.</string>
+    <string name="apps_phone_needs_shizuku">Choose app sharing on Android. Android 14-16: select App only, not the whole display. Android 17+: the chooser is limited to apps.</string>
     <string name="app_from_phone">%1$s, from the phone</string>
     <string name="phone_app_parked_title">Available when the car stands</string>
     <string name="phone_app_parked_desc">Phone apps pause while driving and go on when you stop. You can change this in Settings › Apps.</string>
