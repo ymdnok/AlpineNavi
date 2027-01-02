@@ -81,7 +81,6 @@ object PlaybackCapturePermission {
     @Synchronized
     fun pauseForScreenShare(context: Context) {
         val activity = visibleActivity
-        val activity = visibleActivity
         visibleActivity = null
         requestPending = false
         activityOpen = false
