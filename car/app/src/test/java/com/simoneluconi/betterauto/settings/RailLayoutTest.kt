@@ -18,7 +18,7 @@ class RailLayoutTest {
 
     @Test
     fun itemsAddedLaterAreAppended() {
-        // A layout saved before the vehicle and notifications items existed
+        // A layout saved before the vehicle, notifications and apps items existed
         val old = RailLayout.decode("PHONE:BAR,HOME:BAR,MUSIC:HIDDEN,MAP:GROUP_2")
         assertEquals(
             listOf(RailItem.PHONE, RailItem.HOME, RailItem.MUSIC, RailItem.MAP, RailItem.VEHICLE, RailItem.NOTIFICATIONS, RailItem.APPS),
@@ -26,8 +26,16 @@ class RailLayoutTest {
         )
         assertEquals(RailSlot.HIDDEN, old.first { it.item == RailItem.MUSIC }.slot)
         assertEquals(RailSlot.HIDDEN, old.first { it.item == RailItem.NOTIFICATIONS }.slot)
-        // Out of the bar: it comes by itself when the phone's apps don't fit
-        assertEquals(RailSlot.HIDDEN, old.first { it.item == RailItem.APPS }.slot)
+        // The app catalogue is now reachable by default
+        assertEquals(RailSlot.BAR, old.first { it.item == RailItem.APPS }.slot)
+    }
+
+    @Test
+    fun oldUncustomizedDefaultMovesAppsIntoTheBar() {
+        assertEquals(
+            RailLayout.Default,
+            RailLayout.decode("HOME:BAR,MUSIC:BAR,MAP:BAR,PHONE:BAR,VEHICLE:BAR,NOTIFICATIONS:HIDDEN,APPS:HIDDEN"),
+        )
     }
 
     @Test
