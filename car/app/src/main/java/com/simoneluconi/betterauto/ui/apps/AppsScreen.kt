@@ -94,7 +94,8 @@ fun AppsScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
                         CarIcon(CarIcons.Smartphone, colors.focus, Modifier.size(42.dp))
                     }
                 }) {
-                    settings.setSection(Section.MIRROR)
+                    // Keep the BetterAuto shell and replace only its Map section's map surface.
+                    settings.setSection(Section.MAP)
                     MirrorLinkCapture.request(context)
                 }
             }
