@@ -462,7 +462,7 @@ private fun LauncherContent(focus: LauncherFocus?, insets: PaddingValues, onExit
             }
             val rail = @Composable { vertical: Boolean ->
                 Box(Modifier.onFocusChanged { railHasFocus = it.hasFocus }) {
-                    AppRail(settings, section, vertical = vertical, firstFocus = railFocus, onOpenGroup = { openGroup = it }, onRight = vertical && railRight, onNaviClick = onExit)
+                    AppRail(settings, section, vertical = vertical, firstFocus = railFocus, onOpenGroup = { openGroup = it }, onRight = vertical && railRight)
                 }
             }
             val current = shownCall
