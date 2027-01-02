@@ -7,8 +7,10 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
 import android.graphics.PixelFormat
@@ -79,9 +81,9 @@ object MirrorLinkCapture {
         // Android permits one active MediaProjection session on the device. Stop the
         // audio-only session first; the screen-share token below will also feed AudioRecord.
         val appContext = context.applicationContext
+        // Reserve the screen-share consent flow, but keep the existing audio projection alive
+        // until the user actually approves the replacement capture session.
         PlaybackCapturePermission.pauseForScreenShare(appContext)
-        CarAudio.prepareForScreenShare()
-        PlaybackAudioCaptureService.stopForScreenShare(appContext)
         val intent = Intent(appContext, MirrorLinkPermissionActivity::class.java).apply {
             putExtra(EXTRA_PACKAGE, packageName)
             putExtra(EXTRA_LABEL, label)
@@ -118,29 +120,61 @@ object MirrorLinkCapture {
                 setLaunchDisplayId(Display.DEFAULT_DISPLAY)
                 setPendingIntentBackgroundActivityStartMode(startMode)
             }
-            // Both launches originate from this connected-car tap. Use delegated PendingIntents
-            // for both; a plain application-context startActivity can be denied after the phone
-            // app is backgrounded, leaving the native MediaProjection picker never requested.
-            targetPendingIntent.send(
-                appContext, 0, null, null, null, null, senderOptions.toBundle()
-            )
-            EventLog.log("moviLink: target app PendingIntent sent to phone display")
+            // Try to foreground moviLink. Even if this launch is blocked, still let the
+            // driver open the system capture picker from a notification tap.
+            runCatching {
+                targetPendingIntent.send(appContext, 0, null, null, null, null, senderOptions.toBundle())
+                EventLog.log("moviLink: target app PendingIntent sent to phone display")
+            }.onFailure {
+                EventLog.log("moviLink: target app launch was blocked; app-only picker will still be offered: $it")
+            }
             Handler(Looper.getMainLooper()).postDelayed({
                 try {
-                    permissionPendingIntent.send(
-                        appContext, 0, null, null, null, null, senderOptions.toBundle()
+                    val channelId = "moviLink_screen_share_permission"
+                    val manager = appContext.getSystemService(NotificationManager::class.java)
+                    manager.createNotificationChannel(
+                        NotificationChannel(
+                            channelId,
+                            "moviLink 画面共有",
+                            NotificationManager.IMPORTANCE_HIGH,
+                        ).apply {
+                            description = "BetterAutoの地図部分にmoviLinkを表示するための画面共有許可"
+                            setShowBadge(false)
+                        }
                     )
-                    EventLog.log("moviLink: app-only projection consent activity sent to phone display")
+                    val notificationAllowed =
+                        manager.areNotificationsEnabled() &&
+                            (Build.VERSION.SDK_INT < 33 ||
+                                appContext.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
+                    if (notificationAllowed) {
+                        val notification = Notification.Builder(appContext, channelId)
+                            .setSmallIcon(android.R.drawable.ic_menu_view)
+                            .setContentTitle("moviLinkをBetterAutoの地図に表示")
+                            .setContentText("タップしてAndroidの画面共有許可を開いてください")
+                            .setContentIntent(permissionPendingIntent)
+                            .addAction(android.R.drawable.ic_menu_view, "画面共有を許可", permissionPendingIntent)
+                            .setCategory(Notification.CATEGORY_EVENT)
+                            .setPriority(Notification.PRIORITY_HIGH)
+                            .setAutoCancel(true)
+                            .setOnlyAlertOnce(false)
+                            .setTimeoutAfter(180_000L)
+                            .build()
+                        manager.notify(SHARE_PERMISSION_NOTIFICATION_ID, notification)
+                        _phase.value = "waiting_for_user"
+                        EventLog.log("moviLink: posted a phone notification; waiting for user tap to open Android's native capture picker")
+                    } else {
+                        permissionPendingIntent.send(appContext, 0, null, null, null, null, senderOptions.toBundle())
+                        EventLog.log("moviLink: notification unavailable; tried delegated consent launch as fallback")
+                    }
                 } catch (error: Exception) {
                     PlaybackCapturePermission.finishScreenShareHandoff()
-                    CarAudio.finishProjectionHandoff()
                     _phase.value = "stopped"
                     android.widget.Toast.makeText(appContext,
-                        "スマホ側の画面共有許可を開けませんでした", android.widget.Toast.LENGTH_LONG).show()
-                    EventLog.log("moviLink: consent activity launch failed: $error")
-                    android.util.Log.e("MoviLinkAppCapture", "Failed to launch app-only consent", error)
+                        "スマホ側で画面共有の通知を表示できませんでした", android.widget.Toast.LENGTH_LONG).show()
+                    EventLog.log("moviLink: could not offer consent notification: $error")
+                    android.util.Log.e("MoviLinkAppCapture", "Failed to offer app-only consent", error)
                 }
-            }, 1200L)
+
         } catch (error: Exception) {
             PlaybackCapturePermission.finishScreenShareHandoff()
             CarAudio.finishProjectionHandoff()
@@ -215,6 +249,11 @@ class MirrorLinkPermissionActivity : Activity() {
         if (requestCode != REQUEST_CAPTURE) return
         if (resultCode == RESULT_OK && data != null) {
             try {
+                // Switch projections only after the user has accepted the new screen-capture request.
+                CarAudio.prepareForScreenShare()
+                PlaybackAudioCaptureService.stopForScreenShare(applicationContext)
+                getSystemService(NotificationManager::class.java).cancel(SHARE_PERMISSION_NOTIFICATION_ID)
+                PlaybackCapturePermission.finishScreenShareHandoff()
                 ContextCompat.startForegroundService(this, Intent(this, MirrorLinkCaptureService::class.java)
                     .putExtra(MirrorLinkCaptureService.EXTRA_RESULT_CODE, resultCode)
                     .putExtra(MirrorLinkCaptureService.EXTRA_RESULT_DATA, data))
@@ -227,8 +266,8 @@ class MirrorLinkPermissionActivity : Activity() {
             }
         } else {
             EventLog.log("moviLink: native screen-share permission declined")
+            getSystemService(NotificationManager::class.java).cancel(SHARE_PERMISSION_NOTIFICATION_ID)
             PlaybackCapturePermission.finishScreenShareHandoff()
-            CarAudio.finishProjectionHandoff()
             MirrorLinkCapture.stopped()
         }
         finish()
@@ -401,6 +440,7 @@ class MirrorLinkCaptureService : Service() {
         const val EXTRA_RESULT_DATA = "mirror_result_data"
         private const val CHANNEL_ID = "mirror_link_capture"
         private const val NOTIFICATION_ID = 4813
+        const val SHARE_PERMISSION_NOTIFICATION_ID = 4819
         private const val FRAME_INTERVAL_MS = 50L
     }
 }
