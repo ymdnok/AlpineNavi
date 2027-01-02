@@ -126,6 +126,7 @@ object MirrorLinkCapture {
                     )
                     EventLog.log("moviLink: app-only projection consent activity sent to phone display")
                 } catch (error: Exception) {
+                    PlaybackCapturePermission.finishScreenShareHandoff()
                     CarAudio.finishProjectionHandoff()
                     _phase.value = "stopped"
                     android.widget.Toast.makeText(appContext,
@@ -135,6 +136,7 @@ object MirrorLinkCapture {
                 }
             }, 1200L)
         } catch (error: Exception) {
+            PlaybackCapturePermission.finishScreenShareHandoff()
             CarAudio.finishProjectionHandoff()
             _phase.value = "stopped"
             android.widget.Toast.makeText(appContext,
@@ -194,6 +196,7 @@ class MirrorLinkPermissionActivity : Activity() {
         } catch (error: Exception) {
             EventLog.log("moviLink: could not start app-only consent: $error")
             android.widget.Toast.makeText(this, "スマホ側の画面共有許可を開けませんでした", android.widget.Toast.LENGTH_LONG).show()
+            PlaybackCapturePermission.finishScreenShareHandoff()
             CarAudio.finishProjectionHandoff()
             MirrorLinkCapture.stopped()
             finish()
@@ -212,11 +215,13 @@ class MirrorLinkPermissionActivity : Activity() {
                 EventLog.log("moviLink: native screen-share permission accepted; starting shared video/audio session")
             } catch (error: Exception) {
                 EventLog.log("moviLink: could not start app capture service: $error")
+                PlaybackCapturePermission.finishScreenShareHandoff()
                 CarAudio.finishProjectionHandoff()
                 MirrorLinkCapture.stopped()
             }
         } else {
             EventLog.log("moviLink: native screen-share permission declined")
+            PlaybackCapturePermission.finishScreenShareHandoff()
             CarAudio.finishProjectionHandoff()
             MirrorLinkCapture.stopped()
         }
@@ -249,6 +254,7 @@ class MirrorLinkCaptureService : Service() {
         val data = if (Build.VERSION.SDK_INT >= 33) intent?.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java)
             else intent?.getParcelableExtra(EXTRA_RESULT_DATA)
         if (data == null || resultCode != Activity.RESULT_OK) {
+            PlaybackCapturePermission.finishScreenShareHandoff()
             CarAudio.finishProjectionHandoff()
             stopSelf()
             return START_NOT_STICKY
@@ -270,6 +276,7 @@ class MirrorLinkCaptureService : Service() {
             created.registerCallback(object : MediaProjection.Callback() {
                 override fun onStop() {
                     EventLog.log("moviLink: Android stopped the shared projection")
+                    PlaybackCapturePermission.finishScreenShareHandoff()
                     CarAudio.clearPlaybackProjection(created)
                     MirrorLinkCapture.stopped()
                     stopSelf()
@@ -286,6 +293,7 @@ class MirrorLinkCaptureService : Service() {
             MirrorLinkCapture.active()
         } catch (error: Exception) {
             EventLog.log("moviLink: shared app video/audio projection failed: $error")
+            PlaybackCapturePermission.finishScreenShareHandoff()
             projection?.let { CarAudio.clearPlaybackProjection(it); runCatching { it.stop() } }
             projection = null
             CarAudio.finishProjectionHandoff()
@@ -302,6 +310,7 @@ class MirrorLinkCaptureService : Service() {
         reader = null
         val activeProjection = projection
         projection = null
+        PlaybackCapturePermission.finishScreenShareHandoff()
         if (activeProjection != null) {
             // Releasing the shared token also ends AudioRecord; CarAudio then requests its
             // normal audio-only consent so phone audio can return to the car after video stops.
