@@ -3,7 +3,6 @@ package com.simoneluconi.betterauto.mirror
 import android.app.Activity
 import android.app.ActivityOptions
 import android.app.PendingIntent
-import android.app.AlertDialog
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -22,7 +21,6 @@ import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
-import android.os.IBinder
 import android.os.Looper
 import android.util.DisplayMetrics
 import android.view.Display
@@ -30,6 +28,9 @@ import android.view.WindowManager
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import com.simoneluconi.betterauto.EventLog
+import com.simoneluconi.betterauto.audio.CarAudio
+import com.simoneluconi.betterauto.audio.PlaybackAudioCaptureService
 
 /**
  * Streams one user-selected app window from the phone to BetterAuto's Android Auto presentation.
@@ -73,20 +74,22 @@ object MirrorLinkCapture {
         selectedLabel = label
         _targetLabel.value = label
         _phase.value = "requesting"
-        // This UI is launched from BetterAuto's car-side Presentation. Build the capture-permission
-        // activity from the process application context and explicitly target the phone's default
-        // display, not the secondary Android Auto display.
+        // Android permits one active MediaProjection session on the device. Stop the
+        // audio-only session first; the screen-share token below will also feed AudioRecord.
         val appContext = context.applicationContext
+        CarAudio.prepareForScreenShare()
+        PlaybackAudioCaptureService.stopForScreenShare(appContext)
         val intent = Intent(appContext, MirrorLinkPermissionActivity::class.java).apply {
             putExtra(EXTRA_PACKAGE, packageName)
             putExtra(EXTRA_LABEL, label)
         }
         try {
-            // Android's app selector is populated from recent tasks. Open the requested app first so
-            // it is offered as a capture target. Keep the consent launch tied to this user action.
-            // Android 16 (API 36) also requires an explicit, preferably visible-only BAL opt-in.
+            // Keep the selected app recent before opening the system's app-only share picker.
+            // The phone is switched to moviLink, while the consent activity must appear on its
+            // default display. This launch is directly caused by a tap on the connected car UI;
+            // API 36's companion-device flow needs the explicitly delegated BAL exception.
             val startMode = if (Build.VERSION.SDK_INT >= 36) {
-                ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE
+                ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS
             } else {
                 ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
             }
@@ -101,9 +104,14 @@ object MirrorLinkCapture {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 creatorOptions.toBundle(),
             )
+            val targetOptions = ActivityOptions.makeBasic().apply {
+                setLaunchDisplayId(Display.DEFAULT_DISPLAY)
+            }
             appContext.startActivity(
-                launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+                launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED),
+                targetOptions.toBundle(),
             )
+            EventLog.log("moviLink: target app launched on phone; opening app-only projection consent")
             Handler(Looper.getMainLooper()).postDelayed({
                 val senderOptions = ActivityOptions.makeBasic().apply {
                     setLaunchDisplayId(Display.DEFAULT_DISPLAY)
@@ -113,17 +121,22 @@ object MirrorLinkCapture {
                     permissionPendingIntent.send(
                         appContext, 0, null, null, null, null, senderOptions.toBundle()
                     )
+                    EventLog.log("moviLink: app-only projection consent activity sent to phone display")
                 } catch (error: Exception) {
+                    CarAudio.finishProjectionHandoff()
                     _phase.value = "stopped"
                     android.widget.Toast.makeText(appContext,
-                        "アプリ単体共有の許可画面を開けませんでした", android.widget.Toast.LENGTH_LONG).show()
+                        "スマホ側の画面共有許可を開けませんでした", android.widget.Toast.LENGTH_LONG).show()
+                    EventLog.log("moviLink: consent activity launch failed: $error")
                     android.util.Log.e("MoviLinkAppCapture", "Failed to launch app-only consent", error)
                 }
             }, 1200L)
         } catch (error: Exception) {
+            CarAudio.finishProjectionHandoff()
             _phase.value = "stopped"
             android.widget.Toast.makeText(appContext,
                 "$label をスマートフォンで起動できませんでした", android.widget.Toast.LENGTH_LONG).show()
+            EventLog.log("moviLink: target app or consent preparation failed: $error")
             android.util.Log.e("MoviLinkAppCapture", "Failed to launch target app or prepare consent", error)
         }
     }
@@ -158,26 +171,8 @@ class MirrorLinkPermissionActivity : Activity() {
         super.onCreate(savedInstanceState)
         targetPackage = intent.getStringExtra(MirrorLinkCapture.packageExtra()) ?: MirrorLinkCapture.MOVILINK_PACKAGE
         targetLabel = intent.getStringExtra(MirrorLinkCapture.labelExtra()) ?: "moviLink"
-        showAppOnlyPrompt()
-    }
-
-    private fun showAppOnlyPrompt() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            MirrorLinkCapture.stopped()
-            finish()
-            return
-        }
-        AlertDialog.Builder(this)
-            .setTitle("$targetLabel だけを車載画面に表示")
-            .setMessage(if (Build.VERSION.SDK_INT >= 37) {
-                "次のAndroid確認画面では、共有対象をアプリ画面だけに制限します。スマートフォン全体は共有されません。"
-            } else {
-                "次のAndroid確認画面で「アプリ」を選び、$targetLabel を選択してください。「画面全体」は選ばないでください。"
-            })
-            .setPositiveButton("アプリだけを共有") { _, _ -> launchProjectionConsent() }
-            .setNegativeButton("キャンセル") { _, _ -> MirrorLinkCapture.stopped(); finish() }
-            .setOnCancelListener { MirrorLinkCapture.stopped(); finish() }
-            .show()
+        EventLog.log("moviLink: displaying Android's native app-only capture permission on the phone")
+        launchProjectionConsent()
     }
 
     private fun launchProjectionConsent() {
@@ -185,6 +180,7 @@ class MirrorLinkPermissionActivity : Activity() {
             val manager = getSystemService(MediaProjectionManager::class.java)
             val captureIntent = when {
                 Build.VERSION.SDK_INT >= 37 -> {
+                    // Android 17+: disable whole-display capture at the system picker itself.
                     val config = MediaProjectionConfig.Builder()
                         .setSourceEnabled(MediaProjectionConfig.PROJECTION_SOURCE_APP, true)
                         .setSourceEnabled(MediaProjectionConfig.PROJECTION_SOURCE_DISPLAY, false)
@@ -194,14 +190,19 @@ class MirrorLinkPermissionActivity : Activity() {
                         .build()
                     manager.createScreenCaptureIntent(config)
                 }
-                Build.VERSION.SDK_INT >= 34 -> manager.createScreenCaptureIntent(MediaProjectionConfig.createConfigForUserChoice())
+                Build.VERSION.SDK_INT >= 34 -> {
+                    // Android 14–16: the native picker offers app or display; the user must choose moviLink.
+                    manager.createScreenCaptureIntent(MediaProjectionConfig.createConfigForUserChoice())
+                }
                 else -> throw UnsupportedOperationException("App-only capture is not available")
             }
+            EventLog.log("moviLink: invoking MediaProjectionManager consent UI")
             @Suppress("DEPRECATION")
             startActivityForResult(captureIntent, REQUEST_CAPTURE)
         } catch (error: Exception) {
-            android.util.Log.e("MoviLinkAppCapture", "Could not start app-only consent", error)
-            android.widget.Toast.makeText(this, "アプリ単体共有を開始できませんでした", android.widget.Toast.LENGTH_LONG).show()
+            EventLog.log("moviLink: could not start app-only consent: $error")
+            android.widget.Toast.makeText(this, "スマホ側の画面共有許可を開けませんでした", android.widget.Toast.LENGTH_LONG).show()
+            CarAudio.finishProjectionHandoff()
             MirrorLinkCapture.stopped()
             finish()
         }
@@ -210,16 +211,23 @@ class MirrorLinkPermissionActivity : Activity() {
     @Deprecated("Deprecated in Android; retained for the MediaProjection system consent result")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == REQUEST_CAPTURE && resultCode == RESULT_OK && data != null) {
+        if (requestCode != REQUEST_CAPTURE) return
+        if (resultCode == RESULT_OK && data != null) {
             try {
                 ContextCompat.startForegroundService(this, Intent(this, MirrorLinkCaptureService::class.java)
                     .putExtra(MirrorLinkCaptureService.EXTRA_RESULT_CODE, resultCode)
                     .putExtra(MirrorLinkCaptureService.EXTRA_RESULT_DATA, data))
+                EventLog.log("moviLink: native screen-share permission accepted; starting shared video/audio session")
             } catch (error: Exception) {
-                android.util.Log.e("MoviLinkAppCapture", "Could not start app capture service", error)
+                EventLog.log("moviLink: could not start app capture service: $error")
+                CarAudio.finishProjectionHandoff()
                 MirrorLinkCapture.stopped()
             }
-        } else MirrorLinkCapture.stopped()
+        } else {
+            EventLog.log("moviLink: native screen-share permission declined")
+            CarAudio.finishProjectionHandoff()
+            MirrorLinkCapture.stopped()
+        }
         finish()
     }
 
@@ -248,10 +256,18 @@ class MirrorLinkCaptureService : Service() {
         @Suppress("DEPRECATION")
         val data = if (Build.VERSION.SDK_INT >= 33) intent?.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java)
             else intent?.getParcelableExtra(EXTRA_RESULT_DATA)
-        if (data == null || resultCode != Activity.RESULT_OK) { stopSelf(); return START_NOT_STICKY }
+        if (data == null || resultCode != Activity.RESULT_OK) {
+            CarAudio.finishProjectionHandoff()
+            stopSelf()
+            return START_NOT_STICKY
+        }
 
         try {
-            projection = getSystemService(MediaProjectionManager::class.java).getMediaProjection(resultCode, data)
+            // This app-only token replaces the old audio-only token. It is now the one active
+            // device projection and is shared by the ImageReader virtual display and AudioRecord.
+            val created = getSystemService(MediaProjectionManager::class.java).getMediaProjection(resultCode, data)
+                ?: throw IllegalStateException("Android did not provide a MediaProjection token")
+            projection = created
             thread = HandlerThread("MoviLinkAppFrames").also { it.start() }
             val handler = Handler(thread!!.looper)
             val metrics = currentDisplayMetrics()
@@ -259,18 +275,29 @@ class MirrorLinkCaptureService : Service() {
             captureHeight = metrics.heightPixels
             captureDensity = metrics.densityDpi
             reader = createImageReader(captureWidth, captureHeight, handler)
-            projection!!.registerCallback(object : MediaProjection.Callback() {
-                override fun onStop() { MirrorLinkCapture.stopped(); stopSelf() }
+            created.registerCallback(object : MediaProjection.Callback() {
+                override fun onStop() {
+                    EventLog.log("moviLink: Android stopped the shared projection")
+                    CarAudio.clearPlaybackProjection(created)
+                    MirrorLinkCapture.stopped()
+                    stopSelf()
+                }
                 override fun onCapturedContentResize(width: Int, height: Int) { handler.post { resizeCapture(width, height) } }
                 override fun onCapturedContentVisibilityChanged(isVisible: Boolean) { MirrorLinkCapture.setContentVisible(isVisible) }
             }, handler)
-            display = projection!!.createVirtualDisplay(
+            display = created.createVirtualDisplay(
                 "BetterAuto-AppOnly", captureWidth, captureHeight, captureDensity,
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader!!.surface, null, handler
             )
+            CarAudio.setPlaybackProjection(created)
+            EventLog.log("moviLink: one MediaProjection is feeding app video and internal audio")
             MirrorLinkCapture.active()
         } catch (error: Exception) {
-            android.util.Log.e("MoviLinkAppCapture", "App-only projection failed", error)
+            EventLog.log("moviLink: shared app video/audio projection failed: $error")
+            projection?.let { CarAudio.clearPlaybackProjection(it); runCatching { it.stop() } }
+            projection = null
+            CarAudio.finishProjectionHandoff()
+            MirrorLinkCapture.stopped()
             stopSelf()
         }
         return START_NOT_STICKY
@@ -281,8 +308,16 @@ class MirrorLinkCaptureService : Service() {
         display = null
         reader?.close()
         reader = null
-        projection?.let { runCatching { it.stop() } }
+        val activeProjection = projection
         projection = null
+        if (activeProjection != null) {
+            // Releasing the shared token also ends AudioRecord; CarAudio then requests its
+            // normal audio-only consent so phone audio can return to the car after video stops.
+            CarAudio.clearPlaybackProjection(activeProjection)
+            runCatching { activeProjection.stop() }
+        } else {
+            CarAudio.finishProjectionHandoff()
+        }
         captureWidth = 0
         captureHeight = 0
         captureDensity = 0
