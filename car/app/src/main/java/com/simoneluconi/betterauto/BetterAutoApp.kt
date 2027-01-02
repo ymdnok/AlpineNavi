@@ -9,6 +9,7 @@ import android.os.Build
 import androidx.core.content.edit
 import com.simoneluconi.betterauto.transport.wireless.WirelessResume
 import com.simoneluconi.betterauto.update.AlpiCarUpdateWorker
+import com.simoneluconi.betterauto.audio.PlaybackCapturePermission
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter

@@ -475,7 +475,7 @@ object CarAudio {
                         } else {
                             EventLog.log("Car audio: playback capture retries exhausted; media remains on the phone")
                             onAudioOnPhone?.invoke(true)
-                            if (currentSink === mediaSink && playbackProjection != null) {
+                            if (sink != null && playbackProjection != null) {
                                 EventLog.log("Car audio: requesting fresh audio-only consent after repeated capture failures")
                                 onAudioCapturePermissionRequired?.invoke()
                             }
