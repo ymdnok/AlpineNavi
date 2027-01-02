@@ -35,12 +35,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simoneluconi.betterauto.R
-import com.simoneluconi.betterauto.audio.ShizukuAudio
 import com.simoneluconi.betterauto.media.MediaApps
 import com.simoneluconi.betterauto.media.NowPlaying
 import com.simoneluconi.betterauto.mirror.MirrorLinkCapture
 import com.simoneluconi.betterauto.projection.PhoneAppChoices
-import com.simoneluconi.betterauto.projection.PhoneAppDisplay
 import com.simoneluconi.betterauto.settings.LauncherSettings
 import com.simoneluconi.betterauto.settings.RailLayout
 import com.simoneluconi.betterauto.settings.Section
@@ -65,7 +63,6 @@ fun AppsScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val chosen by settings.phoneApps.collectAsStateWithLifecycle()
     val homes by SmartHome.linked.collectAsStateWithLifecycle()
-    val shizuku by ShizukuAudio.changes.collectAsStateWithLifecycle()
     val pinned by settings.pinnedApps.collectAsStateWithLifecycle()
     val recent by settings.recentApps.collectAsStateWithLifecycle()
     val lists by produceState(LastLists.value, pinned, recent, chosen) {
@@ -78,7 +75,6 @@ fun AppsScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
         LastLists.value = value
     }
     val (media, phone) = lists
-    val supported = remember(shizuku) { PhoneAppDisplay.supported(context) }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         CarLabel(stringResource(R.string.nav_apps), 26.sp, colors.text, weight = FontWeight.ExtraBold)
@@ -119,16 +115,14 @@ fun AppsScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
             }
             item(span = { GridItemSpan(maxLineSpan) }) { GroupTitle(stringResource(R.string.apps_phone)) }
             when {
-                !supported -> item(span = { GridItemSpan(maxLineSpan) }) { Note(stringResource(R.string.apps_phone_needs_shizuku)) }
                 phone.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) { Note(stringResource(R.string.apps_phone_none)) }
                 else -> items(phone, key = { "phone:" + it.packageName }) { app ->
                     AppTile(
                         app.label, isFirst = false, label = stringResource(R.string.app_from_phone, app.label),
                         icon = { AppIcon(app.icon, phone = true) },
-                    ) { byKnob ->
-                        PhoneAppOpening.takeKnob = byKnob
-                        PhoneAppDisplay.open(app.packageName)
-                        settings.setSection(Section.PHONE_APP)
+                    ) {
+                        settings.setSection(Section.MIRROR)
+                        MirrorLinkCapture.request(context, app.packageName, app.label)
                     }
                 }
             }
