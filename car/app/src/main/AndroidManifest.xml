@@ -79,6 +79,8 @@
 
     <!-- Media apps (for the app bar) are the ones exposing a MediaBrowserService -->
     <queries>
+        <!-- moviLink package: selected explicitly by the app-only screen sharing flow. -->
+        <package android:name="jp.co.toyotaconnected.tlbsapp" />
         <!-- Shizuku, optional: to tell the driver whether it is installed -->
         <package android:name="moe.shizuku.privileged.api" />
         <!-- Home Assistant's companion app: its icon in the app bar, and the phone app suggests linking -->
@@ -151,12 +153,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
-        <!-- Keep the linked ALPINAVI activity available internally, but ALPICar preview is the phone launcher. -->
-        <activity
-            android:name="com.example.alpinenavi.MainActivity"
-            android:exported="true"
-            android:launchMode="singleTask" />
 
         <activity
             android:name=".UsbAttachActivity"
@@ -302,14 +298,5 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/shared_files" />
         </provider>
-        <service
-            android:name="com.example.alpinenavi.MusicListener"
-            android:exported="true"
-            android:label="ALPICar"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
-            </intent-filter>
-        </service>
     </application>
 </manifest>

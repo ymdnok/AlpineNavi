@@ -10,10 +10,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.res.painterResource
-import com.example.alpinenavi.RoadWarningDisplay
-import com.example.alpinenavi.RoadWarningKind
-import com.example.alpinenavi.RoadWarningSigns
-import com.example.alpinenavi.RoadWarningSnapshot
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -115,90 +111,6 @@ fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
     var buttonsRect by remember { mutableStateOf<Rect?>(null) }
     // Keep the route and maneuver panels out of the way while the driver is panning or pinching the map.
     var mapTouchActive by remember { mutableStateOf(false) }
-    var roadWarningSnapshot by remember { mutableStateOf(RoadWarningSnapshot.EMPTY) }
-    var roadWarningDisplays by remember { mutableStateOf<List<RoadWarningDisplay>>(emptyList()) }
-    var roadWarningRoadId by remember { mutableStateOf<String?>(null) }
-    var roadWarningRoadIdMatchedAtMs by remember { mutableStateOf(0L) }
-    val roadWarningSpokenAt = remember { mutableMapOf<String, Long>() }
-    val latestRoadWarningFix by rememberUpdatedState(fix)
-    LaunchedEffect(Unit) {
-        var lastLoadedLatitude = Double.NaN
-        var lastLoadedLongitude = Double.NaN
-        var lastAttemptAt = 0L
-        while (true) {
-            val current = latestRoadWarningFix
-            val nowMs = System.currentTimeMillis()
-            if (current != null) {
-                val movedMeters = if (lastLoadedLatitude.isNaN()) Double.MAX_VALUE else {
-                    val result = FloatArray(1)
-                    android.location.Location.distanceBetween(
-                        lastLoadedLatitude, lastLoadedLongitude,
-                        current.latitude, current.longitude, result
-                    )
-                    result[0].toDouble()
-                }
-                if ((movedMeters >= 300.0 && nowMs - lastAttemptAt >= 12_000L) ||
-                    nowMs - lastAttemptAt >= 45_000L
-                ) {
-                    lastAttemptAt = nowMs
-                    try {
-                        roadWarningSnapshot = RoadWarningSigns.load(current.latitude, current.longitude)
-                        lastLoadedLatitude = current.latitude
-                        lastLoadedLongitude = current.longitude
-                    } catch (error: Exception) {
-                        android.util.Log.w("RoadWarningSigns", "Map data update failed", error)
-                    }
-                }
-            }
-            delay(4_000L)
-        }
-    }
-    LaunchedEffect(fix, roadWarningSnapshot) {
-        val current = fix
-        val course = current?.bearing?.toDouble()
-        val nowElapsed = android.os.SystemClock.elapsedRealtime()
-        val previousRoadId = roadWarningRoadId.takeIf {
-            it != null && nowElapsed - roadWarningRoadIdMatchedAtMs <= 20_000L
-        }
-        if (current == null || course == null) {
-            roadWarningDisplays = emptyList()
-            if (previousRoadId == null) {
-                roadWarningRoadId = null
-                roadWarningRoadIdMatchedAtMs = 0L
-            }
-        } else {
-            val evaluated = RoadWarningSigns.evaluate(
-                roadWarningSnapshot, current.latitude, current.longitude, course, previousRoadId
-            )
-            if (evaluated.currentRoadId != null) {
-                roadWarningRoadId = evaluated.currentRoadId
-                roadWarningRoadIdMatchedAtMs = nowElapsed
-            } else if (previousRoadId == null) {
-                roadWarningRoadId = null
-                roadWarningRoadIdMatchedAtMs = 0L
-            }
-            roadWarningDisplays = evaluated.visible
-        }
-    }
-    LaunchedEffect(roadWarningDisplays) {
-        val nowMs = System.currentTimeMillis()
-        for (warning in roadWarningDisplays) {
-            val lastSpokenAt = roadWarningSpokenAt[warning.id] ?: 0L
-            if (nowMs - lastSpokenAt < 5 * 60 * 1000L) continue
-            val phrase = when (warning.kind) {
-                RoadWarningKind.LEVEL_CROSSING -> "この先、踏切です。"
-                RoadWarningKind.STOP -> "この先、一時停止です。"
-                RoadWarningKind.MERGE_LEFT -> "この先、左からの合流があります"
-                RoadWarningKind.MERGE_RIGHT -> "この先、右からの合流があります"
-                RoadWarningKind.LANE_REDUCTION -> "この先、車線数が減少します。"
-                RoadWarningKind.MERGE -> "この先、合流があります。"
-            }
-            roadWarningSpokenAt[warning.id] = nowMs
-            Navigation.sayRoadWarning(phrase)
-        }
-        val cutoff = System.currentTimeMillis() - 30 * 60 * 1000L
-        roadWarningSpokenAt.entries.removeAll { it.value < cutoff }
-    }
     LaunchedEffect(previewRect, buttonsRect, mapSize) {
         val size = mapSize.takeIf { it != IntSize.Zero } ?: return@LaunchedEffect
         val panel = previewRect ?: Rect.Zero
@@ -327,39 +239,6 @@ fun MapScreen(settings: LauncherSettings, modifier: Modifier = Modifier) {
         }
         // The credits up in the free corner: the bottom is for the road
         MapAttribution(Modifier.align(Alignment.TopEnd).padding(14.dp))
-        // Square road-sign warnings are anchored to the map, independent of the maneuver card.
-        if (!mapTouchActive && preview == null && roadWarningDisplays.isNotEmpty()) {
-            Row(
-                Modifier.align(Alignment.TopEnd).padding(top = 48.dp, end = 14.dp)
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.Top
-            ) {
-                roadWarningDisplays.forEach { warning ->
-                    val icon = when (warning.kind) {
-                        RoadWarningKind.MERGE_LEFT -> com.example.alpinenavi.R.drawable.road_sign_merge_left
-                        RoadWarningKind.MERGE_RIGHT -> com.example.alpinenavi.R.drawable.road_sign_merge_right
-                        RoadWarningKind.LEVEL_CROSSING -> com.example.alpinenavi.R.drawable.road_sign_level_crossing
-                        RoadWarningKind.STOP -> com.example.alpinenavi.R.drawable.road_sign_stop
-                        RoadWarningKind.LANE_REDUCTION -> com.example.alpinenavi.R.drawable.road_sign_lane_reduction
-                        RoadWarningKind.MERGE -> com.example.alpinenavi.R.drawable.road_sign_merge_generic
-                    }
-                    Box(Modifier.size(128.dp).background(androidx.compose.ui.graphics.Color.Black)) {
-                        Image(
-                            painter = painterResource(id = icon),
-                            contentDescription = when (warning.kind) {
-                                RoadWarningKind.MERGE_LEFT, RoadWarningKind.MERGE_RIGHT, RoadWarningKind.MERGE -> "合流注意"
-                                RoadWarningKind.LEVEL_CROSSING -> "踏切注意"
-                                RoadWarningKind.STOP -> "一時停止"
-                                RoadWarningKind.LANE_REDUCTION -> "車線数減少"
-                            },
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                }
-            }
-        }
-
         // The road under the car: its limit at the bottom left, as on a factory display, its name in the middle
         road?.let { current ->
             if (showLimit) current.limit?.let { SpeedLimitSign(it, 84.dp, Modifier.align(Alignment.BottomStart).padding(18.dp)) }

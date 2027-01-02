@@ -9,7 +9,6 @@ import android.os.Looper
 import android.os.Process
 import android.speech.tts.TextToSpeech
 import androidx.core.content.edit
-import com.example.alpinenavi.KenwoodSpectrum
 import com.simoneluconi.betterauto.EventLog
 import com.simoneluconi.betterauto.aap.AudioSinkChannel
 import com.simoneluconi.betterauto.car.CarMotion
@@ -294,30 +293,12 @@ object CarAudio {
         startGuidance()
     }
 
-    /**
-     * Taps the same internal PCM already captured for car playback.
-     * Silence is observed by the spectrum but not forwarded to sinks that do not request it.
-     */
-    private fun spectrumSink(target: AudioSink): AudioSink = object : AudioSink {
-        override val format: PcmFormat get() = target.format
-        override val wantsSilence: Boolean get() = target.wantsSilence || KenwoodSpectrum.isActive
-        override val gain: Float get() = target.gain
-
-        override fun onPcm(data: ByteArray, timestampUs: Long, silent: Boolean) {
-            if (KenwoodSpectrum.isActive) {
-                KenwoodSpectrum.acceptPcm(data, format.sampleRate, format.channels, format.bits, silent)
-            }
-            if (!silent || target.wantsSilence) target.onPcm(data, timestampUs, silent)
-        }
-    }
-
     private fun restart() {
         playbackCaptureRetryJob?.cancel()
         playbackCaptureRetryJob = null
         playbackCaptureHealthyJob?.cancel()
         playbackCaptureHealthyJob = null
         playbackCaptureRetryCount = 0
-        KenwoodSpectrum.setPcmFeedActive(false)
         shizuku?.stop()
         shizuku = null
         playbackCapture?.stop()
@@ -326,7 +307,7 @@ object CarAudio {
         shizukuGuidance = null
         stopPrompts()
 
-        val mediaSink = sink?.let(::spectrumSink)
+        val mediaSink = sink
         if (mediaSink == null) {
             PhoneSpeakerMute.release(appContext)
             onAudioOnPhone?.invoke(false)
@@ -431,7 +412,6 @@ object CarAudio {
             onStarted = {
                 synchronized(this@CarAudio) {
                     if (playbackCapture === capture) {
-                        KenwoodSpectrum.setPcmFeedActive(true)
                         playbackCaptureRetryJob?.cancel()
                         playbackCaptureRetryJob = null
                         playbackCaptureHealthyJob?.cancel()
@@ -452,7 +432,6 @@ object CarAudio {
                 synchronized(this@CarAudio) {
                     if (playbackCapture === capture) {
                         playbackCapture = null
-                        KenwoodSpectrum.setPcmFeedActive(false)
                         PhoneSpeakerMute.release(appContext)
                         if (sink != null && playbackProjection != null &&
                             playbackCaptureRetryCount < MAX_PLAYBACK_CAPTURE_RETRIES

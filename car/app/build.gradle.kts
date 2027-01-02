@@ -103,7 +103,6 @@ android {
 }
 
 dependencies {
-    implementation(project(":alpinavi"))
     implementation(libs.protobuf.javalite)
 
     implementation(platform(libs.compose.bom))
