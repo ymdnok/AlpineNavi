@@ -85,8 +85,10 @@ object PlaybackCapturePermission {
         requestPending = false
         activityOpen = false
         cancelNotification(context)
-        activity?.runOnUiThread {
-            if (!activity.isFinishing) activity.finish()
+        activity?.let { current ->
+            current.runOnUiThread {
+                if (!current.isFinishing) current.finish()
+            }
         }
     }
 
