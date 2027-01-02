@@ -70,7 +70,6 @@ import com.simoneluconi.betterauto.ui.apps.AppsScreen
 import com.simoneluconi.betterauto.ui.apps.MirrorLinkScreen
 import com.simoneluconi.betterauto.ui.apps.PhoneAppFullscreen
 import com.simoneluconi.betterauto.ui.apps.PhoneAppPanelShown
-import com.simoneluconi.betterauto.ui.apps.PhoneAppScreen
 import com.simoneluconi.betterauto.ui.phone.CallScreen
 import com.simoneluconi.betterauto.ui.vehicle.VehicleScreen
 import com.simoneluconi.betterauto.ui.voice.VoiceOverlay
@@ -95,7 +94,6 @@ import com.simoneluconi.betterauto.ui.LocalFormatLocale
 import com.simoneluconi.betterauto.ui.theme.CarTheme
 import com.simoneluconi.betterauto.ui.theme.LocalCarColors
 import com.simoneluconi.betterauto.ui.widgets.MusicScreen
-import com.simoneluconi.betterauto.ui.apps.SdAudioScreen
 import com.simoneluconi.betterauto.ui.map.MapScreen
 import com.simoneluconi.betterauto.ui.map.NavOverlayShown
 import com.simoneluconi.betterauto.map.nav.Navigation
@@ -578,7 +576,7 @@ private fun MainArea(section: Section, settings: LauncherSettings, modifier: Mod
                 when (current) {
                     Section.HOME -> WidgetArea(settings, Modifier.fillMaxSize())
                     Section.MUSIC -> MusicScreen(settings, Modifier.fillMaxSize())
-                    Section.SD -> SdAudioScreen(Modifier.fillMaxSize())
+                    Section.SD -> AppsScreen(settings, Modifier.fillMaxSize())
                     Section.MIRROR -> MirrorLinkScreen(settings, Modifier.fillMaxSize(), onBack = onExit)
                     Section.MAP -> MapScreen(settings, Modifier.fillMaxSize())
                     Section.PHONE -> PhoneScreen(settings, Modifier.fillMaxSize())
@@ -587,7 +585,7 @@ private fun MainArea(section: Section, settings: LauncherSettings, modifier: Mod
                     Section.SETTINGS -> SettingsScreen(settings, Modifier.fillMaxSize())
                     Section.SMART_HOME -> SmartHomeScreen(Modifier.fillMaxSize())
                     Section.APPS -> AppsScreen(settings, Modifier.fillMaxSize())
-                    Section.PHONE_APP -> PhoneAppScreen(settings, Modifier.fillMaxSize())
+                    Section.PHONE_APP -> AppsScreen(settings, Modifier.fillMaxSize())
                 }
             }
             if (onExit != null) {
