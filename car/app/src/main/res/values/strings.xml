@@ -864,7 +864,7 @@
     <string name="apps_native">In BetterAuto</string>
     <string name="apps_phone">From the phone</string>
     <string name="apps_phone_none">Choose the phone apps to open in the car in Settings › Apps.</string>
-    <string name="apps_phone_needs_shizuku">Phone apps are shared one at a time using Android\\'s app-only sharing permission. Full-screen phone sharing is not used.</string>
+    <string name="apps_phone_needs_shizuku">Phone apps use Android\'s app-sharing prompt. For Android 14–16, select the app only; do not select the whole display. Android 17+ can limit the chooser to apps.</string>
     <string name="app_from_phone">%1$s, from the phone</string>
     <string name="phone_app_parked_title">Available when the car stands</string>
     <string name="phone_app_parked_desc">Phone apps pause while driving and go on when you stop. You can change this in Settings › Apps.</string>
@@ -890,9 +890,9 @@
     <string name="phone_app_back_in_app">Back in the app</string>
     <string name="settings_cat_apps">Apps</string>
     <string name="settings_phone_apps">Phone apps</string>
-    <string name="settings_phone_apps_desc">Choose phone apps that BetterAuto can show one at a time on the car display. Android 14 or later is required. Android asks you to approve each app-only sharing session; the whole phone screen is never shared.</string>
+    <string name="settings_phone_apps_desc">Choose phone apps that BetterAuto can show one at a time on the car display. Android 14 or later is required. Android asks you to approve each sharing session. On Android 14–16, select the app, not the whole display; Android 17+ can restrict the chooser to apps.</string>
     <string name="settings_phone_apps_note">Apps that protect what they show (Netflix, banking) stay black in the car. With the knob, apps that can\'t be used with a keyboard may not respond: hold the knob\'s press on the app and choose Use a pointer.</string>
-    <string name="settings_phone_apps_needs_shizuku">App-only sharing requires Android 14 or later. Choose the app in Android\'s sharing confirmation; full-screen sharing is not used.</string>
+    <string name="settings_phone_apps_needs_shizuku">App-only sharing requires Android 14 or later. On Android 14–16, Android\'s system chooser still offers the whole display; select only the app. Android 17+ can hide the full-display option.</string>
     <string name="settings_phone_apps_needs_android">This phone can\'t show its apps in the car: it needs Android 14 or later.</string>
     <string name="settings_phone_apps_moving">Phone apps while driving</string>
     <string name="settings_phone_apps_moving_desc">Only when the car stands: the app pauses as the car moves off and goes on when it stops. Always: also while driving.</string>
