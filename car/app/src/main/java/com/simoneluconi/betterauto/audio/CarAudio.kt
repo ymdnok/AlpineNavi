@@ -71,6 +71,10 @@ object CarAudio {
     private var shizukuRetries = 0
     private var autoPlayed = false
     private val main = Handler(Looper.getMainLooper())
+    private var playbackCaptureRetryJob: Job? = null
+    private var playbackCaptureHealthyJob: Job? = null
+    private var playbackCaptureRetryCount = 0
+
 
     /**
      * Call on the main thread when the service or the app starts. If the app died while the phone was
@@ -228,6 +232,9 @@ object CarAudio {
     private const val SWITCH_OFF_TOGETHER_MS = 3_000L
     private const val SHIZUKU_RETRIES = 2
     private const val SHIZUKU_RETRY_MS = 1_500L
+    private const val MAX_PLAYBACK_CAPTURE_RETRIES = 3
+    private const val PLAYBACK_CAPTURE_RETRY_BASE_MS = 700L
+
 
     /** The dedicated audio-only MediaProjection token used by Android playback capture. */
     @Synchronized
@@ -305,6 +312,12 @@ object CarAudio {
     }
 
     private fun restart() {
+        playbackCaptureRetryJob?.cancel()
+        playbackCaptureRetryJob = null
+        playbackCaptureHealthyJob?.cancel()
+        playbackCaptureHealthyJob = null
+        playbackCaptureRetryCount = 0
+        KenwoodSpectrum.setPcmFeedActive(false)
         shizuku?.stop()
         shizuku = null
         playbackCapture?.stop()
@@ -416,18 +429,58 @@ object CarAudio {
         capture = PlaybackCapture(
             projection, mediaSink, carUsages(),
             onStarted = {
+                synchronized(this@CarAudio) {
+                    if (playbackCapture === capture) {
+                        KenwoodSpectrum.setPcmFeedActive(true)
+                        playbackCaptureRetryJob?.cancel()
+                        playbackCaptureRetryJob = null
+                        playbackCaptureHealthyJob?.cancel()
+                        playbackCaptureHealthyJob = scope.launch {
+                            delay(8_000L)
+                            synchronized(this@CarAudio) {
+                                if (playbackCapture === capture) playbackCaptureRetryCount = 0
+                            }
+                        }
+                    }
+                }
                 PhoneSpeakerMute.engage(appContext)
                 EventLog.log("Car audio: Android playback capture is sending media to the car")
                 autoPlayOnce()
                 onAudioOnPhone?.invoke(false)
             },
             onFailed = {
-                synchronized(this) {
+                synchronized(this@CarAudio) {
                     if (playbackCapture === capture) {
                         playbackCapture = null
+                        KenwoodSpectrum.setPcmFeedActive(false)
                         PhoneSpeakerMute.release(appContext)
-                        EventLog.log("Car audio: Android playback capture failed; media remains on the phone")
-                        onAudioOnPhone?.invoke(true)
+                        val currentSink = sink
+                        if (currentSink === mediaSink && playbackProjection != null &&
+                            playbackCaptureRetryCount < MAX_PLAYBACK_CAPTURE_RETRIES
+                        ) {
+                            playbackCaptureRetryCount++
+                            val attempt = playbackCaptureRetryCount
+                            val retryDelay = PLAYBACK_CAPTURE_RETRY_BASE_MS * attempt
+                            EventLog.log("Car audio: playback capture failed; retrying in " + retryDelay + "ms (" + attempt + "/" + MAX_PLAYBACK_CAPTURE_RETRIES + ")")
+                            playbackCaptureRetryJob?.cancel()
+                            playbackCaptureRetryJob = scope.launch {
+                                delay(retryDelay)
+                                synchronized(this@CarAudio) {
+                                    if (sink === currentSink && sink != null &&
+                                        playbackCapture == null && playbackProjection != null
+                                    ) {
+                                        startPlaybackCapture(mediaSink)
+                                    }
+                                }
+                            }
+                        } else {
+                            EventLog.log("Car audio: playback capture retries exhausted; media remains on the phone")
+                            onAudioOnPhone?.invoke(true)
+                            if (currentSink === mediaSink && playbackProjection != null) {
+                                EventLog.log("Car audio: requesting fresh audio-only consent after repeated capture failures")
+                                onAudioCapturePermissionRequired?.invoke()
+                            }
+                        }
                     }
                 }
             },
