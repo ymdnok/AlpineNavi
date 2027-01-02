@@ -33,9 +33,11 @@ object PlaybackCapturePermission {
     @Volatile private var requestPending = false
     @Volatile private var activityOpen = false
     @Volatile private var visibleActivity: PlaybackCapturePermissionActivity? = null
+    @Volatile private var screenShareHandoff = false
 
     @Synchronized
     fun showRequest(context: Context) {
+        if (screenShareHandoff) return
         requestPending = true
         if (activityOpen) return
         if ((context.applicationContext as? BetterAutoApp)?.hasVisibleActivity == true) {
@@ -47,12 +49,12 @@ object PlaybackCapturePermission {
 
     @Synchronized
     fun onAppBecameVisible(context: Context) {
-        if (requestPending && !activityOpen) launchPermissionActivity(context)
+        if (!screenShareHandoff && requestPending && !activityOpen) launchPermissionActivity(context)
     }
 
     @Synchronized
     private fun launchPermissionActivity(context: Context) {
-        if (activityOpen || !requestPending) return
+        if (screenShareHandoff || activityOpen || !requestPending) return
         activityOpen = true
         cancelNotification(context)
         try {
@@ -70,16 +72,19 @@ object PlaybackCapturePermission {
     }
 
     @Synchronized
-    fun activityOpened(context: Context) {
+    fun activityOpened(context: Context): Boolean {
+        if (screenShareHandoff) return false
         requestPending = true
         activityOpen = true
         visibleActivity = context as? PlaybackCapturePermissionActivity
         cancelNotification(context)
+        return true
     }
 
     /** Close any pending audio-only consent UI before the app-only combined projection is requested. */
     @Synchronized
     fun pauseForScreenShare(context: Context) {
+        screenShareHandoff = true
         val activity = visibleActivity
         visibleActivity = null
         requestPending = false
@@ -90,6 +95,11 @@ object PlaybackCapturePermission {
                 if (!current.isFinishing) current.finish()
             }
         }
+    }
+
+    @Synchronized
+    fun finishScreenShareHandoff() {
+        screenShareHandoff = false
     }
 
     @Synchronized
@@ -163,7 +173,10 @@ class PlaybackCapturePermissionActivity : Activity() {
 
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         super.onCreate(savedInstanceState)
-        PlaybackCapturePermission.activityOpened(this)
+        if (!PlaybackCapturePermission.activityOpened(this)) {
+            finish()
+            return
+        }
         showAudioOnlyPrompt()
     }
 
