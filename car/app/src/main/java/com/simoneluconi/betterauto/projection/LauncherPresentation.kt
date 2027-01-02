@@ -115,7 +115,7 @@ class LauncherPresentation(context: Context, display: Display) :
     }
 
     fun dispatchKey(event: KeyEvent) {
-        // BackHandler inside the projected NaviScreen uses this Presentation-owned dispatcher.
+        // BackHandler inside the projected BetterAuto launcher uses this Presentation-owned dispatcher.
         if (event.keyCode == KeyEvent.KEYCODE_BACK) {
             if (event.action == KeyEvent.ACTION_DOWN) onBackPressedDispatcher.onBackPressed()
             return
