@@ -81,10 +81,10 @@ object PlaybackCapturePermission {
     @Synchronized
     fun pauseForScreenShare(context: Context) {
         val activity = visibleActivity
+        val activity = visibleActivity
         visibleActivity = null
         requestPending = false
         activityOpen = false
-        visibleActivity = null
         cancelNotification(context)
         activity?.runOnUiThread {
             if (!activity.isFinishing) activity.finish()
@@ -95,6 +95,7 @@ object PlaybackCapturePermission {
     fun finishFlow(context: Context) {
         requestPending = false
         activityOpen = false
+        visibleActivity = null
         cancelNotification(context)
     }
 
