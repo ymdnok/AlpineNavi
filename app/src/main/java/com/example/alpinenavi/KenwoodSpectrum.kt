@@ -2,6 +2,8 @@ package com.example.alpinenavi
 
 import android.media.audiofx.Visualizer
 import android.os.SystemClock
+import android.os.Handler
+import android.os.Looper
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.PI
@@ -11,6 +13,26 @@ import kotlin.math.ln
 import kotlin.math.log10
 import kotlin.math.pow
 import kotlin.math.sqrt
+
+/** Rejects low-level output-mix noise so it cannot falsely block the captured-PCM fallback. */
+internal fun hasMeaningfulVisualizerSignal(fft: ByteArray): Boolean {
+    if (fft.size < 8) return false
+    val bins = fft.size / 2
+    var peak = 0.0
+    var squareSum = 0.0
+    var count = 0
+    for (bin in 1 until bins) {
+        val offset = bin * 2
+        val real = fft[offset].toInt().toDouble()
+        val imaginary = fft[offset + 1].toInt().toDouble()
+        val magnitudeSquared = real * real + imaginary * imaginary
+        squareSum += magnitudeSquared
+        peak = maxOf(peak, kotlin.math.sqrt(magnitudeSquared))
+        count++
+    }
+    val rms = if (count > 0) kotlin.math.sqrt(squareSum / count) else 0.0
+    return peak >= 12.0 && rms >= 2.5
+}
 
 /**
  * Real-time spectrum of system playback, never the phone's physical microphone input.
@@ -29,6 +51,15 @@ object KenwoodSpectrum {
     private var visualizer: Visualizer? = null
     @Volatile
     private var lastVisualizerSignalMs = 0L
+    @Volatile
+    private var lastVisualizerCallbackMs = 0L
+    @Volatile
+    private var lastPcmDataMs = 0L
+    @Volatile
+    private var pcmFeedActive = false
+    private var outputMixCaptureAllowed = false
+    private var nextVisualizerRetryMs = 0L
+    private val watchdogHandler = Handler(Looper.getMainLooper())
 
     /**
      * A Visualizer(0) can initialize successfully on some devices while returning only silence.
@@ -38,8 +69,38 @@ object KenwoodSpectrum {
         visualizer != null && lastVisualizerSignalMs != 0L &&
             SystemClock.elapsedRealtime() - lastVisualizerSignalMs < 800L
 
-    /** True when CarAudio should provide PCM because output-mix capture is unavailable or silent. */
-    val isActive: Boolean get() = active && !hasFreshVisualizerSignal()
+    /** CarAudio must tap its PCM stream whenever it is active; otherwise the output-mix Visualizer is the fallback. */
+    val isActive: Boolean get() = active && (pcmFeedActive || !hasFreshVisualizerSignal())
+
+    @Synchronized
+    fun setPcmFeedActive(value: Boolean) {
+        pcmFeedActive = value
+    }
+
+    private val visualizerWatchdog = object : Runnable {
+        override fun run() {
+            synchronized(this@KenwoodSpectrum) {
+                if (!active) return
+                val now = SystemClock.elapsedRealtime()
+                val current = visualizer
+                if (current != null && lastVisualizerCallbackMs != 0L &&
+                    now - lastVisualizerCallbackMs > VISUALIZER_CALLBACK_TIMEOUT_MS
+                ) {
+                    visualizer = null
+                    lastVisualizerSignalMs = 0L
+                    lastVisualizerCallbackMs = 0L
+                    runCatching { current.enabled = false }
+                    runCatching { current.release() }
+                    nextVisualizerRetryMs = now + VISUALIZER_RETRY_DELAY_MS
+                }
+                if (outputMixCaptureAllowed && visualizer == null && now >= nextVisualizerRetryMs) {
+                    nextVisualizerRetryMs = now + VISUALIZER_RETRY_DELAY_MS
+                    startOutputMixVisualizer()
+                }
+                watchdogHandler.postDelayed(this, VISUALIZER_WATCHDOG_INTERVAL_MS)
+            }
+        }
+    }
 
     private val ring = FloatArray(FFT_SIZE)
     private val smoothed = FloatArray(BAND_COUNT)
@@ -54,30 +115,43 @@ object KenwoodSpectrum {
             active = true
             reset()
             lastVisualizerSignalMs = 0L
+            lastVisualizerCallbackMs = 0L
+            lastPcmDataMs = 0L
         }
-        // RECORD_AUDIO is an Android privacy gate for Visualizer; the captured source is still
-        // the device's playback output, not the physical microphone.
-        if (allowOutputMixCapture && visualizer == null) startOutputMixVisualizer()
+        outputMixCaptureAllowed = allowOutputMixCapture
+        if (!allowOutputMixCapture) releaseOutputMixVisualizer()
+        else if (visualizer == null) startOutputMixVisualizer()
+        watchdogHandler.removeCallbacks(visualizerWatchdog)
+        watchdogHandler.postDelayed(visualizerWatchdog, VISUALIZER_WATCHDOG_INTERVAL_MS)
     }
 
     @Synchronized
     fun stop() {
         active = false
-        val current = visualizer
-        visualizer = null
-        lastVisualizerSignalMs = 0L
-        runCatching { current?.enabled = false }
-        runCatching { current?.release() }
+        outputMixCaptureAllowed = false
+        pcmFeedActive = false
+        watchdogHandler.removeCallbacks(visualizerWatchdog)
+        releaseOutputMixVisualizer()
         reset()
         _levels.value = List(BAND_COUNT) { 0f }
     }
 
+    private fun releaseOutputMixVisualizer() {
+        val current = visualizer
+        visualizer = null
+        lastVisualizerSignalMs = 0L
+        lastVisualizerCallbackMs = 0L
+        runCatching { current?.enabled = false }
+        runCatching { current?.release() }
+    }
+
     private fun startOutputMixVisualizer() {
-        if (!active || visualizer != null) return
+        if (!active || !outputMixCaptureAllowed || visualizer != null) return
         val capture = runCatching { Visualizer(0) }.getOrNull() ?: return
         try {
             val range = Visualizer.getCaptureSizeRange()
             capture.captureSize = range[1].coerceIn(256, 1024)
+            visualizer = capture
             capture.setDataCaptureListener(
                 object : Visualizer.OnDataCaptureListener {
                     override fun onWaveFormDataCapture(
@@ -91,24 +165,27 @@ object KenwoodSpectrum {
                         fft: ByteArray?,
                         samplingRate: Int
                     ) {
-                        if (!active || this@KenwoodSpectrum.visualizer == null || fft == null || fft.size < 8) return
-                        // Do not let a successfully-created but silent output-mix Visualizer block
-                        // the PCM fallback from CarAudio.
-                        val hasSignal = fft.asSequence().drop(2).any { (it.toInt() and 0xff) > 2 }
-                        if (hasSignal) lastVisualizerSignalMs = SystemClock.elapsedRealtime()
-                        _levels.value = calculateVisualizerBands(fft)
+                        if (!active || this@KenwoodSpectrum.visualizer !== capture || fft == null || fft.size < 8) return
+                        val now = SystemClock.elapsedRealtime()
+                        lastVisualizerCallbackMs = now
+                        if (hasMeaningfulVisualizerSignal(fft)) lastVisualizerSignalMs = now
+                        // If the car PCM tap is momentarily recovering, the output-mix source
+                        // continues animating the bars instead of leaving the last frame frozen.
+                        if (!pcmFeedActive || now - lastPcmDataMs > PCM_FEED_STALE_MS) {
+                            _levels.value = calculateVisualizerBands(fft)
+                        }
                     }
                 },
-                (Visualizer.getMaxCaptureRate() / 2).coerceAtLeast(1),
+                Visualizer.getMaxCaptureRate().coerceAtLeast(1),
                 false,
                 true
             )
-            if (capture.setEnabled(true) == Visualizer.SUCCESS) {
-                visualizer = capture
-            } else {
+            if (capture.setEnabled(true) != Visualizer.SUCCESS) {
+                if (visualizer === capture) visualizer = null
                 capture.release()
             }
         } catch (_: Exception) {
+            if (visualizer === capture) visualizer = null
             runCatching { capture.release() }
         }
     }
@@ -122,9 +199,11 @@ object KenwoodSpectrum {
         bits: Int,
         silent: Boolean
     ) {
-        if (!active || hasFreshVisualizerSignal() || sampleRate <= 0 || channels <= 0 ||
+        if (!active || (!pcmFeedActive && hasFreshVisualizerSignal()) ||
+            sampleRate <= 0 || channels <= 0 ||
             (bits != 16 && bits != 24 && bits != 32)
         ) return
+        lastPcmDataMs = SystemClock.elapsedRealtime()
         val bytesPerSample = bits / 8
         val frameBytes = bytesPerSample * channels
         if (frameBytes <= 0 || pcm.size < frameBytes) return
@@ -277,4 +356,9 @@ object KenwoodSpectrum {
         samplesSinceAnalysis = 0
         activeSampleRate = 0
     }
+
+    private const val VISUALIZER_CALLBACK_TIMEOUT_MS = 2_500L
+    private const val VISUALIZER_RETRY_DELAY_MS = 2_500L
+    private const val VISUALIZER_WATCHDOG_INTERVAL_MS = 1_000L
+    private const val PCM_FEED_STALE_MS = 1_000L
 }
