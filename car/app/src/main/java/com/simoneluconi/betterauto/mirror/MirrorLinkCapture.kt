@@ -21,6 +21,8 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
+import android.os.Handler
+import android.os.Looper
 import android.util.DisplayMetrics
 import android.view.WindowManager
 import androidx.core.content.ContextCompat
@@ -72,15 +74,28 @@ object MirrorLinkCapture {
             putExtra(EXTRA_PACKAGE, packageName)
             putExtra(EXTRA_LABEL, label)
         }
-        val activity = context.findActivity()
+        val appContext = context.applicationContext
         try {
-            if (activity != null && !activity.isFinishing && !activity.isDestroyed) activity.startActivity(intent)
-            else context.applicationContext.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            // Open the requested phone app first, so Android's app-sharing picker can offer
+            // its active window. The car projection remains on BetterAuto's own Presentation.
+            appContext.startActivity(
+                launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+            )
+            Handler(Looper.getMainLooper()).postDelayed({
+                try {
+                    appContext.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                } catch (error: Exception) {
+                    _phase.value = "stopped"
+                    android.widget.Toast.makeText(appContext,
+                        "アプリ単体共有の許可画面を開けませんでした", android.widget.Toast.LENGTH_LONG).show()
+                    android.util.Log.e("MoviLinkAppCapture", "Failed to launch app-only consent", error)
+                }
+            }, 850L)
         } catch (error: Exception) {
             _phase.value = "stopped"
-            android.widget.Toast.makeText(context.applicationContext,
-                "アプリ単体共有の許可画面を開けませんでした", android.widget.Toast.LENGTH_LONG).show()
-            android.util.Log.e("MoviLinkAppCapture", "Failed to launch app-only consent", error)
+            android.widget.Toast.makeText(appContext,
+                "$label をスマートフォンで起動できませんでした", android.widget.Toast.LENGTH_LONG).show()
+            android.util.Log.e("MoviLinkAppCapture", "Failed to launch target app", error)
         }
     }
 
