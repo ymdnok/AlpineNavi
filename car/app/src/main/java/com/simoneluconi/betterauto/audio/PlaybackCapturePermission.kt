@@ -32,6 +32,7 @@ object PlaybackCapturePermission {
 
     @Volatile private var requestPending = false
     @Volatile private var activityOpen = false
+    @Volatile private var visibleActivity: PlaybackCapturePermissionActivity? = null
 
     @Synchronized
     fun showRequest(context: Context) {
@@ -72,7 +73,22 @@ object PlaybackCapturePermission {
     fun activityOpened(context: Context) {
         requestPending = true
         activityOpen = true
+        visibleActivity = context as? PlaybackCapturePermissionActivity
         cancelNotification(context)
+    }
+
+    /** Close any pending audio-only consent UI before the app-only combined projection is requested. */
+    @Synchronized
+    fun pauseForScreenShare(context: Context) {
+        val activity = visibleActivity
+        visibleActivity = null
+        requestPending = false
+        activityOpen = false
+        visibleActivity = null
+        cancelNotification(context)
+        activity?.runOnUiThread {
+            if (!activity.isFinishing) activity.finish()
+        }
     }
 
     @Synchronized
