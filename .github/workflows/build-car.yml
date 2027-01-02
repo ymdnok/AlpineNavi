@@ -1,6 +1,8 @@
 name: Build Car APK
 on:
   workflow_dispatch:
+  push:
+    branches: [tablet-movilink-reset-20270102]
   workflow_run:
     workflows: ["Build APK"]
     types: [completed]
@@ -15,7 +17,7 @@ concurrency:
 jobs:
   build:
     # A phone build must succeed before the linked Car build starts.
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main') }}
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/tablet-movilink-reset-20270102') || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
