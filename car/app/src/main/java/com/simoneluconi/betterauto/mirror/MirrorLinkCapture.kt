@@ -141,17 +141,6 @@ object MirrorLinkCapture {
         }
     }
 
-    private fun Context.findActivity(): Activity? {
-        var current: Context = this
-        while (current is android.content.ContextWrapper) {
-            if (current is Activity) return current
-            val next = current.baseContext
-            if (next === current) break
-            current = next
-        }
-        return current as? Activity
-    }
-
     internal fun active() { _phase.value = "active"; _contentVisible.value = true }
     fun stop(context: Context) {
         context.startService(Intent(context, MirrorLinkCaptureService::class.java).setAction(MirrorLinkCaptureService.ACTION_STOP))
@@ -383,7 +372,7 @@ class MirrorLinkCaptureService : Service() {
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_view)
             .setContentTitle("moviLink アプリ画面共有")
-            .setContentText("選択したアプリの画面だけを車載ディスプレイに表示中")
+            .setContentText("選択したアプリ画面とスマホ内部の再生音を車載器へ送信中（マイク不使用）")
             .setOngoing(true)
             .build()
     }
