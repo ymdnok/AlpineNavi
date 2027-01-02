@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.StateFlow
 import com.simoneluconi.betterauto.EventLog
 import com.simoneluconi.betterauto.audio.CarAudio
 import com.simoneluconi.betterauto.audio.PlaybackAudioCaptureService
+import com.simoneluconi.betterauto.audio.PlaybackCapturePermission
 
 /**
  * Streams one user-selected app window from the phone to BetterAuto's Android Auto presentation.
@@ -77,6 +78,7 @@ object MirrorLinkCapture {
         // Android permits one active MediaProjection session on the device. Stop the
         // audio-only session first; the screen-share token below will also feed AudioRecord.
         val appContext = context.applicationContext
+        PlaybackCapturePermission.pauseForScreenShare(appContext)
         CarAudio.prepareForScreenShare()
         PlaybackAudioCaptureService.stopForScreenShare(appContext)
         val intent = Intent(appContext, MirrorLinkPermissionActivity::class.java).apply {
