@@ -1,5 +1,7 @@
 package com.simoneluconi.betterauto.mirror
 
+private const val MIVILINK_SHARE_PERMISSION_NOTIFICATION_ID = 4819
+
 import android.app.Activity
 import android.app.ActivityOptions
 import android.app.PendingIntent
@@ -8,10 +10,8 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.Manifest
-import android.Manifest
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
@@ -44,7 +44,6 @@ import com.simoneluconi.betterauto.audio.PlaybackCapturePermission
  */
 object MirrorLinkCapture {
     const val MOVILINK_PACKAGE = "jp.co.toyotaconnected.tlbsapp"
-    private const val MIVILINK_SHARE_PERMISSION_NOTIFICATION_ID = 4819
     private const val EXTRA_PACKAGE = "mirror_target_package"
     private const val EXTRA_LABEL = "mirror_target_label"
     private const val PERMISSION_PENDING_INTENT = 4814
@@ -255,7 +254,7 @@ class MirrorLinkPermissionActivity : Activity() {
                 // Switch projections only after the user has accepted the new screen-capture request.
                 CarAudio.prepareForScreenShare()
                 PlaybackAudioCaptureService.stopForScreenShare(applicationContext)
-                getSystemService(NotificationManager::class.java).cancel(SHARE_PERMISSION_NOTIFICATION_ID)
+                getSystemService(NotificationManager::class.java).cancel(MIVILINK_SHARE_PERMISSION_NOTIFICATION_ID)
                 PlaybackCapturePermission.finishScreenShareHandoff()
                 ContextCompat.startForegroundService(this, Intent(this, MirrorLinkCaptureService::class.java)
                     .putExtra(MirrorLinkCaptureService.EXTRA_RESULT_CODE, resultCode)
@@ -443,7 +442,6 @@ class MirrorLinkCaptureService : Service() {
         const val EXTRA_RESULT_DATA = "mirror_result_data"
         private const val CHANNEL_ID = "mirror_link_capture"
         private const val NOTIFICATION_ID = 4813
-        const val SHARE_PERMISSION_NOTIFICATION_ID = 4819
         private const val FRAME_INTERVAL_MS = 50L
     }
 }
