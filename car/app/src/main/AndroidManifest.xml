@@ -105,9 +105,9 @@
     <application
         android:name=".BetterAutoApp"
         android:allowBackup="false"
-        android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher"
-        android:label="ALPICar"
+        android:icon="@android:drawable/sym_def_app_icon"
+        android:roundIcon="@android:drawable/sym_def_app_icon"
+        android:label="BetterAuto"
         android:supportsRtl="true"
         android:usesCleartextTraffic="true"
         android:theme="@style/Theme.BetterAuto">
@@ -144,8 +144,13 @@
         <!-- BetterAuto's original setup activity remains available internally, but is no longer the launcher. -->
         <activity
             android:name=".MainActivity"
-            android:exported="false"
-            android:launchMode="singleTop" />
+            android:exported="true"
+            android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
 
         <!-- Keep the linked ALPINAVI activity available internally, but ALPICar preview is the phone launcher. -->
         <activity
@@ -217,17 +222,7 @@
             </intent-filter>
         </activity>
 
-        <activity
-            android:name=".CarPreviewActivity"
-            android:exported="true"
-            android:launchMode="singleTask"
-            android:screenOrientation="sensorLandscape"
-            android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+        <!-- ALPICar's separate preview launcher was removed; BetterAuto remains the app entry point. -->
 
         <!-- Notification access lets us read and control the phone's media sessions -->
 
