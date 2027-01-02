@@ -237,6 +237,13 @@ object CarAudio {
     private const val PLAYBACK_CAPTURE_RETRY_BASE_MS = 700L
 
 
+    /** Reserve the consent handoff without interrupting currently playing audio. */
+    @Synchronized
+    fun reserveProjectionHandoff() {
+        projectionHandoff = true
+        EventLog.log("Car audio: reserved projection handoff while waiting for moviLink consent")
+    }
+
     /**
      * Prepare for the app-only moviLink projection. Android permits only one active MediaProjection
      * session per device, so the old audio-only token must be released before the new consent flow.
