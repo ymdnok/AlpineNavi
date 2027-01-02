@@ -79,7 +79,7 @@ object KenwoodSpectrum {
             SystemClock.elapsedRealtime() - lastVisualizerSignalMs < 800L
 
     /** CarAudio must tap its PCM stream whenever it is active; otherwise the output-mix Visualizer is the fallback. */
-    val isActive: Boolean get() = active && (pcmFeedActive || !hasFreshVisualizerSignal())
+    val isActive: Boolean get() = active && !hasFreshVisualizerSignal()
 
     @Synchronized
     fun setPcmFeedActive(value: Boolean) {
@@ -156,6 +156,7 @@ object KenwoodSpectrum {
 
     private fun startOutputMixVisualizer() {
         if (!active || !outputMixCaptureAllowed || visualizer != null) return
+        nextVisualizerRetryMs = SystemClock.elapsedRealtime() + VISUALIZER_RETRY_DELAY_MS
         val capture = runCatching { Visualizer(0) }.getOrNull() ?: return
         try {
             val range = Visualizer.getCaptureSizeRange()
@@ -208,7 +209,9 @@ object KenwoodSpectrum {
         bits: Int,
         silent: Boolean
     ) {
-        if (!active || (!pcmFeedActive && hasFreshVisualizerSignal()) ||
+        // Output-mix Visualizer is preferred whenever it has meaningful current signal.
+        // PCM becomes the fallback only after output-mix capture is silent or unavailable.
+        if (!active || hasFreshVisualizerSignal() ||
             sampleRate <= 0 || channels <= 0 ||
             (bits != 16 && bits != 24 && bits != 32)
         ) return
